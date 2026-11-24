@@ -21,21 +21,14 @@ group costs a whole run. Say the model in one line when you start.
 
 ## First: the folder exists
 
-`~/Projects/orchestration` is the one path every run uses. It is a link to this computer's folder in the
-better_agentic repository, `machines/<name>/orchestration/`, so the runs are under version control.
+`~/Projects/orchestration/` is a plain folder outside every repository. Every agent session can write to it, also
+a session in a git worktree. Do not make it a link into a repository.
 
-If `~/Projects/orchestration` does not exist:
+If it does not exist, create it. Copy `references/orchestration-README.md` to its `README.md` and
+`references/QUEUE-template.md` to its `QUEUE.md`. Never overwrite a file that exists.
 
-1. Find the better_agentic checkout (this skill's own files are in it) and this computer's short name
-   (`python3 tools/status.py` prints it).
-2. Create `machines/<name>/orchestration/` there. Copy `references/orchestration-README.md` to its `README.md` and
-   `references/QUEUE-template.md` to its `QUEUE.md`.
-3. Link `~/Projects/orchestration` to that folder.
-
-Never overwrite a file that exists. If `~/Projects/orchestration` is a plain folder, leave it and say so.
-
-When the run folder is written: in the better_agentic checkout, run `git pull --ff-only origin main`, commit the new
-run folder and `QUEUE.md`, and push.
+When the run folder is written, copy the runs into version control: in the better_agentic checkout (this skill's
+own files are in it), run `python3 tools/sync_orchestration.py`.
 
 ## Steps
 

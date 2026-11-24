@@ -71,9 +71,12 @@ Never fix checks 1 and 2 by yourself, and do not start another session.
 
 ## Version control
 
-`~/Projects/orchestration` is a link into the better_agentic repository. When the run ends, and when it stops with
-work left: in that checkout, run `git pull --ff-only origin main`, commit this run's folder and `QUEUE.md` only,
-and push. Commit no other file there.
+The run folders are plain folders outside every repository. A copy goes into the better_agentic repository, in
+`machines/<name>/orchestration/`, so every computer can read the runs.
+
+Run `python3 tools/sync_orchestration.py` in the better_agentic checkout (this skill's own files are in it): after
+the planning phase, after each group reaches a pull request, and when the run ends or stops. It copies, commits
+and pushes. If it fails, note it in the summary and continue. Never edit the copy in the repository.
 
 ## Resume
 

@@ -20,7 +20,7 @@ A way to do a batch of work (a release, a set of issues, a stage) with little at
 
 ## How it works
 
-- **Where a run lives:** `machines/<computer>/orchestration/<project>/<YYYY-MM-DD>-<run-name>/` in this repository. `~/Projects/orchestration` is a link to that folder, so every tool uses one short path. A project's repository holds none of it.
+- **Where a run lives:** `~/Projects/orchestration/<project>/<YYYY-MM-DD>-<run-name>/`. This is a plain folder outside every repository, so every session can write to it. A project's repository holds none of it.
 - **Files in a run folder:** `README.md`, `WORKLIST.md` (the one status table), `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `runs.jsonl`.
 - **`QUEUE.md`** at the top of the orchestration folder lists every run and brief, its status and its start command.
 - **Models:** plan on the strongest model at `high`. Run the orchestrator and the builders one tier lower at `medium`. Use the middle tier for a small fix. Do not build on the strongest model at `high`, unless the code is truly complex.
@@ -32,11 +32,12 @@ The rule text for agents is in the "Orchestrated runs" section of the owner's gl
 
 ## Version control
 
-Run folders are in this repository, so every computer can read every run and compare them.
+The live run folders are not in a repository. A copy is: `machines/<computer>/orchestration/` here.
 
-- A session that ends a run commits its run folder and pushes: `git pull --ff-only origin main`, commit, push.
-- A computer writes only in its own `machines/<name>/` folder.
-- A session that works in a git worktree of **this** repository cannot write to the run folders in the main checkout. Start an orchestrator for this repository without worktree isolation.
+- `python3 tools/sync_orchestration.py` copies the live folder into this repository, commits and pushes. It copies one way only and never changes the live folder.
+- The run skill calls it after the planning phase, after each pull request, and at the end of a run. Run it by hand at any time.
+- Never edit the copy. Write in `~/Projects/orchestration/` and sync.
+- Why not a link: a session that works in a git worktree of this repository cannot write into its main checkout. A link would break runs on this repository (tried and reverted on 24 Nov 2026).
 
 ## Other files here
 

@@ -1,6 +1,6 @@
 # Orchestration runs
 
-One folder for every project's planned runs on this computer. It is in the better_agentic repository (`machines/<computer>/orchestration/`), and `~/Projects/orchestration` is a link to it. It is outside every project's repository, so a session in a project's git worktree can write here. How orchestrated runs work: `orchestration/README.md` at the top of the repository.
+One folder for every project's planned runs on this computer. It is a plain folder outside every repository, so any agent session can write here, also a session in a git worktree. A copy goes into the better_agentic repository (`machines/<computer>/orchestration/`) with `python3 tools/sync_orchestration.py`. How orchestrated runs work: `orchestration/README.md` in that repository.
 
 ## What is left
 
@@ -30,5 +30,5 @@ Read `QUEUE.md` in this folder. It lists every run and brief, its status and its
 
 ## Rules
 
-- Run folders are in git, in the better_agentic repository. Do not copy a run folder into a project's repository.
+- Write only here. The copy in the better_agentic repository is made by the sync script. Do not edit that copy, and do not copy a run folder into a project's repository.
 - A run folder is kept after the run. It is the record for the retrospective.

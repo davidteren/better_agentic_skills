@@ -4,6 +4,17 @@ Newest first. One entry for each run or each finding. Each entry says what happe
 
 Label each entry: **confirmed** (seen in a finished run) or **assumed** (a design choice that no run has tested yet).
 
+## 2026-11-24: `ba-global-sync` build (m1)
+
+One brief, built outside an orchestrated run: a plan on Fable 5.2 at `high`, a build on Opus 5.5 at `medium`.
+Report: `machines/m1/orchestration/global/2026-11-24-ways-of-working/reports/global-sync.md`.
+
+- **confirmed: a plan with function names, data shapes and a numbered test list lets the cheaper model build without questions.** Opus 5.5 at `medium` wrote 1,033 lines and 21 tests in 7 minutes (173,000 tokens). All tests passed on the first return. The planner's review found 2 gaps, and both were gaps in the plan, not in the build.
+- **confirmed: put the behaviour in the script, and keep the skill short.** In the skill tests, 2 of 3 cases scored the same with and without the skill (6 of 6 and 5 of 5), because the script prints the backup path, the by-hand steps and the conflict rule. The skill made the difference only where the order of steps matters (6 of 6 against 3 of 6).
+- **confirmed: a worktree session has no `private/` folder,** so `share.machine_name()` gives the host name there and not the short name. Run the tools that write `machines/<name>/` from the main checkout.
+- **confirmed: a test of a skill that changes `~/.claude` needs a sandbox.** `CLAUDE_CONFIG_DIR` points the script at a made-up Claude folder, and a bare git remote takes the pushes. Six test runs changed nothing in the real setup.
+- **assumed: copied rule sections stay equal on every computer.** A shared file with sections that the sync copies was chosen over an include, because only Claude Code reads an include. No second computer has run the sync yet.
+
 ## 2026-11-24: setup day (m1)
 
 - **confirmed: a session in a git worktree cannot write to its base checkout.** Claude Code refuses Write and Edit there, also for a git-ignored folder, and has no setting to allow a path. Run folders moved out of the project's `wip/` for this reason.

@@ -19,7 +19,7 @@ Ideas that are not built. Move one to `LEARNINGS.md` when a run has tested it. E
 ## Tooling
 
 1. **Session-end always runs.** A hook for the script parts (stats), and a check that runs the full skill when a pull request is merged.
-2. **Sync the global setup between computers** (`ba-global-sync`): rules, skills, plugins, hooks and MCP servers, with a difference view and a selection.
+2. **Sync the global setup between computers** (`ba-global-sync`): built on 24 Nov 2026, see `LEARNINGS.md`. Still to try: run it on the second computer, and let `apply` install plugins, hooks and MCP servers (today it prints the steps).
 3. **The orchestrator commits its run folder** at each phase end, not only at the run end.
 4. **A retrospective across runs:** read every `runs.jsonl` and `RETRO.md` on every computer, and write the patterns here.
 5. **Status for helpers:** show the group each running helper works on.

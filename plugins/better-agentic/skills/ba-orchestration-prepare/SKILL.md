@@ -42,9 +42,12 @@ Never overwrite a file that exists.
 7. **Write the run folder** `~/Projects/orchestration/<project>/<YYYY-MM-DD>-<run-name>/` with `README.md`,
    `WORKLIST.md`, `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/` and `reports/`. The date is today.
    The run name is free text: a version, a goal or a stage.
-   - Use `references/example-main-branch/` or `references/example-integration-branch/` as the pattern. They are
-     real folders from the mutineer project. Keep their structure and their fixed rules. Replace everything
-     that is mutineer only: the issues, the groups, the gate commands, the labels, the bots, the notes.
+   - Fill the templates in `references/templates/`: `README.md`, `WORKLIST.md`, `RULES.md`, `DECISIONS.md`, and
+     `ORCHESTRATOR.main-branch.md` or `ORCHESTRATOR.integration-branch.md` (save it as `ORCHESTRATOR.md`). In
+     integration-branch mode, add `RULES.integration-branch-additions.md` to `RULES.md`, and add the branch setup
+     steps to `WORKLIST.md`.
+   - Replace every `<placeholder>`. Take the gate commands, the review steps, the labels and the bots from the
+     project's own rules. Leave no placeholder in the run folder.
    - Fixed rules to keep: the run never stops to ask; it takes the planner's recommendation and writes it under
      "Decisions for David"; a helper writes details to a file and returns a few lines; each helper adds a line
      to `runs.jsonl`; each plan and report records its model; the last phase writes `reports/RETRO.md`; the

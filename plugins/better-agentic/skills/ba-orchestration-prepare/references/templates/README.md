@@ -1,0 +1,33 @@
+# <project> <run name>: tracking folder
+
+Folder: `~/Projects/orchestration/<project>/<run folder>/`
+This folder is outside every repository, so any session can write to it. Always use the absolute path.
+
+## Status in three lines
+
+- **What this is:** <one sentence>
+- **Where it stands:** <items> items are in <groups> groups. No plan is written and no code is built.
+- **What David does next:** Run `/ba-orchestration-run <project>/<run folder>` in a new session.
+
+## Files in this folder
+
+| File | Use |
+|---|---|
+| `WORKLIST.md` | The one status table. Groups, items, models, plan state, pull requests. |
+| `ORCHESTRATOR.md` | How the run works, and the one start command. |
+| `RULES.md` | The rules for every group, and the hard stops. |
+| `DECISIONS.md` | Decisions made, open ones with their defaults, and choices the run took. |
+| `plans/`, `reports/` | Plans, group reports, `SUMMARY.md`, `RETRO.md`. |
+| `runs.jsonl` | One line per helper: model, effort, skills, pull request, findings, outcome. |
+
+## Scope at a glance
+
+| Group | Items | Value | Size |
+|---|---|---|---|
+
+## Order of events
+
+1. David starts the run. The run asks no questions.
+2. The run plans each group, then builds each group and opens its pull request. It answers the review bots.
+3. The run writes `reports/SUMMARY.md` with "Decisions for David".
+4. David reviews and merges. He raises anything he wants changed before the merge.

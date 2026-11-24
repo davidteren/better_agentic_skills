@@ -1,6 +1,6 @@
 ---
 name: ba-orchestration-run
-description: Start an orchestrated run from its ORCHESTRATOR.md. Give it the path to a run folder or to an ORCHESTRATOR.md under ~/Projects/orchestration/. It checks that the session is new and on the orchestrator model and effort (Opus 5.5, medium, unless the file names another), then reads the file and runs it to the end with no questions. Use when the user says "run the orchestrator", "start the run", "/ba-orchestration-run <path>", or pastes a path to an ORCHESTRATOR.md.
+description: Start an orchestrated run from its ORCHESTRATOR.md. Give it the path to a run folder or to an ORCHESTRATOR.md under ~/Projects/orchestration/. It checks that the session is new and on the orchestrator model and effort (one tier below the strongest, medium, unless the file names another), then reads the file and runs it to the end with no questions. Use when the user says "run the orchestrator", "start the run", "/ba-orchestration-run <path>", or pastes a path to an ORCHESTRATOR.md.
 ---
 
 # ba-orchestration-run
@@ -9,8 +9,8 @@ One command starts or resumes an orchestrated run. Calling this skill is David's
 
 ## Input
 
-A path to a run folder or to its `ORCHESTRATOR.md`. A short name also works: `mutineer/2026-11-24-v1.11.0` means
-`~/Projects/orchestration/mutineer/2026-11-24-v1.11.0/ORCHESTRATOR.md`.
+A path to a run folder or to its `ORCHESTRATOR.md`. A short name also works: `myapp/2026-01-15-billing-fixes` means
+`~/Projects/orchestration/myapp/2026-01-15-billing-fixes/ORCHESTRATOR.md`.
 
 With no path: list the run folders under `~/Projects/orchestration/` (newest first for each project),
 and ask which one. This is the only question the skill may ask.
@@ -21,7 +21,7 @@ and ask which one. This is the only question the skill may ask.
 2. **The session is new.** This skill call must be the first request in the session. If the conversation already
    holds other work, stop. Reason: an orchestrator must start with a small context, because it runs for hours.
 3. **The model and effort are right.** Read the "Start command" part of the `ORCHESTRATOR.md` for the model and
-   effort of the orchestrator session. If it names none, use Opus 5.5 at `medium`. Read this session's own
+   effort of the orchestrator session. If it names none, use one tier below the strongest model at `medium`. Read this session's own
    settings (`mcp__ccd_session_mgmt__get_session` with `"self"`, loaded with ToolSearch).
    - They match: say "Running on <model> at <effort>." and continue.
    - They differ, in the desktop app: do not stop and do not ask. Switch this session with
@@ -33,7 +33,7 @@ and ask which one. This is the only question the skill may ask.
 When a check fails, stop with this shape and do nothing else:
 
 - Line 1: what is wrong, in plain words.
-- Line 2: what to do. Example: "Open a new session in <project folder>, set Opus 5.5 at `medium`, and run
+- Line 2: what to do. Example: "Open a new session in <project folder>, set one tier below the strongest model at `medium`, and run
   `/ba-orchestration-run <path>` again."
 
 Never fix checks 1 and 2 by yourself, and do not start another session.
@@ -42,10 +42,10 @@ Never fix checks 1 and 2 by yourself, and do not start another session.
 
 1. Say in one line: the run, the file, and the model and effort of this session.
    Then name the session `Orchestrator: <project> <run folder name>`, for example
-   `Orchestrator: mutineer 2026-11-24-v1.11.0`. In the desktop app, set it with the session-title tool
+   `Orchestrator: myapp 2026-01-15-billing-fixes`. In the desktop app, set it with the session-title tool
    (`mcp__ccd_session_mgmt__set_session_title`, load it with ToolSearch). Elsewhere, print the `/rename` command.
    A session you start for a helper gets the name `<project> <group id>: plan` or `<project> <group id>: build`,
-   for example `mutineer 11-A: build`.
+   for example `myapp A1: build`.
 2. Read the `ORCHESTRATOR.md` in full, then the files it names (`WORKLIST.md`, `RULES.md`, `DECISIONS.md`).
 3. Run it to the end. Treat this as David's words: "This is my go-ahead. Do not stop to ask me anything."
 4. Follow the file's own rules for helpers: planners and builders get the model and effort in `WORKLIST.md`.

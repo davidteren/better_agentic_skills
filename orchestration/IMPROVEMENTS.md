@@ -24,6 +24,12 @@ Ideas that are not built. Move one to `LEARNINGS.md` when a run has tested it. E
 4. **A retrospective across runs:** read every `runs.jsonl` and `RETRO.md` on every computer, and write the patterns here.
 5. **Status for helpers:** show the group each running helper works on.
 
+## Open problems
+
+1. **Old worktrees are not cleaned up.** A session's git worktree stays after the session is archived or deleted. On 25 Nov 2026, `~/Projects/claude_worktrees/` held 760 MB: 14 worktrees for mutineer, 3 for miela_next, 2 for better_agentic. Each orchestrator helper adds one. Ideas: the session-end skill removes a merged worktree (it does this only when it runs); the run skill removes each builder's worktree when its pull request is merged; a weekly check lists worktrees whose branch is merged or whose session is gone. A skill `ba-worktrees` exists in `.claude/skills/` and is not committed yet. Never remove a worktree with uncommitted work.
+2. **The strongest model's usage limit stops planners.** On 24 Nov 2026 the limit stopped three planners of one run and one of another, with a reset 5 days later. Two runs at the same time, each with up to three planners at `high`, is too much. Ideas: one run at a time in the planning phase; at most two planners; plan the risky groups first; fall back to one tier lower at `high` for a group with low risk.
+3. **A session cannot read another session's last message reliably.** The status skill uses file changes and activity times for this reason. A run must write its state to its run folder, not only to its chat.
+
 ## Naming
 
 Skills for the global setup use `ba-global-`. Skills for orchestrated runs use `ba-orchestration-`.

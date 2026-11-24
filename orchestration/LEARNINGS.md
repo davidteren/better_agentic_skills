@@ -17,6 +17,12 @@ Report: `machines/m1/orchestration/global/2026-11-24-ways-of-working/reports/glo
 - **confirmed: a tool that pulls its own repository runs the old code for that run.** The snapshot pulled a commit that changed the tool, then ran with the version it had loaded. Run it a second time after a pull that changes `tools/`.
 - **assumed: copied rule sections stay equal on every computer.** A shared file with sections that the sync copies was chosen over an include, because only Claude Code reads an include. No second computer has run the sync yet.
 
+## 2026-11-25: first night (m1)
+
+- **confirmed: the usage limit on the strongest model is the real ceiling.** Two runs started together. Their planners at `high` used the limit in a few hours, and it resets 5 days later. One pull request was open and green by then (mutineer #569), and one group was in build.
+- **confirmed: a draft pull request starts no CI job and no cubic review.** Proved on mutineer #565. A second "ready" costs a full cubic review.
+- **confirmed: the owner's hook that stops the opening of a pull request without a gate record also stops a draft.** The draft-first flow needs that hook changed.
+
 ## 2026-11-24: setup day (m1)
 
 - **confirmed: a session in a git worktree cannot write to its base checkout.** Claude Code refuses Write and Edit there, also for a git-ignored folder, and has no setting to allow a path. Run folders moved out of the project's `wip/` for this reason.

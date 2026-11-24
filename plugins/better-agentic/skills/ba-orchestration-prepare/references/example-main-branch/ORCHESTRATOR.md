@@ -1,0 +1,85 @@
+# mutineer 1.11.0: orchestrator
+
+Folder: `~/Projects/orchestration/mutineer/2026-11-24-v1.11.0/`
+This folder is outside every repository, so any session can write to it, with or without a worktree. Always use the absolute path.
+
+## Goal
+
+One run takes every `v1.11.0` group from issue to a reviewed, green pull request against `main`.
+The run plans first, then builds. It keeps going until every group is done. It never asks David a question.
+It never merges into `main` and never releases. David merges.
+
+## Start command
+
+Paste this into a new Claude Code session in `~/Projects/DT/mutineer`.
+Model for the orchestrator session: Opus 5.5, effort `medium`. It only starts helpers and tracks state.
+
+```
+Read ~/Projects/orchestration/mutineer/2026-11-24-v1.11.0/ORCHESTRATOR.md and run it to the end. This is my go-ahead. Do not stop to ask me anything.
+```
+
+The same command resumes a run. The orchestrator reads `WORKLIST.md` and continues from the status of each group.
+
+## The no-questions rule
+
+1. Never stop to ask David. Never end a turn to wait for an answer.
+2. When a choice comes up, take the option the planner recommends. Planners run on Fable 5.2 at `high` for this reason.
+3. For each open row in `DECISIONS.md`, take the default.
+4. Write each choice down where David reads it before the merge:
+   - in the pull request body, under "Decisions for David", with the option taken, the other option, and what changes if he picks the other one;
+   - in `DECISIONS.md` under "Taken by the run".
+5. Uncertainty does not stop the work. Build the recommended option, and say in the pull request what is uncertain.
+6. The hard stops in `RULES.md` still hold. A hard stop is never a question: skip that action, note it, and continue.
+
+## Phase 1: plan
+
+1. Start one planner for each group with the status `todo` whose "Plan" column names a model. Every planner runs on **Fable 5.2, effort `high`**.
+2. A group whose "Plan" column says "none" gets no planner. Set it to `plan-go`. Its builder works from the issue text.
+3. Run at most three planners at the same time. A planner changes no code.
+4. Each planner's brief: the group row and its notes from `WORKLIST.md`, the path of `RULES.md` ("Rules for a planner"), and the plan path to write.
+5. The 11-F planner also runs the measurement in the group's notes. Start it when no other helper runs, because the measurement uses all the processors.
+6. Set each group to `plan-go` or `plan-no-go` in `WORKLIST.md`. If a plan moves an issue to another group, update the worklist.
+7. Do not wait for all plans. Start phase 2 for a group when its plan says `go`.
+
+## Phase 2: build
+
+1. Take the first `plan-go` group in the worklist order.
+2. Start one builder with the model and effort in the "Build" column. Its brief: the group row, the plan path (or "build from the issue"), and the path of `RULES.md` ("Rules for a builder" and "Hard stops").
+3. The builder does all of it: the code, the local gate, the pre-PR gate, the pull request, the wait for CI and the review bots (cubic, Devin, Qodo), a reply on every thread, and the fixes. It returns when the pull request is green with no open thread.
+4. Run at most two builders at the same time, and only for a safe pair in `WORKLIST.md`. Check the pair against the file lists the planners returned.
+5. Update the "Status" column after each change: `building`, then `pr-open #N`.
+6. Build 11-F last and alone, when its plan says `go`.
+7. A `plan-no-go` group is not built. Write the planner's reason in the summary and set `skipped`.
+
+## How helpers run
+
+- Start each helper as a subagent or as a side session. Set its model and effort from `WORKLIST.md`. Say what you set.
+- A builder makes its own worktree with `git worktree add`.
+- A helper writes its details to a file in `plans/` or `reports/` and returns a few lines.
+- Each helper adds one line to `runs.jsonl` in this folder when it ends: group, role (planner or builder), model, effort, skills used, pull request, review findings, fix rounds, outcome.
+- A helper that ran as its own session runs the `dt-session-end` skill as its last step. That skill saves memory, records the session stats, removes a merged worktree and archives the session.
+- Wait for helpers. Never end a turn while one is running.
+- If the usage limit stops a helper, write the state in `WORKLIST.md`, wait for the limit to reset, and continue the same group from its report. Do not skip the group.
+- If a helper fails twice on the same group, set the group to `blocked`, write the cause in the summary, and go to the next group.
+- If your own context passes about 200,000 tokens, write the state to `WORKLIST.md` and start one new orchestrator session with the start command above. Then end.
+
+## Phase 3: close
+
+1. Check each open pull request once more for new review threads. Reply on each one.
+2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the CI state and the open threads. Add "Decisions for David" (every choice the run took), the files that more than one pull request changes, and a suggested merge order.
+3. Add one row to "Run log" in `WORKLIST.md`.
+4. Update the three status lines at the top of `README.md`.
+5. Write `reports/RETRO.md` from `runs.jsonl` and the reports: what worked, what cost the most, and what to change in these files for the next run.
+6. Run the `dt-session-end` skill. Then stop. Do not leave a polling loop running.
+
+## Sharing with the 2.0 run
+
+- The 2.0 run (`../2026-11-24-v2.0/ORCHESTRATOR.md`) can run at the same time in its own session.
+- Both runs use one usage limit. This run has priority, because 1.11.0 ships first.
+- The two runs never change the same branch. This run targets `main`. The 2.0 run targets `integration/v2.0`.
+
+## After the run (David)
+
+1. Read `reports/SUMMARY.md`, and "Decisions for David" in it.
+2. Review and merge the pull requests in the suggested order. Say which decisions you want changed. An agent changes them before the merge.
+3. Run `bundle exec rake fizzy:sample` on a clean, updated `main`, then say yes to the 1.11.0 release.

@@ -1,0 +1,63 @@
+---
+name: ba-orchestration-prepare
+description: Prepare an orchestrated run for a project. Give it a project folder and a goal (a release, a label, a list of issues, a stage). It groups the work, sets the order and a model and effort for each group, writes the run folder under ~/Projects/orchestration/<project>/<YYYY-MM-DD>-<run-name>/, adds the row to QUEUE.md, and ends with the command that starts the run. Use when the user says "prepare a run", "prepare the orchestration", "set up an orchestration for X", or "/ba-orchestration-prepare". Next skills: ba-orchestration-run, ba-orchestration-status.
+---
+
+# ba-orchestration-prepare
+
+Step 1 of 3. `ba-orchestration-prepare` writes the run folder. `ba-orchestration-run` runs it.
+`ba-orchestration-status` shows where every run stands.
+
+Model and effort: the strongest model at `high`. The grouping and the order are design choices, and a wrong
+group costs a whole run. Say the model in one line when you start.
+
+## Input
+
+- A project folder (default: the current one).
+- A goal: a release, a label, a milestone, a list of issues or pull requests, or a stage in the project's own
+  board. If the goal is not clear, ask once. This skill may ask questions. A run may not.
+- The mode: **main branch** (each group is a pull request against the main branch, a person merges) or
+  **integration branch** (a long-lived branch, the agent merges into it). Default: main branch.
+
+## First: the folder exists
+
+If `~/Projects/orchestration/` does not exist, create it. Copy `references/orchestration-README.md` to
+`~/Projects/orchestration/README.md` and `references/QUEUE-template.md` to `~/Projects/orchestration/QUEUE.md`.
+Never overwrite a file that exists.
+
+## Steps
+
+1. **Read the project's rules.** `AGENTS.md` or `CLAUDE.md`: the local gate commands, the label rules, the merge
+   policy, the review bots, the hard rules. The project's file wins over this skill.
+2. **Collect the work.** The issue tracker and the open pull requests for the goal. For a project with no
+   tracker, use its board (`STATUS.md`, a roadmap). Read each item's text, not only its title.
+3. **Find the code each item changes.** Use context retrieval first, then exact search.
+4. **Group.** Items that change the same code go in one group. One group is one branch and one pull request.
+   Give each group a short id and a plain name. Write the ids in `WORKLIST.md` before you use them in chat.
+5. **Find the conflicts.** List the files that more than one group changes. Set the build order from that list,
+   and name the pairs that are safe to build at the same time.
+6. **Set the models.** For each group: plan on the strongest model at `high`, or "none" when each item already
+   states its cause and fix. Build one tier lower at `medium`, or the middle tier for a small fix. Never the
+   strongest model at `high` for a build, unless the code is truly complex, and then say why.
+7. **Write the run folder** `~/Projects/orchestration/<project>/<YYYY-MM-DD>-<run-name>/` with `README.md`,
+   `WORKLIST.md`, `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/` and `reports/`. The date is today.
+   The run name is free text: a version, a goal or a stage.
+   - Use `references/example-main-branch/` or `references/example-integration-branch/` as the pattern. They are
+     real folders from the mutineer project. Keep their structure and their fixed rules. Replace everything
+     that is mutineer only: the issues, the groups, the gate commands, the labels, the bots, the notes.
+   - Fixed rules to keep: the run never stops to ask; it takes the planner's recommendation and writes it under
+     "Decisions for David"; a helper writes details to a file and returns a few lines; each helper adds a line
+     to `runs.jsonl`; each plan and report records its model; the last phase writes `reports/RETRO.md`; the
+     hard stops (no merge into the main branch, no release, no force-push, no new labels).
+   - Put each open question in `DECISIONS.md` with a default, so the run does not need an answer.
+8. **Add the row** to `~/Projects/orchestration/QUEUE.md`, with the status `waiting`.
+9. **Do not start the run.**
+
+## Output
+
+1. One line: the run folder and how many items are in how many groups.
+2. A short table: group, items, plan model, build model.
+3. What is left out, and why.
+4. The open decisions and their defaults, as a count with the file path.
+5. The start command in its own fenced block, with the folder to run it from and the model for that session:
+   `/ba-orchestration-run <project>/<run folder name>`

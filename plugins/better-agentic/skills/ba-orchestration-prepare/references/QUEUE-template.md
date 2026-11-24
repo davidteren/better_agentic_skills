@@ -1,0 +1,18 @@
+# Orchestration queue
+
+The one list of every run and brief: what runs now, what waits, and how to start it.
+Every run updates its own row when its state changes. Read this file first when you want to know what is left.
+
+Status values: `waiting`, `running`, `needs David`, `done`.
+
+| # | Project | Run | Status | Start after | How to start | Session model and effort |
+|---|---|---|---|---|---|---|
+
+## Rules
+
+1. A session that starts a run sets its row to `running`.
+2. A session that ends a run sets its row to `done` or `needs David`, with a few words on why.
+3. Before it ends, a session reads this file and lists in its last message every row that can start now: the status is `waiting` and the "Start after" condition is true. It gives the start command for each.
+4. A session does not start another row by itself. David starts each run.
+5. Add a row when you prepare a new run or write a brief that another session must do.
+6. Remove nothing. A `done` row stays as the record.

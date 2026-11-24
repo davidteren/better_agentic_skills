@@ -1,0 +1,116 @@
+---
+name: ba-orchestration-status
+description: Give a short, high-level status of all orchestrated work, from any folder. One line per run (healthy, has a problem, needs David, done), then what is queued and what it waits for, then a few lines of detail per run. It offers more detail on one run at the end. Use when the user says "orchestration status", "what is running", "what is left", "where are we", "what do I still need to start", or "/ba-orchestration-status". Read-only.
+model: haiku
+effort: low
+---
+
+# ba-orchestration-status
+
+Read-only. It changes no file, starts nothing and stops nothing. Run it on the fastest model at `low` effort.
+Optional argument: a project name, to show that project only.
+
+## Model for this turn
+
+The header sets Haiku at `low` for this skill's turn only. The session's own model and effort do not change.
+
+1. Before any other output, read the session's own settings (`mcp__ccd_session_mgmt__get_session` with
+   `"self"`, loaded with ToolSearch; skip this outside the desktop app).
+2. Say one line: "Using Haiku 5.5 at `low` for this status check. Your session stays on <model> at <effort>."
+   If the model that runs this turn is not Haiku, say the true one instead: "Running on <model>. The skill's
+   Haiku setting did not apply here."
+3. End the answer with one line: "Back on <model> at <effort> for your next message."
+
+Do not change the session's settings with a tool. The header does the switch, and it ends with the turn.
+
+The reader wants an overview he can take in at a glance. Do not list groups, issues or pull requests in the
+first answer. Those come only when he asks for detail on one run.
+
+## Sources
+
+1. `~/Projects/orchestration/QUEUE.md`: every run and brief, its status and its start command.
+2. For each run folder under `~/Projects/orchestration/<project>/`: the status column of
+   `WORKLIST.md`, the newest change time of any file in the folder, and if `reports/SUMMARY.md` exists.
+3. Sessions. In the desktop app, load `mcp__ccd_session_mgmt__list_sessions` with ToolSearch and call it. Match a
+   session to a run by its title (`Orchestrator: <project> <run>`, `<project> <group>: plan` or `: build`,
+   `ba-orchestration-run ...`) or its branch. Outside the desktop app, say that sessions are not visible.
+
+Read the files with shell commands in one or two calls. Do not call GitHub in the first answer.
+
+## Is a run healthy? Decide with care
+
+`isRunning: false` does NOT mean a run stopped. An orchestrator is idle between turns while its helpers work, and
+the flag changes from second to second. Never report "stopped" from that flag alone.
+
+A run is **running and healthy** when any one of these is true:
+
+- Its orchestrator session or one of its helper sessions has `isRunning: true`.
+- Its orchestrator session has `lastActivityAt` within the last 20 minutes.
+- A file in its run folder changed within the last 30 minutes.
+
+A run is **quiet** (not "stopped") when none is true but its last activity is under 2 hours old. Say how long
+it has been quiet.
+
+A run **has a problem** only when there is evidence:
+
+- No session activity and no file change for more than 2 hours, while `QUEUE.md` says `running`.
+- Its session is waiting for the user.
+- A group is `blocked`.
+- Its session no longer exists and the worklist is not finished.
+
+When you are not sure, say "quiet" and give the times. Do not guess.
+
+## Output
+
+### 1. Overview
+
+One line for each run or brief that has started, in `QUEUE.md` order. No table, no heading clutter:
+
+`<mark> <project> <run name>: <state in a few words>`
+
+- Marks: `OK` running and healthy, `QUIET` quiet, `YOU` needs David, `PROBLEM`, `DONE`.
+- State examples: "running, 3 of 6 groups have a pull request, last activity 4 minutes ago",
+  "needs your answer: build the plan?", "no activity for 3 hours".
+- In the desktop app, make the run name a link to its orchestrator session: `[name](#<sessionId>)`.
+
+### 2. Queued
+
+One line for each `waiting` row: what it is, and what it waits for. Mark the ones that can start now with
+"can start now". Give no commands here.
+
+### 3. A little more on each
+
+For each line in the overview, two to four short lines:
+
+- Where it is in its work (planning, building, closing), as a count: groups done out of the total.
+- What it does now, if a session is running.
+- What it needs from David, if anything, with the exact reply or the folder to open.
+- For a problem: the evidence, in one line.
+
+Leave out group names, issue numbers and pull request numbers, unless one is the thing David must act on.
+
+### 4. Start commands
+
+Only for rows that can start now: the folder to run it from, the model and effort, and the command in its own
+fenced block.
+
+### 5. Offer more detail
+
+End by asking which run he wants more detail on. Use the question tool when the session has one, with one option
+for each run, and put runs with a problem first. Otherwise ask in one line.
+
+## When he picks a run: the detail view
+
+Read that run's `WORKLIST.md`, `DECISIONS.md`, `reports/SUMMARY.md`, `runs.jsonl` and its open pull requests
+(`gh pr list` for the project's repository). Then show:
+
+1. One table: group, issues, status, pull request with its checks, session.
+2. Open decisions, and the choices the run took.
+3. For a problem: what the evidence is, and the smallest step to fix it.
+
+## Rules
+
+- Use the run names from the folders and the group ids from `WORKLIST.md`. Invent no other labels.
+- Give absolute paths.
+- Say what you could not check.
+- The whole first answer fits on one screen. If it does not, cut section 3 down first.

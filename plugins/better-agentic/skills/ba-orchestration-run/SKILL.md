@@ -69,6 +69,12 @@ Never fix checks 1 and 2 by yourself, and do not start another session.
 3. In the last message: list every row that can start now (status `waiting`, and its "Start after" condition
    is true), with its start command. Do not start it yourself.
 
+## Version control
+
+`~/Projects/orchestration` is a link into the better_agentic repository. When the run ends, and when it stops with
+work left: in that checkout, run `git pull --ff-only origin main`, commit this run's folder and `QUEUE.md` only,
+and push. Commit no other file there.
+
 ## Resume
 
 The same call resumes a run. A resumed run also needs a new session. The orchestrator reads `WORKLIST.md` and

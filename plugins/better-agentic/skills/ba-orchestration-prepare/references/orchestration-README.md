@@ -1,6 +1,6 @@
 # Orchestration runs
 
-One folder for every project's planned runs. It is outside every repository, so any agent session can write here, also a session in an isolated git worktree.
+One folder for every project's planned runs on this computer. It is in the better_agentic repository (`machines/<computer>/orchestration/`), and `~/Projects/orchestration` is a link to it. It is outside every project's repository, so a session in a project's git worktree can write here. How orchestrated runs work: `orchestration/README.md` at the top of the repository.
 
 ## What is left
 
@@ -11,7 +11,7 @@ Read `QUEUE.md` in this folder. It lists every run and brief, its status and its
 `~/Projects/orchestration/<project>/<YYYY-MM-DD>-<run-name>/`
 
 - The date is the day the run was prepared. Folders sort by date, so the last one is the newest.
-- The run name is free text: a version (`v2.3`), a goal (`billing-fixes`) or a stage name. A project needs no version numbers.
+- The run name is free text: a version (`v1.11.0`), a goal (`ci-cost-and-gates`) or a stage name. A project needs no version numbers.
 - Two runs on one day sort by name. Add `-2` if the name repeats.
 
 - The project `global/` holds work that changes rules, skills or hooks for every project.
@@ -30,5 +30,5 @@ Read `QUEUE.md` in this folder. It lists every run and brief, its status and its
 
 ## Rules
 
-- Nothing here is in git. Do not copy a run folder into a repository.
+- Run folders are in git, in the better_agentic repository. Do not copy a run folder into a project's repository.
 - A run folder is kept after the run. It is the record for the retrospective.

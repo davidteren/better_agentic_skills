@@ -1,0 +1,29 @@
+# Orchestrated runs: improvements to try
+
+Ideas that are not built. Move one to `LEARNINGS.md` when a run has tested it. Each idea says what, why, and how to test it.
+
+## Evals
+
+1. **Compare the batch-branch flow with the standard flow.**
+   - What: cheap builds onto one batch branch, then one full review on the strongest model.
+   - Why: it removes the review of each item, which is the largest cost after planning.
+   - Test: in one run, give two groups of like size and risk one flow each. Compare the cost per merged item, the wall time, the findings before and after the merge, the fix rounds, and the defects found later. Source: `runs.jsonl`, `reports/RETRO.md`, the session stats file.
+2. **Plan detail against build model.**
+   - What: how much plan detail lets the middle tier at `low` build correctly.
+   - Test: build the same group twice from one plan, on two tiers. Compare the review findings.
+3. **Decisions the owner changed.**
+   - What: of the choices a run took, how many did the owner change before the merge.
+   - Why: it measures if "never ask" costs rework.
+4. **A fixed test run.** A small sample project with known items, to check the three skills after each change to them.
+
+## Tooling
+
+1. **Session-end always runs.** A hook for the script parts (stats), and a check that runs the full skill when a pull request is merged.
+2. **Sync the global setup between computers** (`ba-global-sync`): rules, skills, plugins, hooks and MCP servers, with a difference view and a selection.
+3. **The orchestrator commits its run folder** at each phase end, not only at the run end.
+4. **A retrospective across runs:** read every `runs.jsonl` and `RETRO.md` on every computer, and write the patterns here.
+5. **Status for helpers:** show the group each running helper works on.
+
+## Naming
+
+Skills for the global setup use `ba-global-`. Skills for orchestrated runs use `ba-orchestration-`.

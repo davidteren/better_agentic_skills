@@ -27,3 +27,7 @@ Ideas that are not built. Move one to `LEARNINGS.md` when a run has tested it. E
 ## Naming
 
 Skills for the global setup use `ba-global-`. Skills for orchestrated runs use `ba-orchestration-`.
+
+Open: `ba-machines` does not say what it is for. It sets up a computer in this repository, shows what each computer has done, and shares findings between computers. A better name would say "this computer" or "system". Ideas: `ba-global-machines`, `ba-system`, `ba-this-computer`. One of its jobs (compare the installed plugins, skills and MCP servers) overlaps with `ba-global-sync` and can point there. It is also in `.claude/skills/`, so it works only inside this repository. Not renamed yet: the owner decides the name first.
+
+Done on 25 Nov 2026: `belief-audit` is now `ba-user-beliefs-audit`.

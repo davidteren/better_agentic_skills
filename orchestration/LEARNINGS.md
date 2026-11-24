@@ -23,6 +23,9 @@ Report: `machines/m1/orchestration/global/2026-11-24-ways-of-working/reports/glo
 - **confirmed: a draft pull request starts no CI job and no cubic review.** Proved on mutineer #565. A second "ready" costs a full cubic review.
 - **confirmed: the owner's hook that stops the opening of a pull request without a gate record also stops a draft.** The draft-first flow needs that hook changed.
 
+- **confirmed: the status skill reported stale state.** It read `WORKLIST.md` and `QUEUE.md`, which the orchestrator updates only when a helper ends. A group showed `building` while its builder waited on CI for an open pull request. Helpers that run inside the orchestrator session are also not in the session list. The status skill now reads each run session's last messages and the open pull requests, and says the age of each source. The run skill now updates the worklist at more moments and writes a `STATE.md`.
+- **confirmed: a status line from a file led to a wrong reason.** An agent said "builders can still work" from worklist rows, without a check of the sessions. Read the live state before you say what a run does.
+
 ## 2026-11-24: setup day (m1)
 
 - **confirmed: a session in a git worktree cannot write to its base checkout.** Claude Code refuses Write and Edit there, also for a git-ignored folder, and has no setting to allow a path. Run folders moved out of the project's `wip/` for this reason.

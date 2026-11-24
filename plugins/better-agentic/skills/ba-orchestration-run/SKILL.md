@@ -69,6 +69,15 @@ Never fix checks 1 and 2 by yourself, and do not start another session.
 3. In the last message: list every row that can start now (status `waiting`, and its "Start after" condition
    is true), with its start command. Do not start it yourself.
 
+## Keep the state fresh
+
+The status skill and a later resume read `WORKLIST.md`, not this chat. Update the group's row at each of these
+moments, not only when a helper ends: a helper starts, a branch is pushed, a pull request opens, CI ends, the
+review threads are answered, a helper stops for a limit. Add the time to the row. Also write one line to
+`STATE.md` in the run folder each time: the time, what runs now, and what it waits for.
+
+Before you stop for any reason, write the full state to `WORKLIST.md` and `STATE.md` first.
+
 ## Version control
 
 The run folders are plain folders outside every repository. A copy goes into the better_agentic repository, in

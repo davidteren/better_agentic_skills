@@ -35,7 +35,18 @@ first answer. Those come only when he asks for detail on one run.
    session to a run by its title (`Orchestrator: <project> <run>`, `<project> <group>: plan` or `: build`,
    `ba-orchestration-run ...`) or its branch. Outside the desktop app, say that sessions are not visible.
 
-Read the files with shell commands in one or two calls. Do not call GitHub in the first answer.
+4. **The live state of each run.** The files are only as fresh as the last time the orchestrator wrote them, and
+   a helper that runs inside the orchestrator session is not in the session list. So for each session that
+   matches a run, read its last messages (`mcp__ccd_session_mgmt__list_events`, limit 8; a smaller limit can
+   return nothing). Take from them what it does now and what it waits for.
+5. **Open pull requests of each run:** one `gh pr list` call for each project, with the checks. A group that
+   says `building` in the worklist and has a pull request on GitHub is in review, not in build.
+
+Read the files with shell commands in one or two calls.
+
+When the files and the live state disagree, trust the live state, and say so in one line: "The worklist says
+X. The session says Y." Say how old each source is. Never present a file status as the current state without
+its age.
 
 ## Is a run healthy? Decide with care
 

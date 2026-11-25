@@ -39,7 +39,7 @@ Part 3 lists what is not yet known. Diagrams come later; see the issue named in 
     - Else, start one builder (`Agent`, model `opus`, effort `medium`).
   - If a builder hands back with checks pending or threads open: send it back with `SendMessage`.
   - If a builder hands back green with no open thread: verify with `gh pr checks` and a GraphQL `reviewThreads` query. Squash-merge into the branch with `gh pr merge --squash`. Set `merged`.
-- When only `waiting` groups are left, or the run is told to end: stop the helpers with `TaskStop`. Write `STATE.md`, `WORKLIST.md` and the `QUEUE.md` rows. Push local-only commits. Run `dt-session-end`, which archives the session.
+- When only `waiting` groups are left, or the run is told to end: stop the helpers with `TaskStop`. Write `STATE.md`, `WORKLIST.md` and the `QUEUE.md` rows. Push local-only commits. Run `ba-session-end`, which archives the session.
 
 ### Planner turn (Fable 5.2, `high`, read-only)
 

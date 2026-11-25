@@ -41,5 +41,7 @@ The live run folders are not in a repository. A copy is: `machines/<computer>/or
 
 ## Other files here
 
+- [FILES.md](FILES.md): each file in a run folder in detail: columns, status values, sections, who writes it.
+- [TURNS.md](TURNS.md): what happens in a turn of the orchestrator, a planner and a builder.
 - [LEARNINGS.md](LEARNINGS.md): what each run taught us, newest first.
 - [IMPROVEMENTS.md](IMPROVEMENTS.md): ideas to try, and how to test them.

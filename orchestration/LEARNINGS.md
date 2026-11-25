@@ -4,6 +4,20 @@ Newest first. One entry for each run or each finding. Each entry says what happe
 
 Label each entry: **confirmed** (seen in a finished run) or **assumed** (a design choice that no run has tested yet).
 
+## 2026-11-23 to 25: UI and UX skill bake-off on one client status page (m1)
+
+Not an orchestrated run. One session made a single-page status briefing for a client meeting, then ran 11 UI and UX skills over it one after another, one version each. Each version, its findings, changes, rejected advice and a value rating are kept in the owner's private client repo (not named here, rule 1). Helps G4: it gives evidence for keep or remove decisions on installed skills.
+
+- **confirmed: one shared brief file and one shared log file make a chain of subagents work.** Each run read `BRIEF.md` (goal, audience, fact rules, steps) and `log.json` (what earlier runs did), made one version, logged it and committed it. Each run took 2 to 6 minutes and 120,000 to 210,000 tokens, all on Opus 5.5.
+- **confirmed: a run's report is not proof.** One run said a table fits at 800px. The in-app browser pane is 481 CSS px wide, and its screenshot frame is scaled to 800, so the claim was wrong. The next run found the cause. Check layout claims with a measurement, not a screenshot.
+- **confirmed: copywriting passes drift from the facts.** A design skill rewrote the headline to "the core is built" when 4 of 9 features were built but not released. The orchestrator caught it. Give every design run a fact rule and read the headline yourself.
+- **confirmed: reviewer agents that cannot write files need a second "verify, then apply" run.** That second run gives the accuracy number: 14 of 17 findings right for `fit-experience-reviewer`, 4 of 7 for `impeccable-finish-reviewer` (one wrong finding came from a screenshot taken mid-animation).
+- **confirmed: a client page needs an audience flag in its data.** Internal items (a prototype branch, database column names, code paths) showed in client views until the 11th run. A flag plus a check in the data checker fixed it.
+- **confirmed: a skill can only be judged with its dependencies.** `refero-design` rated low because its MCP server and reference files were missing. `interface-craft` rated low because it targets React. `tinycharts` correctly declined: the process it would draw was not decided yet.
+- **assumed: order matters in a chain.** Early skills had more to fix, so ratings are not fully comparable. A fair comparison runs each skill on the same start version (#37).
+
+Value ratings: high for `html-scope-brief`, `impeccable`, `dataviz`, `dte-ux`, `visual-explainer`, `fit-experience-reviewer`. Medium for `artifact-design`, `frontend-design`, `impeccable-finish-reviewer`. Low for `refero-design` (degraded) and `interface-craft`. None for `tinycharts`. Radar entries for the 8 skills that were not on it are added at `assess`. Best order for a briefing page: `html-scope-brief` first, then `impeccable`, `dataviz`, `dte-ux`, `visual-explainer`, then a reviewer agent with a verify step.
+
 ## 2026-11-24: `ba-global-sync` build (m1)
 
 One brief, built outside an orchestrated run: a plan on Fable 5.2 at `high`, a build on Opus 5.5 at `medium`.
@@ -23,6 +37,8 @@ Report: `machines/m1/orchestration/global/2026-11-24-ways-of-working/reports/glo
 - **confirmed: a draft pull request starts no CI job and no cubic review.** Proved on mutineer #565. A second "ready" costs a full cubic review.
 - **confirmed: the owner's hook that stops the opening of a pull request without a gate record also stops a draft.** The draft-first flow needs that hook changed.
 
+- **confirmed: a plain archive is not a session end.** An agent archived three sessions with the archive tool, then told the owner to archive a fourth from the sidebar, because the tool's refusal message suggests that. None of them ran the session-end skill, so their stats, memory save and worktree removal were skipped. The rule is now in the owner's global rules and in the run skill: end a session with the session-end skill, in that session.
+- **confirmed: ask a session before you end it.** An orchestrator that looked idle had two builders with unsaved code. A message to the session gave the true state in one turn.
 - **confirmed: the status skill reported stale state.** It read `WORKLIST.md` and `QUEUE.md`, which the orchestrator updates only when a helper ends. A group showed `building` while its builder waited on CI for an open pull request. Helpers that run inside the orchestrator session are also not in the session list. The status skill now reads each run session's last messages and the open pull requests, and says the age of each source. The run skill now updates the worklist at more moments and writes a `STATE.md`.
 - **confirmed: a status line from a file led to a wrong reason.** An agent said "builders can still work" from worklist rows, without a check of the sessions. Read the live state before you say what a run does.
 

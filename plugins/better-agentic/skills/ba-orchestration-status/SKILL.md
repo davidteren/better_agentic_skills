@@ -119,6 +119,11 @@ Read that run's `WORKLIST.md`, `DECISIONS.md`, `reports/SUMMARY.md`, `runs.jsonl
 2. Open decisions, and the choices the run took.
 3. For a problem: what the evidence is, and the smallest step to fix it.
 
+## Never end a session from here
+
+This skill is read-only. If a run looks finished or stuck, say so. Do not archive its session. Tell the owner to
+run the session-end skill in that session.
+
 ## Rules
 
 - Use the run names from the folders and the group ids from `WORKLIST.md`. Invent no other labels.

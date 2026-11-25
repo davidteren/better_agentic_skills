@@ -78,6 +78,13 @@ review threads are answered, a helper stops for a limit. Add the time to the row
 
 Before you stop for any reason, write the full state to `WORKLIST.md` and `STATE.md` first.
 
+## Ending the session
+
+End this session with the session-end skill, run in this session, as the last step. Do not archive it from
+another session or from the sidebar: a plain archive skips the close-out, the memory save, the stats record and
+the worktree removal. Before the end, stop each helper only after its work is committed and pushed, and write the
+state as "Keep the state fresh" says.
+
 ## Version control
 
 The run folders are plain folders outside every repository. A copy goes into the better_agentic repository, in

@@ -1,0 +1,73 @@
+plugins/ba-orchestration/scripts/handback.py
+  s_11d49e72bf7dfa::t_ef80bddb2c8b1a 1-456
+AGENTS.md
+  s_11d49e72bf7dfa::t_0550bfc9393f68 25-26
+README.md
+  s_11d49e72bf7dfa::t_0260e40a6c30e9 38-39,46
+plugins/ba-orchestration/.claude-plugin/plugin.json
+  s_11d49e72bf7dfa::t_8a4c6773bdbbf1 3
+plugins/ba-orchestration/docs/FILES.md
+  s_11d49e72bf7dfa::t_12155bdb8439fe 13,29-31,139-149,152-177,180,183,203
+plugins/ba-orchestration/docs/README.md
+  s_11d49e72bf7dfa::t_e8481019d0ebb9 24,28,33,37,39-41
+plugins/ba-orchestration/docs/TURNS.md
+  s_11d49e72bf7dfa::t_629181c4c4c854 13-14
+plugins/ba-orchestration/schema/builder-return.schema.json
+  s_11d49e72bf7dfa::t_b595d9d77f9290 1-213
+plugins/ba-orchestration/schema/planner-return.schema.json
+  s_11d49e72bf7dfa::t_3dbde85f87a9a4 1-201
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_11d49e72bf7dfa::t_21f29a6bf33ca7 30-31,48-49,55-60,62-64
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/orchestration-README.md
+  s_11d49e72bf7dfa::t_cfa4cd2488a2c0 3,29-31
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_11d49e72bf7dfa::t_095b946b486632 69,77-91
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_11d49e72bf7dfa::t_e659cb1ec0fff9 61,69-83
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/README.md
+  s_11d49e72bf7dfa::t_483ebc3aa140f4 21-23
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_11d49e72bf7dfa::t_852c1d39b4332a 7-8,20-21,36,39-63
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_11d49e72bf7dfa::t_4f368ef277e546 62-78,132,134-137
+tests/fixtures/returns/builder-invalid-1.json
+  s_11d49e72bf7dfa::t_23c7b47f143742 1-31
+tests/fixtures/returns/builder-invalid-2.json
+  s_11d49e72bf7dfa::t_68cccf9d792f75 1-31
+tests/fixtures/returns/builder-invalid-3.json
+  s_11d49e72bf7dfa::t_af429cb79d7882 1-31
+tests/fixtures/returns/builder-valid-1.json
+  s_11d49e72bf7dfa::t_2ab5d3892971b8 1-31
+tests/fixtures/returns/builder-valid-2.json
+  s_11d49e72bf7dfa::t_ac6a839ce87b2e 1-34
+tests/fixtures/returns/planner-invalid-1.json
+  s_11d49e72bf7dfa::t_3756b1a0c04c41 1-25
+tests/fixtures/returns/planner-invalid-2.json
+  s_11d49e72bf7dfa::t_d422844c63bb8f 1-26
+tests/fixtures/returns/planner-invalid-3.json
+  s_11d49e72bf7dfa::t_e13c31eb100500 1-27
+tests/fixtures/returns/planner-valid-1.json
+  s_11d49e72bf7dfa::t_5e71b1619cca71 1-26
+tests/fixtures/returns/planner-valid-2.json
+  s_11d49e72bf7dfa::t_8650d94fb14c8a 1-33
+tests/script_loader.py
+  s_11d49e72bf7dfa::t_e1f3ed3487c6bb 1-14
+tests/test_handback.py
+  s_11d49e72bf7dfa::t_2166e6a66bbfc9 1-361
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9a8662c8ea1bb7d6e93087edd7011a3eb934f514",
+  "prompts": {},
+  "sessions": {
+    "s_11d49e72bf7dfa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3c67d973-7a30-44a5-ac16-94862e2a63d7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

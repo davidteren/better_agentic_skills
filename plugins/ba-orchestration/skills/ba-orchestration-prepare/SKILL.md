@@ -56,7 +56,8 @@ When the run folder is written, copy the runs into version control: in the bette
    - Fixed rules to keep: the run never stops to ask; it takes the planner's recommendation and writes it under
      "Decisions for David"; a helper writes details to a file and returns a few lines; each helper adds a line
      to `runs.jsonl`; each plan and report records its model; the last phase writes `reports/RETRO.md`; the
-     hard stops (no merge into the main branch, no release, no force-push, no new labels). Keep the Expectation
+     hard stops (no merge into the main branch, no release, no force-push, no new labels); helpers start as the
+     plugin's `ba-planner` and `ba-builder` agents, with the model and effort from `WORKLIST.md` on the call. Keep the Expectation
      Fit calls in the `RULES.md` template: `/fit-plan-assist` once before the plan file; `/fit-validate-plan
      mode:agent` after the plan (and after a second opinion if the run uses one); `/fit-review mode:agent` once
      per head after `/ce-code-review` and before `/cubic-loop`, with `plan:<path>` and with `prior:<last report>`

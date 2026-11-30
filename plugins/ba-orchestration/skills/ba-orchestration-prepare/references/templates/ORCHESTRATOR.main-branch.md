@@ -53,8 +53,9 @@ The same command resumes a run. The orchestrator reads `WORKLIST.md` and continu
 
 ## How helpers run
 
-- Start each helper as a subagent or as a side session. Set its model and effort from `WORKLIST.md`. Say what you set.
+- Start each planner as the `ba-orchestration:ba-planner` agent and each builder as the `ba-orchestration:ba-builder` agent. Pass the model and effort from `WORKLIST.md` on the call. The call wins over the agent file. Say what you set. If the agents are not available (the skills are not installed as the plugin, or the helper is a side session), start a general helper with the same brief.
 - A builder makes its own worktree with `git worktree add`.
+- A helper that returns a partial result has reached its turn cap. Resume it with `SendMessage`, so its work does not start from zero. A return without the fields of the helper's "Return only" rule is partial. Resume one helper at most twice. After that, treat it as a helper that failed twice.
 - A helper writes its details to a file in `plans/` or `reports/` and returns a few lines.
 - Each helper adds one line to `runs.jsonl` in this folder when it ends: group, role (planner or builder), model, effort, skills used, pull request, review findings, fix rounds, outcome.
 - A helper that ran as its own session runs the session-end skill as its last step, if this computer has one.

@@ -158,6 +158,6 @@ A session that ends lists every row that can start now. A session never starts a
 
 ## The helpers and the session files
 
-- The orchestrator starts helpers as subagents (`Agent` tool, with a model and an effort) or as side sessions.
+- The orchestrator starts helpers as subagents (the plugin's `ba-planner` and `ba-builder` agents, with the model and effort from `WORKLIST.md` on the call) or as side sessions.
 - A subagent is not visible to the status skill. Only sessions and file times are. So the orchestrator must write `WORKLIST.md` when a helper starts and when it reports.
 - Helpers write details to files and return a few lines, so the orchestrator's context stays small.

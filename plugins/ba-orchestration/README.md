@@ -2,6 +2,13 @@
 
 Orchestrated runs for Claude Code. One orchestrator session plans a batch of work, starts the helpers that build it, and opens the pull requests. How a run works is in [docs/README.md](docs/README.md).
 
+Install it from the `better-agentic-skills` marketplace:
+
+```sh
+claude plugin marketplace add davidteren/better_agentic_skills
+claude plugin install ba-orchestration@better-agentic-skills
+```
+
 ## What is in the plugin
 
 | Part | Path | What it does |
@@ -11,6 +18,8 @@ Orchestrated runs for Claude Code. One orchestrator session plans a batch of wor
 | Skill | `skills/ba-orchestration-status/` | Shows the state of every run. |
 | Hook | `hooks/run_guard.py`, `hooks/hooks.json` | The run guard. It blocks the hard stops while a run marker exists. |
 | Script | `scripts/run_marker.py` | Writes and clears the run marker. The run skill calls it. |
+| Agent | `agents/ba-planner.md` | A planner helper: model, effort and a turn cap. It has no Edit tool. |
+| Agent | `agents/ba-builder.md` | A builder helper: model, effort and a turn cap. |
 
 ## The run guard
 

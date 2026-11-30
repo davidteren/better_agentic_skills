@@ -1,0 +1,21 @@
+plugins/ba-orchestration/docs/TURNS.md
+  s_11d49e72bf7dfa::t_5bf08785ae91c3 13
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_11d49e72bf7dfa::t_e08acf64c81b30 189
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e01707a0791d9aaef95c99e9758f75dc156f3d29",
+  "prompts": {},
+  "sessions": {
+    "s_11d49e72bf7dfa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3c67d973-7a30-44a5-ac16-94862e2a63d7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

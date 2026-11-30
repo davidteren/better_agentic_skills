@@ -2,7 +2,7 @@
 
 The one status table for this run. Every run updates it. Base branch: `<base branch>`.
 
-Status values: `todo`, `planning`, `plan-go`, `plan-no-go`, `building`, `pr-open #N`, `merged`, `waiting`, `blocked`, `skipped`.
+Status values: `todo`, `planning`, `plan-go`, `plan-no-go`, `building`, `pr-open #N`, `merged`, `waiting`, `blocked`, `blocked: review-loop`, `skipped`.
 
 ## Groups, in build order
 

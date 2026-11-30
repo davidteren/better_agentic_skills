@@ -71,6 +71,7 @@ Skip this phase if `origin/<integration branch>` exists.
 - Wait for helpers. Never end a turn while one is running.
 - If the usage limit stops a helper, write the state in `WORKLIST.md`, wait for the limit to reset, and continue the same group from its report. Do not skip the group.
 - If a helper fails twice on the same group, set the group to `blocked`, leave its pull request open, write the cause in the summary, and go to the next group that does not depend on it.
+- If a builder returns `blocked: review-loop`, set that status in `WORKLIST.md`. Do not send the builder back. Write the open threads in the summary, and go to the next group that does not depend on it.
 - If your own context passes about 200,000 tokens, write the state to `WORKLIST.md` and start one new orchestrator session with the start command above. Then end.
 
 ## Phase 3: close

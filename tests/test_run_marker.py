@@ -52,6 +52,18 @@ class MarkerTest(unittest.TestCase):
         run_marker.write_marker(self.repo, self.run, "main")
         run_marker.write_marker(self.repo, self.run, "main")
 
+    def test_write_leaves_no_temporary_file(self):
+        path = run_marker.write_marker(self.repo, self.run, "main")
+        run_marker.write_marker(self.repo, self.run, "main")
+        self.assertEqual([p.name for p in path.parent.glob(".ba-orchestration-run.*")], [])
+
+    def test_first_write_refuses_a_marker_made_meanwhile(self):
+        path = run_marker.write_marker(self.repo, self.other_run, "main")
+        with self.assertRaises(run_marker.MarkerError):
+            run_marker._write_atomic(path, "{}", replace=False)
+        self.assertEqual(run_marker.read_marker(path)["run_folder"], str(self.other_run.resolve()))
+        self.assertEqual([p.name for p in path.parent.glob(".ba-orchestration-run.*")], [])
+
     def test_same_run_cannot_change_branches(self):
         path = run_marker.write_marker(self.repo, self.run, "main", "integration/v2.0")
         for main_branch, merge_branch in (("develop", "integration/v2.0"), ("main", None),

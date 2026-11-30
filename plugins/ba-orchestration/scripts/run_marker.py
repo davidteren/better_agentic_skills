@@ -12,6 +12,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 MARKER_NAME = "ba-orchestration-run.json"
@@ -76,7 +77,8 @@ def write_marker(cwd, run_folder, main_branch, merge_branch=None):
     if merge_branch and merge_branch == main_branch:
         raise MarkerError("the merge branch must not be the main branch (%s)" % main_branch)
     run_folder = str(Path(run_folder).expanduser().resolve())
-    if path.exists():
+    held_by_this_run = path.exists()
+    if held_by_this_run:
         held_by = holder(path)
         if held_by != run_folder:
             raise MarkerError("another run holds this repository: %s (%s). If that run is dead, the owner "
@@ -92,8 +94,31 @@ def write_marker(cwd, run_folder, main_branch, merge_branch=None):
         "merge_branch": merge_branch or None,
         "started": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    _write_atomic(path, json.dumps(data, indent=2) + "\n", replace=held_by_this_run)
     return path
+
+
+def _write_atomic(path, text, replace):
+    """Write text to path through a temporary file, so a reader never sees half a marker.
+
+    A first write uses a hard link, which fails when another session made the marker
+    in the meantime. A resumed run replaces its own marker.
+    """
+    handle, temporary = tempfile.mkstemp(prefix=".ba-orchestration-run.", dir=str(path.parent))
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        if replace:
+            os.replace(temporary, str(path))
+            return
+        try:
+            os.link(temporary, str(path))
+        except FileExistsError:
+            raise MarkerError("another session wrote a marker at the same time: %s. Read it and try again."
+                              % path)
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
 
 
 def holder(path):

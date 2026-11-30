@@ -59,6 +59,23 @@ Remove the marker before this session stops for any reason:
 script removes only this run's marker. The marker lives only as long as one orchestrator session of the run. At a
 hand-over to a new orchestrator session, remove the marker before you start that session.
 
+## The run tools
+
+Helpers read plain files in the run folder. So copy the plugin's scripts and schemas into the run folder at each
+start, also on a resume:
+
+```
+mkdir -p "<run folder>/tools"
+cp -R "${CLAUDE_PLUGIN_ROOT}/scripts" "${CLAUDE_PLUGIN_ROOT}/schema" "<run folder>/tools/"
+```
+
+- The copy replaces older files, so a resumed run uses the scripts of the installed plugin.
+- Every rule in the run folder calls a script by its full path: `python3 <run folder>/tools/scripts/<name>.py`.
+- When a helper hands back, follow "When a helper hands back" in `ORCHESTRATOR.md`: check the record, then make
+  the `runs.jsonl` line, then change `WORKLIST.md`.
+- If `ORCHESTRATOR.md` has no such section, the run was prepared with an older version: let each helper add its
+  own `runs.jsonl` line, as that file says.
+
 ## The run
 
 1. Say in one line: the run, the file, and the model and effort of this session.
@@ -112,12 +129,12 @@ before the session-end skill runs.
 
 ## Version control
 
-The run folders are plain folders outside every repository. A copy goes into the better_agentic repository, in
-`machines/<name>/orchestration/`, so every computer can read the runs.
+The run folders are plain folders outside every repository. This plugin does not copy them anywhere.
 
-Run `python3 tools/sync_orchestration.py` in the better_agentic checkout (`~/Projects/better_agentic`): after
-the planning phase, after each group reaches a pull request, and when the run ends or stops. It copies, commits
-and pushes. If it fails, note it in the summary and continue. Never edit the copy in the repository.
+A copy into version control is optional. The owner's `better_agentic` repository has its own sync tool for that,
+and owns it. If that checkout and its sync tool exist on this computer, run it after the planning phase, after
+each group reaches a pull request, and when the run ends or stops. If they do not exist, or the sync fails, note
+it in the summary and continue. Never edit a copy.
 
 ## Resume
 

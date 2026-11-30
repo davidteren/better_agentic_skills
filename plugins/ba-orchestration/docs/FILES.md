@@ -10,7 +10,7 @@ Written on 2026-11-25 from the mutineer `2026-11-24-v2.0` run. For the overview 
 | `~/Projects/orchestration/QUEUE.md` | The one list of every run and brief, on this computer. |
 | `~/Projects/orchestration/README.md` | The layout of the orchestration folder. |
 | `~/Projects/orchestration/<project>/<YYYY-MM-DD>-<run-name>/` | One run folder. |
-| `machines/<computer>/orchestration/` in this repo | A read-only copy, made by `tools/sync_orchestration.py`. |
+| A copy in the owner's `better_agentic` repository | Optional. A read-only copy, made by that repository's own sync tool. This plugin does not depend on it. |
 | `<repository>/.git/ba-orchestration-run.json` | The run marker. Written by the run skill at the start of an orchestrator session, removed at its end. The run guard reads it. |
 
 ## Who writes what
@@ -26,7 +26,9 @@ Written on 2026-11-25 from the mutineer `2026-11-24-v2.0` run. For the overview 
 | `plans/<group>-plan.md` | One planner per group. | The builder of that group |
 | `reports/<group>.md` | The builder (or planner) of that group. | The orchestrator, David |
 | `reports/SUMMARY.md`, `reports/RETRO.md` | The orchestrator, in the last phase. | David, the next run |
-| `runs.jsonl` | Every helper, one line when it ends. | The retro, dashboards |
+| `runs.jsonl` | The orchestrator, one line per helper hand-back, made by `handback.py` from the helper's record. | The retro, dashboards |
+| `returns/<group>-<role>.json` | That helper, when it ends. | The orchestrator |
+| `tools/` | The run skill, at each start. | Every helper |
 | `QUEUE.md` (root) | Any session that prepares, starts or ends a run. | David, the status skill |
 
 ## `README.md` (run folder)
@@ -134,15 +136,51 @@ The next orchestrator reads it before `WORKLIST.md`.
 - `reports/SUMMARY.md`: one line per group, "Decisions for David", what still waits, a "Models used" table.
 - `reports/RETRO.md`: what worked, what cost the most, what to change next time. Its lessons also go to [LEARNINGS.md](LEARNINGS.md).
 
+## `returns/`
+
+- `returns/<group>-<role>.json`: the hand-back record of one helper. The helper writes it before it returns, also when it stops early (`partial` is then `true`).
+- The helper checks it with `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py check <record>`. Exit 0: good. Exit 1: the record is wrong; fix it and check again. Exit 2: the tools are at fault; the helper notes it and returns.
+- The orchestrator makes the `runs.jsonl` line with `handback.py record`, and adds the cost numbers from the helper's notice. It changes no worklist row for that helper before the line is recorded.
+- A missing or bad record, or the record of an earlier helper of the same group and role: the orchestrator writes the line itself with `handback.py record-missing`, marked `written_by: orchestrator`. It does not send the helper back.
+
+## `tools/`
+
+The run skill copies the plugin's `scripts/` and `schema/` folders into `tools/` at each start, also on a resume. Helpers read plain files, and a worktree or a side session cannot see the plugin folder. The copy replaces older files, so a resumed run uses the installed version.
+
 ## `runs.jsonl`
 
-One JSON object per line, one line per helper run:
+One JSON object per line, one line per helper hand-back. `handback.py record` or `handback.py record-missing` writes it. Nobody types a line by hand.
+
+| Field | Type | Filled by | Meaning |
+|---|---|---|---|
+| `schema_version` | integer | helper | Always 1. |
+| `group` | text | helper | The group id from `WORKLIST.md`. |
+| `role` | text | helper | `planner` or `builder`. |
+| `model`, `effort` | text | helper | The model and effort named in the brief. |
+| `skills` | list of text | helper | The skills the helper ran. |
+| `verdict` | text | planner only | `go`, `go without <item>`, `no-go`, or `unknown` when no verdict was reached. |
+| `plan_path` | text | planner only | The plan file. |
+| `pr` | integer or null | helper | The pull request number. |
+| `head` | text or null | builder only | The head commit of the pull request. |
+| `items_closed`, `items_dropped` | list of text | builder only | The items the pull request covers, and the items dropped. |
+| `files` | list of text | helper | Planner: the files the group will change. Builder: the files the pull request changes. |
+| `open_questions` | list of text | helper | What the helper could not settle or did not check. |
+| `parked_choices` | list of text | helper | Choices that cannot be undone or that touch money, data or a public contract. |
+| `review_findings`, `fix_rounds` | integer or null | helper | Review findings, and fix rounds after the pull request opened. |
+| `outcome` | text | helper | One short line on how the work ended. |
+| `partial` | true or false | helper | `true` when the helper stopped before its work was complete. |
+| `written_by` | text | helper or orchestrator | `helper`, or `orchestrator` when the helper left no valid record. |
+| `ended_at` | UTC time | helper | When the helper ended. |
+| `helper_id` | text or null | orchestrator | The task id from the helper's notice, or the session id of a helper that ran as its own session. |
+| `context_tokens` | integer or null | orchestrator | The helper's context size at its last step (`subagent_tokens`). It is not the billed total. |
+| `tool_uses`, `duration_ms` | integer or null | orchestrator | Tool calls and wall time from the helper's notice. |
+| `turns` | null | nobody yet | The notice does not hold it. |
 
 ```json
-{"group":"20-A","role":"builder","model":"opus-5.5","effort":"medium","skills":["ce-code-review","fit-review"],"pr":314,"review_findings":5,"fix_rounds":2,"outcome":"pr-open, checks green"}
+{"schema_version":1,"group":"A","role":"builder","model":"Opus 5.5","effort":"medium","skills":["ce-code-review","fit-review","cubic-loop"],"pr":12,"head":"0a1b2c3","items_closed":["#101","#102"],"items_dropped":[],"files":["lib/billing.py","tests/test_billing.py"],"open_questions":[],"parked_choices":[],"review_findings":5,"fix_rounds":2,"outcome":"pr-open, checks green","partial":false,"written_by":"helper","ended_at":"2026-01-15T14:05:00Z","helper_id":"a1b2c3d4e5f6a7b8c","context_tokens":262000,"tool_uses":140,"turns":null,"duration_ms":5400000}
 ```
 
-`role` is `planner` or `builder`. A planner leaves `pr` as `null`. `fix_rounds` counts the fix rounds after the pull request opened.
+Lines written before plugin version 0.3.0 have fewer fields, and readers must accept them. `written_by` is `orchestrator` when the helper left no valid record.
 
 ## `QUEUE.md` (orchestration root)
 
@@ -162,3 +200,4 @@ A session that ends lists every row that can start now. A session never starts a
 - The orchestrator starts helpers as subagents (the plugin's `ba-planner` and `ba-builder` agents, with the model and effort from `WORKLIST.md` on the call) or as side sessions.
 - A subagent is not visible to the status skill. Only sessions and file times are. So the orchestrator must write `WORKLIST.md` when a helper starts and when it reports.
 - Helpers write details to files and return a few lines, so the orchestrator's context stays small.
+- The notice of a finished helper holds `subagent_tokens` (its last context size), `tool_uses` and `duration_ms`. The orchestrator copies them into the `runs.jsonl` line. A helper cannot see them.

@@ -1,0 +1,361 @@
+"""Check the hand-back script (plugins/ba-orchestration/scripts/handback.py) and its schemas."""
+
+import contextlib
+import io
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from script_loader import ROOT, SCRIPTS, load_script  # noqa: E402
+
+handback = load_script("handback")
+
+P = ROOT / "plugins" / "ba-orchestration"
+T = P / "skills" / "ba-orchestration-prepare" / "references" / "templates"
+SCRIPT = SCRIPTS / "handback.py"
+RETURNS = ROOT / "tests" / "fixtures" / "returns"
+PLANS = ROOT / "tests" / "fixtures" / "plans"
+TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+
+EXPECTED = {
+    "planner-invalid-1": ["record.verdict: is required"],
+    "planner-invalid-2": ['record.verdict: must look like "go" or "go without #104"'],
+    "planner-invalid-3": ["record.pull_request: is not a known field", "record.written_by: must be one of"],
+    "builder-invalid-1": ["record.pr: must be integer or null"],
+    "builder-invalid-2": ["record.effort: must be one of", "record.partial: must be boolean",
+                          'record.model: must look like "Opus 5.5"'],
+    "builder-invalid-3": ["record.fix_rounds: must be integer or null",
+                          'record.ended_at: must look like "2026-01-15T10:30:00Z"',
+                          "record.schema_version: must be integer"],
+}
+
+
+def run(*args, cwd=None):
+    return subprocess.run([sys.executable, str(SCRIPT)] + [str(a) for a in args],
+                          capture_output=True, text=True, cwd=cwd)
+
+
+def load(name):
+    return json.loads((RETURNS / (name + ".json")).read_text())
+
+
+def schema_keys(value):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield key
+            if key not in ("properties", "examples", "enum", "const", "required"):
+                yield from schema_keys(item)
+            elif key == "properties":
+                for prop in item.values():
+                    yield from schema_keys(prop)
+
+
+class TempRunMixin:
+    def make_run(self):
+        folder = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, str(folder), True)
+        (folder / "WORKLIST.md").write_text("")
+        return folder
+
+    def lines(self, folder):
+        path = folder / "runs.jsonl"
+        if not path.exists():
+            return []
+        return [json.loads(text) for text in path.read_text().splitlines() if text.strip()]
+
+
+class HandbackTest(TempRunMixin, unittest.TestCase):
+    def test_valid_fixtures_pass(self):
+        for role in ("planner", "builder"):
+            files = sorted(RETURNS.glob("%s-valid-*.json" % role))
+            self.assertEqual(len(files), 2)
+            for path in files:
+                self.assertEqual(handback.check_record(json.loads(path.read_text()))[1], [], path.name)
+
+    def test_invalid_fixtures_fail_with_the_named_lines(self):
+        for role in ("planner", "builder"):
+            self.assertEqual(len(list(RETURNS.glob("%s-invalid-*.json" % role))), 3)
+        for name, wanted in EXPECTED.items():
+            errors = handback.check_record(load(name))[1]
+            for line in wanted:
+                self.assertTrue(any(e.startswith(line) for e in errors), "%s: %s not in %s" % (name, line, errors))
+
+    def test_true_is_not_an_integer(self):
+        self.assertEqual(len(handback.check_value(True, {"type": ["integer", "null"]})), 1)
+        record = dict(load("planner-valid-1"), schema_version=True)
+        self.assertIn("record.schema_version: must be integer", handback.check_record(record)[1])
+
+    def test_unknown_schema_keyword_stops(self):
+        with self.assertRaises(handback.SchemaError):
+            handback.check_value({}, {"oneOf": []})
+
+    def test_schemas_use_only_supported_keywords(self):
+        for role in ("planner", "builder"):
+            for key in schema_keys(handback.load_schema(role)):
+                self.assertIn(key, handback.SUPPORTED, "%s: %s" % (role, key))
+
+    def test_shared_fields_are_equal(self):
+        planner = handback.load_schema("planner")["properties"]
+        builder = handback.load_schema("builder")["properties"]
+        for name in set(planner) & set(builder):
+            if name == "role":
+                continue
+            a = {k: v for k, v in planner[name].items() if k != "description"}
+            b = {k: v for k, v in builder[name].items() if k != "description"}
+            self.assertEqual(a, b, name)
+
+    def test_unknown_role(self):
+        self.assertEqual(handback.check_record({"role": "verifier"})[1],
+                         ['record.role: must be "planner" or "builder"'])
+
+    def test_check_command(self):
+        good = run("check", RETURNS / "builder-valid-1.json")
+        self.assertEqual(good.returncode, 0, good.stderr)
+        self.assertTrue(good.stdout.startswith("ok:"))
+        bad = run("check", RETURNS / "builder-invalid-1.json")
+        self.assertEqual(bad.returncode, 1)
+        self.assertIn(str(RETURNS / "builder-invalid-1.json"), bad.stderr)
+        self.assertIn("record.pr", bad.stderr)
+        self.assertIn("run the check again", bad.stderr)
+        gone = run("check", RETURNS / "no-such-record.json")
+        self.assertEqual(gone.returncode, 1)
+        self.assertIn("no such file", gone.stderr)
+
+    def record_valid(self, folder, helper_id="a1b2c3"):
+        args = ["record", folder, RETURNS / "builder-valid-1.json", "--context-tokens", "262000",
+                "--tool-uses", "140", "--duration-ms", "5400000"]
+        if helper_id:
+            args += ["--helper-id", helper_id]
+        return run(*args)
+
+    def test_record_appends_one_line_in_schema_order(self):
+        folder = self.make_run()
+        result = self.record_valid(folder)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = self.lines(folder)
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(lines[0]["context_tokens"], 262000)
+        self.assertIsNone(lines[0]["turns"])
+        self.assertEqual(lines[0]["written_by"], "helper")
+        order = list(handback.load_schema("builder")["properties"])
+        self.assertEqual(list(lines[0]), [k for k in order if k in lines[0]])
+
+    def test_record_same_hand_back_twice(self):
+        folder = self.make_run()
+        self.record_valid(folder)
+        second = self.record_valid(folder)
+        self.assertEqual(second.returncode, 0)
+        self.assertIn("already recorded", second.stdout)
+        third = self.record_valid(folder, helper_id=None)
+        self.assertEqual(third.returncode, 0)
+        self.assertEqual(len(self.lines(folder)), 1)
+
+    def test_record_finds_the_record_of_an_earlier_helper(self):
+        folder = self.make_run()
+        self.record_valid(folder)
+        result = self.record_valid(folder, helper_id="z9y8x7")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("record of an earlier helper", result.stderr)
+        self.assertIn("Use record-missing", result.stderr)
+        self.assertEqual(len(self.lines(folder)), 1)
+
+    def test_record_refuses_a_bad_record(self):
+        folder = self.make_run()
+        result = run("record", folder, RETURNS / "builder-invalid-1.json")
+        self.assertEqual(result.returncode, 1)
+        self.assertFalse((folder / "runs.jsonl").exists())
+
+    def test_record_drops_a_helper_cost_guess(self):
+        folder = self.make_run()
+        guess = folder / "guess.json"
+        guess.write_text(json.dumps(dict(load("builder-valid-1"), context_tokens=5)))
+        result = run("record", folder, guess)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIsNone(self.lines(folder)[0]["context_tokens"])
+
+    def test_record_adds_a_newline_to_an_old_file(self):
+        folder = self.make_run()
+        (folder / "runs.jsonl").write_text('{"group":"X"}')
+        self.record_valid(folder)
+        self.assertEqual(len((folder / "runs.jsonl").read_text().splitlines()), 2)
+
+    def missing(self, folder, *extra):
+        return run("record-missing", folder, "--group", "C", "--role", "planner", "--model", "Fable 5.2",
+                   "--effort", "high", "--outcome", "limit stop, plan complete", *extra)
+
+    def test_record_missing_planner(self):
+        folder = self.make_run()
+        result = self.missing(folder, "--verdict", "go", "--plan-path", "plans/C-plan.md", "--complete",
+                              "--context-tokens", "150000", "--parked-choice", "Drop the column")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        line = self.lines(folder)[0]
+        self.assertEqual(line["written_by"], "orchestrator")
+        self.assertFalse(line["partial"])
+        self.assertEqual(line["verdict"], "go")
+        self.assertEqual(line["parked_choices"], ["Drop the column"])
+        self.assertRegex(line["ended_at"], TIME)
+        self.missing(folder, "--verdict", "go", "--plan-path", "plans/C-plan.md")
+        self.assertTrue(self.lines(folder)[1]["partial"])
+        self.assertEqual(self.missing(folder).returncode, 2)
+
+    def test_record_missing_is_safe_to_repeat_with_a_helper_id(self):
+        folder = self.make_run()
+        self.missing(folder, "--plan-path", "plans/C-plan.md", "--helper-id", "a1b2c3")
+        again = self.missing(folder, "--plan-path", "plans/C-plan.md", "--helper-id", "a1b2c3")
+        self.assertIn("already recorded", again.stdout)
+        self.assertEqual(len(self.lines(folder)), 1)
+        other = self.make_run()
+        self.missing(other, "--plan-path", "plans/C-plan.md")
+        self.missing(other, "--plan-path", "plans/C-plan.md")
+        self.assertEqual(len(self.lines(other)), 2)
+
+    def test_record_missing_builder_defaults(self):
+        folder = self.make_run()
+        result = run("record-missing", folder, "--group", "A", "--role", "builder", "--model", "Opus 5.5",
+                     "--effort", "medium", "--outcome", "no record")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        line = self.lines(folder)[0]
+        self.assertIsNone(line["pr"])
+        self.assertIsNone(line["head"])
+        self.assertEqual(line["items_closed"], [])
+        self.assertEqual(line["parked_choices"], [])
+
+    def test_plan_ready(self):
+        report = PLANS / "finished-validate-report.md"
+        one = run("plan-ready", PLANS / "finished-plan.md", "--validate-report", report)
+        self.assertEqual((one.returncode, one.stdout.strip()), (0, "ready: go without #104"))
+        two = run("plan-ready", PLANS / "finished-second-opinion-plan.md")
+        self.assertEqual((two.returncode, two.stdout.strip()), (0, "ready: go"))
+        three = run("plan-ready", PLANS / "no-verdict-plan.md", "--validate-report", report)
+        self.assertEqual(three.returncode, 1)
+        self.assertIn("not ready: no verdict", three.stderr)
+        four = run("plan-ready", PLANS / "no-second-opinion-plan.md")
+        self.assertEqual(four.returncode, 1)
+        self.assertIn("no second opinion", four.stderr)
+        absent = PLANS / "no-such-report.md"
+        five = run("plan-ready", PLANS / "no-second-opinion-plan.md", "--validate-report", absent)
+        self.assertEqual(five.returncode, 1)
+        self.assertIn(str(absent), five.stderr)
+        six = run("plan-ready", PLANS / "no-second-opinion-plan.md", "--validate-report", report)
+        self.assertEqual((six.returncode, six.stdout.strip()), (0, "ready: no-go"))
+
+    def test_verdict_first_lines(self):
+        cases = [
+            ("`go without U6 (#125)`. It is too large.", "go without U6 (#125)"),
+            ("go without U6 (#125). It is too large.", "go without U6 (#125)"),
+            ("Go without #548 and #549. Reason.", "go without #548 and #549"),
+            ("`go without U5 (#122), U6 (#125)`. Too large.", "go without U5 (#122), U6 (#125)"),
+            ("go without the export_column item. Reason.", "go without the export_column item"),
+            ("**Verdict:** go. All units are small.", "go"),
+            ("`no-go`. Too risky.", "no-go"),
+            ("Go/no-go: no-go. The data is missing.", None),
+            ("go ahead only after the owner answers", None),
+            ("The plan cannot go ahead yet.", None),
+            ("(Set after validation.)", None),
+        ]
+        for line, wanted in cases:
+            self.assertEqual(handback.plan_verdict_text("# Plan\n\n## Verdict\n\n%s\n" % line), wanted, line)
+        self.assertIsNone(handback.plan_verdict_text("# Plan\n\nVerdict: go\n"))
+
+    def test_not_a_run_folder(self):
+        empty = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, str(empty), True)
+        one = run("record", empty, RETURNS / "builder-valid-1.json")
+        two = run("record-missing", empty, "--group", "A", "--role", "builder", "--model", "Opus 5.5",
+                  "--effort", "medium", "--outcome", "x")
+        for result in (one, two):
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("not a run folder", result.stderr)
+        self.assertEqual(list(empty.iterdir()), [])
+
+    def test_commands_do_not_depend_on_the_working_directory(self):
+        folder = self.make_run()
+        elsewhere = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, str(elsewhere), True)
+        result = run("record", folder, RETURNS / "builder-valid-1.json", cwd=elsewhere)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_unexpected_error_is_exit_2(self):
+        folder = self.make_run()
+        module = load_script("handback")
+
+        def broken(*_args):
+            raise RuntimeError("disk full")
+
+        module.append_line = broken
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            code = module.main(["record", str(folder), str(RETURNS / "builder-valid-1.json")])
+        self.assertEqual(code, 2)
+        self.assertIn("unexpected failure", err.getvalue())
+
+    def test_reads_do_not_write(self):
+        before = {p: p.stat().st_mtime_ns for d in (RETURNS, PLANS) for p in d.iterdir()}
+        run("check", RETURNS / "builder-valid-1.json")
+        run("check", RETURNS / "builder-invalid-1.json")
+        run("plan-ready", PLANS / "finished-plan.md", "--validate-report", PLANS / "finished-validate-report.md")
+        after = {p: p.stat().st_mtime_ns for d in (RETURNS, PLANS) for p in d.iterdir()}
+        self.assertEqual(before, after)
+
+
+def section_text(text, heading):
+    """Return the text under a heading line, up to the next heading of the same or a higher level."""
+    lines = text.splitlines()
+    level = len(heading) - len(heading.lstrip("#"))
+    out, inside = [], False
+    for line in lines:
+        if line.strip() == heading:
+            inside = True
+            continue
+        if inside and line.startswith("#"):
+            this = len(line) - len(line.lstrip("#"))
+            if this <= level:
+                break
+        if inside:
+            out.append(line)
+    return "\n".join(out)
+
+
+def json_blocks(text):
+    return re.findall(r"```json\n(.*?)\n```", text, re.DOTALL)
+
+
+class HandbackDocsTest(unittest.TestCase):
+    def test_docs_examples_are_valid(self):
+        rules = section_text((T / "RULES.md").read_text(), "## Hand-back record (every helper)")
+        files = section_text((P / "docs" / "FILES.md").read_text(), "## `runs.jsonl`")
+        blocks = json_blocks(rules) + json_blocks(files)
+        self.assertGreaterEqual(len(json_blocks(rules)), 2)
+        self.assertEqual(len(json_blocks(files)), 1)
+        for block in blocks:
+            self.assertEqual(handback.check_record(json.loads(block))[1], [], block)
+
+    def test_rule_text_is_present(self):
+        sentence = "Make no change to `WORKLIST.md` for this helper before step 4, step 5 or step 6 is done."
+        for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
+            self.assertIn(sentence, (T / name).read_text(), name)
+        self.assertIn("Do not write to `runs.jsonl`.", (T / "RULES.md").read_text())
+        prepare = P / "skills" / "ba-orchestration-prepare" / "SKILL.md"
+        self.assertIn("Leave every other angle-bracket word", prepare.read_text())
+
+    def test_named_tools_exist(self):
+        sources = list((P / "skills").rglob("*.md")) + [P / "docs" / "FILES.md"]
+        for path in sources:
+            text = path.read_text()
+            for name in re.findall(r"tools/scripts/([A-Za-z0-9_]+)\.py", text):
+                self.assertTrue((P / "scripts" / (name + ".py")).is_file(), "%s names %s" % (path, name))
+            for name in re.findall(r"tools/schema/([A-Za-z0-9_.-]+)\.json", text):
+                self.assertTrue((P / "schema" / (name + ".json")).is_file(), "%s names %s" % (path, name))
+        run_skill = (P / "skills" / "ba-orchestration-run" / "SKILL.md").read_text()
+        self.assertIn("${CLAUDE_PLUGIN_ROOT}/scripts", run_skill)
+        self.assertIn("${CLAUDE_PLUGIN_ROOT}/schema", run_skill)
+
+
+if __name__ == "__main__":
+    unittest.main()

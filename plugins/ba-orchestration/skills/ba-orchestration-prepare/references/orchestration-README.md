@@ -1,6 +1,6 @@
 # Orchestration runs
 
-One folder for every project's planned runs on this computer. It is a plain folder outside every repository, so any agent session can write here, also a session in a git worktree. A copy goes into the better_agentic repository (`machines/<computer>/orchestration/`) with `python3 tools/sync_orchestration.py`. How orchestrated runs work: `orchestration/README.md` in that repository.
+One folder for every project's planned runs on this computer. It is a plain folder outside every repository, so any agent session can write here, also a session in a git worktree. A copy into version control is optional; the owner's `better_agentic` repository has its own sync tool for it. How orchestrated runs work: `docs/README.md` in the `ba-orchestration` plugin.
 
 ## What is left
 
@@ -26,7 +26,9 @@ Read `QUEUE.md` in this folder. It lists every run and brief, its status and its
 | `RULES.md` | Rules for planners and builders, and the hard stops |
 | `DECISIONS.md` | Decisions made, open ones with defaults, choices the run took |
 | `plans/`, `reports/` | Plans, group reports, `SUMMARY.md`, `RETRO.md` |
-| `runs.jsonl` | One line per helper: model, effort, skills, pull request, findings, outcome |
+| `runs.jsonl` | One line per helper hand-back: model, effort, pull request, findings, outcome and cost. Made by the orchestrator. |
+| `returns/` | One hand-back record per helper, checked by a script. |
+| `tools/` | The scripts and schemas this run uses. Copied by the run skill. |
 
 ## Rules
 

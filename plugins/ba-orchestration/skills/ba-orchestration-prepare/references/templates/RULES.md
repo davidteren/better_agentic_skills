@@ -4,6 +4,8 @@ Every planner and builder reads this file first. The project's own `AGENTS.md` w
 
 Base branch: `<base branch>`. Labels for this run: `<labels>`.
 
+Run folder: `~/Projects/orchestration/<project>/<run folder>`. Every command below gives the full path, so it works from any folder.
+
 ## Rules for a planner
 
 1. **Read first.** The project's `AGENTS.md`, each item in the group with all its comments, and the group's notes in `WORKLIST.md`.
@@ -15,8 +17,8 @@ Base branch: `<base branch>`. Labels for this run: `<labels>`.
 7. **Recommend one option for every choice.** Say why in one sentence, and name the other option. The run takes your recommendation and never asks. List the choices under "Decisions for David".
 8. **List "Limits left open".** Each limit names the follow-up item the builder files.
 9. **Validate the plan** with `/fit-validate-plan mode:agent` after the plan is written (and after a second opinion, if the run uses one). Pass the plan path. Fix its findings in the plan. Write the report to `reports/<group>-fit-validate-plan.md`. Never run this skill in default interactive mode in a run.
-10. **End the plan with a verdict:** `go`, `go without <item>`, or `no-go`, with one sentence of why. Set the verdict after validation.
-11. **Return only:** the plan path, the verdict, the files the group changes, and the open questions.
+10. **End the plan with a section "## Verdict".** Its first line starts with `go`, `go without <item>`, or `no-go`, then one sentence of why. Set the verdict after validation.
+11. **Return only:** the plan path, the verdict, the files the group changes, and the open questions. Write the hand-back record first (see "Hand-back record").
 12. A planner changes no code and opens no pull request.
 
 ## Rules for a builder
@@ -31,10 +33,34 @@ Base branch: `<base branch>`. Labels for this run: `<labels>`.
 5. **Review gate on the head commit before the pull request, once per head.** In this order: the project's author self-check if it has one, then `/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>` set to this group's plan file, then `/cubic-loop` in local mode. Then any extra project steps: `<the project's review steps>`. Fix findings between steps. The builder owns every commit: never run `/fit-review` in default interactive mode (it may apply fixes and commit). Do not run `/fit-review` mid-build. Do not run `/fit-audit` for the group. Do not run `/fit-from-pr-learnings` in the run (it cannot run unattended yet). After a later commit, run the tests in full and review only the new commits. On a `/fit-review` fix round, pass `prior:<path to the last report>`.
 6. **Open the pull request** against `<base branch>`. Body in What, Why, How form, then "Decisions for David": each choice taken, the other option, and what is uncertain. Add "Planned by" and "Built by" lines with the model and effort.
 7. **After it is open:** wait for CI and the review bots on the head commit. Reply on every review thread, and start each reply with your agent name in bold. Fixed: say what changed and the commit. Declined: say why. Deferred: name the tracking item.
-8. **Round cap.** One fix round is one push of fixes after the pull request opened, and the reviews that follow it. At most 3 fix rounds for a group. Count them as `fix_rounds` in `runs.jsonl`. A thread is open when it has no reply, or when the reviewer reports it again after a fix. A thread that you answered as declined, or as deferred with its tracking item, is not open. No progress means: a round closed none of the threads that were open before it. Stop when two rounds in a row made no progress, or when round 3 ends with a thread still open: write the open threads and your view of each to `reports/<group>.md`, return `blocked: review-loop`, and say which of the two causes it was. Rounds of the local gate before the pull request do not count.
+8. **Round cap.** One fix round is one push of fixes after the pull request opened, and the reviews that follow it. At most 3 fix rounds for a group. Count them as `fix_rounds` in your hand-back record. A thread is open when it has no reply, or when the reviewer reports it again after a fix. A thread that you answered as declined, or as deferred with its tracking item, is not open. No progress means: a round closed none of the threads that were open before it. Stop when two rounds in a row made no progress, or when round 3 ends with a thread still open: write the open threads and your view of each to `reports/<group>.md`, return `blocked: review-loop`, and say which of the two causes it was. Rounds of the local gate before the pull request do not count.
 9. **Push as few times as possible.** Do the review rounds locally, then push once per round.
 10. **New code that gives a silent wrong result** is fixed in this pull request, or taken out. An older defect gets a tracking item.
-11. **Report.** Write details to `reports/<group>.md` in the run folder, and add one line to `runs.jsonl`: group, role, model, effort, skills used, pull request, review findings, fix rounds, outcome. Return only: the pull request, the items closed, the items dropped, and the open questions.
+11. **Report.** Write details to `reports/<group>.md` in the run folder, Then write the hand-back record (see "Hand-back record"). Return only: the pull request, the items closed, the items dropped, and the open questions.
+
+## Hand-back record (every helper)
+
+1. Before you return, write your record to `~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json`. The form is `~/Projects/orchestration/<project>/<run folder>/tools/schema/planner-return.schema.json` or `~/Projects/orchestration/<project>/<run folder>/tools/schema/builder-return.schema.json`.
+2. Set `written_by` to `helper`. Leave out `helper_id`, `context_tokens`, `tool_uses`, `turns` and `duration_ms`. You cannot see these numbers. The orchestrator sets them.
+3. Check the record: `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py check ~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json`
+   - Exit 0: the record is good.
+   - Exit 1: the record is wrong. Fix it and run the check again.
+   - Exit 2, or any other failure: the tools are at fault, not your record. Do not loop. Add "tool error: <the message>" to `open_questions`, and return.
+4. Do not write to `runs.jsonl`. The orchestrator makes that line from your record.
+5. If you stop early (a cap, the usage limit, the round cap), still write the record, with `partial` set to `true`.
+6. `model` is the model named in your brief. `ended_at` is UTC: `date -u +%Y-%m-%dT%H:%M:%SZ`.
+
+A planner's record:
+
+```json
+{"schema_version": 1, "group": "A", "role": "planner", "model": "Fable 5.2", "effort": "high", "skills": ["fit-plan-assist", "fit-validate-plan"], "verdict": "go", "plan_path": "plans/A-plan.md", "pr": null, "files": ["lib/billing.py"], "open_questions": [], "parked_choices": [], "review_findings": 4, "fix_rounds": 0, "outcome": "go", "partial": false, "written_by": "helper", "ended_at": "2026-01-15T10:30:00Z"}
+```
+
+A builder's record:
+
+```json
+{"schema_version": 1, "group": "A", "role": "builder", "model": "Opus 5.5", "effort": "medium", "skills": ["ce-code-review", "fit-review", "cubic-loop"], "pr": 12, "head": "0a1b2c3", "items_closed": ["#101"], "items_dropped": [], "files": ["lib/billing.py"], "open_questions": [], "parked_choices": [], "review_findings": 5, "fix_rounds": 2, "outcome": "pr-open, checks green", "partial": false, "written_by": "helper", "ended_at": "2026-01-15T14:05:00Z"}
+```
 
 <project rules: anything this project needs that is not above>
 

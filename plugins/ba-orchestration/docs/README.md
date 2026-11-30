@@ -21,25 +21,24 @@ A way to do a batch of work (a release, a set of issues, a stage) with little at
 ## How it works
 
 - **Where a run lives:** `~/Projects/orchestration/<project>/<YYYY-MM-DD>-<run-name>/`. This is a plain folder outside every repository, so every session can write to it. A project's repository holds none of it.
-- **Files in a run folder:** `README.md`, `WORKLIST.md` (the one status table), `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `runs.jsonl`.
+- **Files in a run folder:** `README.md`, `WORKLIST.md` (the one status table), `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `returns/` (one hand-back record per helper), `tools/` (the scripts the run uses), `runs.jsonl`.
 - **`QUEUE.md`** at the top of the orchestration folder lists every run and brief, its status and its start command.
 - **Models:** plan on the strongest model at `high`. Run the orchestrator and the builders one tier lower at `medium`. Use the middle tier for a small fix. Do not build on the strongest model at `high`, unless the code is truly complex.
 - **No questions:** the run takes the planner's recommendation and writes each choice under "Decisions for David", in the pull request and in `reports/SUMMARY.md`. The owner changes what he wants before the merge.
-- **Records:** each plan and report names the model that made it. Each helper adds a line to `runs.jsonl`. The last phase writes `reports/RETRO.md`.
+- **Records:** each plan and report names the model that made it. Each helper leaves a checked hand-back record. The orchestrator makes the `runs.jsonl` line from it and adds the cost numbers. The last phase writes `reports/RETRO.md`.
 - **Hard stops:** no merge into the main branch, no release, no force-push, no new labels.
 - **Agent files:** planners start as the plugin's `ba-planner` agent and builders as its `ba-builder` agent. Precedence, as read in the Claude Code docs on 2026-11-30 (not run): the model comes from the call, then the agent file, then `CLAUDE_CODE_SUBAGENT_MODEL`, then the session model. The effort comes from `CLAUDE_CODE_EFFORT_LEVEL`, then the call, then the agent file. A helper that reaches `maxTurns` returns a partial result and is resumed with `SendMessage`. Plugin agents ignore `hooks`, `mcpServers` and `permissionMode`. `omitClaudeMd` is `false` for both agents: a brief does not yet carry the owner's global rules. `autoCompactWindow` is 200000 for both. Both values are starting guesses until the measurement in davidteren/better_agentic#127 is done. `experimental` is not set.
 - **Expectation Fit:** a planner runs `/fit-plan-assist` once before the plan, then `/fit-validate-plan mode:agent`. A builder runs `/fit-review mode:agent` once per head, after `/ce-code-review` and before `/cubic-loop`, with `plan:<path>` and with `prior:<last report>` on fix rounds. Never default interactive mode. No mid-build review, no per-group `/fit-audit`, and no `/fit-from-pr-learnings` in the run. The contract is in the `RULES.md` template and in the "Orchestrated runs" section of `global/shared-rules.md` in the `better_agentic` repository.
 
-The rule text for agents is in the "Orchestrated runs" section of the owner's global `AGENTS.md` (a copy is in `machines/<computer>/global/AGENTS.md`). The shared default for those sections is `global/shared-rules.md`.
+The rule text for agents is in the "Orchestrated runs" section of the owner's global `AGENTS.md`. Its shared default lives in the owner's `better_agentic` repository, not in this plugin.
 
 ## Version control
 
-The live run folders are not in a repository. A copy is: `machines/<computer>/orchestration/` here.
+The live run folders are not in a repository. This plugin does not copy them anywhere.
 
-- `python3 tools/sync_orchestration.py` copies the live folder into this repository, commits and pushes. It copies one way only and never changes the live folder.
-- The run skill calls it after the planning phase, after each pull request, and at the end of a run. Run it by hand at any time.
-- Never edit the copy. Write in `~/Projects/orchestration/` and sync.
-- Why not a link: a session that works in a git worktree of this repository cannot write into its main checkout. A link would break runs on this repository (tried and reverted on 24 Nov 2026).
+- A copy into version control is optional. The owner's `better_agentic` repository has its own sync tool for that, and owns it. The run skill calls it only when that checkout and tool exist, and continues if they do not.
+- Never edit a copy. Write in `~/Projects/orchestration/` and sync.
+- Why not a link: a session that works in a git worktree cannot write into the main checkout of that repository. A link would break runs on that repository (tried and reverted on 24 Nov 2026).
 
 ## Other files here
 

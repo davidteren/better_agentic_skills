@@ -35,14 +35,15 @@ claude plugin install ba-orchestration@better-agentic-skills
 | `plugins/ba-orchestration/skills/` | The three orchestration skills and their templates |
 | `plugins/ba-orchestration/docs/` | How runs work, the turns, the learnings and the open improvements |
 | `plugins/ba-orchestration/hooks/` | The run guard: a PreToolUse hook that blocks the hard stops while a run marker exists |
-| `plugins/ba-orchestration/scripts/` | `run_marker.py`, which writes and clears the run marker |
+| `plugins/ba-orchestration/scripts/` | Standard-library scripts a run uses: `run_marker.py` (the run marker), `handback.py` (hand-back records) |
+| `plugins/ba-orchestration/schema/` | The hand-back schemas for planners and builders |
 | `plugins/ba-orchestration/agents/` | The `ba-planner` and `ba-builder` agent files for helpers |
 | `tests/` | Checks for the manifests, the skills, the agents, the run guard and the rule text (standard library only) |
 
 ## Dependencies
 
 - Run folders live in `~/Projects/orchestration/` on each computer, outside every repository.
-- The copy of the run folders into version control still uses `tools/sync_orchestration.py` in the `better_agentic` checkout. If that checkout is missing, the skills note the failure and continue.
+- A copy of the run folders into version control is optional. The owner's `better_agentic` repository owns that sync tool. If its checkout is missing, the skills note it and continue.
 - `ba-orchestration-run` and `ba-orchestration-status` use Claude desktop session tools. Work outside the desktop app is tracked in better_agentic issue #121.
 
 ## Origin

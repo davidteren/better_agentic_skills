@@ -1,6 +1,6 @@
 {
   "name": "ba-orchestration",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Orchestrated runs for Claude Code: ba-orchestration-prepare, ba-orchestration-run and ba-orchestration-status, the ba-planner and ba-builder agents, and a run guard hook that blocks the hard stops during a run.",
   "author": {
     "name": "davidteren"

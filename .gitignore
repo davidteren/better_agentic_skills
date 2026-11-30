@@ -1,2 +1,5 @@
 __pycache__/
 *.pyc
+# Test fixtures hold run folders, which have plans/ folders. A global ignore may hide them.
+!tests/fixtures/**/plans/
+!tests/fixtures/plans/

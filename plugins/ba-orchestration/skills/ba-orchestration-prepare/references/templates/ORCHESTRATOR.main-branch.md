@@ -58,13 +58,28 @@ The same command resumes a run. The orchestrator reads `WORKLIST.md` and continu
 - Do not put a token cap in a brief. The agent file limits a helper: `maxTurns` stops it with a partial result that you resume, and `autoCompactWindow` compacts its context.
 - A helper that returns a partial result has reached its turn cap. Resume it with `SendMessage`, so its work does not start from zero. A return without the fields of the helper's "Return only" rule is partial. Resume one helper at most twice. After that, treat it as a helper that failed twice.
 - A helper writes its details to a file in `plans/` or `reports/` and returns a few lines.
-- Each helper adds one line to `runs.jsonl` in this folder when it ends: group, role (planner or builder), model, effort, skills used, pull request, review findings, fix rounds, outcome.
+- Each helper writes a hand-back record to `returns/<group>-<role>.json`. You make the `runs.jsonl` line from it. See "When a helper hands back".
 - A helper that ran as its own session runs the session-end skill as its last step, if this computer has one.
 - Wait for helpers. Never end a turn while one is running.
 - If the usage limit stops a helper, write the state in `WORKLIST.md`, wait for the limit to reset, and continue the same group from its report. Do not skip the group.
 - If a helper fails twice on the same group, set the group to `blocked`, write the cause in the summary, and go to the next group.
 - If a builder returns `blocked: review-loop`, set that status in `WORKLIST.md`. Do not send the builder back. Write the open threads in the summary, and go to the next group that does not depend on it.
 - If your own context passes about 200,000 tokens, write the state to `WORKLIST.md` and start one new orchestrator session with the start command above. Then end.
+
+## When a helper hands back
+
+Do these steps in order for every helper, before any other step.
+
+1. Read the helper's record: `~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json`.
+2. Take the numbers from the `<usage>` part of the helper's notice: `subagent_tokens`, `tool_uses` and `duration_ms`. Take the task id from the same notice. A helper that ran as its own session has no notice: leave the number flags out, and give its session id as the helper id.
+3. Run: `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py record ~/Projects/orchestration/<project>/<run folder> ~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json --context-tokens <subagent_tokens> --tool-uses <tool_uses> --duration-ms <duration_ms> --helper-id <task id>`
+4. Exit 0: the line is in `runs.jsonl`. Continue. (If the output starts with "already recorded" and you did not record this hand-back before, the file is an old record: do step 5.)
+5. Exit 1, or no record file: do not send the helper back for this. Write the line yourself: `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py record-missing ~/Projects/orchestration/<project>/<run folder> --group <group> --role <role> --model "<model>" --effort <effort> --outcome "<what you know, and why the record was not valid>"`, with the same number flags and the helper id.
+   - For a planner, add `--plan-path <path>`. Run `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py plan-ready <plan path> --validate-report ~/Projects/orchestration/<project>/<run folder>/reports/<group>-fit-validate-plan.md`. If it exits 0, add `--verdict "<the text after `ready: `>"` and `--complete`.
+   - For a builder, add `--pr <number>` if a pull request is open. Add `--complete` if the pull request is open and its checks are green.
+6. Step 3 exits 2, or step 5 does not exit 0: read the message, correct the flag or the file it names, and run the same step once more. If it fails again, add one line to `STATE.md` with the command and its message, and continue. Name this helper under "Hand-backs" in the retro.
+7. **Make no change to `WORKLIST.md` for this helper before step 4, step 5 or step 6 is done.**
+8. `context_tokens` is the size of the helper's context at its last step. It is not the billed total. `turns` stays empty: the notice does not hold it.
 
 ## Phase 3: close
 

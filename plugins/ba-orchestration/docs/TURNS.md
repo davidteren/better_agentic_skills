@@ -10,6 +10,8 @@ On 30 Nov 2026 the Expectation Fit calls in the planner and builder turns were s
 The v2.0 run used `/fit-validate-plan` and `/fit-review` without `mode:agent` or `plan:` / `prior:`,
 and did not run `/fit-plan-assist`.
 
+Later changes (davidteren/better_agentic#116, #113, #120, #122): a helper now writes a hand-back record and the orchestrator makes the `runs.jsonl` line; a run has a lock and one state file per helper; the usage-limit rules are written. Part 1 below still shows the v2.0 run as it happened.
+
 ## Sources, with short names
 
 | Short name | File or thing |

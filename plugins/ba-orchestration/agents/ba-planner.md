@@ -5,6 +5,8 @@ model: fable
 effort: high
 maxTurns: 60
 disallowedTools: Edit, NotebookEdit
+omitClaudeMd: false
+autoCompactWindow: 200000
 ---
 
 # ba-planner

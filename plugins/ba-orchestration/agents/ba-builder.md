@@ -4,6 +4,8 @@ description: Builder for one group of an orchestrated run. It builds the group f
 model: opus
 effort: medium
 maxTurns: 150
+omitClaudeMd: false
+autoCompactWindow: 200000
 ---
 
 # ba-builder

@@ -42,9 +42,12 @@ def agent_problems(name, text):
         problems.append("model must be one of %s, not %r" % (sorted(MODELS), fields.get("model")))
     if fields.get("effort") not in EFFORTS:
         problems.append("effort must be one of %s, not %r" % (sorted(EFFORTS), fields.get("effort")))
-    problem = whole_number_problem(fields, "maxTurns")
-    if problem:
-        problems.append(problem)
+    for key in ("maxTurns", "autoCompactWindow"):
+        problem = whole_number_problem(fields, key)
+        if problem:
+            problems.append(problem)
+    if fields.get("omitClaudeMd") not in ("true", "false"):
+        problems.append("omitClaudeMd must be true or false, not %r" % fields.get("omitClaudeMd"))
     for key in sorted(IGNORED_IN_PLUGINS & set(fields)):
         problems.append("%s is ignored in a plugin agent: remove it" % key)
     for key, issue in LEFT_OUT.items():
@@ -62,7 +65,8 @@ def sample(**fields):
     return "---\n%s\n---\n\nBody.\n" % "\n".join(lines)
 
 
-GOOD = {"name": "ba-planner", "description": "A planner.", "model": "opus", "effort": "medium", "maxTurns": "10"}
+GOOD = {"name": "ba-planner", "description": "A planner.", "model": "opus", "effort": "medium", "maxTurns": "10",
+        "omitClaudeMd": "false", "autoCompactWindow": "200000"}
 
 
 def with_fields(**changes):
@@ -100,11 +104,17 @@ class AgentFileTest(unittest.TestCase):
         self.assertIn("model", problems[0])
 
     def test_bad_values(self):
-        for key, value in [("model", "gpt"), ("effort", "extreme"), ("maxTurns", "many"), ("maxTurns", "0")]:
+        for key, value in [("model", "gpt"), ("effort", "extreme"), ("maxTurns", "many"), ("maxTurns", "0"),
+                           ("autoCompactWindow", "big"), ("omitClaudeMd", "maybe")]:
             with self.subTest(key=key, value=value):
                 problems = agent_problems("ba-planner", with_fields(**{key: value}))
                 self.assertEqual(len(problems), 1)
                 self.assertIn(key, problems[0])
+
+    def test_no_auto_compact_window(self):
+        problems = agent_problems("ba-planner", with_fields(autoCompactWindow=None))
+        self.assertEqual(len(problems), 1)
+        self.assertIn("autoCompactWindow", problems[0])
 
     def test_name_rules(self):
         problems = agent_problems("ba-planner", with_fields(name="planner"))
@@ -143,6 +153,12 @@ class TemplatesNameTheAgentsTest(unittest.TestCase):
                 text = path.read_text(encoding="utf-8")
                 self.assertIn("ba-planner", text)
                 self.assertIn("ba-builder", text)
+
+    def test_no_token_cap_in_a_brief(self):
+        for name in ["ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"]:
+            with self.subTest(file=name):
+                text = " ".join((TEMPLATES / name).read_text(encoding="utf-8").split())
+                self.assertIn("Do not put a token cap in a brief", text)
 
 
 if __name__ == "__main__":

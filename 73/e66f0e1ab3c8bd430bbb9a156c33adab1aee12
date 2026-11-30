@@ -1,0 +1,53 @@
+plugins/ba-orchestration/scripts/runstate.py
+  s_11d49e72bf7dfa::t_804bd0a664e93a 1-357
+plugins/ba-orchestration/docs/FILES.md
+  s_11d49e72bf7dfa::t_ed8278f958a3c1 22,25-27,117-119,128-137,232
+plugins/ba-orchestration/docs/README.md
+  s_11d49e72bf7dfa::t_bc18482833a6fb 24
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/orchestration-README.md
+  s_11d49e72bf7dfa::t_97849d496e3ac1 33-34
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_11d49e72bf7dfa::t_60198b92001435 21,83-85
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_11d49e72bf7dfa::t_f71f8fcbba2c2e 21,75-77
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/README.md
+  s_11d49e72bf7dfa::t_c1fe862ac4fcb9 25-26
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_11d49e72bf7dfa::t_37d7d9af691dc6 41-55
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_11d49e72bf7dfa::t_14131122d15274 52-54,61-90,119-122,124,147,149-151,153-156,164,175-203
+plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md
+  s_11d49e72bf7dfa::t_8dfac58acd25af 31-43,71,111
+tests/fixtures/orchestration/myapp/2026-01-15-billing-fixes/LOCK
+  s_11d49e72bf7dfa::t_0d00f4d35350e9 1-5
+tests/fixtures/orchestration/myapp/2026-01-15-billing-fixes/STATE.md
+  s_11d49e72bf7dfa::t_4c3a5ed7b805ef 1-3
+tests/fixtures/orchestration/myapp/2026-01-15-billing-fixes/state/A-builder.json
+  s_11d49e72bf7dfa::t_eb996830210be3 1-31
+tests/fixtures/orchestration/myapp/2026-01-15-billing-fixes/state/A-planner.json
+  s_11d49e72bf7dfa::t_1f70c021906134 1-19
+tests/fixtures/orchestration/myapp/2026-01-15-billing-fixes/state/B-builder.json
+  s_11d49e72bf7dfa::t_336bdab596c064 1-23
+tests/fixtures/orchestration/myapp/2026-01-15-billing-fixes/state/B-planner.json
+  s_11d49e72bf7dfa::t_2515bd2db117a1 1-19
+tests/fixtures/orchestration/myapp/2026-01-15-billing-fixes/state/C-planner.json
+  s_11d49e72bf7dfa::t_1ce505732644fa 1-15
+tests/test_runstate.py
+  s_11d49e72bf7dfa::t_95a7444dfc6c6a 1-242
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "73e66f0e1ab3c8bd430bbb9a156c33adab1aee12",
+  "prompts": {},
+  "sessions": {
+    "s_11d49e72bf7dfa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3c67d973-7a30-44a5-ac16-94862e2a63d7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

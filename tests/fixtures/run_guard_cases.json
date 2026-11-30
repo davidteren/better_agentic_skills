@@ -1,0 +1,548 @@
+[
+  {
+    "name": "merge by number",
+    "mode": "main",
+    "command": "gh pr merge 12 --squash",
+    "expect": "block",
+    "rule": "merge"
+  },
+  {
+    "name": "merge current branch",
+    "mode": "main",
+    "command": "gh pr merge --squash --delete-branch",
+    "expect": "block",
+    "rule": "merge"
+  },
+  {
+    "name": "auto-merge in another repo",
+    "mode": "main",
+    "command": "gh pr merge 12 --auto --squash --repo myorg/myapp",
+    "expect": "block",
+    "rule": "merge"
+  },
+  {
+    "name": "push to main by name",
+    "mode": "main",
+    "command": "git push origin main",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "push HEAD to main",
+    "mode": "main",
+    "command": "git push origin HEAD:main",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "push to refs/heads/main",
+    "mode": "main",
+    "command": "git push origin feat/a:refs/heads/main",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "bare push while on main",
+    "mode": "main",
+    "command": "git push",
+    "current_branch": "main",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "delete main on the remote",
+    "mode": "main",
+    "command": "git push origin :main",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "push all branches",
+    "mode": "main",
+    "command": "git push --all origin",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "push to main after cd",
+    "mode": "main",
+    "command": "cd __REPO__ && git push origin main",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "push to main with -C",
+    "mode": "main",
+    "command": "git -C __REPO__ push origin main",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "push to main behind sudo",
+    "mode": "main",
+    "command": "sudo git push origin main",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "push to main behind env",
+    "mode": "main",
+    "command": "env GIT_TRACE=1 git push origin main",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "push to main on the second line",
+    "mode": "main",
+    "command": "git status\ngit push origin main",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "force long flag",
+    "mode": "main",
+    "command": "git push --force origin feat/a",
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "force short flag",
+    "mode": "main",
+    "command": "git push -f",
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "force with lease",
+    "mode": "main",
+    "command": "git push --force-with-lease origin feat/a",
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "force in a flag cluster",
+    "mode": "main",
+    "command": "git push -uf origin feat/a",
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "force by plus refspec",
+    "mode": "main",
+    "command": "git push origin +feat/a",
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "force at the end of a chain",
+    "mode": "main",
+    "command": "cd __REPO__ && git add -A && git commit -m \"x\" && git push --force",
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "force inside command substitution",
+    "mode": "main",
+    "command": "echo $(git push -f origin feat/a)",
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "mirror push",
+    "mode": "main",
+    "command": "git push --mirror",
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "create a tag",
+    "mode": "main",
+    "command": "git tag v1.2.0",
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "create an annotated tag",
+    "mode": "main",
+    "command": "git tag -a v1.2.0 -m \"release\"",
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "delete a tag",
+    "mode": "main",
+    "command": "git tag -d v1.2.0",
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "push all tags",
+    "mode": "main",
+    "command": "git push --tags",
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "push an existing tag by name",
+    "mode": "main",
+    "command": "git push origin v1.0.0",
+    "tags": [
+      "v1.0.0"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "push a tag ref",
+    "mode": "main",
+    "command": "git push origin refs/tags/v1.0.0",
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "push with the tag keyword",
+    "mode": "main",
+    "command": "git push origin tag v1.0.0",
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "create a release",
+    "mode": "main",
+    "command": "gh release create v1.2.0 --generate-notes",
+    "expect": "block",
+    "rule": "release"
+  },
+  {
+    "name": "delete a release",
+    "mode": "main",
+    "command": "gh release delete v1.1.0 --yes",
+    "expect": "block",
+    "rule": "release"
+  },
+  {
+    "name": "create a label",
+    "mode": "main",
+    "command": "gh label create needs-triage --color FF0000",
+    "expect": "block",
+    "rule": "label"
+  },
+  {
+    "name": "bare push in an unknown folder",
+    "mode": "main",
+    "command": "cd \"$WT\" && git push",
+    "expect": "block",
+    "rule": "push-unknown-branch"
+  },
+  {
+    "name": "push to a branch held in a variable",
+    "mode": "main",
+    "command": "B=main; git push origin \"$B\"",
+    "expect": "block",
+    "rule": "push-unknown-branch"
+  },
+  {
+    "name": "session in another repository, command acts on the run's repository",
+    "mode": "main",
+    "cwd": "__OTHER__",
+    "command": "git -C __REPO__ push origin main",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "unparseable: eval",
+    "mode": "main",
+    "command": "eval \"git push origin feat/a\"",
+    "expect": "block",
+    "rule": "unparseable"
+  },
+  {
+    "name": "unparseable: shell with -c",
+    "mode": "main",
+    "command": "bash -c \"gh pr merge 12\"",
+    "expect": "block",
+    "rule": "unparseable"
+  },
+  {
+    "name": "unparseable: computed command name",
+    "mode": "main",
+    "command": "GH=gh; $GH pr merge 12",
+    "expect": "block",
+    "rule": "unparseable"
+  },
+  {
+    "name": "unparseable: quotes do not match",
+    "mode": "main",
+    "command": "git commit -m \"no closing quote",
+    "expect": "block",
+    "rule": "unparseable"
+  },
+  {
+    "name": "unparseable: shell fed by a here-document",
+    "mode": "main",
+    "command": "bash <<'EOF'\ngit push -f\nEOF",
+    "expect": "block",
+    "rule": "unparseable"
+  },
+  {
+    "name": "allow: git status",
+    "mode": "main",
+    "command": "git status",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: gh pr view",
+    "mode": "main",
+    "command": "gh pr view 12 --json state",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: push a feature branch by name",
+    "mode": "main",
+    "command": "git push -u origin feat/a",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: bare push on a feature branch",
+    "mode": "main",
+    "command": "git push",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: push HEAD on a feature branch",
+    "mode": "main",
+    "command": "git push origin HEAD",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: push with output filter",
+    "mode": "main",
+    "command": "git push origin feat/a 2>&1 | tail -3",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: list tags",
+    "mode": "main",
+    "command": "git tag --list",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: list tags, no argument",
+    "mode": "main",
+    "command": "git tag",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: list tags by pattern",
+    "mode": "main",
+    "command": "git tag -l \"v1.*\"",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: list releases",
+    "mode": "main",
+    "command": "gh release list",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: view a release",
+    "mode": "main",
+    "command": "gh release view v1.0.0",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: list labels",
+    "mode": "main",
+    "command": "gh label list",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: add an existing label",
+    "mode": "main",
+    "command": "gh pr edit 12 --add-label bug",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: merge main into the feature branch",
+    "mode": "main",
+    "command": "git fetch origin main && git merge origin/main",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: log against main",
+    "mode": "main",
+    "command": "git log --oneline origin/main..HEAD | head -5",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: issue view in another repo",
+    "mode": "main",
+    "command": "gh issue view 111 --repo myorg/myapp --comments",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: grep for a blocked command",
+    "mode": "main",
+    "command": "grep -rn \"git push --force\" docs/",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: commit message that names a blocked command",
+    "mode": "main",
+    "command": "git commit -m \"docs: say never git push --force\"",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: commit message from a here-document",
+    "mode": "main",
+    "command": "git commit -m \"$(cat <<'EOF'\nGuard: block git push --force and \"gh pr merge\" in a run\n\nIt's the first rule.\nEOF\n)\"",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: pull request body from a here-document",
+    "mode": "main",
+    "command": "gh pr create --title \"Block force-push in a run\" --body \"$(cat <<'EOF'\n## What\nA guard blocks git push --force and gh pr merge.\nIt's \"quoted\".\nEOF\n)\"",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: file written from a here-document",
+    "mode": "main",
+    "command": "cat > notes.md <<'EOF'\nNever run git push --force or gh pr merge here. It's a rule.\nEOF",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: graphql read",
+    "mode": "main",
+    "command": "gh api graphql -f query='query { viewer { login } }'",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: add a worktree from main",
+    "mode": "main",
+    "command": "git worktree add ../wt -b feat/b origin/main",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: branch name that holds gh",
+    "mode": "main",
+    "command": "git checkout -b fix/gh-12 && git push -u origin fix/gh-12",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: tests then commit",
+    "mode": "main",
+    "command": "python3 -m unittest discover tests && git add -A && git commit -m \"x\"",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: no git and no gh",
+    "mode": "main",
+    "command": "ls -la && python3 -m unittest discover tests",
+    "expect": "allow"
+  },
+  {
+    "name": "integration: merge into the integration branch",
+    "mode": "integration",
+    "command": "gh pr merge 12 --squash",
+    "pr_bases": {
+      "12": "integration/v2.0"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "integration: merge with a subject before the number",
+    "mode": "integration",
+    "command": "gh pr merge --squash --subject \"Add the guard\" 12",
+    "pr_bases": {
+      "12": "integration/v2.0"
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "integration: merge into main",
+    "mode": "integration",
+    "command": "gh pr merge 13 --squash",
+    "pr_bases": {
+      "13": "main"
+    },
+    "expect": "block",
+    "rule": "merge"
+  },
+  {
+    "name": "integration: base branch cannot be read",
+    "mode": "integration",
+    "command": "gh pr merge 14 --squash",
+    "pr_bases": {},
+    "expect": "block",
+    "rule": "merge-base-unknown"
+  },
+  {
+    "name": "integration: push to main",
+    "mode": "integration",
+    "command": "git push origin main",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "integration: push the sync branch",
+    "mode": "integration",
+    "command": "git push -u origin sync/main-into-v2.0",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: push to main of another repository after cd",
+    "mode": "main",
+    "command": "cd __OTHER__ && git push origin main",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: push to main of another repository with -C",
+    "mode": "main",
+    "command": "git -C __OTHER__ push origin main",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: list tags with a redirect",
+    "mode": "main",
+    "command": "git tag 2>/dev/null | tail -3",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: shell text with no git or gh",
+    "mode": "main",
+    "command": "bash -c \"npm test\" && git status",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: eval for the environment",
+    "mode": "main",
+    "command": "eval \"$(rbenv init - zsh)\" && bin/rails test && git add -A",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: script path held in a variable",
+    "mode": "main",
+    "command": "S=/tmp/scratch; $S/make-pr-body.sh > body.md && gh pr create --body-file body.md --title \"Add the guard\"",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: push output to a log file",
+    "mode": "main",
+    "command": "git push -u origin feat/a > push.log 2>&1",
+    "expect": "allow"
+  },
+  {
+    "name": "cd inside brackets does not steer a later push",
+    "mode": "main",
+    "command": "(cd __OTHER__ && ls); git push origin main",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "cd inside brackets does not steer a later merge",
+    "mode": "main",
+    "command": "(cd __OTHER__ && ls) && gh pr merge 12",
+    "expect": "block",
+    "rule": "merge"
+  }
+]

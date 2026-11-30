@@ -11,6 +11,7 @@ Written on 2026-11-25 from the mutineer `2026-11-24-v2.0` run. For the overview 
 | `~/Projects/orchestration/README.md` | The layout of the orchestration folder. |
 | `~/Projects/orchestration/<project>/<YYYY-MM-DD>-<run-name>/` | One run folder. |
 | `machines/<computer>/orchestration/` in this repo | A read-only copy, made by `tools/sync_orchestration.py`. |
+| `<repository>/.git/ba-orchestration-run.json` | The run marker. Written by the run skill at the start of an orchestrator session, removed at its end. The run guard reads it. |
 
 ## Who writes what
 
@@ -90,7 +91,7 @@ The contract for every helper. The repository's `AGENTS.md` wins if the two diff
 - **Rules for a planner:** read first, reproduce each defect, run `/fit-plan-assist` once before writing the plan, write the plan in the repo's form, recommend one option per choice, list the limits left open, validate with `/fit-validate-plan mode:agent` (after a second opinion if the run uses one), end with a verdict (`go`, `go without #N`, `no-go`), change no code.
 - **Rules for a builder:** own worktree, one commit per issue, the local gate, the pre-PR gate once per head (`/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>`, then `/cubic-loop`; `prior:<last report>` on fix rounds; never default interactive mode), the pull request body ("Decisions for David", What/Why/How, labels), wait for CI and bots, reply on every thread with the agent prefix, fix or file, write a report. No mid-build `/fit-review`, no per-group `/fit-audit`, and no `/fit-from-pr-learnings` in the run.
 - **Merge rules:** when an agent may merge into the run's branch, squash for features, a merge commit for a sync from the main branch.
-- **Hard stops:** never merge to the main branch, never tag or release, never force-push, never create a label, never stop to ask.
+- **Hard stops:** never merge to the main branch, never tag or release, never force-push, never create a label, never stop to ask. The run guard enforces merge, push to the main branch, force-push, tag, release and new label.
 
 ## `DECISIONS.md`
 

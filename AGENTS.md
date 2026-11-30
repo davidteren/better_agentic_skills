@@ -21,7 +21,10 @@ There is no install step. Scripts and tests use the Python standard library only
 | `plugins/<plugin>/.claude-plugin/plugin.json` | One manifest per plugin |
 | `plugins/<plugin>/skills/<skill>/SKILL.md` | One folder per skill |
 | `plugins/ba-orchestration/docs/` | How orchestrated runs work, learnings, improvements |
-| `tests/` | Manifest and skill checks |
+| `plugins/<plugin>/hooks/` | Hook scripts and their `hooks.json` |
+| `plugins/<plugin>/scripts/` | Scripts that skills and hooks call |
+| `plugins/<plugin>/agents/` | Agent files for helpers |
+| `tests/` | Checks for the manifests, the skills, the agents, the run guard and the rule text |
 
 ## Repo rules
 
@@ -29,7 +32,7 @@ There is no install step. Scripts and tests use the Python standard library only
 - **PR gate.** Follow the global PR workflow (pre-open gate, then CI and review bots, then every thread answered).
 - **Private until ready.** The repo stays private. Never change its visibility without the owner's typed yes in chat.
 - **No personal data.** No prompt text, client names, private paths beyond `~/Projects/...`, or secrets. Session data stays in the private `better_agentic` repo.
-- **Skill names.** Every skill starts with `ba-`. Orchestration skills start with `ba-orchestration-`.
+- **Skill names.** Every skill starts with `ba-`. Orchestration skills start with `ba-orchestration-`. An agent file in `plugins/<plugin>/agents/` starts with `ba-`, and its `name` equals the file name.
 - **Issues.** The orchestration work plan lives in better_agentic issue #110 and its sub-issues until they move here.
 - **Bump the plugin version** in `plugin.json` when a skill changes behaviour.
 

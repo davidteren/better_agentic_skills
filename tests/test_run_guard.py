@@ -1,0 +1,241 @@
+"""Check the run guard hook (plugins/ba-orchestration/hooks/run_guard.py)."""
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PLUGIN = ROOT / "plugins" / "ba-orchestration"
+GUARD = PLUGIN / "hooks" / "run_guard.py"
+CASES = ROOT / "tests" / "fixtures" / "run_guard_cases.json"
+sys.path.insert(0, str(PLUGIN / "hooks"))
+sys.path.insert(0, str(PLUGIN / "scripts"))
+import run_guard  # noqa: E402
+import run_marker  # noqa: E402
+
+INTEGRATION_BRANCH = "integration/v2.0"
+
+
+class FakeResolvers:
+    """The git and gh lookups, answered from a fixture case."""
+
+    def __init__(self, case):
+        self.case = case
+
+    def current_branch(self, folder):
+        return self.case.get("current_branch", "feat/a")
+
+    def ref_is_tag(self, name, folder):
+        return name in self.case.get("tags", [])
+
+    def pr_base(self, pull_request, repo, folder):
+        return self.case.get("pr_bases", {}).get(pull_request or "")
+
+
+def hook_input(command, cwd, tool_name="Bash"):
+    return {"session_id": "s1", "cwd": str(cwd), "hook_event_name": "PreToolUse", "tool_name": tool_name,
+            "tool_input": {"command": command}, "tool_use_id": "t1"}
+
+
+def git(*args):
+    subprocess.run(["git"] + list(args), check=True, capture_output=True)
+
+
+def make_repo(path):
+    path.mkdir(parents=True)
+    git("init", "-q", "-b", "main", str(path))
+    return path
+
+
+def commit(repo):
+    git("-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com",
+        "commit", "-q", "--allow-empty", "-m", "init")
+
+
+def run_script(stdin_text):
+    return subprocess.run([sys.executable, str(GUARD)], input=stdin_text, capture_output=True, text=True)
+
+
+class GuardTestCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        base = Path(self.tmp.name).resolve()
+        self.repo = make_repo(base / "myapp")
+        self.other = make_repo(base / "other")
+        self.run_folder = base / "orchestration" / "myapp" / "2026-01-15-billing-fixes"
+        self.run_folder.mkdir(parents=True)
+        self.plain = base / "plain"
+        self.plain.mkdir()
+
+    def write_marker(self, merge_branch=None):
+        return run_marker.write_marker(self.repo, self.run_folder, "main", merge_branch)
+
+    def decide(self, command, cwd=None, case=None):
+        return run_guard.decide(hook_input(command, cwd or self.repo), FakeResolvers(case or {}))
+
+
+class FixtureTest(GuardTestCase):
+    def cases(self):
+        return json.loads(CASES.read_text(encoding="utf-8"))
+
+    def command(self, case):
+        return case["command"].replace("__REPO__", str(self.repo)).replace("__OTHER__", str(self.other))
+
+    def cwd(self, case):
+        return self.other if case.get("cwd") == "__OTHER__" else self.repo
+
+    def test_every_case_with_a_marker(self):
+        for case in self.cases():
+            with self.subTest(case=case["name"]):
+                run_marker.clear_marker(self.repo)
+                self.write_marker(INTEGRATION_BRANCH if case["mode"] == "integration" else None)
+                code, message = self.decide(self.command(case), self.cwd(case), case)
+                if case["expect"] == "block":
+                    self.assertEqual(code, 2, message)
+                    self.assertIn("(%s)" % case["rule"], message)
+                else:
+                    self.assertEqual(code, 0, message)
+
+    def test_every_case_without_a_marker(self):
+        for case in self.cases():
+            with self.subTest(case=case["name"]):
+                code, message = self.decide(self.command(case), self.cwd(case), case)
+                self.assertEqual(code, 0, message)
+
+    def test_fixture_meets_the_issue_counts(self):
+        cases = self.cases()
+        blocks = [case for case in cases if case["expect"] == "block"]
+        allows = [case for case in cases if case["expect"] == "allow"]
+        self.assertGreaterEqual(len(blocks), 12)
+        self.assertGreaterEqual(len(allows), 4)
+        self.assertGreaterEqual(len([case for case in blocks if case["rule"] == "unparseable"]), 3)
+        allowed = {(case["mode"], case["command"]) for case in allows}
+        for mode, command in [("integration", "gh pr merge 12 --squash"), ("main", "git push -u origin feat/a"),
+                              ("main", "gh pr view 12 --json state"), ("main", "git status")]:
+            self.assertIn((mode, command), allowed)
+
+
+class MessageTest(GuardTestCase):
+    def test_block_message_names_the_run_and_the_marker(self):
+        path = self.write_marker()
+        started = run_marker.read_marker(path)["started"]
+        code, message = self.decide("gh pr merge 12 --squash")
+        self.assertEqual(code, 2)
+        for part in [str(self.run_folder), str(path), started, "the marker is stale", "Do not try another way"]:
+            self.assertIn(part, message)
+
+    def test_last_line_when_the_guard_cannot_judge(self):
+        self.write_marker()
+        code, message = self.decide('cd "$WT" && git push')
+        self.assertEqual(code, 2)
+        self.assertIn("(push-unknown-branch)", message)
+        self.assertIn("Write it once more", message)
+        self.assertNotIn("Do not try another way", message)
+
+
+class InputShapeTest(GuardTestCase):
+    def shapes(self):
+        return [
+            {"tool_name": "Bash", "cwd": str(self.repo), "tool_input": "git status"},
+            {"tool_name": "Bash", "cwd": str(self.repo), "tool_input": {"command": ["git", "status"]}},
+        ]
+
+    def test_wrong_shape_in_a_run_blocks(self):
+        path = self.write_marker()
+        for shape in self.shapes():
+            with self.subTest(shape=shape):
+                code, message = run_guard.decide(shape, FakeResolvers({}))
+                self.assertEqual(code, 2)
+                self.assertIn(str(path), message)
+
+    def test_wrong_shape_outside_a_run_gives_a_notice(self):
+        for shape in self.shapes():
+            with self.subTest(shape=shape):
+                self.assertEqual(run_guard.decide(shape, FakeResolvers({}))[0], 1)
+
+    def test_another_tool_passes(self):
+        self.write_marker()
+        self.assertEqual(run_guard.decide(hook_input("gh pr merge 5", self.repo, "Write"))[0], 0)
+
+
+class ScriptTest(GuardTestCase):
+    def test_script_blocks_a_merge(self):
+        self.write_marker()
+        stdin = json.dumps({"tool_name": "Bash", "cwd": str(self.repo), "tool_input": {"command": "gh pr merge 5"}})
+        result = run_script(stdin)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("(merge)", result.stderr)
+
+    def test_bad_hook_input(self):
+        self.assertEqual(run_script("not json").returncode, 1)
+
+    def test_another_tool(self):
+        self.write_marker()
+        stdin = json.dumps({"tool_name": "Write", "cwd": str(self.repo), "tool_input": {"file_path": "x"}})
+        self.assertEqual(run_script(stdin).returncode, 0)
+
+
+class UnreadableMarkerTest(GuardTestCase):
+    def test_unreadable_marker_blocks_judged_calls_only(self):
+        path = run_marker.marker_path(self.repo)
+        path.write_text("{not json", encoding="utf-8")
+        for command, want in [("git push origin feat/a", 2), ("gh pr merge 5", 2), ("git status", 0), ("ls", 0)]:
+            with self.subTest(command=command):
+                code, message = self.decide(command)
+                self.assertEqual(code, want, message)
+                if want == 2:
+                    self.assertIn(str(path), message)
+                    self.assertIn("Do not change or delete the file", message)
+
+    def test_marker_with_a_missing_field(self):
+        run_marker.marker_path(self.repo).write_text(json.dumps({"run_folder": "/x"}), encoding="utf-8")
+        code, message = self.decide("git push origin feat/a")
+        self.assertEqual(code, 2)
+        self.assertIn("(marker-unreadable)", message)
+
+
+class RealRepositoryTest(GuardTestCase):
+    def test_linked_worktree_shares_the_marker(self):
+        commit(self.repo)
+        worktree = Path(self.tmp.name).resolve() / "wt"
+        git("-C", str(self.repo), "worktree", "add", "-q", str(worktree), "-b", "feat/a")
+        self.write_marker()
+        self.assertEqual(run_marker.marker_path(worktree), run_marker.marker_path(self.repo))
+        self.assertEqual(run_guard.decide(hook_input("git push", worktree))[0], 0)
+        self.assertEqual(run_guard.decide(hook_input("git push", self.repo))[0], 2)
+
+    def test_outside_a_repository(self):
+        self.write_marker()
+        self.assertEqual(run_guard.decide(hook_input("git push --force origin feat/a", self.plain))[0], 0)
+
+    def test_real_tag_lookup(self):
+        commit(self.repo)
+        git("-C", str(self.repo), "tag", "v1.0.0")
+        self.write_marker()
+        code, message = run_guard.decide(hook_input("git push origin v1.0.0", self.repo))
+        self.assertEqual(code, 2)
+        self.assertIn("(tag)", message)
+
+
+class WiringTest(unittest.TestCase):
+    def test_hooks_file_runs_the_guard(self):
+        hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+        entry = hooks["hooks"]["PreToolUse"][0]
+        self.assertEqual(entry["matcher"], "Bash")
+        self.assertIn('"${CLAUDE_PLUGIN_ROOT}/hooks/run_guard.py"', entry["hooks"][0]["command"])
+        self.assertTrue(GUARD.is_file())
+
+    def test_run_skill_names_the_marker_script(self):
+        text = (PLUGIN / "skills" / "ba-orchestration-run" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("scripts/run_marker.py", text)
+        self.assertIn("run_marker.py\" write", text)
+        self.assertIn("run_marker.py\" clear", text)
+        self.assertTrue((PLUGIN / "scripts" / "run_marker.py").is_file())
+
+
+if __name__ == "__main__":
+    unittest.main()

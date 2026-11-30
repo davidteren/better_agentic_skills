@@ -34,7 +34,10 @@ claude plugin install ba-orchestration@better-agentic-skills
 | `.claude-plugin/marketplace.json` | The marketplace and its list of plugins |
 | `plugins/ba-orchestration/skills/` | The three orchestration skills and their templates |
 | `plugins/ba-orchestration/docs/` | How runs work, the turns, the learnings and the open improvements |
-| `tests/` | Checks for the manifests and the skill files (standard library only) |
+| `plugins/ba-orchestration/hooks/` | The run guard: a PreToolUse hook that blocks the hard stops while a run marker exists |
+| `plugins/ba-orchestration/scripts/` | `run_marker.py`, which writes and clears the run marker |
+| `plugins/ba-orchestration/agents/` | The `ba-planner` and `ba-builder` agent files for helpers |
+| `tests/` | Checks for the manifests, the skills, the agents, the run guard and the rule text (standard library only) |
 
 ## Dependencies
 

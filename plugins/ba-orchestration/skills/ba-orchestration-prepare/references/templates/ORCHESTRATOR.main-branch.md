@@ -80,14 +80,15 @@ Do these steps in order for every helper, before any other step.
 6. Step 3 exits 2, or step 5 does not exit 0: read the message, correct the flag or the file it names, and run the same step once more. If it fails again, add one line to `STATE.md` with the command and its message, and continue. Name this helper under "Hand-backs" in the retro.
 7. **Make no change to `WORKLIST.md` for this helper before step 4, step 5 or step 6 is done.**
 8. `context_tokens` is the size of the helper's context at its last step. It is not the billed total. `turns` stays empty: the notice does not hold it.
+9. Compare the helper's `context_tokens` with its cap in the "Budget" table of `WORKLIST.md`. Then run `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/runs_cost.py ~/Projects/orchestration/<project>/<run folder>` and compare the `run total` line with the cap for the whole run. A helper over its cap is not resumed with a message: a new helper continues from its triage file and its state file. When the run cap is passed, start no new helper, write the state, and say so in the summary.
 
 ## Phase 3: close
 
 1. Check each open pull request once more for new review threads. Reply on each one.
-2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the CI state and the open threads. Add "Decisions for David" (every choice the run took), the files that more than one pull request changes, and a suggested merge order.
+2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the CI state and the open threads. Add "Decisions for David" (every choice the run took), the files that more than one pull request changes, and a suggested merge order. Order of the summary: first what needs David, then a passed run cap, then one line per group, then "Decisions for David".
 3. Add one row to "Run log" in `WORKLIST.md`.
 4. Update the three status lines at the top of `README.md`.
-5. Write `reports/RETRO.md` from `runs.jsonl` and the reports: what worked, what cost the most, and what to change in these files for the next run.
+5. Write `reports/RETRO.md` in the form of `tools/RETRO.md`. Take the cost tables from `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/runs_cost.py ~/Projects/orchestration/<project>/<run folder>`.
 6. Run the session-end skill, if this computer has one. Then stop. Do not leave a polling loop running.
 
 ## After the run (David)

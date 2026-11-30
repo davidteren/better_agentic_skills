@@ -85,14 +85,15 @@ Status values:
 - **Why each model:** one line per group on why it gets that model. Run-wide rules also go here, for example "Codex gives the second opinion on each plan".
 - **Steps for the setup group:** a numbered list a middle model can follow.
 - **Notes for each group:** facts a planner needs that are not in the issues.
+- **Budget:** a cap for one planner, one builder and the whole run, in context tokens, and what the orchestrator does when a cap is passed.
 - **Run log:** one row per session of the run: the date, the result.
 
 ## `RULES.md`
 
 The contract for every helper. The repository's `AGENTS.md` wins if the two differ.
 
-- **Rules for a planner:** read first, reproduce each defect, run `/fit-plan-assist` once before writing the plan, write the plan in the repo's form, recommend one option per choice, list the limits left open, validate with `/fit-validate-plan mode:agent` (after a second opinion if the run uses one), end with a verdict (`go`, `go without #N`, `no-go`), change no code.
-- **Rules for a builder:** own worktree, one commit per issue, the local gate, the pre-PR gate once per head (`/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>`, then `/cubic-loop`; `prior:<last report>` on fix rounds; never default interactive mode), the pull request body ("Decisions for David", What/Why/How, labels), wait for CI and bots, reply on every thread with the agent prefix, fix or file, write a report; at most 3 fix rounds after the pull request opens, and a stop when two rounds make no progress. No mid-build `/fit-review`, no per-group `/fit-audit`, and no `/fit-from-pr-learnings` in the run.
+- **Rules for a planner:** read first, reproduce each defect, run `/fit-plan-assist` once before writing the plan, write the plan in the repo's form, recommend one option per choice, list the limits left open, validate with `/fit-validate-plan mode:agent` (after a second opinion if the run uses one), end with a "## Verdict" section (`go`, `go without #N`, `no-go`), write the hand-back record, change no code.
+- **Rules for a builder:** own worktree, one commit per issue, the local gate, the pre-PR gate once per head (`/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>`, then `/cubic-loop`; `prior:<last report>` on fix rounds; never default interactive mode), the pull request body ("Decisions for David", What/Why/How, labels), wait for CI and bots, reply on every thread with the agent prefix, fix or file, write a report, the triage file at the end of review round 1, and the hand-back record; at most 3 fix rounds after the pull request opens, and a stop when two rounds make no progress. No mid-build `/fit-review`, no per-group `/fit-audit`, and no `/fit-from-pr-learnings` in the run.
 - **Merge rules:** when an agent may merge into the run's branch, squash for features, a merge commit for a sync from the main branch.
 - **Hard stops:** never merge to the main branch, never tag or release, never force-push, never create a label, never stop to ask. The run guard enforces merge, push to the main branch, force-push, tag, release and new label.
 
@@ -134,7 +135,8 @@ The next orchestrator reads it before `WORKLIST.md`.
 - `reports/<group>-fit-validate-plan.md`: the plan validation report from `/fit-validate-plan mode:agent`.
 - `/fit-plan-assist` writes no report unless the planner asks it to. The planner may note that it ran in the plan or the hand-back.
 - `reports/SUMMARY.md`: one line per group, "Decisions for David", what still waits, a "Models used" table.
-- `reports/RETRO.md`: what worked, what cost the most, what to change next time. Its lessons also go to [LEARNINGS.md](LEARNINGS.md).
+- `reports/<group>-triage.md`: the builder's triage file: open threads, what is fixed, what is next. Written at the end of review round 1, updated each round. A builder that continues the work starts from it.
+- `reports/RETRO.md`: in the form of `tools/RETRO.md`: what worked, what cost the most (from `runs_cost.py`), the hand-backs the orchestrator wrote, what to change next time. Its lessons also go to [LEARNINGS.md](LEARNINGS.md).
 
 ## `returns/`
 
@@ -181,6 +183,14 @@ One JSON object per line, one line per helper hand-back. `handback.py record` or
 ```
 
 Lines written before plugin version 0.3.0 have fewer fields, and readers must accept them. `written_by` is `orchestrator` when the helper left no valid record.
+
+### What the cost fields mean
+
+The orchestrator copies `context_tokens`, `tool_uses` and `duration_ms` from the notice the harness gives when a helper ends. `context_tokens` is the size of the helper's context at its last step, not the billed total. `turns` stays empty until a measure from the helper's transcript exists. `helper_id` is the key to join a transcript to its line later.
+
+### The cost report
+
+`python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/runs_cost.py ~/Projects/orchestration/<project>/<run folder>` prints one run: the helper rows, the run total, the three largest helpers, and the cost per merged item. Give it a project folder or a whole orchestration folder (also a copy in another repository) to print every run below it. It writes nothing.
 
 ## `QUEUE.md` (orchestration root)
 

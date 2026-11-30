@@ -62,6 +62,13 @@ A builder's record:
 {"schema_version": 1, "group": "A", "role": "builder", "model": "Opus 5.5", "effort": "medium", "skills": ["ce-code-review", "fit-review", "cubic-loop"], "pr": 12, "head": "0a1b2c3", "items_closed": ["#101"], "items_dropped": [], "files": ["lib/billing.py"], "open_questions": [], "parked_choices": [], "review_findings": 5, "fix_rounds": 2, "outcome": "pr-open, checks green", "partial": false, "written_by": "helper", "ended_at": "2026-01-15T14:05:00Z"}
 ```
 
+## Triage file (builder)
+
+1. Write `~/Projects/orchestration/<project>/<run folder>/reports/<group>-triage.md` at the end of the first review round, before you reply to more threads. Write it earlier if you know that your context is near 150,000 tokens.
+2. It holds three short lists: the open threads (with links), what is fixed (with commits), and what is next.
+3. You cannot read your own token count. So the end of round 1 is the fixed moment.
+4. Update the file at the end of each later round. A builder that continues your work starts from this file.
+
 <project rules: anything this project needs that is not above>
 
 ## Hard stops

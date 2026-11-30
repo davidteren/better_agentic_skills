@@ -58,6 +58,9 @@ A copy of the run folders into version control is optional and is not part of th
    - Leave every other angle-bracket word in `RULES.md` and `ORCHESTRATOR.md` as it is: it names a value that a
      helper or the orchestrator fills during the run, for example `<group>`, `<role>`, `<moment>` or `<number>`.
      `README.md`, `WORKLIST.md`, `DECISIONS.md` and the briefs keep none.
+   - Fill the "Budget" table in `WORKLIST.md`: 200,000 context tokens for a planner and 250,000 for a builder,
+     unless the project's rules give other values. Do not copy `RETRO.md`: it is the one template that the run
+     skill copies, because the orchestrator fills it at the end of the run.
    - Fixed rules to keep: the run never stops to ask; it takes the planner's recommendation and writes it under
      "Decisions for David"; a helper writes details to a file and returns a few lines; each helper writes a
      hand-back record and the orchestrator makes the `runs.jsonl` line from it; each plan and report records its

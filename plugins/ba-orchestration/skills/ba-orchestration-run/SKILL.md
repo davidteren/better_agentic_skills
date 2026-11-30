@@ -67,9 +67,12 @@ start, also on a resume:
 ```
 mkdir -p "<run folder>/tools"
 cp -R "${CLAUDE_PLUGIN_ROOT}/scripts" "${CLAUDE_PLUGIN_ROOT}/schema" "<run folder>/tools/"
+cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/RETRO.md" "<run folder>/tools/RETRO.md"
 ```
 
 - The copy replaces older files, so a resumed run uses the scripts of the installed plugin.
+- `tools/RETRO.md` is the form for `reports/RETRO.md`. It is a form that the orchestrator fills at the end, so
+  the prepare skill does not copy it.
 - Every rule in the run folder calls a script by its full path: `python3 <run folder>/tools/scripts/<name>.py`.
 - When a helper hands back, follow "When a helper hands back" in `ORCHESTRATOR.md`: check the record, then make
   the `runs.jsonl` line, then change `WORKLIST.md`.

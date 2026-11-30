@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+"""Print the cost of orchestrated runs from their runs.jsonl files.
+
+Usage:
+
+  runs_cost.py [<folder> ...]
+
+Each folder can be one run folder, a project folder, or a whole orchestration
+folder. The script finds every runs.jsonl below it. With no folder it reads
+~/Projects/orchestration. It writes nothing and has no flags.
+
+For each run it prints the helper rows, the run total, the three largest
+helpers by context tokens, and the cost per merged item (from WORKLIST.md).
+
+context_tokens is the helper's context size at its last step, as the harness
+reports it. It is not the billed total.
+
+Exit codes: 0 the report is printed. 1 no runs.jsonl was found.
+2 wrong use (an argument that is not a folder), or an unexpected failure.
+
+Python 3.9 or later, standard library only.
+"""
+
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+DEFAULT_FOLDER = "~/Projects/orchestration"
+NOTE = "context_tokens is the helper's context size at its last step. It is not the billed total."
+
+
+def find_runs(folders):
+    found = set()
+    for folder in folders:
+        for root, dirs, files in os.walk(str(folder)):
+            dirs.sort()
+            if "runs.jsonl" in files:
+                found.add(Path(root, "runs.jsonl").resolve())
+    return sorted(found)
+
+
+def read_lines(path):
+    """Return (records, bad_line_numbers)."""
+    records, bad = [], []
+    for number_, text in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), start=1):
+        if not text.strip():
+            continue
+        try:
+            value = json.loads(text)
+        except ValueError:
+            bad.append(number_)
+            continue
+        if isinstance(value, dict):
+            records.append(value)
+        else:
+            bad.append(number_)
+    return records, bad
+
+
+def worklist_groups(worklist_path):
+    if not worklist_path.is_file():
+        return None, 0
+    groups, skipped, header = {}, 0, None
+    for line in worklist_path.read_text(encoding="utf-8").splitlines():
+        text = line.strip()
+        if not text.startswith("|"):
+            header = None
+            continue
+        cells = [cell.strip() for cell in text.strip("|").split("|")]
+        low = [cell.lower() for cell in cells]
+        if header is None:
+            items_name = "items" if "items" in low else ("issues" if "issues" in low else None)
+            if "group" in low and "status" in low and items_name:
+                header = (low.index("group"), low.index(items_name), len(cells) - low.index("status"), len(cells))
+            continue
+        if all(set(cell) <= set("-: ") for cell in cells):
+            continue
+        group_at, items_at, status_from_end, width = header
+        match = re.match(r"`?([A-Za-z0-9][A-Za-z0-9._-]*)", cells[group_at]) if len(cells) >= width else None
+        if not match:
+            skipped += 1
+            continue
+        status = cells[-status_from_end].strip("`* ").lower()
+        groups[match.group(1)] = {
+            "merged": status.startswith("merged"),
+            "items": len(re.findall(r"#\d+", cells[items_at])) or None,
+        }
+    return groups, skipped
+
+
+def number(record, key):
+    value = record.get(key)
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    return None
+
+
+def _minutes(ms):
+    return None if ms is None else round(ms / 60000.0, 1)
+
+
+def _sum(values):
+    values = [v for v in values if v is not None]
+    return sum(values) if values else None
+
+
+def summarise(records, groups):
+    rows = []
+    for record in records:
+        rows.append({
+            "group": record.get("group"),
+            "role": record.get("role"),
+            "model": record.get("model"),
+            "effort": record.get("effort"),
+            "context_tokens": number(record, "context_tokens"),
+            "tool_uses": number(record, "tool_uses"),
+            "turns": number(record, "turns"),
+            "minutes": _minutes(number(record, "duration_ms")),
+            "partial": record.get("partial") if isinstance(record.get("partial"), bool) else None,
+            "written_by": record.get("written_by"),
+        })
+    with_tokens = [row for row in rows if row["context_tokens"] is not None]
+    total = {
+        "context_tokens": _sum(row["context_tokens"] for row in rows),
+        "tool_uses": _sum(row["tool_uses"] for row in rows),
+        "minutes": _minutes(_sum(number(r, "duration_ms") for r in records)),
+        "with_tokens": len(with_tokens),
+    }
+    largest = sorted(with_tokens, key=lambda row: row["context_tokens"], reverse=True)[:3]
+    per_item, not_merged, unknown_items = [], [], []
+    if groups:
+        seen = []
+        for record in records:
+            if record.get("group") not in seen:
+                seen.append(record.get("group"))
+        for group in seen:
+            info = groups.get(group)
+            if not info or not info["merged"]:
+                not_merged.append(group)
+                continue
+            mine = [r for r in records if r.get("group") == group]
+            sums = {
+                "context_tokens": _sum(number(r, "context_tokens") for r in mine),
+                "tool_uses": _sum(number(r, "tool_uses") for r in mine),
+                "duration_ms": _sum(number(r, "duration_ms") for r in mine),
+            }
+            builders = [r for r in mine if r.get("role") == "builder"]
+            closed = builders[-1].get("items_closed") if builders else None
+            items = len(closed) if isinstance(closed, list) and closed else info["items"]
+            row = {"group": group, "items": items, "context_tokens": None, "tool_uses": None, "minutes": None}
+            if items is None:
+                unknown_items.append(group)
+            else:
+                if sums["context_tokens"] is not None:
+                    row["context_tokens"] = int(round(sums["context_tokens"] / float(items)))
+                if sums["tool_uses"] is not None:
+                    row["tool_uses"] = int(round(sums["tool_uses"] / float(items)))
+                if sums["duration_ms"] is not None:
+                    row["minutes"] = round(sums["duration_ms"] / 60000.0 / items, 1)
+            per_item.append(row)
+    counts = {
+        "lines": len(records),
+        "by_orchestrator": sum(1 for r in records if r.get("written_by") == "orchestrator"),
+        "no_written_by": sum(1 for r in records if "written_by" not in r),
+        "with_tokens": len(with_tokens),
+        "partial": sum(1 for r in records if r.get("partial") is True),
+    }
+    return {"rows": rows, "total": total, "largest": largest, "per_item": per_item,
+            "not_merged": not_merged, "unknown_items": unknown_items, "counts": counts,
+            "groups": groups}
+
+
+def _show(value):
+    if value is None:
+        return "-"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    return str(value)
+
+
+def _table(header, rows):
+    widths = [len(h) for h in header]
+    for row in rows:
+        widths = [max(w, len(c)) for w, c in zip(widths, row)]
+    return ["  ".join(cell.ljust(width) for cell, width in zip(line, widths)).rstrip()
+            for line in [header] + rows]
+
+
+def render(run_name, summary, bad_lines, skipped_rows):
+    counts, total = summary["counts"], summary["total"]
+    out = ["== %s" % run_name]
+    unreadable = "%d (line %s)" % (len(bad_lines), ", ".join(str(n) for n in bad_lines)) if bad_lines else "0"
+    line = "lines: %d | written by the orchestrator: %d | with context_tokens: %d | partial: %d | unreadable: %s" % (
+        counts["lines"], counts["by_orchestrator"], counts["with_tokens"], counts["partial"], unreadable)
+    if counts["no_written_by"]:
+        line += " | no written_by: %d" % counts["no_written_by"]
+    out.append(line)
+    out.append("run total: context_tokens %s (from %d of %d lines) | tool_uses %s | minutes %s" % (
+        _show(total["context_tokens"]), total["with_tokens"], counts["lines"],
+        _show(total["tool_uses"]), _show(total["minutes"])))
+    if skipped_rows:
+        out.append("worklist rows skipped: %d" % skipped_rows)
+    out.append("")
+    header = ["group", "role", "model", "effort", "context_tokens", "tool_uses", "turns", "minutes",
+              "partial", "written_by"]
+    out.extend(_table(header, [[_show(row[key]) for key in header] for row in summary["rows"]]))
+    out.append("")
+    if summary["largest"]:
+        out.append("three largest helpers by context tokens:")
+        for index, row in enumerate(summary["largest"], start=1):
+            out.append("%d. %s %s %d" % (index, _show(row["group"]), _show(row["role"]), row["context_tokens"]))
+    else:
+        out.append("three largest helpers by context tokens: none (no line has context_tokens)")
+    out.append("")
+    if summary["groups"] is None:
+        out.append("per merged item: no WORKLIST.md beside this runs.jsonl")
+    elif not summary["per_item"]:
+        out.append("per merged item: no group is merged in WORKLIST.md")
+    else:
+        out.append("per merged item:")
+        header = ["group", "items", "context_tokens", "tool_uses", "minutes"]
+        out.extend(_table(header, [[_show(row[key]) for key in header] for row in summary["per_item"]]))
+        if summary["unknown_items"]:
+            out.append("items unknown for: %s" % ", ".join(summary["unknown_items"]))
+    if summary["not_merged"] and summary["groups"] is not None:
+        out.append("not merged, left out: %s" % ", ".join(_show(g) for g in summary["not_merged"]))
+    out.append("")
+    out.append(NOTE)
+    return "\n".join(out)
+
+
+def report(path):
+    records, bad = read_lines(path)
+    groups, skipped = worklist_groups(path.parent / "WORKLIST.md")
+    run_name = "/".join(path.parent.parts[-2:])
+    return render(run_name, summarise(records, groups), bad, skipped)
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    try:
+        if any(arg.startswith("-") for arg in argv):
+            print("error: runs_cost.py has no flags. Usage: runs_cost.py [<folder> ...]", file=sys.stderr)
+            return 2
+        folders = [Path(arg).expanduser().resolve() for arg in (argv or [DEFAULT_FOLDER])]
+        for folder in folders:
+            if not folder.is_dir():
+                print("%s: not a folder" % folder, file=sys.stderr)
+                return 2
+        runs = find_runs(folders)
+        if not runs:
+            print("no runs.jsonl under %s" % ", ".join(str(f) for f in folders), file=sys.stderr)
+            return 1
+        print("\n\n".join(report(path) for path in runs))
+        return 0
+    except Exception as error:  # a crash must never look like exit 1
+        print("error: unexpected failure in runs_cost: %r" % (error,), file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

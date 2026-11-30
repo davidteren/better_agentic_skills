@@ -1,0 +1,38 @@
+# Brief: <group id and name>, <planner or builder>
+
+Run folder: `~/Projects/orchestration/<project>/<run folder>`. Read `RULES.md` there first: "Rules for a <planner or builder>", "Hand-back record" and "Hard stops".
+Model and effort for this helper: <model>, `<effort>`. The orchestrator sets them when it starts you.
+Agent file: <`ba-planner` or `ba-builder`>.
+
+## 1. Objective
+
+<One or two sentences: what this helper must produce for this group. Name the items.>
+
+## 2. Output
+
+- <Planner: the plan file `plans/<group>-plan.md`. Builder: one pull request against `<base branch>`, and the report `reports/<group>.md`.>
+- <Planner only: a section "Key files" in the plan, with the 5 to 10 files a builder must read first.>
+- The hand-back record `~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json`, in the form of `~/Projects/orchestration/<project>/<run folder>/tools/schema/<role>-return.schema.json`. Check it with `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py check ~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json`.
+- Return only these lines: <planner: the plan path, the verdict, the files the group changes, the open questions. Builder: the pull request, the items closed, the items dropped, the open questions.>
+
+## 3. Tools and sources
+
+- The items: <how to read each one, for example the issue command with all comments>.
+- The code: `<project folder>`. Use context retrieval first, then exact search.
+- Notes from the worklist: <the group's notes>.
+- <Builder: the plan file `plans/<group>-plan.md`, or "build from the items".>
+- The Expectation Fit calls, as `RULES.md` says. <Planner: `/fit-plan-assist` once before the plan, then `/fit-validate-plan mode:agent`. Builder: `/fit-review mode:agent` once per head with `plan:` set to the plan file, and on a fix round also `prior:` set to the last report.>
+
+## 4. Limits
+
+- Scope: only the items above. <Builder: the plan is the scope.>
+- Files that another group also changes: <the rows of "Files that more than one group changes" that name this group, or "none">. Anchor your edits by heading, and do not move text that is not yours.
+- <Planner: change no code and open no pull request.>
+- The hard stops in `RULES.md`. No step that needs the owner's yes.
+
+## 5. Stop rule
+
+- Your cap: <the "Budget" row for this role in `WORKLIST.md`, and the turn limit of the agent file if the run uses one>.
+- Stop when your work is complete, when the cap or the usage limit stops you, or when a rule in `RULES.md` says stop.
+- When you stop early: write the hand-back record with `partial` set to `true`, <builder: update the triage file,> and return.
+- Never ask a question. Take the recommended option and write it down.

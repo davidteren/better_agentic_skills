@@ -36,7 +36,7 @@ The same command resumes a run. The orchestrator reads `WORKLIST.md` and continu
 1. Start one planner for each group with the status `todo` whose "Plan" column names a model. Every planner runs on **the strongest model, effort `high`**.
 2. A group whose "Plan" column says "none" gets no planner. Set it to `plan-go`. Its builder works from the issue text.
 3. Run at most three planners at the same time. A planner changes no code.
-4. Each planner's brief: the group row and its notes from `WORKLIST.md`, the path of `RULES.md` ("Rules for a planner"), and the plan path to write.
+4. Each planner's brief is the file `briefs/<group>-planner.md`. See "Briefs".
 5. A planner whose group needs a measurement runs it when no other helper runs.
 6. Set each group to `plan-go` or `plan-no-go` in `WORKLIST.md`. If a plan moves an issue to another group, update the worklist.
 7. Do not wait for all plans. Start phase 2 for a group when its plan says `go`.
@@ -44,12 +44,20 @@ The same command resumes a run. The orchestrator reads `WORKLIST.md` and continu
 ## Phase 2: build
 
 1. Take the first `plan-go` group in the worklist order.
-2. Start one builder with the model and effort in the "Build" column. Its brief: the group row, the plan path (or "build from the issue"), and the path of `RULES.md` ("Rules for a builder" and "Hard stops").
+2. Start one builder with the model and effort in the "Build" column. Its brief is the file `briefs/<group>-builder.md`. See "Briefs".
 3. The builder does all of it: the code, the local gate, the pre-PR gate, the pull request, the wait for CI and the review bots (the ones the project uses), a reply on every thread, and the fixes. It returns when the pull request is green with no open thread.
 4. Run at most two builders at the same time, and only for a safe pair in `WORKLIST.md`. Check the pair against the file lists the planners returned.
 5. Update the "Status" column after each change: `building`, then `pr-open #N`.
 6. Build a group that the worklist marks "last and alone" after every other group.
 7. A `plan-no-go` group is not built. Write the planner's reason in the summary and set `skipped`.
+
+## Briefs
+
+1. A helper's brief is a file in `briefs/`. The prepare step wrote one for each planner and each builder.
+2. Before you start a helper, add to its brief what changed since the run was prepared: a decision that was taken, a new base branch, the plan path. Then save the file.
+3. **Save the brief in `briefs/` before you send it.** Then send only this: "Read `~/Projects/orchestration/<project>/<run folder>/briefs/<group>-<role>.md` and do it."
+4. If you must tell the helper more, write it into the brief file first. Text that is not in the file is not sent.
+5. A helper that has no brief of its own, or that continues the work of an earlier helper (after a stop, on a fallback tier, a merge helper): copy the nearest brief, change sections 1 and 5 and the model line, and save it as `briefs/<group>-<role>-<n>.md`. Then send that file.
 
 ## How helpers run
 

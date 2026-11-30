@@ -43,7 +43,7 @@ Skip this phase if `origin/<integration branch>` exists.
 1. If open pull requests must move to the branch, start with one planner for the merge order: the order, the files where they conflict, and what each rebase must keep. Reorder the worklist to match.
 2. Start one planner for each other group whose "Plan" column names a model, also for a group with the status `waiting`. Every planner runs on **the strongest model, effort `high`**.
 3. Run at most three planners at the same time. A planner changes no code.
-4. Each planner's brief: the group row and its notes from `WORKLIST.md`, the path of `RULES.md` ("Rules for a planner"), and the plan path to write. A group that has a plan in `docs/plans/` gets a planner that checks that plan against the current code and updates it.
+4. Each planner's brief is the file `briefs/<group>-planner.md`. See "Briefs". A group that has a plan in `docs/plans/` gets a planner that checks that plan against the current code and updates it.
 5. Set each group to `plan-go` or `plan-no-go`. A `waiting` group keeps `waiting` and gets a note "plan ready".
 6. Do not wait for all plans. Start phase 2 when the merge order and the first group's plan are ready.
 
@@ -51,13 +51,21 @@ Skip this phase if `origin/<integration branch>` exists.
 
 1. **Merge `<main branch>` forward first** if `origin/<main branch>` has commits that `origin/<integration branch>` does not have (`RULES.md`, merge rule 5). Check this again before each group.
 2. Take the first `plan-go` group in the worklist order.
-3. Start one builder with the model and effort in the "Build" column. Its brief: the group row, the plan path, and the path of `RULES.md` ("Rules for a builder", "Merge rules" and "Hard stops").
+3. Start one builder with the model and effort in the "Build" column. Its brief is the file `briefs/<group>-builder.md`. See "Briefs".
 4. The builder does all of it: the code or the rebase, the local gate, the pre-PR gate, the pull request, the wait for CI and the review bots, a reply on every thread, and the fixes. It returns when the pull request is green with no open thread.
 5. **One builder at a time.** Each group starts from the branch as the last merge left it, so each rebase happens once.
 6. Check the builder's result yourself: the checks on the head commit, the open threads and the labels. Then merge it (`RULES.md`, "Merge rules"). Set the status to `merged`.
 7. A `waiting` group can start when its condition is true. Check before each group:
    - The condition is in the group's row in `WORKLIST.md`.
 8. When only `waiting` groups are left and no condition is true, go to phase 3. The summary says what each one waits for.
+
+## Briefs
+
+1. A helper's brief is a file in `briefs/`. The prepare step wrote one for each planner and each builder.
+2. Before you start a helper, add to its brief what changed since the run was prepared: a decision that was taken, a new base branch, the plan path. Then save the file.
+3. **Save the brief in `briefs/` before you send it.** Then send only this: "Read `~/Projects/orchestration/<project>/<run folder>/briefs/<group>-<role>.md` and do it."
+4. If you must tell the helper more, write it into the brief file first. Text that is not in the file is not sent.
+5. A helper that has no brief of its own, or that continues the work of an earlier helper (after a stop, on a fallback tier, a merge helper): copy the nearest brief, change sections 1 and 5 and the model line, and save it as `briefs/<group>-<role>-<n>.md`. Then send that file.
 
 ## How helpers run
 

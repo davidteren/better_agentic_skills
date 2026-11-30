@@ -18,6 +18,7 @@ This folder is outside every repository, so any session can write to it. Always 
 | `RULES.md` | The rules for every group, and the hard stops. |
 | `DECISIONS.md` | Decisions made, open ones with their defaults, and choices the run took. |
 | `plans/`, `reports/` | Plans, group reports, `SUMMARY.md`, `RETRO.md`. |
+| `briefs/` | One brief per helper: objective, output, tools and sources, limits, stop rule. |
 | `runs.jsonl` | One line per helper hand-back: model, effort, pull request, findings, outcome and cost. Made by the orchestrator. |
 | `returns/` | One hand-back record per helper, checked by a script. |
 | `tools/` | The scripts and schemas this run uses. Copied by the run skill. |

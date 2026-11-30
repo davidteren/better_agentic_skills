@@ -23,6 +23,7 @@ Written on 2026-11-25 from the mutineer `2026-11-24-v2.0` run. For the overview 
 | `RULES.md` | The prepare skill. The orchestrator may change a rule when a plan decision needs it, and records that in `DECISIONS.md`. | Every planner and builder |
 | `DECISIONS.md` | The prepare skill (open and made decisions); the orchestrator ("Taken by the run"); a helper ("Facts"). | David, before the branch goes to the main branch |
 | `STATE.md` | The orchestrator, when a session ends before the run is done. | The next orchestrator session |
+| `briefs/<group>-<role>.md` | The prepare skill; the orchestrator adds late facts before it sends it. | That helper |
 | `plans/<group>-plan.md` | One planner per group. | The builder of that group |
 | `reports/<group>.md` | The builder (or planner) of that group. | The orchestrator, David |
 | `reports/SUMMARY.md`, `reports/RETRO.md` | The orchestrator, in the last phase. | David, the next run |
@@ -45,6 +46,7 @@ The program of the run. Its sections:
 - **Start command:** the folder to start in, the model and effort of the orchestrator session, and the text to paste. The same command resumes a run.
 - **The no-questions rule:** take the planner's recommendation and write each choice down.
 - **Phases:** 0 setup (for example, cut an integration branch), 1 plan, 2 build and merge, 3 close.
+- **Briefs:** each helper's brief is a saved file in `briefs/`; save it before you send it.
 - **How helpers run:** subagent or side session, one builder at a time, at most three planners at a time, what to do on a usage limit or after two failures, and when to start a new orchestrator session (about 200,000 tokens).
 - **After the run:** what David reads and decides.
 
@@ -128,6 +130,12 @@ The next orchestrator reads it before `WORKLIST.md`.
 - It holds the units in commit order, the files and functions, the tests to write, "Decisions for David", "Limits left open", the second opinion (for example Codex), and the verdict.
 - A planner may leave side files here, for example a trial patch.
 - The builder copies the plan into the repository's `docs/plans/` in the pull request.
+
+## `briefs/`
+
+- `briefs/<group>-planner.md` and `briefs/<group>-builder.md`: one brief per helper, from the `BRIEF.md` template. Five sections: objective, output, tools and sources, limits, stop rule.
+- The file is what is sent. The orchestrator adds late facts to the file, saves it, and sends only "Read the brief file and do it".
+- A helper that continues the work of an earlier one gets a copy named `briefs/<group>-<role>-<n>.md`.
 
 ## `reports/`
 

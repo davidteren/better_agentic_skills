@@ -281,7 +281,10 @@ def check_git(arguments, folder, marker_for, resolvers):
     index, alias = 0, False
     while index < len(arguments) and arguments[index].startswith("-"):
         option = arguments[index]
-        if option == "-c" and index + 1 < len(arguments) and arguments[index + 1].startswith("alias."):
+        if option in ("-c", "--config-env") and index + 1 < len(arguments) and \
+                arguments[index + 1].lower().startswith("alias."):
+            alias = True
+        if option.startswith("--config-env=") and option[len("--config-env="):].lower().startswith("alias."):
             alias = True
         if option == "-C" and index + 1 < len(arguments):
             target = os.path.expanduser(arguments[index + 1])
@@ -410,14 +413,17 @@ def check_marker_script(arguments, folder, marker_for):
 
 def check_gh_api(words, marker, path):
     """Block a gh api call that merges, changes refs, or makes releases or labels."""
-    method = None
-    for index, word in enumerate(words):
+    method, index = None, words.index("api") + 1
+    while index < len(words):
+        word = words[index]
         if word in ("-X", "--method") and index + 1 < len(words):
             method = words[index + 1].upper()
         elif word.startswith("--method="):
             method = word.split("=", 1)[1].upper()
         elif word.startswith("-X") and len(word) > 2:
             method = word[2:].upper()
+        # Skip the value of an option, so a value such as "-H -X" is not read as the method.
+        index += 2 if word in API_VALUE_OPTIONS else 1
     writes = method not in (None, "GET") or (method is None and any(word in API_WRITE_FIELDS for word in words))
     endpoint, index = "", words.index("api") + 1
     while index < len(words):

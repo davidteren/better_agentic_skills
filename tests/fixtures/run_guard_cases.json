@@ -581,6 +581,19 @@
     "rule": "api"
   },
   {
+    "name": "gh api: header value that looks like -X",
+    "mode": "main",
+    "command": "gh api -H -X -X PUT repos/myorg/myapp/pulls/12/merge",
+    "expect": "block",
+    "rule": "api"
+  },
+  {
+    "name": "allow: gh api read with a header value that looks like -X",
+    "mode": "main",
+    "command": "gh api -H -X repos/myorg/myapp/pulls/12/merge",
+    "expect": "allow"
+  },
+  {
     "name": "allow: gh api read of a merge state",
     "mode": "main",
     "command": "gh api repos/myorg/myapp/pulls/12/merge",
@@ -718,6 +731,27 @@
     "name": "git alias set with -c",
     "mode": "main",
     "command": "git -c alias.p=push p origin main",
+    "expect": "block",
+    "rule": "unparseable"
+  },
+  {
+    "name": "git alias set with -c in upper case",
+    "mode": "main",
+    "command": "git -c ALIAS.p=push p origin main",
+    "expect": "block",
+    "rule": "unparseable"
+  },
+  {
+    "name": "git alias set with --config-env",
+    "mode": "main",
+    "command": "git --config-env=alias.p=PUSH_ALIAS p origin main",
+    "expect": "block",
+    "rule": "unparseable"
+  },
+  {
+    "name": "git alias set with --config-env and a space",
+    "mode": "main",
+    "command": "git --config-env alias.p=PUSH_ALIAS p origin main",
     "expect": "block",
     "rule": "unparseable"
   },

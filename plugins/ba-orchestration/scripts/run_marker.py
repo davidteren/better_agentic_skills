@@ -67,7 +67,8 @@ def read_marker(path):
 def write_marker(cwd, run_folder, main_branch, merge_branch=None):
     """Write the marker and return its path. Refuse to take over another run's marker.
 
-    The same run folder may write again (a resumed orchestrator session).
+    The same run folder may write again (a resumed orchestrator session), but only
+    with the same main branch and merge branch.
     """
     path = marker_path(cwd)
     if path is None:
@@ -80,6 +81,11 @@ def write_marker(cwd, run_folder, main_branch, merge_branch=None):
         if held_by != run_folder:
             raise MarkerError("another run holds this repository: %s (%s). If that run is dead, the owner "
                               "clears the marker (plugin README). Do not clear it yourself." % (held_by, path))
+        held = read_marker(path)
+        if held["main_branch"] != main_branch or held.get("merge_branch") != (merge_branch or None):
+            raise MarkerError("the marker of this run names main branch %s and merge branch %s. A resumed "
+                              "session must not change them. The owner clears the marker to change them (%s)."
+                              % (held["main_branch"], held.get("merge_branch"), path))
     data = {
         "run_folder": run_folder,
         "main_branch": main_branch,

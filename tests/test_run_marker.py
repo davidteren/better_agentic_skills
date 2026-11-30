@@ -52,6 +52,17 @@ class MarkerTest(unittest.TestCase):
         run_marker.write_marker(self.repo, self.run, "main")
         run_marker.write_marker(self.repo, self.run, "main")
 
+    def test_same_run_cannot_change_branches(self):
+        path = run_marker.write_marker(self.repo, self.run, "main", "integration/v2.0")
+        for main_branch, merge_branch in (("develop", "integration/v2.0"), ("main", None),
+                                          ("main", "main-copy")):
+            with self.assertRaises(run_marker.MarkerError):
+                run_marker.write_marker(self.repo, self.run, main_branch, merge_branch)
+        data = run_marker.read_marker(path)
+        self.assertEqual((data["main_branch"], data["merge_branch"]), ("main", "integration/v2.0"))
+        self.assertEqual(self.main("--cwd", str(self.repo), "write", "--run-folder", str(self.run),
+                                   "--main-branch", "develop"), 1)
+
     def test_another_run_is_refused(self):
         run_marker.write_marker(self.repo, self.run, "main")
         with self.assertRaises(run_marker.MarkerError) as caught:

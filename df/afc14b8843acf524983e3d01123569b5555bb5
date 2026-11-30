@@ -1,0 +1,27 @@
+plugins/ba-orchestration/README.md
+  s_11d49e72bf7dfa::t_3f834dd5240df6 38-41,44,65,67-70,74
+plugins/ba-orchestration/hooks/run_guard.py
+  s_11d49e72bf7dfa::t_725428388abdd9 23-24,34-44,54,105-112,138-139,146,219-220,222-224,254-256,271,281,284-285,293,298-300,359-439,454-455,460-473,483-485,506-507
+tests/fixtures/run_guard_cases.json
+  s_11d49e72bf7dfa::t_f7aad1c3e113f2 547-729
+tests/test_run_guard.py
+  s_11d49e72bf7dfa::t_ae023a4c0d1403 4,38-40,68-71,91-92,210
+tests/test_run_marker.py
+  s_11d49e72bf7dfa::t_a2cdc1e2a08961 6,20-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dfafc14b8843acf524983e3d01123569b5555bb5",
+  "prompts": {},
+  "sessions": {
+    "s_11d49e72bf7dfa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3c67d973-7a30-44a5-ac16-94862e2a63d7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

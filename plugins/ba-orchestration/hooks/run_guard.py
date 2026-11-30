@@ -20,7 +20,8 @@ import run_marker  # noqa: E402
 
 PUNCTUATION = "();<>|&\n"
 GIT_OR_GH = re.compile(r"(?<![\w-])(git|gh)(?![\w-])")
-HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
+QUOTES_AND_ESCAPES = re.compile(r"[\"'\\]")
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 SHELL_TEXT_FLAG = re.compile(r"-[a-z]*c[a-z]*")
@@ -30,6 +31,17 @@ PUSH_VALUE_OPTIONS = {"-o", "--push-option", "--repo", "--receive-pack", "--exec
 TAG_LIST_OPTIONS = {"-l", "--list", "--contains", "--no-contains", "--points-at", "--merged",
                     "--no-merged", "--column", "--no-column", "-v", "--verify", "--sort", "--format"}
 TAG_LIST_PREFIXES = ("-n", "--sort=", "--format=", "--contains=", "--points-at=")
+GH_COMMANDS = {"accessibility", "agent-task", "alias", "api", "attestation", "auth", "browse", "cache", "co",
+               "codespace", "completion", "config", "copilot", "extension", "gist", "gpg-key", "help", "issue",
+               "label", "org", "pr", "preview", "project", "release", "repo", "ruleset", "run", "search", "secret",
+               "ssh-key", "status", "variable", "workflow"}
+API_WRITE_FIELDS = {"-f", "--raw-field", "-F", "--field", "--input"}
+API_PATHS = re.compile(r"(/merges?$|/git/refs(/|$)|/releases(/|$)|^/?repos/[^/]+/[^/]+/labels$)")
+API_MUTATIONS = re.compile(r"\b(mergePullRequest|enablePullRequestAutoMerge|createRef|updateRefs?|deleteRef|"
+                           r"createLabel|createRelease|updateRelease|deleteRelease)\b")
+API_VALUE_OPTIONS = API_WRITE_FIELDS | {"-X", "--method", "-H", "--header", "-q", "--jq", "-t", "--template",
+                                       "-p", "--preview", "--hostname", "--cache", "-R", "--repo"}
+MARKER_READERS = {"cat", "ls", "head", "tail", "jq", "stat", "test", "["}
 GH_VALUE_OPTIONS = {"-R", "--repo", "-b", "--body", "-F", "--body-file", "-t", "--subject",
                     "--match-head-commit", "-A", "--author-email"}
 PLAIN = "Write each git or gh call as a plain command, in its own Bash call if needed."
@@ -39,7 +51,7 @@ HARD_STOP = ("This is a hard stop of the run, not a question. Do not try another
              "Note it in your report and continue.")
 CANNOT_JUDGE = ("The guard could not judge this command. Write it once more as one plain command that names "
                 "the branch or the pull request. If it is blocked again, note it in your report and continue.")
-CANNOT_JUDGE_RULES = {"unparseable", "push-unknown-branch", "merge-base-unknown"}
+CANNOT_JUDGE_RULES = {"unparseable", "push-unknown-branch", "merge-base-unknown", "merge-not-alone"}
 NO_MARKER_END = ("The guard blocks push, tag, merge, release and label calls in this repository. "
                  "Do not change or delete the file. Tell the owner in your report, and continue with other work.")
 
@@ -90,6 +102,14 @@ class Resolvers:
     def ref_is_tag(self, name, folder):
         return _output(["git", "-C", str(folder), "show-ref", "--verify", "refs/tags/" + name]) is not None
 
+    def gh_alias(self, name, folder):
+        """Return what a gh alias expands to, or None when there is no such alias."""
+        for line in (_output(["gh", "alias", "list"], cwd=folder, timeout=10) or "").splitlines():
+            alias, _, expansion = line.partition(":")
+            if alias.strip() == name and expansion.strip():
+                return expansion.strip().strip("'\"")
+        return None
+
     def pr_base(self, pull_request, repo, folder):
         command = ["gh", "pr", "view"] + ([pull_request] if pull_request else [])
         command += (["--repo", repo] if repo else []) + ["--json", "baseRefName", "--jq", ".baseRefName"]
@@ -115,12 +135,15 @@ def strip_heredocs(command):
             index += 1
             while index < len(lines) and lines[index].strip() != delimiter:
                 index += 1
+            if index >= len(lines):
+                raise ValueError("the here-document '%s' does not close" % delimiter)
         index += 1
     return "\n".join(kept)
 
 
 def tokenize(command):
     """Split a shell command into words and operators. Raise ValueError on bad quoting."""
+    command = command.replace("\\\n", "")  # a backslash-newline joins two lines into one
     lexer = shlex.shlex(strip_heredocs(command), posix=True, punctuation_chars=PUNCTUATION)
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
@@ -193,8 +216,12 @@ def check_command(command, cwd, markers, resolvers):
     try:
         tokens = tokenize(command)
     except ValueError:
-        block(cwd, "unparseable", "The guard cannot read this command (the quotes do not match). " + PLAIN)
+        block(cwd, "unparseable", "The guard cannot read this command (the quotes or a here-document do not "
+                                  "close). " + PLAIN)
         return
+    simple = [words for words in segments(tokens) if words not in ("(", ")")]
+    alone = len(simple) == 1
+    check_marker_mentions(command, simple, cwd, markers)
     folder, held_in_variable, saved = cwd, False, []
     for words in segments(tokens):
         if words == "(":
@@ -224,6 +251,9 @@ def check_command(command, cwd, markers, resolvers):
             if any(GIT_OR_GH.search(item) for item in text) or any(item.startswith("<<") for item in later):
                 block(folder, "unparseable", "The guard cannot follow git or gh in text that is passed to a shell. "
                                              + PLAIN)
+        for index, word in enumerate(words):
+            if base_name(word) == "run_marker.py":
+                check_marker_script(words[index + 1:], folder, marker_for)
         if first == "cd":
             targets = [word for word in words[1:] if not word.startswith("-")]
             if len(targets) == 1 and "$" not in targets[0] and folder is not None:
@@ -238,7 +268,7 @@ def check_command(command, cwd, markers, resolvers):
             if base_name(words[start]) == "git":
                 check_git(arguments, folder, marker_for, resolvers)
             else:
-                check_gh(arguments, folder, marker_for, resolvers)
+                check_gh(arguments, folder, marker_for, resolvers, alone)
 
 
 def _blocked(marker, path, rule, reason):
@@ -248,9 +278,11 @@ def _blocked(marker, path, rule, reason):
 
 
 def check_git(arguments, folder, marker_for, resolvers):
-    index = 0
+    index, alias = 0, False
     while index < len(arguments) and arguments[index].startswith("-"):
         option = arguments[index]
+        if option == "-c" and index + 1 < len(arguments) and arguments[index + 1].startswith("alias."):
+            alias = True
         if option == "-C" and index + 1 < len(arguments):
             target = os.path.expanduser(arguments[index + 1])
             folder = None if "$" in target or folder is None else os.path.normpath(os.path.join(folder, target))
@@ -258,11 +290,14 @@ def check_git(arguments, folder, marker_for, resolvers):
     if index >= len(arguments):
         return
     subcommand, rest = arguments[index], arguments[index + 1:]
-    if subcommand not in ("push", "tag"):
+    if subcommand not in ("push", "tag", "send-pack") and not alias:
         return
     marker, path = marker_for(folder)
     if marker is None:
         return
+    if alias or subcommand == "send-pack":
+        raise _blocked(marker, path, "unparseable", "The guard cannot follow a git alias set with -c, or "
+                                                    "send-pack. " + PLAIN)
     try:
         if subcommand == "push":
             check_push(rest, marker, folder, resolvers)
@@ -321,7 +356,87 @@ def check_push(rest, marker, folder, resolvers):
             raise Blocked("tag", "A run never pushes tags ('%s' is a tag)." % source)
 
 
-def check_gh(arguments, folder, marker_for, resolvers):
+def check_marker_mentions(command, simple, cwd, markers):
+    """Block a command that may change or delete the marker file. Reading it passes."""
+    mentions = command.count(run_marker.MARKER_NAME)
+    if not mentions:
+        return
+    read_mentions = 0
+    for words in simple:
+        named = [word for word in words if run_marker.MARKER_NAME in word]
+        if named and base_name(words[0]) in MARKER_READERS:
+            read_mentions += len(named)
+    if read_mentions == mentions:
+        return
+    marker, path = markers.find(cwd)
+    if marker is None:
+        for word in [word for words in simple for word in words if run_marker.MARKER_NAME in word]:
+            folder = os.path.dirname(os.path.join(cwd, os.path.expanduser(word)))
+            if os.path.isdir(folder):
+                marker, path = markers.find(folder)
+                if marker is not None:
+                    break
+    if marker is not None:
+        raise _blocked(marker, path, "marker", "A run never changes or deletes the run marker by hand. The run "
+                                               "skill clears its own marker with run_marker.py clear --run-folder.")
+
+
+def check_marker_script(arguments, folder, marker_for):
+    """Let `run_marker.py clear` pass only with the run folder of the marker it would remove."""
+    target, run_folder, command, index = folder, None, None, 0
+    while index < len(arguments):
+        word = arguments[index]
+        if word in ("--cwd", "--run-folder") and index + 1 < len(arguments):
+            value = os.path.expanduser(arguments[index + 1])
+            if word == "--cwd":
+                target = None if "$" in value or folder is None else os.path.normpath(os.path.join(folder, value))
+            else:
+                run_folder = value
+            index += 2
+            continue
+        if command is None and not word.startswith("-"):
+            command = word
+        index += 1
+    if command != "clear":
+        return
+    marker, path = marker_for(target)
+    if marker is None:
+        return
+    if run_folder is None or "$" in run_folder or \
+            os.path.realpath(os.path.join(folder or "", run_folder)) != os.path.realpath(marker["run_folder"]):
+        raise _blocked(marker, path, "marker", "Only the run's own orchestrator clears its marker, with "
+                                               "--run-folder set to the run folder. The owner clears a stale one.")
+
+
+def check_gh_api(words, marker, path):
+    """Block a gh api call that merges, changes refs, or makes releases or labels."""
+    method = None
+    for index, word in enumerate(words):
+        if word in ("-X", "--method") and index + 1 < len(words):
+            method = words[index + 1].upper()
+        elif word.startswith("--method="):
+            method = word.split("=", 1)[1].upper()
+        elif word.startswith("-X") and len(word) > 2:
+            method = word[2:].upper()
+    writes = method not in (None, "GET") or (method is None and any(word in API_WRITE_FIELDS for word in words))
+    endpoint, index = "", words.index("api") + 1
+    while index < len(words):
+        if words[index].startswith("-"):
+            index += 2 if words[index] in API_VALUE_OPTIONS else 1
+            continue
+        endpoint = words[index]
+        break
+    if endpoint == "graphql":
+        if any(API_MUTATIONS.search(word) for word in words):
+            raise _blocked(marker, path, "api", "A run never merges, changes refs, or makes releases or labels "
+                                                "through gh api graphql.")
+        return
+    if writes and API_PATHS.search(endpoint.split("?", 1)[0]):
+        raise _blocked(marker, path, "api", "A run never merges, changes refs, or makes releases or labels "
+                                            "through gh api ('%s %s')." % (method or "POST", endpoint))
+
+
+def check_gh(arguments, folder, marker_for, resolvers, alone=True):
     repo, positional, index = None, [], 0
     while index < len(arguments):
         word = arguments[index]
@@ -336,10 +451,25 @@ def check_gh(arguments, folder, marker_for, resolvers):
         index += 1
     group = positional[0] if positional else None
     action = positional[1] if len(positional) > 1 else None
-    if (group, action) != ("pr", "merge") and group not in ("release", "label"):
+    known = group is None or group in GH_COMMANDS
+    if known and (group, action) != ("pr", "merge") and group not in ("release", "label", "api"):
         return
     marker, path = marker_for(folder)
     if marker is None:
+        return
+    if not known:
+        expansion = resolvers.gh_alias(group, folder) if folder is not None else None
+        if expansion is None:
+            return
+        if expansion.startswith("!"):
+            raise _blocked(marker, path, "unparseable", "The gh alias '%s' runs a shell command. The guard cannot "
+                                                        "follow that. %s" % (group, PLAIN))
+        index = arguments.index(group)
+        check_gh(arguments[:index] + shlex.split(expansion) + arguments[index + 1:], folder, marker_for,
+                 resolvers, alone)
+        return
+    if group == "api":
+        check_gh_api(arguments, marker, path)
         return
     if group == "release" and action not in (None, "list", "view"):
         raise _blocked(marker, path, "release", "A run never makes or changes a release ('gh release %s')." % action)
@@ -350,6 +480,9 @@ def check_gh(arguments, folder, marker_for, resolvers):
         if not allowed:
             raise _blocked(marker, path, "merge", "A run never merges a pull request. The owner merges into `%s`."
                            % marker["main_branch"])
+        if not alone:
+            raise _blocked(marker, path, "merge-not-alone", "A merge must be the only command in its Bash call, "
+                                                            "so its base branch cannot change after the check.")
         pull_request = positional[2] if len(positional) > 2 else None
         base = resolvers.pr_base(pull_request, repo, folder)
         if base is None:
@@ -370,7 +503,8 @@ def decide(hook_input, resolvers=None, markers=None):
     markers = markers or Markers()
     try:
         command = (hook_input.get("tool_input") or {}).get("command") or ""
-        if not GIT_OR_GH.search(command):
+        loose = QUOTES_AND_ESCAPES.sub("", command)
+        if not (GIT_OR_GH.search(loose) or "run_marker" in loose or run_marker.MARKER_NAME in loose):
             return 0, ""
         check_command(command, cwd, markers, resolvers or Resolvers())
     except Blocked as blocked:

@@ -35,10 +35,13 @@ While the marker exists, a PreToolUse hook on Bash checks each `git` and `gh` ca
 | `tag` | Creating, changing, deleting or pushing a tag. Listing tags passes. |
 | `release` | `gh release` other than `list` and `view`. |
 | `label` | `gh label create` and `gh label clone`. |
-| `unparseable` | A command the guard cannot read: quotes that do not match, `git` or `gh` inside `eval` or shell text, or a command name held in a variable. |
+| `api` | `gh api` calls that write to a merge, ref, release or label endpoint, and GraphQL mutations that do the same. Reads pass. |
+| `merge-not-alone` | In a run with an integration branch: `gh pr merge` in the same Bash call as other commands, so the base branch cannot change after the check. |
+| `marker` | Deleting or writing the marker file by hand, and `run_marker.py clear` without the marker's own `--run-folder`. Reading it passes. |
+| `unparseable` | A command the guard cannot read: quotes or a here-document that do not close, `git` or `gh` inside `eval` or shell text, a command name held in a variable, a git alias set with `-c alias.*`, `git send-pack`, or a gh alias that runs a shell command. |
 | `marker-unreadable` | Every call above, when the marker file cannot be read. |
 
-Other commands pass. With no marker, every command passes.
+Other commands pass. With no marker, every command passes. A gh alias is expanded with `gh alias list` and checked like the command it stands for.
 
 A block message names the rule, the run folder, the start time and the marker file.
 
@@ -59,14 +62,16 @@ Or delete the file `<repository>/.git/ba-orchestration-run.json`. An agent never
 
 ## It is a guardrail, not a sandbox
 
-The guard stops the common ways an agent breaks a hard stop. It does not stop all of them:
+The threat model: the guard stops an honest agent's mistakes during a run. It is not a sandbox against an agent that tries to get around it. It stops the common ways an agent breaks a hard stop by accident, not all of them:
 
-- It does not read `gh api`, a git alias, a shell function or a script that calls `git`, or a command sent to a terminal tool.
-- It does not follow a `cd` that fails, `pushd` or `--git-dir`.
+- It does not read a git alias from the git config, a shell function or a script that calls `git`, or a command sent to a terminal tool.
+- It reads `gh api` only for the merge, ref, release and label endpoints it knows.
+- It does not follow a `cd` that fails, `pushd`, `--git-dir` or `GIT_DIR`.
+- It can be led around on purpose: a command name built with `$'...'` quoting or other shell expansion, or `git update-ref` followed by a plain push.
 - A folder or branch named `git` or `gh` can confuse it.
 - It does not see `npm publish` and other release tools.
 - A `gh` call is judged by the marker of its folder. `--repo <other>` does not change that.
-- An agent can delete the marker file.
+- An agent can still delete the marker file with a tool other than Bash, or from inside a script.
 - A helper that runs as a side session can outlive the orchestrator session. After the marker is removed, the guard is off for that helper.
 - A project whose rule is "push straight to the main branch" cannot use the guard as it is.
 

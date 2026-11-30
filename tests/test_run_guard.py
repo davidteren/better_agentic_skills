@@ -1,6 +1,7 @@
 """Check the run guard hook (plugins/ba-orchestration/hooks/run_guard.py)."""
 
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -34,6 +35,9 @@ class FakeResolvers:
     def pr_base(self, pull_request, repo, folder):
         return self.case.get("pr_bases", {}).get(pull_request or "")
 
+    def gh_alias(self, name, folder):
+        return self.case.get("gh_aliases", {}).get(name)
+
 
 def hook_input(command, cwd, tool_name="Bash"):
     return {"session_id": "s1", "cwd": str(cwd), "hook_event_name": "PreToolUse", "tool_name": tool_name,
@@ -61,9 +65,10 @@ def run_script(stdin_text):
 
 class GuardTestCase(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        base = Path(self.tmp.name).resolve()
+        # A tool on the computer can write into .git while the folder is removed, so ignore cleanup errors.
+        base = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, str(base), True)
+        self.base = base
         self.repo = make_repo(base / "myapp")
         self.other = make_repo(base / "other")
         self.run_folder = base / "orchestration" / "myapp" / "2026-01-15-billing-fixes"
@@ -83,7 +88,8 @@ class FixtureTest(GuardTestCase):
         return json.loads(CASES.read_text(encoding="utf-8"))
 
     def command(self, case):
-        return case["command"].replace("__REPO__", str(self.repo)).replace("__OTHER__", str(self.other))
+        return (case["command"].replace("__REPO__", str(self.repo)).replace("__OTHER__", str(self.other))
+                .replace("__RUN__", str(self.run_folder)))
 
     def cwd(self, case):
         return self.other if case.get("cwd") == "__OTHER__" else self.repo
@@ -201,7 +207,7 @@ class UnreadableMarkerTest(GuardTestCase):
 class RealRepositoryTest(GuardTestCase):
     def test_linked_worktree_shares_the_marker(self):
         commit(self.repo)
-        worktree = Path(self.tmp.name).resolve() / "wt"
+        worktree = self.base / "wt"
         git("-C", str(self.repo), "worktree", "add", "-q", str(worktree), "-b", "feat/a")
         self.write_marker()
         self.assertEqual(run_marker.marker_path(worktree), run_marker.marker_path(self.repo))

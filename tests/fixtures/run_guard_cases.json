@@ -544,5 +544,188 @@
     "command": "(cd __OTHER__ && ls) && gh pr merge 12",
     "expect": "block",
     "rule": "merge"
+  },
+  {
+    "name": "gh api: merge a pull request",
+    "mode": "main",
+    "command": "gh api -X PUT repos/myorg/myapp/pulls/12/merge",
+    "expect": "block",
+    "rule": "api"
+  },
+  {
+    "name": "gh api: create a branch ref",
+    "mode": "main",
+    "command": "gh api repos/myorg/myapp/git/refs -f ref=refs/heads/main -f sha=abc123",
+    "expect": "block",
+    "rule": "api"
+  },
+  {
+    "name": "gh api: create a release",
+    "mode": "main",
+    "command": "gh api --method POST repos/myorg/myapp/releases -f tag_name=v1.2.0",
+    "expect": "block",
+    "rule": "api"
+  },
+  {
+    "name": "gh api: create a label",
+    "mode": "main",
+    "command": "gh api repos/myorg/myapp/labels -f name=new-label",
+    "expect": "block",
+    "rule": "api"
+  },
+  {
+    "name": "gh api: graphql merge mutation",
+    "mode": "main",
+    "command": "gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: \"x\"}) { clientMutationId } }'",
+    "expect": "block",
+    "rule": "api"
+  },
+  {
+    "name": "allow: gh api read of a merge state",
+    "mode": "main",
+    "command": "gh api repos/myorg/myapp/pulls/12/merge",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: gh api read of releases",
+    "mode": "main",
+    "command": "gh api repos/myorg/myapp/releases --jq '.[0].tag_name'",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: gh api adds an existing label to an issue",
+    "mode": "main",
+    "command": "gh api -X POST repos/myorg/myapp/issues/12/labels -f 'labels[]=bug'",
+    "expect": "allow"
+  },
+  {
+    "name": "gh alias that merges",
+    "mode": "main",
+    "command": "gh m 12",
+    "expect": "block",
+    "rule": "merge",
+    "gh_aliases": {
+      "m": "pr merge --squash"
+    }
+  },
+  {
+    "name": "gh alias that runs a shell",
+    "mode": "main",
+    "command": "gh sh",
+    "expect": "block",
+    "rule": "unparseable",
+    "gh_aliases": {
+      "sh": "!git push origin main"
+    }
+  },
+  {
+    "name": "allow: gh extension with no alias",
+    "mode": "main",
+    "command": "gh dash",
+    "expect": "allow"
+  },
+  {
+    "name": "integration: merge after a base change in the same call",
+    "mode": "integration",
+    "command": "gh pr edit 12 --base integration/v2.0 && gh pr merge 12 --squash",
+    "expect": "block",
+    "rule": "merge-not-alone",
+    "pr_bases": {
+      "12": "integration/v2.0"
+    }
+  },
+  {
+    "name": "here-document that does not close",
+    "mode": "main",
+    "command": "cat <<EOF\ngit push origin main",
+    "expect": "block",
+    "rule": "unparseable"
+  },
+  {
+    "name": "allow: here-string",
+    "mode": "main",
+    "command": "git hash-object --stdin <<< \"text\"",
+    "expect": "allow"
+  },
+  {
+    "name": "delete the marker file",
+    "mode": "main",
+    "command": "rm .git/ba-orchestration-run.json && git status",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "delete the marker file by full path",
+    "mode": "main",
+    "command": "rm -f __REPO__/.git/ba-orchestration-run.json",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "overwrite the marker file",
+    "mode": "main",
+    "command": "echo '{}' > .git/ba-orchestration-run.json",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "clear the marker with no run folder",
+    "mode": "main",
+    "command": "python3 plugins/ba-orchestration/scripts/run_marker.py clear",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "clear the marker of another run",
+    "mode": "main",
+    "command": "python3 scripts/run_marker.py clear --run-folder /tmp/another-run",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "allow: the run clears its own marker",
+    "mode": "main",
+    "command": "python3 scripts/run_marker.py clear --run-folder __RUN__",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: the run writes its marker again",
+    "mode": "main",
+    "command": "python3 scripts/run_marker.py write --run-folder __RUN__ --main-branch main",
+    "expect": "allow"
+  },
+  {
+    "name": "allow: read the marker file",
+    "mode": "main",
+    "command": "cat .git/ba-orchestration-run.json",
+    "expect": "allow"
+  },
+  {
+    "name": "quotes inside the command word",
+    "mode": "main",
+    "command": "g''it push origin main",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "backslash-newline before the branch",
+    "mode": "main",
+    "command": "git push origin \\\nmain",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "git alias set with -c",
+    "mode": "main",
+    "command": "git -c alias.p=push p origin main",
+    "expect": "block",
+    "rule": "unparseable"
+  },
+  {
+    "name": "git send-pack",
+    "mode": "main",
+    "command": "git send-pack origin main",
+    "expect": "block",
+    "rule": "unparseable"
   }
 ]

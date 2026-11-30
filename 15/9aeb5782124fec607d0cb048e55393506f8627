@@ -1,0 +1,37 @@
+plugins/ba-orchestration/docs/FILES.md
+  s_11d49e72bf7dfa::t_8211fe3b50db61 26,49,134-139
+plugins/ba-orchestration/docs/README.md
+  s_11d49e72bf7dfa::t_9049b30f6f4120 24
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_11d49e72bf7dfa::t_df24873f55b345 48,55-59,83-93
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/orchestration-README.md
+  s_11d49e72bf7dfa::t_7dfb697a8e20cd 29
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/BRIEF.md
+  s_11d49e72bf7dfa::t_ee788f5d809c5c 1-38
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_11d49e72bf7dfa::t_957acb05a1bddb 46,54,62-69
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_11d49e72bf7dfa::t_2114c9f0e3955e 39,47,54-61
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/README.md
+  s_11d49e72bf7dfa::t_4cd2c9bd875048 21
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RETRO.md
+  s_11d49e72bf7dfa::t_df56bef412af25 27-32
+tests/test_brief_template.py
+  s_11d49e72bf7dfa::t_e50809d4333f26 1-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "159aeb5782124fec607d0cb048e55393506f8627",
+  "prompts": {},
+  "sessions": {
+    "s_11d49e72bf7dfa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3c67d973-7a30-44a5-ac16-94862e2a63d7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

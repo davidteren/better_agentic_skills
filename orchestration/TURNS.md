@@ -5,6 +5,11 @@ It was written on 2026-11-25 from the mutineer `2026-11-24-v2.0` run, which was 
 Part 1 gives the flow. Part 2 gives the inner steps, the reasoning and the source of each rule.
 Part 3 lists what is not yet known. Diagrams come later; see the issue named in Part 3.
 
+On 30 Nov 2026 the Expectation Fit calls in the planner and builder turns were set in the run rules
+([#128](https://github.com/davidteren/better_agentic/issues/128)). Those calls are in Part 1 below.
+The v2.0 run used `/fit-validate-plan` and `/fit-review` without `mode:agent` or `plan:` / `prior:`,
+and did not run `/fit-plan-assist`.
+
 ## Sources, with short names
 
 | Short name | File or thing |
@@ -18,7 +23,7 @@ Part 3 lists what is not yet known. Diagrams come later; see the issue named in 
 | Harness | Claude Code and the desktop app: the `Agent` tool, `SendMessage`, `TaskStop`, task notifications, the system prompt |
 | Gate hook | a local PreToolUse hook that blocks `gh pr create` and pushes without a gate record for `HEAD` |
 | Nudge hook | `augment_first_nudge.sh`, which flags concept-like grep patterns |
-| Plugins | compound-engineering (`ce-code-review`), expectation-fit (`fit-review`, `fit-validate-plan`), cubic (`cubic-loop`) |
+| Plugins | compound-engineering (`ce-code-review`), expectation-fit (`fit-plan-assist`, `fit-validate-plan`, `fit-review`), cubic (`cubic-loop`) |
 | Repo skill | mutineer `.claude/skills/author-self-check/` |
 
 ## Part 1: the flow of each turn
@@ -46,9 +51,10 @@ Part 3 lists what is not yet known. Diagrams come later; see the issue named in 
 - Read the run rules ("Rules for a planner"), the worklist row and notes, the repo rules, `.expectation-fit/ways-of-working.yaml` and `.expectation-fit/decisions/`.
 - Run `gh issue view` and `gh pr view` with all comments. Find code with `codebase-retrieval` (Augment) first, then `grep` for exact matches.
 - Reproduce each defect: `git worktree add` (scratch), write a probe or a failing test, run it, then `git worktree remove`.
+- Run `/fit-plan-assist` once on the group's work, before writing the plan. Advisory only.
 - Write `plans/<group>-plan.md` in the repo plan form: units in commit order, "Decisions for David", "Limits left open", and a verdict.
 - If `codex` is available: `codex exec` on its strongest model gives a second opinion. Apply its findings, and keep the declined ones as "other option". Else: say it was skipped.
-- Run the `/fit-validate-plan` skill and fix its findings.
+- Run `/fit-validate-plan mode:agent` on the plan path, fix its findings in the plan, and write `reports/<group>-fit-validate-plan.md`. Never use default interactive mode.
 - Append a line to `runs.jsonl`. Hand back the path, the verdict, the files and the open questions.
 
 ### Builder turn (Opus 5.5, `medium`)
@@ -61,11 +67,11 @@ Part 3 lists what is not yet known. Diagrams come later; see the issue named in 
   - If parsing or Minitest code changed: also run the Prism 2 or Minitest 6 runs.
   - If site docs changed: also run the site build, `site_test.js` and Playwright.
   - If any check is red: fix it, and run the gate again.
-- Pre-PR gate: `author-self-check`, then `/ce-code-review`, then `/fit-review`, then `/cubic-loop` (local, against the branch). Fix the findings. `dt-ship-pre-pr-gate` writes the gate record.
+- Pre-PR gate, once per head: `author-self-check`, then `/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>` set to the group's plan file, then `/cubic-loop` (local, against the branch). Fix the findings. The builder owns every commit: never run `/fit-review` in default interactive mode. Do not run it mid-build, and do not run `/fit-audit` or `/fit-from-pr-learnings` in the run. `dt-ship-pre-pr-gate` writes the gate record.
 - `git push` (never force). Update the PR with `gh pr edit`: body, labels, ready for review. Copy the plan to `docs/plans/`. Add the change to the CHANGELOG, and to `STABILITY.md` if a contract changes.
 - Wait for CI, cubic and Qodo.
   - If no cubic review starts: post `@cubic-dev-ai incremental review` once.
-- For each thread: fix, commit, gate, push. Then reply inline with `**Claude:**` and the commit SHA. Or decline with a reason, or defer to an issue filed with `gh issue create` and four labels.
+- For each thread: fix, commit, gate, push. On a `/fit-review` fix round, pass `prior:<path to the last report>`. Then reply inline with `**Claude:**` and the commit SHA. Or decline with a reason, or defer to an issue filed with `gh issue create` and four labels.
 - Write `reports/<group>.md` and a `runs.jsonl` line. Run `git worktree remove`. Hand back the PR, the head SHA, the checks and the open questions.
 
 ## Part 2: inner steps, reasoning and source
@@ -100,7 +106,8 @@ Part 3 lists what is not yet known. Diagrams come later; see the issue named in 
 | One option per choice, with the other option | The run never asks, so the plan must decide. | Run rules, planner rule 6 |
 | "Limits left open" with issues | Every known limit is tracked. | Repo rules, "Track every limitation" |
 | Codex second opinion | A second model family catches shared blind spots before code exists. | Worklist ("Codex gives the second opinion on each plan…"), copied into each brief by the orchestrator. This is a run rule, not a global one. |
-| `/fit-validate-plan` | Checks the plan for surprise, convention, simplicity and UX gaps. | Run rules, planner rule 8; expectation-fit plugin |
+| `/fit-plan-assist` | Advisory principle checklist before the plan is written. | Run rules, planner rule 4; expectation-fit plugin |
+| `/fit-validate-plan mode:agent` | Checks the finished plan for surprise, convention, simplicity and UX gaps. | Run rules, planner rule 9; expectation-fit plugin |
 | Short hand-back, details in files | Keeps the orchestrator's context small. | Run rules, planner rule 9; Global rules, "Small main session" |
 
 ### Builder
@@ -112,7 +119,7 @@ Part 3 lists what is not yet known. Diagrams come later; see the issue named in 
 | One commit per issue | A clean history per issue. | Run rules, builder rule 3 |
 | Local gate before every push | Never push a red suite. | Repo rules, "Before every commit"; Global rules, "PR workflow" step 4 |
 | `LANG=en_US.UTF-8` for tests | Without it, about 80 false encoding errors appear. | mutineer memory, `context_pointers.md` |
-| Pre-PR gate: self-check, `ce-code-review`, `fit-review`, `cubic-loop` | Three review lenses on the exact head commit. | Global rules, "PR workflow"; Repo rules, "PR review gate"; Run rules, builder rule 6 |
+| Pre-PR gate: self-check, `ce-code-review`, `fit-review mode:agent` with `plan:` (and `prior:` on fix rounds), `cubic-loop` | Three review lenses on the exact head commit, once per head. Never default interactive mode. | Global rules, "PR workflow" and "Expectation Fit in a run"; Repo rules, "PR review gate"; Run rules, builder rule 5 |
 | Gate record before push | The gate hook blocks the push without it. | Gate hook (local); `dt-ship-pre-pr-gate` writes the record |
 | PR body: What/Why/How, "Decisions for David", labels | David reads the choices before `main`; labels are required. | Run rules, builder rule 7; Repo rules, "Labels" |
 | Cubic: incremental only | A full review re-meters every line against the paid quota. | Global rules, "Cubic cost rule"; Run rules, builder rule 9 |
@@ -122,7 +129,7 @@ Part 3 lists what is not yet known. Diagrams come later; see the issue named in 
 
 ## Part 3: what is not yet known (dig deeper later)
 
-1. **Inside each skill.** This file names `ce-code-review`, `fit-review`, `fit-validate-plan`, `cubic-loop`, `author-self-check` and `dt-ship-pre-pr-gate`, but not their inner steps. Source to read: each `SKILL.md` and the plugin agents it starts.
+1. **Inside each skill.** This file names `ce-code-review`, `fit-plan-assist`, `fit-validate-plan`, `fit-review`, `cubic-loop`, `author-self-check` and `dt-ship-pre-pr-gate`, but not their inner steps. Source to read: each `SKILL.md` and the plugin agents it starts.
 2. **What the helpers really did.** Part 1 shows the planner and builder turns as their briefs and reports describe them. Their transcripts (the subagent output files) were not read. One example: the 20-A builder handed back before CI finished, which the brief did not expect.
 3. **Codex details.** Which model `codex exec` picked (reports name `gpt-6.2-astra` and `gpt-6.2-sol`), with which settings, and what it cost.
 4. **Hooks.** The full list of hooks that fire in a turn (memory guard, nudges, gate, Stop-hook checkpoint), and where each is defined.

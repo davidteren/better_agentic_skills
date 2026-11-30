@@ -87,8 +87,8 @@ Status values:
 
 The contract for every helper. The repository's `AGENTS.md` wins if the two differ.
 
-- **Rules for a planner:** read first, reproduce each defect, write the plan in the repo's form, recommend one option per choice, list the limits left open, validate with `/fit-validate-plan`, end with a verdict (`go`, `go without #N`, `no-go`), change no code.
-- **Rules for a builder:** own worktree, one commit per issue, the local gate, the pre-PR gate, the pull request body ("Decisions for David", What/Why/How, labels), wait for CI and bots, reply on every thread with the agent prefix, fix or file, write a report.
+- **Rules for a planner:** read first, reproduce each defect, run `/fit-plan-assist` once before writing the plan, write the plan in the repo's form, recommend one option per choice, list the limits left open, validate with `/fit-validate-plan mode:agent` (after a second opinion if the run uses one), end with a verdict (`go`, `go without #N`, `no-go`), change no code.
+- **Rules for a builder:** own worktree, one commit per issue, the local gate, the pre-PR gate once per head (`/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>`, then `/cubic-loop`; `prior:<last report>` on fix rounds; never default interactive mode), the pull request body ("Decisions for David", What/Why/How, labels), wait for CI and bots, reply on every thread with the agent prefix, fix or file, write a report. No mid-build `/fit-review`, no per-group `/fit-audit`, and no `/fit-from-pr-learnings` in the run.
 - **Merge rules:** when an agent may merge into the run's branch, squash for features, a merge commit for a sync from the main branch.
 - **Hard stops:** never merge to the main branch, never tag or release, never force-push, never create a label, never stop to ask.
 
@@ -127,7 +127,8 @@ The next orchestrator reads it before `WORKLIST.md`.
 ## `reports/`
 
 - `reports/<group>.md`: the builder's details: commits, gate results, findings and fixes, follow-up issues, deviations from the plan.
-- `reports/<group>-fit-validate-plan.md`: the plan validation report.
+- `reports/<group>-fit-validate-plan.md`: the plan validation report from `/fit-validate-plan mode:agent`.
+- `/fit-plan-assist` writes no report unless the planner asks it to. The planner may note that it ran in the plan or the hand-back.
 - `reports/SUMMARY.md`: one line per group, "Decisions for David", what still waits, a "Models used" table.
 - `reports/RETRO.md`: what worked, what cost the most, what to change next time. Its lessons also go to [LEARNINGS.md](LEARNINGS.md).
 

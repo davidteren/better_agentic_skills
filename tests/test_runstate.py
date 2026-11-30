@@ -95,6 +95,15 @@ class LockTest(RunMixin, unittest.TestCase):
         last = (folder / "STATE.md").read_text().splitlines()[-1]
         self.assertIn("Lock taken over by session new-session from session old-session", last)
 
+    def test_takeover_loses_when_the_lock_changed(self):
+        folder = self.make_run()
+        runstate.acquire(folder, "session-1", NOW)
+        stale = self.lock(folder)
+        runstate.acquire(folder, "session-2", minutes(200))
+        self.assertFalse(runstate._take_stale(folder / "LOCK", stale, "session-3", minutes(201)))
+        self.assertEqual(self.lock(folder)["session"], "session-2")
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["LOCK", "STATE.md", "WORKLIST.md"])
+
     def test_unreadable_lock_refuses(self):
         folder = self.make_run()
         (folder / "LOCK").write_text("not json")

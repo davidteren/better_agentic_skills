@@ -191,16 +191,44 @@ def acquire(run, session, now):
                    "must not start.\nIf that session is closed: the owner deletes %s, then starts again. If it "
                    "still runs: do not start. The lock goes stale at %s."
                    % (lock["session"], time_text(sign), age_text(age), source, path, time_text(stale_at)))
-    write_json(path, _new_lock(session, now))
-    try:
-        again = read_lock(run)
-    except UnreadableError:
-        again = None
-    if not again or again["session"] != session:
+    if not _take_stale(path, lock, session, now):
         return 1, "another session took the lock first"
     _append_state_line(run, "- %s Lock taken over by session %s from session %s. Last sign of life: %s (%s ago, %s)."
                        % (time_text(now), session, lock["session"], time_text(sign), age_text(age), source))
     return 0, "stale lock taken over from %s" % lock["session"]
+
+
+def _take_stale(path, stale, session, now):
+    """Take over a stale LOCK so that only one of two racing starts wins.
+
+    The stale file is moved aside with one rename: only one start can move it. If the moved file is not the
+    stale lock this start judged (another start already replaced it), it is put back without overwriting, and
+    this start loses. The new LOCK is then made with O_EXCL, so a second creator also loses.
+    """
+    aside = path.with_name("LOCK.taken-by-%s" % session)
+    try:
+        os.rename(str(path), str(aside))
+    except FileNotFoundError:
+        return False
+    try:
+        moved = json.loads(aside.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        moved = None
+    if moved != stale:
+        try:
+            os.link(str(aside), str(path))
+        except OSError:
+            pass
+        aside.unlink()
+        return False
+    aside.unlink()
+    try:
+        fd = os.open(str(path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        return False
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(json.dumps(_new_lock(session, now), indent=2) + "\n")
+    return True
 
 
 def _not_holder(reason):

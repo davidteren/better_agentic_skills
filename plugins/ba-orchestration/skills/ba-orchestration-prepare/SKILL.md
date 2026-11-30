@@ -27,8 +27,8 @@ a session in a git worktree. Do not make it a link into a repository.
 If it does not exist, create it. Copy `references/orchestration-README.md` to its `README.md` and
 `references/QUEUE-template.md` to its `QUEUE.md`. Never overwrite a file that exists.
 
-When the run folder is written, copy the runs into version control: in the better_agentic checkout (this skill's
-own files are in it), run `python3 tools/sync_orchestration.py`.
+When the run folder is written, copy the runs into version control: in the better_agentic checkout
+(`~/Projects/better_agentic`), run `python3 tools/sync_orchestration.py`.
 
 ## Steps
 

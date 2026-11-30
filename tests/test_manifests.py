@@ -1,0 +1,70 @@
+"""Check the marketplace, the plugin manifests and the skill files."""
+
+import json
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MARKETPLACE = ROOT / ".claude-plugin" / "marketplace.json"
+
+
+def load_json(path):
+    with path.open(encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def frontmatter(text):
+    match = re.match(r"---\n(.*?)\n---\n", text, re.DOTALL)
+    if not match:
+        return None
+    fields = {}
+    for line in match.group(1).splitlines():
+        if ":" in line and not line.startswith(" "):
+            key, value = line.split(":", 1)
+            fields[key.strip()] = value.strip()
+    return fields
+
+
+class MarketplaceTest(unittest.TestCase):
+    def setUp(self):
+        self.marketplace = load_json(MARKETPLACE)
+
+    def test_has_name_and_plugins(self):
+        self.assertTrue(self.marketplace["name"])
+        self.assertTrue(self.marketplace["plugins"])
+
+    def test_each_plugin_source_has_a_matching_manifest(self):
+        for entry in self.marketplace["plugins"]:
+            with self.subTest(plugin=entry["name"]):
+                folder = (ROOT / entry["source"]).resolve()
+                manifest = load_json(folder / ".claude-plugin" / "plugin.json")
+                self.assertEqual(manifest["name"], entry["name"])
+                self.assertTrue((folder / "skills").is_dir())
+
+
+class SkillTest(unittest.TestCase):
+    def skill_files(self):
+        return sorted(ROOT.glob("plugins/*/skills/*/SKILL.md"))
+
+    def test_there_are_skills(self):
+        self.assertTrue(self.skill_files())
+
+    def test_frontmatter_name_matches_folder_and_prefix(self):
+        for path in self.skill_files():
+            with self.subTest(skill=path.parent.name):
+                fields = frontmatter(path.read_text(encoding="utf-8"))
+                self.assertIsNotNone(fields, "missing frontmatter")
+                self.assertEqual(fields.get("name"), path.parent.name)
+                self.assertTrue(path.parent.name.startswith("ba-"))
+
+    def test_no_em_dashes_in_markdown(self):
+        for path in sorted(ROOT.glob("**/*.md")):
+            if ".git" in path.parts:
+                continue
+            with self.subTest(file=str(path.relative_to(ROOT))):
+                self.assertNotIn("—", path.read_text(encoding="utf-8"))
+
+
+if __name__ == "__main__":
+    unittest.main()

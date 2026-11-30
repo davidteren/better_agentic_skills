@@ -1,0 +1,47 @@
+# better_agentic_skills
+
+A Claude Code plugin marketplace. It holds the skills from the better_agentic project that are ready to share. The repo is private until it is ready to be public.
+
+## What
+
+The first plugin is `ba-orchestration`. It runs a batch of work (a release, a set of issues, a stage) with one orchestrator session. The orchestrator plans on the strongest model, builds on a cheaper one, and opens the pull requests.
+
+| Skill | What it does |
+|---|---|
+| `ba-orchestration-prepare` | Groups the work, sets the order, picks a model and effort for each group, and writes the run folder. |
+| `ba-orchestration-run` | Starts or resumes a run from its `ORCHESTRATOR.md` and runs it to the end with no questions. |
+| `ba-orchestration-status` | Shows every run: healthy, problem, or needs the owner. |
+
+## Why
+
+The skills started in the private `better_agentic` repo, mixed with personal session data. A separate repo can become public later without that data, and other plugins can join the same marketplace.
+
+## How
+
+Add the marketplace and install the plugin in Claude Code:
+
+```sh
+claude plugin marketplace add davidteren/better_agentic_skills
+claude plugin install ba-orchestration@better-agentic-skills
+```
+
+---
+
+## Layout
+
+| Path | What is in it |
+|---|---|
+| `.claude-plugin/marketplace.json` | The marketplace and its list of plugins |
+| `plugins/ba-orchestration/skills/` | The three orchestration skills and their templates |
+| `plugins/ba-orchestration/docs/` | How runs work, the turns, the learnings and the open improvements |
+| `tests/` | Checks for the manifests and the skill files (standard library only) |
+
+## Dependencies
+
+- Run folders live in `~/Projects/orchestration/` on each computer, outside every repository.
+- The copy of the run folders into version control still uses `tools/sync_orchestration.py` in the `better_agentic` checkout. If that checkout is missing, the skills note the failure and continue.
+- `ba-orchestration-run` and `ba-orchestration-status` use Claude desktop session tools. Work outside the desktop app is tracked in better_agentic issue #121.
+
+## Origin
+
+The files came from `davidteren/better_agentic` at commit `6afab8c` (30 Nov 2026), with their history. The work plan is better_agentic issue #110 (evaluation against Anthropic's orchestration plugins).

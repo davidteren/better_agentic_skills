@@ -1,0 +1,14 @@
+{
+  "name": "better-agentic-skills",
+  "description": "Shareable Claude Code skills from the better_agentic project. First plugin: orchestrated runs.",
+  "owner": {
+    "name": "davidteren"
+  },
+  "plugins": [
+    {
+      "name": "ba-orchestration",
+      "source": "./plugins/ba-orchestration",
+      "description": "Orchestrated runs: prepare a batch of work, run it with one orchestrator (plan high, build lower), and see the status of every run."
+    }
+  ]
+}

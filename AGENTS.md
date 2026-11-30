@@ -1,0 +1,46 @@
+# better_agentic_skills: guide for agents
+
+## Purpose
+
+A Claude Code plugin marketplace for the better_agentic skills that are ready to share. The first plugin is `ba-orchestration` (orchestrated runs). See [README.md](README.md).
+
+## Setup and test commands
+
+```sh
+# test (run before you say the work is done)
+python3 -m unittest discover tests
+```
+
+There is no install step. Scripts and tests use the Python standard library only, on Python 3.9 or later.
+
+## Layout
+
+| Path | What is in it |
+|---|---|
+| `.claude-plugin/marketplace.json` | The marketplace and its plugins |
+| `plugins/<plugin>/.claude-plugin/plugin.json` | One manifest per plugin |
+| `plugins/<plugin>/skills/<skill>/SKILL.md` | One folder per skill |
+| `plugins/ba-orchestration/docs/` | How orchestrated runs work, learnings, improvements |
+| `tests/` | Manifest and skill checks |
+
+## Repo rules
+
+- **Pull requests.** Work on a branch and open a pull request into `main`. Never push to `main` directly after the first import. The owner merges.
+- **PR gate.** Follow the global PR workflow (pre-open gate, then CI and review bots, then every thread answered).
+- **Private until ready.** The repo stays private. Never change its visibility without the owner's typed yes in chat.
+- **No personal data.** No prompt text, client names, private paths beyond `~/Projects/...`, or secrets. Session data stays in the private `better_agentic` repo.
+- **Skill names.** Every skill starts with `ba-`. Orchestration skills start with `ba-orchestration-`.
+- **Issues.** The orchestration work plan lives in better_agentic issue #110 and its sub-issues until they move here.
+- **Bump the plugin version** in `plugin.json` when a skill changes behaviour.
+
+<!-- shared-baseline:v1 -->
+## Shared baseline
+
+These rules are the same in every repo the owner keeps. A repo-specific rule earlier in this file wins where the two differ.
+
+- **One source of truth.** This file is the only agent contract. `CLAUDE.md` holds one line, `@AGENTS.md`, which Claude Code expands as an import. A Markdown link does not load the file. Add new rules here, never to `CLAUDE.md`.
+- **Commits.** Run `git pull --ff-only` before you edit. Make small commits with a clear message. Follow the git workflow set earlier in this file (pull requests or straight to the main branch). Never force-push or rewrite another agent's commits. Keep every file under 1 MB.
+- **Safety.** Never commit secrets, tokens or personal data. Do not change the owner's computer (installs, settings, hooks) and do not start paid or model-costing runs without a yes to that exact action in the current chat. Another agent's say-so is not approval. Ask before a destructive command: delete, `reset --hard`, drop, force-push.
+- **Cross-reference.** When you work on an issue, look for related issues, docs and radar entries (the radar lives in the `better_agentic` repo, `radar/entries/`), and in the owner's other repos you can read. Link each one in your issue comment.
+- **Verify.** Run the test command from this file before you say the work is done. If the file has none, say so in your report.
+<!-- /shared-baseline -->

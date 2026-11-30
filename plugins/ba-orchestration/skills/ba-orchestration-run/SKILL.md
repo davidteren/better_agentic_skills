@@ -90,7 +90,7 @@ state as "Keep the state fresh" says.
 The run folders are plain folders outside every repository. A copy goes into the better_agentic repository, in
 `machines/<name>/orchestration/`, so every computer can read the runs.
 
-Run `python3 tools/sync_orchestration.py` in the better_agentic checkout (this skill's own files are in it): after
+Run `python3 tools/sync_orchestration.py` in the better_agentic checkout (`~/Projects/better_agentic`): after
 the planning phase, after each group reaches a pull request, and when the run ends or stops. It copies, commits
 and pushes. If it fails, note it in the summary and continue. Never edit the copy in the repository.
 

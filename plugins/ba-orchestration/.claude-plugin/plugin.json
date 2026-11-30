@@ -1,0 +1,8 @@
+{
+  "name": "ba-orchestration",
+  "version": "0.1.0",
+  "description": "Orchestrated runs for Claude Code: ba-orchestration-prepare, ba-orchestration-run and ba-orchestration-status.",
+  "author": {
+    "name": "davidteren"
+  }
+}

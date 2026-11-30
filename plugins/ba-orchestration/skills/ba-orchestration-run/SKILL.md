@@ -186,7 +186,7 @@ this order:
      work. If `runs.jsonl` has no line for it, record its hand-back now ("When a helper hands back"; a second
      `record` call adds nothing). `WORKLIST.md` decides if the group needs new work.
    - A `helper:` line that ends with `-> continue`: read the group's row in `WORKLIST.md` first. If it says
-     `parked`, `blocked`, `waiting`, `merged`, `skipped` or `plan-no-go`, start nothing for this line: the helper
+     `blocked`, `waiting`, `merged`, `skipped` or `plan-no-go`, start nothing for this line: the helper
      stopped on purpose, or its work is over. Else do not start that work from zero. First find out if the helper
      still runs (a side session, or new pushes on its branch). A helper whose state is more than 120 minutes old,
      with no push in that time, is gone. If it runs, wait for it. If it is gone, start one helper with a copy of

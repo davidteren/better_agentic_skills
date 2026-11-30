@@ -30,6 +30,8 @@ Read `QUEUE.md` in this folder. It lists every run and brief, its status and its
 | `runs.jsonl` | One line per helper hand-back: model, effort, pull request, findings, outcome and cost. Made by the orchestrator. |
 | `returns/` | One hand-back record per helper, checked by a script. |
 | `tools/` | The scripts and schemas this run uses. Copied by the run skill. |
+| `LOCK` | The session that runs this run now. |
+| `state/` | One state file per helper, written by the helper. |
 
 ## Rules
 

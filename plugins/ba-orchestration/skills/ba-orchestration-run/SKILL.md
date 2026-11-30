@@ -49,15 +49,44 @@ Write the marker at every start, new or resumed. Take the main branch from "Hard
 and add `--merge-branch <integration branch>` only when "Merge rules" in `RULES.md` allow agent merges in this run.
 If the script refuses because another run holds the repository, stop with two lines: what holds it (the run folder
 and the marker file from the script's message), and that the owner clears it if that run is dead. Do not clear the
-marker after a refusal. If the path still shows the text `${CLAUDE_PLUGIN_ROOT}`, or the script is missing, the
-guard is not installed: add the line `Run guard: off (plugin not loaded)` to `STATE.md`, say it in one line, and
-continue. On any other failure of the script, add `Run guard: off` with the script's message to `STATE.md`, and
-continue.
+marker after a refusal. An unfilled `${CLAUDE_PLUGIN_ROOT}` already stopped the
+start at the lock ("The lock"). On any other failure of the script, add `Run guard: off` with the script's message
+to `STATE.md`, and continue.
 
 Remove the marker before this session stops for any reason:
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run_marker.py" clear --run-folder <run folder>`. With `--run-folder` the
 script removes only this run's marker. The marker lives only as long as one orchestrator session of the run. At a
 hand-over to a new orchestrator session, remove the marker before you start that session.
+
+## The lock
+
+One run has one orchestrator. The file `LOCK` in the run folder names the session that holds the run.
+
+1. Look at this text. If it shows the words `${CLAUDE_PLUGIN_ROOT}` or `${CLAUDE_SESSION_ID}` with the dollar
+   sign, the harness did not fill them: the skill is not loaded from the plugin. Stop with the two lines of
+   "Checks before the run" (what is wrong, what to do).
+2. After the checks pass, take the lock:
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/runstate.py" acquire "<run folder>" --session "${CLAUDE_SESSION_ID}"
+```
+
+3. Exit 0: you hold the lock. If the message says "taken over", the script added a line to `STATE.md`.
+4. Exit 1: another session holds a fresh lock, or `LOCK` cannot be read. Stop with the same two lines: the
+   script's message is those two lines. Never delete `LOCK` to get past this check. Only the owner may delete it.
+5. Any other exit code: stop with the same two lines, and quote the message.
+6. Use the same session text for every later call. It is the text after `--session` in step 2. Write it into
+   your first `STATE.md` line. Never take it from `LOCK`: after a takeover that file names the other session.
+7. Heartbeat: at each moment in "Keep the state fresh", run
+   `python3 <run folder>/tools/scripts/runstate.py heartbeat <run folder> --session <session>`. If it exits 1,
+   you lost the lock: change nothing more in `WORKLIST.md`, add one line to `STATE.md`, record the hand-backs
+   that still arrive, and end. Any other exit code is a fault of the tools: add one line to `STATE.md` with the
+   message, and continue. The lock is unchanged.
+8. Release: `python3 <run folder>/tools/scripts/runstate.py release <run folder> --session <session>` is the last
+   write before this session ends.
+9. Hand-over to a new orchestrator session: write `WORKLIST.md` and the stop block, remove the run marker,
+   release the lock, and only then start the new session. A new session that starts while you hold the lock is
+   refused.
 
 ## The run tools
 
@@ -87,12 +116,12 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/R
    (`mcp__ccd_session_mgmt__set_session_title`, load it with ToolSearch). Elsewhere, print the `/rename` command.
    A session you start for a helper gets the name `<project> <group id>: plan` or `<project> <group id>: build`,
    for example `myapp A1: build`.
-2. Read the `ORCHESTRATOR.md` in full, then the files it names (`WORKLIST.md`, `RULES.md`, `DECISIONS.md`).
-3. Write the run marker ("The run guard").
-4. Run it to the end. Treat this as David's words: "This is my go-ahead. Do not stop to ask me anything."
-5. Follow the file's own rules for helpers: planners and builders get the model and effort in `WORKLIST.md`.
+2. Do the steps of "Every start, in order": the lock, the run marker, the tools, the state, then read
+   `ORCHESTRATOR.md` and the files it names. The order is written there once.
+3. Run it to the end. Treat this as David's words: "This is my go-ahead. Do not stop to ask me anything."
+4. Follow the file's own rules for helpers: planners and builders get the model and effort in `WORKLIST.md`.
    The orchestrator session plans nothing and builds nothing itself.
-6. The file's hard stops win over this skill. A hard stop is never a question: skip that action, note it, continue.
+5. The file's hard stops win over this skill. A hard stop is never a question: skip that action, note it, continue.
 
 ## Say and record the model
 
@@ -115,12 +144,16 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/R
 
 The status skill and a later resume read `WORKLIST.md`, not this chat. Update the group's row at each of these
 moments, not only when a helper ends: a helper starts, a branch is pushed, a pull request opens, CI ends, the
-review threads are answered, a helper stops for a limit. Add the time to the row. Also write one line to
-`STATE.md` in the run folder each time: the time, what runs now, and what it waits for.
+review threads are answered, a helper stops for a limit. Add the time to the row.
 
-Before you stop for any reason, write the full state to `WORKLIST.md` and `STATE.md` first.
+`STATE.md` is a log: the orchestrator adds one line at each state moment, and a full stop block before it stops for any reason.
+One line holds the time, what runs now, and what it waits for. At the same moments, write the heartbeat ("The
+lock").
 
-Remove the run marker as the last step before any stop ("The run guard").
+The stop block holds: what was running and what it waited for, each open pull request (branch, head commit,
+checks, open threads), each worktree and if it has unsaved work, usage-limit facts, and what a resume must do
+first. Write `WORKLIST.md` first, then the stop block, then remove the run marker ("The run guard"), then release
+the lock.
 
 ## Ending the session
 
@@ -128,7 +161,7 @@ End this session with the session-end skill, run in this session, as the last st
 another session or from the sidebar: a plain archive skips the close-out, the memory save, the stats record and
 the worktree removal. Before the end, stop each helper only after its work is committed and pushed, and write the
 state as "Keep the state fresh" says. Remove the run marker ("The run guard") after the helpers are stopped and
-before the session-end skill runs.
+before the session-end skill runs. Release the lock as the last write ("The lock").
 
 ## Version control
 
@@ -139,7 +172,32 @@ and owns it. If that checkout and its sync tool exist on this computer, run it a
 each group reaches a pull request, and when the run ends or stops. If they do not exist, or the sync fails, note
 it in the summary and continue. Never edit a copy.
 
-## Resume
+## Every start, in order
 
-The same call resumes a run. A resumed run also needs a new session. The orchestrator reads `WORKLIST.md` and
-continues from the status of each group. A resumed session writes the run marker again ("The run guard").
+The same call starts and resumes a run. A resumed run also needs a new session. Every start does these steps in
+this order:
+
+1. The checks ("Checks before the run").
+2. The lock ("The lock").
+3. The run marker ("The run guard"). A resumed session writes it again.
+4. The tools ("The run tools").
+5. The state: `python3 <run folder>/tools/scripts/runstate.py status <run folder>`.
+   - A `helper:` line that ends with `-> skip`: that helper finished its work. Do not start it again for the same
+     work. If `runs.jsonl` has no line for it, record its hand-back now ("When a helper hands back"; a second
+     `record` call adds nothing). `WORKLIST.md` decides if the group needs new work.
+   - A `helper:` line that ends with `-> continue`: read the group's row in `WORKLIST.md` first. If it says
+     `parked`, `blocked`, `waiting`, `merged`, `skipped` or `plan-no-go`, start nothing for this line: the helper
+     stopped on purpose, or its work is over. Else do not start that work from zero. First find out if the helper
+     still runs (a side session, or new pushes on its branch). A helper whose state is more than 120 minutes old,
+     with no push in that time, is gone. If it runs, wait for it. If it is gone, start one helper with a copy of
+     its brief ("Briefs" in `ORCHESTRATOR.md`), and add to the copy: "Continue from `<moment>`. Read
+     `state/<group>-<role>.json`, the triage file and the report first."
+   - A group with no `helper:` line: the state files do not know this group. Take its state from `WORKLIST.md`.
+     If the row says `planning`, `building` or `pr-open #N`, treat it as `-> continue`. Only a `todo` or
+     `plan-go` row has not started.
+   - A run folder whose `RULES.md` has no section "Helper state" was prepared with an older version: its helpers
+     write no state files. Use `WORKLIST.md` for every group.
+   - Start no helper in this step. Use these readings in step 7.
+6. Read `ORCHESTRATOR.md` in full, then the last stop block of `STATE.md`, `WORKLIST.md`, `RULES.md` and
+   `DECISIONS.md`.
+7. Run the file's phases.

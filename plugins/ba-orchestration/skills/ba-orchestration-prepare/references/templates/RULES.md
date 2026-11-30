@@ -38,6 +38,21 @@ Run folder: `~/Projects/orchestration/<project>/<run folder>`. Every command bel
 10. **New code that gives a silent wrong result** is fixed in this pull request, or taken out. An older defect gets a tracking item.
 11. **Report.** Write details to `reports/<group>.md` in the run folder, Then write the hand-back record (see "Hand-back record"). Return only: the pull request, the items closed, the items dropped, and the open questions.
 
+## Helper state (every helper)
+
+At each of these moments, run: `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/runstate.py helper ~/Projects/orchestration/<project>/<run folder> <group> <role> <moment>`
+
+| Moment | When | Who |
+|---|---|---|
+| `started` | You start. | planner, builder |
+| `branch-pushed` | The first push of the branch. Add `--branch <name>`. | builder |
+| `pr-opened` | The pull request is open. Add `--pr <number>`. | builder |
+| `ci-ended` | Each time CI ends on the head commit. Add `--note green` or `--note red`. | builder |
+| `done` | Your work is complete, just before you return. | planner, builder |
+| `stopped` | You stop early. Add `--note "<why>"`. | planner, builder |
+
+Only you write your state file. The orchestrator reads it and keeps `WORKLIST.md`. If the command fails, do not stop your work: say so in `open_questions` of your hand-back record.
+
 ## Hand-back record (every helper)
 
 1. Before you return, write your record to `~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json`. The form is `~/Projects/orchestration/<project>/<run folder>/tools/schema/planner-return.schema.json` or `~/Projects/orchestration/<project>/<run folder>/tools/schema/builder-return.schema.json`.

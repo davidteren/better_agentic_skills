@@ -21,7 +21,7 @@ A way to do a batch of work (a release, a set of issues, a stage) with little at
 ## How it works
 
 - **Where a run lives:** `~/Projects/orchestration/<project>/<YYYY-MM-DD>-<run-name>/`. This is a plain folder outside every repository, so every session can write to it. A project's repository holds none of it.
-- **Files in a run folder:** `README.md`, `WORKLIST.md` (the one status table), `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `briefs/` (one brief per helper: objective, output, tools and sources, limits, stop rule), `returns/` (one hand-back record per helper), `tools/` (the scripts the run uses), `runs.jsonl`.
+- **Files in a run folder:** `README.md`, `WORKLIST.md` (the one status table), `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `briefs/` (one brief per helper: objective, output, tools and sources, limits, stop rule), `returns/` (one hand-back record per helper), `tools/` (the scripts the run uses), `LOCK` (the session that runs this run now), `state/` (one state file per helper, written by the helper), `runs.jsonl`.
 - **`QUEUE.md`** at the top of the orchestration folder lists every run and brief, its status and its start command.
 - **Models:** plan on the strongest model at `high`. Run the orchestrator and the builders one tier lower at `medium`. Use the middle tier for a small fix. Do not build on the strongest model at `high`, unless the code is truly complex.
 - **No questions:** the run takes the planner's recommendation and writes each choice under "Decisions for David", in the pull request and in `reports/SUMMARY.md`. The owner changes what he wants before the merge.

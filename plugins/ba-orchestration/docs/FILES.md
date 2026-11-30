@@ -19,10 +19,12 @@ Written on 2026-11-25 from the mutineer `2026-11-24-v2.0` run. For the overview 
 |---|---|---|
 | `README.md` | The prepare skill; the orchestrator updates its three status lines at the end. | David |
 | `ORCHESTRATOR.md` | The prepare skill. Nobody edits it during a run. | The orchestrator |
-| `WORKLIST.md` | The prepare skill; then only the orchestrator. | The orchestrator, the status skill, every helper (its own row) |
+| `WORKLIST.md` | The prepare skill; then only the orchestrator. | The orchestrator, the status skill. Helpers read their row, but keep their state in `state/`. |
 | `RULES.md` | The prepare skill. The orchestrator may change a rule when a plan decision needs it, and records that in `DECISIONS.md`. | Every planner and builder |
 | `DECISIONS.md` | The prepare skill (open and made decisions); the orchestrator ("Taken by the run"); a helper ("Facts"). | David, before the branch goes to the main branch |
-| `STATE.md` | The orchestrator, when a session ends before the run is done. | The next orchestrator session |
+| `STATE.md` | The orchestrator: one line at each state moment, and a stop block before it stops. `runstate.py` adds a line when a lock is taken over. | The next orchestrator session |
+| `LOCK` | `runstate.py`, for the orchestrator. | A second start, the status skill |
+| `state/<group>-<role>.json` | `runstate.py`, for that helper only. | The orchestrator, the status skill |
 | `briefs/<group>-<role>.md` | The prepare skill; the orchestrator adds late facts before it sends it. | That helper |
 | `plans/<group>-plan.md` | One planner per group. | The builder of that group |
 | `reports/<group>.md` | The builder (or planner) of that group. | The orchestrator, David |
@@ -112,7 +114,9 @@ David reads "Taken by the run" before the work goes to the main branch. A change
 
 ## `STATE.md`
 
-Written only when a session ends before the run is done (for example, David ends all sessions). It holds:
+`STATE.md` is a log: the orchestrator adds one line at each state moment, and a full stop block before it stops for any reason.
+
+The stop block holds:
 
 - What was running and what it waited for.
 - Each open pull request: branch, head commit, checks, unresolved threads.
@@ -121,7 +125,16 @@ Written only when a session ends before the run is done (for example, David ends
 - Usage-limit facts: the model, the exact message, the reset time.
 - What a resume must do first.
 
-The next orchestrator reads it before `WORKLIST.md`.
+The next orchestrator reads `runstate.py status` first, then the last stop block, then `WORKLIST.md`.
+
+## `LOCK` and `state/`
+
+- `LOCK` names the orchestrator session that holds the run: `session`, `started_at`, `heartbeat_at` (UTC times). `runstate.py acquire` writes it; `release` removes it.
+- A sign of life is the lock's heartbeat or any helper state write. The lock is fresh when the newest sign of life is at most 120 minutes old, else stale. The orchestrator is idle while a builder works, and one builder ran close to 2 hours, so a shorter limit would call a healthy run dead.
+- A second start refuses a fresh lock, and says who holds it and when it goes stale. It takes over a stale lock and adds a line to `STATE.md`. An unreadable `LOCK` refuses every start: only the owner deletes it.
+- `state/<group>-<role>.json` is written only by that helper, through `runstate.py helper`, at six moments: `started`, `branch-pushed`, `pr-opened`, `ci-ended`, `done`, `stopped`. Fields: `group`, `role`, `moment`, `at`, `pr`, `branch`, `note`, and a `history` of every moment.
+- `runstate.py status` prints one line per helper. `-> skip`: the helper is done; a restart does not start it again for the same work. `-> continue`: it has not finished; a restart checks the worklist row and whether the helper still runs.
+- Hand-over: the old orchestrator writes `WORKLIST.md` and the stop block, releases the lock, and only then starts the new session.
 
 ## `plans/`
 
@@ -216,6 +229,6 @@ A session that ends lists every row that can start now. A session never starts a
 ## The helpers and the session files
 
 - The orchestrator starts helpers as subagents (the plugin's `ba-planner` and `ba-builder` agents, with the model and effort from `WORKLIST.md` on the call) or as side sessions.
-- A subagent is not visible to the status skill. Only sessions and file times are. So the orchestrator must write `WORKLIST.md` when a helper starts and when it reports.
+- A subagent is not visible to the status skill. Only sessions and file times are. So each helper writes its own state file, and the orchestrator writes `WORKLIST.md` when a helper starts and when it reports.
 - Helpers write details to files and return a few lines, so the orchestrator's context stays small.
 - The notice of a finished helper holds `subagent_tokens` (its last context size), `tool_uses` and `duration_ms`. The orchestrator copies them into the `runs.jsonl` line. A helper cannot see them.

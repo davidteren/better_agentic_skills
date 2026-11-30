@@ -1,0 +1,31 @@
+{
+  "group": "A",
+  "role": "builder",
+  "moment": "done",
+  "at": "2026-01-15T14:05:00Z",
+  "pr": 12,
+  "branch": "fix/invoice-totals",
+  "note": null,
+  "history": [
+    {
+      "moment": "started",
+      "at": "2026-01-15T09:10:00Z"
+    },
+    {
+      "moment": "branch-pushed",
+      "at": "2026-01-15T11:00:00Z"
+    },
+    {
+      "moment": "pr-opened",
+      "at": "2026-01-15T11:05:00Z"
+    },
+    {
+      "moment": "ci-ended",
+      "at": "2026-01-15T11:30:00Z"
+    },
+    {
+      "moment": "done",
+      "at": "2026-01-15T14:05:00Z"
+    }
+  ]
+}

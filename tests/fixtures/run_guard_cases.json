@@ -1278,10 +1278,11 @@
     "rule": "push-unknown-branch"
   },
   {
-    "name": "allow: unquoted here-document with an escaped substitution",
+    "name": "unquoted here-document with an escaped substitution",
     "mode": "main",
-    "command": "cat <<EOF\nrun \\$(date) and \\`x\\`\nEOF",
-    "expect": "allow"
+    "command": "cat <<EOF\nrun \\$(git status)\nEOF",
+    "expect": "block",
+    "rule": "unparseable"
   },
   {
     "name": "implicit push with a substitution",

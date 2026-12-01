@@ -577,7 +577,11 @@ def check_push(rest, marker, folder, resolvers, alone=True):
             if rule == "push-main":
                 raise Blocked("push-main", "'%s' also pushes `%s`. Name one branch: git push origin <branch>."
                               % (word, main))
-            index += 2 if word in PUSH_VALUE_OPTIONS else 1
+            # Git takes a unique start of a long option, so '--push-o' takes a value as '--push-option' does.
+            takes_value = word in PUSH_VALUE_OPTIONS or (
+                word.startswith("--") and "=" not in word and len(word) > 2
+                and any(option.startswith(word) for option in PUSH_VALUE_OPTIONS if option.startswith("--")))
+            index += 2 if takes_value else 1
             continue
         positional.append(word)
         index += 1

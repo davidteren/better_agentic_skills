@@ -1346,5 +1346,15 @@
     },
     "expect": "block",
     "rule": "tag"
+  },
+  {
+    "name": "--no-follow-tags as the value of an abbreviated option",
+    "mode": "main",
+    "command": "git push --push-o --no-follow-tags origin feat/a",
+    "push_settings": {
+      "follow_tags": true
+    },
+    "expect": "block",
+    "rule": "tag"
   }
 ]

@@ -75,7 +75,7 @@ API_VALUE_OPTIONS = API_WRITE_FIELDS | {"-X", "--method", "-H", "--header", "-q"
 RELEASE_READS = {None, "list", "view", "download", "verify", "verify-asset"}
 # The gh release options that take the next word as their value.
 RELEASE_VALUE_OPTIONS = {"-n", "--notes", "-F", "--notes-file", "-t", "--title", "--target", "--discussion-category",
-                         "--notes-start-tag", "-R", "--repo", "--tag", "-p", "--pattern", "-D", "--dir", "-A",
+                         "--notes-start-tag", "-R", "--repo", "--tag", "--pattern", "-D", "--dir", "-A",
                          "--archive", "-O", "--output", "-L", "--limit"}
 MARKER_WRITERS = {"rm", "mv", "tee", "truncate", "ln", "unlink", "shred", "dd", "install", "rsync", "touch",
                   "chmod", "chown"}
@@ -627,6 +627,10 @@ def check_push(rest, marker, folder, resolvers, alone=True):
             # These options choose the refs themselves, so git does not add the current branch.
             selects = selects or (len(name) > 2 and any(option.startswith(name) for option in REF_SELECTORS))
             deletes = deletes or bool(DELETE_FLAG.fullmatch(word)) or (len(name) > 3 and "--delete".startswith(name))
+            if len(name) > 3 and "--prune".startswith(name):
+                # --prune deletes every remote branch with no local copy, the main branch among them.
+                deny(marker, "force-push", "'%s' deletes remote branches, maybe `%s`. Deleting a branch of the "
+                                           "remote counts as a force-push." % (word, main))
             rule = risky_push_option(word)
             if rule == "force-push" or FORCE_FLAG_CLUSTER.fullmatch(word):
                 deny(marker, "force-push", "A run never force-pushes ('%s')." % word)
@@ -915,6 +919,8 @@ def release_tag_change(action, arguments):
     flags, index = {}, arguments.index("release") + 1 if "release" in arguments else 0
     while index < len(arguments):
         word = arguments[index]
+        if word == "--":
+            break  # every word after a bare -- is a file name, not a flag
         name, equals, value = word.partition("=")
         if word.startswith("-") and not equals and name in RELEASE_VALUE_OPTIONS:
             flags[name] = arguments[index + 1] if index + 1 < len(arguments) else ""
@@ -935,7 +941,7 @@ def release_tag_change(action, arguments):
     elif action == "edit":
         if any(flag in flags for flag in ("--tag", "--draft", "--target")):
             return "'gh release edit' with --tag, --draft or --target can create or move a tag."
-    elif action != "upload":
+    elif action not in ("upload", "delete-asset"):
         return "'gh release %s' may change a tag." % action
     return None
 

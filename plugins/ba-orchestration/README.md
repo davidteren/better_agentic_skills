@@ -155,7 +155,7 @@ While the marker exists, a PreToolUse hook checks each `git` and `gh` call in th
 | `label` | `gh label create` and `gh label clone`. |
 | `api` | `gh api` calls that write to a merge, git ref, release or repository label endpoint. GraphQL mutations that do the same. Reads pass. |
 | `marker` | Deleting or writing the marker file by hand: `rm`, `mv`, `cp` or a redirection onto it, `sed -i`, `find -delete`, or python or a shell that names it. Also `run_marker.py clear` without the marker's own `--run-folder`. Reading the marker passes (`cat`, `grep`, `jq`, `python3 -m json.tool`). Naming it in text, such as a commit message, passes too. |
-| `config` | Changing the project config file `.ba-orchestration.yml` (any case of the name) during a run, by Bash, by a file tool, or by `ba_config.py write-project`. Reading it passes. A file tool on a symbolic link is judged by the file it points to. A file tool on the marker file is blocked as `marker`. |
+| `config` | Changing the project config file `.ba-orchestration.yml` (any case of the name) during a run, by Bash, by a file tool, or by `ba_config.py write-project`. Reading it passes. A file tool on a symbolic link is judged by the file it points to. A file tool on the marker file is blocked as `marker`. The match is on the name, so during a run a `sed -i` or a script that names the file in its text, or a file of that name in a subfolder, is blocked too. |
 | `unparseable` | A command the guard cannot read. Examples: quotes or a here-document that do not close. A here-document with an unquoted delimiter whose body holds `$( )` or backticks. `git` or `gh` inside `eval` or shell text. Commands piped into a shell (`... \| bash`) when they hold `git` or `gh` or come from a here-document. A command name held in a variable. A git alias set with `-c alias.*`, `git send-pack`, or a gh alias that runs a shell command. |
 | `marker-unreadable` | Every call above, when the marker file cannot be read. |
 
@@ -171,7 +171,7 @@ Each switch in the project file `.ba-orchestration.yml` allows one rule. All are
 |---|---|---|
 | `allow_push_main` | `push-main` | A push that updates the main branch: a named main branch, `--all`, `--branches`, a matching push, a `*` refspec of branches. Deleting the main branch also needs `allow_force_push`. |
 | `allow_merge_main` | `merge` | `gh pr merge` of a pull request into the main branch. The checks of `merge-not-alone` and `merge-base-unknown` still apply. |
-| `allow_force_push` | `force-push` | `--force`, `--force-with-lease`, `--force-if-includes`, `-f`, a `+` refspec. A force-push to the main branch also needs `allow_push_main`. `--mirror` needs `allow_push_main` and `allow_tags` too. |
+| `allow_force_push` | `force-push` | `--force`, `--force-with-lease`, `--force-if-includes`, `-f`, a `+` refspec, `--prune`. A force-push to the main branch also needs `allow_push_main`. `--mirror` needs `allow_push_main` and `allow_tags` too. |
 | `allow_tags` | `tag` | Creating, changing, deleting and pushing tags. |
 | `allow_releases` | `release` | `gh release create`, `edit`, `delete`, `upload`. Without `allow_tags`, `gh release create` needs `--verify-tag` (the tag must exist), and `gh release delete --cleanup-tag` stays blocked. |
 | `allow_new_labels` | `label` | `gh label create`, `gh label clone`. |

@@ -2071,5 +2071,63 @@
     "mode": "main",
     "command": "python3 /x/scripts/ba_config.py write-user --folder ~/orch",
     "expect": "allow"
+  },
+  {
+    "name": "switch: release verify-tag after --",
+    "mode": "main",
+    "command": "gh release create v1.0 -- --verify-tag",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: prune with --all",
+    "mode": "main",
+    "command": "git push --all --prune origin",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "switch: prune with a branch glob",
+    "mode": "main",
+    "command": "git push --prune origin 'refs/heads/*:refs/heads/*'",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "switch: prune with two switches",
+    "mode": "main",
+    "command": "git push --all --prune origin",
+    "guards": [
+      "allow_push_main",
+      "allow_force_push"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: release delete-asset",
+    "mode": "main",
+    "command": "gh release delete-asset v1.0 a.zip",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: release create prerelease with verify-tag",
+    "mode": "main",
+    "command": "gh release create v1 -p --verify-tag",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "allow"
   }
 ]

@@ -13,7 +13,7 @@ Set up the orchestration folder and the run guard for each project. Closes item 
 - `run_marker.py write` copies the switches into the marker at the start. The guard reads them from the marker only. A config file that is not valid, tracked by git, or a symbolic link leaves every guard on, with a warning and a note in each block message.
 - The guard blocks changes to the project config file and the marker while a run is active, by Bash and by the Write, Edit, MultiEdit and NotebookEdit tools. The hook now matches those tools too. A block message names the switch that would allow the command, and the file.
 - The docs and the website say the plugin is built for Claude Code, and why: per-helper models and effort, agent files, resumed helpers and the guard hook. The scripts and the run folder stay portable.
-- The guard treats a `*` refspec that can match tags as a tag push. Each switch opens only its own rule: a tag pushed onto the main branch still needs `allow_push_main`, deleting the main branch also needs `allow_force_push`, and a release that would create or delete a tag also needs `allow_tags`.
+- The guard treats a `*` refspec that can match tags as a tag push. Each switch opens only its own rule: a tag pushed onto the main branch still needs `allow_push_main`, deleting the main branch or `--prune` needs `allow_force_push`, and a release that would create or delete a tag also needs `allow_tags`.
 - The prepare skill offers setup when no config file exists, and makes the folder with `ba_config.py`. The prepare, run and status skills, the templates and `runs_cost.py` read the folder from the config instead of the fixed `~/Projects/orchestration`.
 
 ## 0.5.1 (1 Dec 2026)

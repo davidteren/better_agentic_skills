@@ -56,7 +56,7 @@ at most four choices): first `allow_push_main`, `allow_merge_main` and `allow_fo
 |---|---|---|
 | `allow_push_main` | a push that updates the main branch | a new project where agents push straight to main |
 | `allow_merge_main` | `gh pr merge` into the main branch | a project where agents merge their own pull requests |
-| `allow_force_push` | `--force`, `--force-with-lease`, `--force-if-includes`, `-f`, a `+` refspec. A force-push to main, or deleting main, also needs `allow_push_main`. `--mirror` needs `allow_push_main` and `allow_tags` too. | rewriting a feature branch after a rebase |
+| `allow_force_push` | `--force`, `--force-with-lease`, `--force-if-includes`, `-f`, `--prune`, a `+` refspec. A force-push to main, or deleting main, also needs `allow_push_main`. `--mirror` needs `allow_push_main` and `allow_tags` too. | rewriting a feature branch after a rebase |
 | `allow_tags` | creating, changing and pushing tags | a project that tags builds |
 | `allow_releases` | `gh release create`, `edit`, `delete`, `upload`. Without `allow_tags`, `create` needs `--verify-tag` (the tag must exist), and a release command that can create, move or delete a tag stays blocked. | a project where agents publish releases (usually with `allow_tags`) |
 | `allow_new_labels` | `gh label create`, `gh label clone` | a project where agents manage labels |

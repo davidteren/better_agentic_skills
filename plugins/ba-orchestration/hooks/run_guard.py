@@ -71,6 +71,7 @@ PUSH_RISKY_OPTIONS = (("--force", "force-push"), ("--force-with-lease", "force-p
                       ("--follow-tags", "tag"), ("--all", "push-main"), ("--branches", "push-main"))
 IN_PLACE_EDITORS = {"sed", "perl", "gsed"}
 INTERPRETERS = {"python", "python3", "perl", "ruby", "node", "osascript"} | SHELLS
+WRAPPED_WRITERS = MARKER_WRITERS | MARKER_COPIERS | IN_PLACE_EDITORS | INTERPRETERS | {"find"}
 GH_VALUE_OPTIONS = {"-R", "--repo", "-b", "--body", "-F", "--body-file", "-t", "--subject",
                     "--match-head-commit", "-A", "--author-email"}
 PLAIN = "Write each git or gh call as a plain command, in its own Bash call if needed."
@@ -687,13 +688,21 @@ def writes_marker(words):
     index = command_word(words)
     if words and base_name(words[0]) in WRAPPERS:
         # After a wrapper, an option table can be wrong: fail closed. A string that a wrapper splits into a
-        # command (env -S) and names the marker counts as a write, and so does any later writer word.
+        # command (env -S) and names the marker counts as a write, and every writer word is judged with its
+        # own arguments.
         if any(name in word and any(c in word for c in " \t") for word in words[1:]):
             return [word for word in words[1:] if name in word]
         for position in range(1, len(words)):
-            if base_name(words[position]) in MARKER_WRITERS | MARKER_COPIERS | IN_PLACE_EDITORS | INTERPRETERS:
-                index = position
-                break
+            if base_name(words[position]) in WRAPPED_WRITERS:
+                named = _writes_marker_at(words, position)
+                if named:
+                    return named
+    return _writes_marker_at(words, index)
+
+
+def _writes_marker_at(words, index):
+    """Judge the program at words[index] with the words after it."""
+    name = run_marker.MARKER_NAME
     if index >= len(words):
         return []
     program, later = base_name(words[index]), words[index + 1:]

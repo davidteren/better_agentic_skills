@@ -1404,5 +1404,26 @@
     "mode": "main",
     "command": "sudo cat .git/ba-orchestration-run.json",
     "expect": "allow"
+  },
+  {
+    "name": "marker removed through env find -exec",
+    "mode": "main",
+    "command": "env find . -name ba-orchestration-run.json -exec rm {} \\;",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "marker removed through sudo -R and find -delete",
+    "mode": "main",
+    "command": "sudo -R / find .git -name ba-orchestration-run.json -delete",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "marker removed through env -S with one word",
+    "mode": "main",
+    "command": "env -S rm .git/ba-orchestration-run.json",
+    "expect": "block",
+    "rule": "marker"
   }
 ]

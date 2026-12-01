@@ -1,0 +1,21 @@
+plugins/ba-orchestration/scripts/check_deps.py
+  s_019926456a77a5::t_d69a82898c88fa 100-103
+tests/test_check_deps.py
+  s_019926456a77a5::t_85af4f94c17c31 219-226
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b996ef43361eeb92f598f78710cf75808dc0f59d",
+  "prompts": {},
+  "sessions": {
+    "s_019926456a77a5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cd40eb87-c982-4a71-87d2-6df661b00189",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

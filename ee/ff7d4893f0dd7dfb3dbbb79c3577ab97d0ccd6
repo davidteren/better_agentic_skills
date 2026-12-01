@@ -1,0 +1,43 @@
+docs/index.html
+  s_18b6c194276bab::t_a559accc77a482 554,567
+tests/test_run_marker.py
+  s_18b6c194276bab::t_a559accc77a482 74,84
+tests/test_ba_config.py
+  s_18b6c194276bab::t_8bca924a6c672c 94,302,330-341,361
+plugins/ba-orchestration/skills/ba-orchestration-setup/references/config.project.yml
+  s_18b6c194276bab::t_a559accc77a482 7,26-28,35-36
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_18b6c194276bab::t_a559accc77a482 128-130
+plugins/ba-orchestration/hooks/run_guard.py
+  s_18b6c194276bab::t_a559accc77a482 504,744,1053
+  s_18b6c194276bab::t_222c8020f802eb 920-926
+  s_18b6c194276bab::t_c38d820488508e 76-79,818-819,909-919,927-942,982,984-986
+tests/fixtures/run_guard_cases.json
+  s_18b6c194276bab::t_8bca924a6c672c 1991-1992,1994,2001-2002,2004,2009-2011,2013,2020-2021,2023,2030-2031,2033,2040-2041,2043,2050-2051,2053,2058-2060,2062,2067-2073
+  s_18b6c194276bab::t_62de8deac346b7 1993,1995-2000,2003,2005-2008,2012,2014-2019,2022,2024-2029,2032,2034-2039,2042,2044-2049,2052,2054-2057,2061,2063-2066
+plugins/ba-orchestration/scripts/run_marker.py
+  s_18b6c194276bab::t_a559accc77a482 210
+plugins/ba-orchestration/skills/ba-orchestration-setup/SKILL.md
+  s_18b6c194276bab::t_a559accc77a482 51-53,59,61,73-74
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/orchestration-README.md
+  s_18b6c194276bab::t_a559accc77a482 13
+plugins/ba-orchestration/scripts/ba_config.py
+  s_18b6c194276bab::t_a559accc77a482 15,29-31,132,262-265,279-280,363-364,372-374
+  s_18b6c194276bab::t_35cd3b0a296c3b 375
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "eeff7d4893f0dd7dfb3dbbb79c3577ab97d0ccd6",
+  "prompts": {},
+  "sessions": {
+    "s_18b6c194276bab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4dc25b25-ba56-4f40-a356-d0da105a8a54",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

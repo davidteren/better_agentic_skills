@@ -1,0 +1,58 @@
+plugins/ba-orchestration/docs/TURNS.md
+  s_019926456a77a5::t_98c54bb483a211 30
+tests/test_runstate.py
+  s_019926456a77a5::t_98c54bb483a211 74-96,128,136,157,181
+plugins/ba-orchestration/hooks/run_guard.py
+  s_019926456a77a5::t_98c54bb483a211 18,27,32-33,44,59-61,89-105,121,142-165,181,227-228,236,247,254-257,265-282,394-399,407-409,428,430,464-465,476-478,481-484,504-507,510,527-529,531,550,559-560,562,564,574-582,610-646,659-660,828
+plugins/ba-orchestration/docs/README.md
+  s_019926456a77a5::t_98c54bb483a211 31
+plugins/ba-orchestration/scripts/run_marker.py
+  s_019926456a77a5::t_98c54bb483a211 73-74,79-84,88,98,105,109,112-113
+plugins/ba-orchestration/agents/ba-planner.md
+  s_019926456a77a5::t_98c54bb483a211 17
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_019926456a77a5::t_98c54bb483a211 82-83
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_019926456a77a5::t_c3d47a1f04ad72 39
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_019926456a77a5::t_98c54bb483a211 64-65
+tests/test_fit_wiring.py
+  s_019926456a77a5::t_98c54bb483a211 25-35,59-62
+  s_019926456a77a5::t_c34c79ad2c8ee3 63
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_019926456a77a5::t_98c54bb483a211 74-75
+.github/workflows/test.yml
+  s_019926456a77a5::t_98c54bb483a211 10
+tests/test_run_marker.py
+  s_019926456a77a5::t_98c54bb483a211 52-68,78
+README.md
+  s_019926456a77a5::t_c3d47a1f04ad72 38
+tests/fixtures/run_guard_cases.json
+  s_019926456a77a5::t_98c54bb483a211 1070-1298
+tests/test_run_guard.py
+  s_019926456a77a5::t_98c54bb483a211 35-37,242-251,263-265,268-269
+plugins/ba-orchestration/README.md
+  s_019926456a77a5::t_98c54bb483a211 58
+plugins/ba-orchestration/docs/FILES.md
+  s_019926456a77a5::t_98c54bb483a211 137
+plugins/ba-orchestration/agents/ba-builder.md
+  s_019926456a77a5::t_98c54bb483a211 21
+plugins/ba-orchestration/scripts/runstate.py
+  s_019926456a77a5::t_98c54bb483a211 28-29,183-197,199-203,213,271-275,290-294
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0449fe8688a7c0d1d6e45cedbbcf8b88c61c817b",
+  "prompts": {},
+  "sessions": {
+    "s_019926456a77a5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cd40eb87-c982-4a71-87d2-6df661b00189",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

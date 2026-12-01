@@ -1,0 +1,21 @@
+plugins/ba-orchestration/README.md
+  s_18b6c194276bab::t_dd12c76458437a 24,176
+plugins/ba-orchestration/skills/ba-orchestration-setup/SKILL.md
+  s_18b6c194276bab::t_763f8506b29698 67-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7d4817e0f0da92a5eea3b91f56eae8ace21076e1",
+  "prompts": {},
+  "sessions": {
+    "s_18b6c194276bab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4dc25b25-ba56-4f40-a356-d0da105a8a54",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

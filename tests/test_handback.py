@@ -100,28 +100,59 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
                 self.assertTrue(any(e.startswith(line) for e in errors), "%s: %s not in %s" % (name, line, errors))
 
     def test_builder_needs_both_review_lenses(self):
-        record = dict(load("builder-valid-1"), tools_used=["cubic-loop"])
+        record = dict(load("builder-valid-1"), skills=["cubic-loop"], tools_used=["cubic-loop"])
         errors = handback.check_record(record)[1]
-        self.assertEqual(errors, [
-            'record.tools_used: must name "ce-code-review", or record.tools_skipped must name it with a reason',
-            'record.tools_used: must name "fit-review", or record.tools_skipped must name it with a reason'])
-        no_field = {k: v for k, v in load("builder-valid-1").items() if k != "tools_used"}
+        self.assertEqual(len(errors), 2)
+        self.assertTrue(errors[0].startswith('record.tools_used: must name "ce-code-review", or record.tools_skipped'))
+        self.assertTrue(errors[1].startswith('record.tools_used: must name "fit-review"'))
+        self.assertIn('"reason": "subagent: the orchestrator runs it"', errors[0])
+        no_field = {k: v for k, v in record.items() if k != "tools_used"}
         self.assertEqual(len(handback.check_record(no_field)[1]), 2)
 
+    def test_a_lens_in_skills_counts(self):
+        record = dict(load("builder-valid-1"), tools_used=[])
+        self.assertEqual(record["skills"], ["ce-code-review", "fit-review", "cubic-loop"])
+        self.assertEqual(handback.check_record(record)[1], [])
+
     def test_builder_lens_names_are_normalised(self):
-        record = dict(load("builder-valid-1"), tools_used=["/compound-engineering:ce-code-review", "FIT-REVIEW"])
+        record = dict(load("builder-valid-1"), skills=[],
+                      tools_used=["/compound-engineering:ce-code-review", "FIT-REVIEW"])
         self.assertEqual(handback.check_record(record)[1], [])
 
     def test_builder_skipped_lens_needs_a_reason(self):
         skipped = [{"tool": "ce-code-review", "reason": "subagent: the orchestrator runs it"},
                    {"tool": "fit-review", "reason": "  "}]
-        record = dict(load("builder-valid-1"), tools_used=[], tools_skipped=skipped)
-        self.assertEqual(handback.check_record(record)[1], [
-            'record.tools_used: must name "fit-review", or record.tools_skipped must name it with a reason'])
+        record = dict(load("builder-valid-1"), skills=[], tools_used=[], tools_skipped=skipped)
+        errors = handback.check_record(record)[1]
+        self.assertEqual(len(errors), 1)
+        self.assertTrue(errors[0].startswith('record.tools_used: must name "fit-review"'))
         skipped[1]["reason"] = "expectation-fit is not installed (DECISIONS.md)"
         self.assertEqual(handback.check_record(record)[1], [])
         bad = dict(record, tools_skipped=[{"tool": "fit-review"}])
         self.assertIn("record.tools_skipped[0].reason: is required", handback.check_record(bad)[1])
+
+    def test_record_refuses_a_lens_left_for_the_orchestrator(self):
+        folder = self.make_run()
+        (folder / "returns").mkdir()
+        path = folder / "returns" / "A-builder.json"
+        skipped = [{"tool": "ce-code-review", "reason": "subagent: the orchestrator runs it"},
+                   {"tool": "fit-review", "reason": "subagent: the orchestrator runs it"}]
+        record = dict(load("builder-valid-1"), skills=["cubic-loop"], tools_used=["cubic-loop"],
+                      tools_skipped=skipped)
+        path.write_text(json.dumps(record))
+        self.assertEqual(run("check", path).returncode, 0)
+        result = run("record", folder, path)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Run ce-code-review and fit-review yourself at the top level", result.stderr)
+        self.assertNotIn("record-missing", result.stderr)
+        self.assertFalse((folder / "runs.jsonl").exists())
+        record.update(tools_used=["cubic-loop", "ce-code-review", "fit-review"], tools_skipped=[])
+        path.write_text(json.dumps(record))
+        self.assertEqual(run("record", folder, path).returncode, 0)
+        decided = dict(record, tools_used=["cubic-loop"],
+                       tools_skipped=[{"tool": "ce-code-review", "reason": "owner skip (DECISIONS.md)"},
+                                      {"tool": "fit-review", "reason": "owner skip (DECISIONS.md)"}])
+        self.assertEqual(handback.lenses_left_to_run(decided), [])
 
     def test_lens_rule_skips_partial_and_orchestrator_records(self):
         partial = dict(load("builder-valid-1"), tools_used=[], partial=True)
@@ -135,7 +166,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         folder = self.make_run()
         (folder / "returns").mkdir()
         path = folder / "returns" / "A-builder.json"
-        path.write_text(json.dumps(dict(load("builder-valid-1"), tools_used=["cubic-loop"])))
+        path.write_text(json.dumps(dict(load("builder-valid-1"), skills=["cubic-loop"], tools_used=["cubic-loop"])))
         result = run("record", folder, path)
         self.assertEqual(result.returncode, 1)
         self.assertIn('must name "ce-code-review"', result.stderr)

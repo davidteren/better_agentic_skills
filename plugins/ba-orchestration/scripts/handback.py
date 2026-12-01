@@ -53,6 +53,7 @@ TYPES = {
 }
 ROLES = ("planner", "builder", "verifier")
 REVIEW_LENSES = ("ce-code-review", "fit-review")
+SUBAGENT_REASON = "subagent: the orchestrator runs it"
 COST_FIELDS = ("helper_id", "context_tokens", "tool_uses", "turns", "duration_ms")
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 VERDICT_LINE = re.compile(
@@ -154,14 +155,23 @@ def builder_review_errors(record):
     """
     if record["partial"] or record["written_by"] != "helper":
         return []
-    used = {tool_name(name) for name in record.get("tools_used", [])}
+    used = {tool_name(name) for name in record.get("tools_used", []) + record["skills"]}
     skipped = {tool_name(row["tool"]) for row in record.get("tools_skipped", []) if row["reason"].strip()}
     errors = []
     for lens in REVIEW_LENSES:
         if lens not in used and lens not in skipped:
-            errors.append('record.tools_used: must name "%s", or record.tools_skipped must name it with a reason'
-                          % lens)
+            errors.append('record.tools_used: must name "%s", or record.tools_skipped must name it with a reason. '
+                          'A builder that runs as a subagent writes {"tool": "%s", "reason": "%s"}'
+                          % (lens, lens, SUBAGENT_REASON))
     return errors
+
+
+def lenses_left_to_run(record):
+    """The review lenses a subagent builder left for the orchestrator to run (reason "subagent: ...")."""
+    if record.get("role") != "builder" or record.get("partial") or record.get("written_by") != "helper":
+        return []
+    return [tool_name(row["tool"]) for row in record.get("tools_skipped", [])
+            if tool_name(row["tool"]) in REVIEW_LENSES and row["reason"].strip().lower().startswith("subagent:")]
 
 
 def verifier_rule_errors(record):
@@ -505,6 +515,11 @@ def cmd_record(args):
             return 2, "record: %s" % fault
     if errors:
         return 1, _errors_message(path, errors, USE_MISSING)
+    left = lenses_left_to_run(record)
+    if left:
+        return 1, ("%s: the builder left %s for the orchestrator (reason \"subagent: ...\"). Run %s yourself at "
+                   "the top level on the head commit, move %s from tools_skipped to tools_used in this file, and "
+                   "record again." % (path, ", ".join(left), " and ".join(left), "them" if len(left) > 1 else "it"))
     wanted = "%s-%s.json" % (record["group"], record["role"])
     if path.name != wanted:
         return 1, ("%s: the record says group %s, role %s, so its file must be named %s. %s"

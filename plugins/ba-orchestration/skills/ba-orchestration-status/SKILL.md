@@ -13,7 +13,9 @@ Optional argument: a project name, to show that project only.
 ## Requires
 
 This skill only reads, so it needs none of these itself. The runs it reports on need them. A `runs.jsonl` line
-with a `tools_skipped` entry means a helper ran without one review lens: show it as a problem of that run.
+with a `tools_skipped` entry means a helper ran without one review lens. Show it as a problem of that run,
+unless the run's `DECISIONS.md` lists that lens under "Skipped review lenses": then it is a known gap, say it in
+one line.
 
 | Dependency | Kind | Used for |
 |---|---|---|

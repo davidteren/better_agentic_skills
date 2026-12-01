@@ -95,7 +95,8 @@ class CheckDepsTest(unittest.TestCase):
                      "claude plugin install expectation-fit@expectation-fit-marketplace",
                      "https://cubic.dev/install", "claude mcp add-json auggie"):
             self.assertIn(text, result.stdout)
-        self.assertIn("Not ready: compound-engineering, expectation-fit, cubic, cubic-loop missing", result.stdout)
+        self.assertIn("Not ready: missing compound-engineering, expectation-fit, cubic, cubic-loop.", result.stdout)
+        self.assertIn("Skipped review lenses", result.stdout)
 
     def test_missing_plugin_fails(self):
         fake = self.fake()
@@ -115,6 +116,24 @@ class CheckDepsTest(unittest.TestCase):
         result = fake.run()
         self.assertEqual(result.returncode, 1)
         self.assertIn("installed but turned off", result.stdout)
+        self.assertIn("  enable: claude plugin enable compound-engineering@compound-engineering-plugin", result.stdout)
+
+    def test_skill_of_a_turned_off_plugin_does_not_count(self):
+        fake = self.fake()
+        fake.everything()
+        shutil.rmtree(str(fake.claude_dir / "skills" / "cubic-loop"))
+        fake.add_plugin("cubic@cubic-marketplace", ["cubic-loop"])
+        fake.write_json(fake.claude_dir / "settings.json", {"enabledPlugins": {"cubic@cubic-marketplace": False}})
+        self.assertIn("missing: cubic-loop", fake.run().stdout)
+
+    def test_odd_config_shapes_do_not_crash(self):
+        fake = self.fake()
+        fake.everything()
+        fake.write_json(fake.claude_json, {"mcpServers": ["auggie"], "projects": []})
+        fake.write_json(fake.claude_dir / "settings.json", {"enabledPlugins": []})
+        result = fake.run()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("warning: missing: Augment", result.stdout)
 
     def test_missing_command_fails(self):
         fake = self.fake()
@@ -169,6 +188,7 @@ class CheckDepsTest(unittest.TestCase):
         result = fake.run()
         self.assertEqual(result.returncode, 1)
         self.assertIn("missing: expectation-fit", result.stdout)
+        self.assertIn("installed only for the project %s" % other, result.stdout)
         fake.add_plugin("expectation-fit@expectation-fit-marketplace", ["fit-review"], "local", fake.cwd)
         self.assertEqual(fake.run().returncode, 0)
 

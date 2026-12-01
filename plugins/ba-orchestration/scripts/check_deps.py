@@ -22,7 +22,7 @@ when it is set),
 --cwd the current folder, --path $PATH.
 
 Exit codes: 0 every required item is found (an optional item may be missing).
-1 a required item is missing. 2 wrong use.
+1 a required item is missing or turned off. 2 wrong use, or the script failed.
 
 Python 3.9 or later, standard library only.
 """
@@ -66,7 +66,7 @@ DEPENDENCIES = [
         "name": "cubic-loop",
         "level": REQUIRED,
         "gives": "/cubic-loop",
-        "install": "cubic setup (or copy the cubic-loop skill to ~/.claude/skills/cubic-loop/)",
+        "install": "cubic setup (needs the cubic command first)",
         "skill": "cubic-loop",
     },
     {
@@ -102,91 +102,104 @@ def applies_here(entry, cwd):
     return True
 
 
-def installed_plugins(claude_dir, cwd):
-    """Return ({plugin name: [install paths]}, {plugin name turned off}, error).
+def as_dict(value):
+    return value if isinstance(value, dict) else {}
 
-    Only installs that apply in cwd count.
+
+def installed_plugins(claude_dir, cwd):
+    """Return a dict with the plugins that apply in cwd and what else the files say.
+
+    "here": {name: [install paths]} for installs that apply in cwd and are not turned off.
+    "off": {name: plugin key} for plugins turned off in settings.json.
+    "elsewhere": {name: project path} for installs that apply only in another folder.
+    "errors": the files that could not be read.
     """
     data, error = read_json(Path(claude_dir) / "plugins" / "installed_plugins.json")
-    plugins = {}
-    if isinstance(data, dict) and isinstance(data.get("plugins"), dict):
-        for key, entries in data["plugins"].items():
-            name = key.split("@", 1)[0]
-            for entry in entries if isinstance(entries, list) else []:
-                if isinstance(entry, dict) and entry.get("installPath") and applies_here(entry, cwd):
-                    plugins.setdefault(name, []).append(entry["installPath"])
     settings, settings_error = read_json(Path(claude_dir) / "settings.json")
-    turned_off = set()
-    if isinstance(settings, dict) and isinstance(settings.get("enabledPlugins"), dict):
-        for key, value in settings["enabledPlugins"].items():
-            if value is False:
-                turned_off.add(key.split("@", 1)[0])
-    return plugins, turned_off, error or settings_error
+    off = {}
+    for key, value in as_dict(as_dict(settings).get("enabledPlugins")).items():
+        if value is False:
+            off[key.split("@", 1)[0]] = key
+    here, elsewhere = {}, {}
+    for key, entries in as_dict(as_dict(data).get("plugins")).items():
+        name = key.split("@", 1)[0]
+        for entry in entries if isinstance(entries, list) else []:
+            if not (isinstance(entry, dict) and entry.get("installPath")):
+                continue
+            if not applies_here(entry, cwd):
+                elsewhere.setdefault(name, entry.get("projectPath") or "another folder")
+            elif name not in off:
+                here.setdefault(name, []).append(entry["installPath"])
+    return {"here": here, "off": off, "elsewhere": elsewhere,
+            "errors": [text for text in (error, settings_error) if text]}
 
 
 def mcp_servers(claude_json, cwd):
     """Return (set of MCP server names, error)."""
     names = set()
     data, error = read_json(claude_json)
-    if isinstance(data, dict):
-        names.update((data.get("mcpServers") or {}).keys())
-        project = (data.get("projects") or {}).get(str(cwd)) or {}
-        names.update((project.get("mcpServers") or {}).keys())
+    names.update(as_dict(as_dict(data).get("mcpServers")))
+    project = as_dict(as_dict(as_dict(data).get("projects")).get(str(cwd)))
+    names.update(as_dict(project.get("mcpServers")))
     local, local_error = read_json(Path(cwd) / ".mcp.json")
-    if isinstance(local, dict):
-        names.update((local.get("mcpServers") or {}).keys())
+    names.update(as_dict(as_dict(local).get("mcpServers")))
     return names, error or local_error
 
 
 def has_skill(skill, claude_dir, cwd, plugin_paths):
+    """Look in the user skills, the project skills and the skills of each plugin that is on."""
     places = [Path(claude_dir) / "skills", cwd / ".claude" / "skills"]
     places += [Path(path) / "skills" for paths in plugin_paths.values() for path in paths]
     return any((place / skill / "SKILL.md").is_file() for place in places)
 
 
 def check(claude_dir, claude_json, cwd, path):
-    """Return a list of (dependency, found, note)."""
-    plugins, turned_off, plugin_error = installed_plugins(claude_dir, Path(cwd))
+    """Return (list of (dependency, found, note, fix), warnings)."""
+    plugins = installed_plugins(claude_dir, cwd)
     servers, mcp_error = mcp_servers(claude_json, cwd)
     results = []
     for dep in DEPENDENCIES:
-        note = ""
+        note, fix = "", dep["install"]
         if "plugin" in dep:
-            found = dep["plugin"] in plugins and dep["plugin"] not in turned_off
-            if dep["plugin"] in turned_off:
+            name = dep["plugin"]
+            found = name in plugins["here"]
+            if name in plugins["off"]:
                 note = "installed but turned off in settings.json"
-            elif plugin_error and not found:
-                note = plugin_error
+                fix = "claude plugin enable %s" % plugins["off"][name]
+            elif name in plugins["elsewhere"] and not found:
+                note = "installed only for the project %s; run the check from the project folder, or pass --cwd" \
+                       % plugins["elsewhere"][name]
         elif "command" in dep:
             found = shutil.which(dep["command"], path=path) is not None
         elif "skill" in dep:
-            found = has_skill(dep["skill"], claude_dir, Path(cwd), plugins)
+            found = has_skill(dep["skill"], claude_dir, cwd, plugins["here"])
         else:
             found = any(any(word in name.lower() for word in dep["mcp"]) for name in servers)
             if mcp_error and not found:
                 note = mcp_error
-        results.append((dep, found, note))
-    return results
+        results.append((dep, found, note, fix))
+    return results, ["cannot read a config file, so the check may be wrong: %s" % text
+                     for text in plugins["errors"]]
 
 
-def report(results):
+def report(results, warnings=()):
     """Return (exit code, text)."""
-    lines = []
+    lines = ["warning: %s" % text for text in warnings]
     missing_required = []
-    for dep, found, note in results:
+    for dep, found, note, fix in results:
         label = "%s (%s, gives %s)" % (dep["name"], dep["level"], dep["gives"])
         if found:
             lines.append("found: %s" % label)
             continue
         word = "missing" if dep["level"] == REQUIRED else "warning: missing"
         lines.append("%s: %s%s" % (word, label, " [%s]" % note if note else ""))
-        lines.append("  install: %s" % dep["install"])
+        lines.append("  %s: %s" % ("enable" if fix.startswith("claude plugin enable") else "install", fix))
         if dep["level"] == REQUIRED:
             missing_required.append(dep["name"])
     if missing_required:
-        lines.append("Not ready: %s missing. Install it, start a new session, and run the check again. "
-                     "A run that goes on without it records the lens as skipped, with a reason."
-                     % ", ".join(missing_required))
+        lines.append("Not ready: missing %s. Install or enable each one, start a new session, and run the check "
+                     "again. To go on without one, the owner lists it under \"Skipped review lenses\" in the "
+                     "run's DECISIONS.md, with a reason." % ", ".join(missing_required))
         return 1, "\n".join(lines)
     lines.append("Ready: every required plugin and tool is found.")
     return 0, "\n".join(lines)
@@ -200,7 +213,7 @@ def build_parser():
     parser = argparse.ArgumentParser(description="Check the plugins and tools an orchestrated run needs.")
     parser.add_argument("--claude-dir", default=claude_dir)
     parser.add_argument("--claude-json", default=claude_json)
-    parser.add_argument("--cwd", default=os.getcwd())
+    parser.add_argument("--cwd", default=os.getcwd(), help="the project folder (default: the current folder)")
     parser.add_argument("--path", default=os.environ.get("PATH", ""))
     return parser
 
@@ -210,8 +223,13 @@ def main(argv=None):
         args = build_parser().parse_args(argv)
     except SystemExit as error:
         return 0 if error.code == 0 else 2
-    code, text = report(check(Path(args.claude_dir).expanduser(), Path(args.claude_json).expanduser(),
-                              Path(args.cwd).expanduser().resolve(), args.path))
+    try:
+        results, warnings = check(Path(args.claude_dir).expanduser(), Path(args.claude_json).expanduser(),
+                                  Path(args.cwd).expanduser().resolve(), args.path)
+        code, text = report(results, warnings)
+    except Exception as error:  # a crash must never look like exit 1 ("missing")
+        print("error: unexpected failure in check_deps.py: %r" % error, file=sys.stderr)
+        return 2
     print(text)
     return code
 

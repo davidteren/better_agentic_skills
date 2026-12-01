@@ -27,11 +27,12 @@ Check them by hand:
 python3 ~/.claude/plugins/cache/better-agentic-skills/ba-orchestration/<version>/scripts/check_deps.py
 ```
 
-- A missing required item exits 1, with the install command. Install it and start a new session, so the session loads it.
+- Run it from the project folder, or pass `--cwd <project folder>`: a plugin installed for one project counts only there. With `CLAUDE_CONFIG_DIR` set, it reads that folder instead of `~/.claude`.
+- A missing required item exits 1, with the install command. A plugin that is turned off exits 1 too, with the `claude plugin enable` command. Install or enable it and start a new session, so the session loads it.
 - A missing optional item gives a warning only.
-- A run that goes on without a required review lens records it as skipped, with a reason, in each builder's hand-back record (`tools_skipped`). The hand-back check refuses a finished builder record that lists neither `ce-code-review` and `fit-review` in `tools_used` nor a reason for each one.
+- A run that goes on without a required review lens records it as skipped, with a reason, in each builder's hand-back record (`tools_skipped`). The hand-back check refuses a finished builder record that names `ce-code-review` or `fit-review` in neither `skills`, `tools_used` nor `tools_skipped` with a reason.
 
-**Known limit: two review skills hang inside a helper.** `/ce-code-review` and `/fit-review` start their own reviewer agents, and a helper subagent cannot start agents. So the orchestrator runs these two reviews itself, at the top level, on the builder's head commit. The builder lists them in `tools_skipped` with the reason "subagent: the orchestrator runs it". The orchestrator moves both names to `tools_used` in the builder's record before it records the hand-back. A builder that runs as its own side session can run them itself. The fix is item 5 of davidteren/better_agentic_skills#5.
+**Known limit: two review skills hang inside a helper.** `/ce-code-review` and `/fit-review` start their own reviewer agents, and a helper subagent cannot start agents. So the orchestrator runs these two reviews itself, at the top level, on the builder's head commit. The builder lists them in `tools_skipped` with the reason "subagent: the orchestrator runs it". The orchestrator moves both names to `tools_used` in the builder's record before it records the hand-back. `handback.py record` refuses the record until it does. A builder that runs as its own side session can run them itself. The fix is item 5 of davidteren/better_agentic_skills#5.
 
 ## What is in the plugin
 

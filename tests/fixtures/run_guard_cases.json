@@ -1356,5 +1356,19 @@
     },
     "expect": "block",
     "rule": "tag"
+  },
+  {
+    "name": "marker removed through sudo -u",
+    "mode": "main",
+    "command": "sudo -u alice rm .git/ba-orchestration-run.json",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "marker removed through nice -n",
+    "mode": "main",
+    "command": "nice -n 5 rm .git/ba-orchestration-run.json",
+    "expect": "block",
+    "rule": "marker"
   }
 ]

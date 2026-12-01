@@ -58,7 +58,8 @@ and ask which one. This is the only question the skill may ask.
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_deps.py" --cwd <repository>`. A missing prerequisite is not a
    question: the run never asks about it.
    - Exit 0: continue. Say each `warning:` line in one line. Without Augment, helpers use exact search.
-   - Exit 1 with no line that starts with `missing:`: a settings file cannot be read. Stop: set this run's
+   - Exit 1 with a line that starts with `warning: cannot read a config file`, whatever else it prints: a
+     settings file cannot be read. Stop: set this run's
      `QUEUE.md` row to `needs David (dependency check: config file unreadable)`, and show the `warning:` line.
    - Exit 1: read the section "Skipped review lenses" in `DECISIONS.md`. If it names every missing item with a
      reason, say one line per item and continue. Add to every planner and builder brief: "Record `<lens>` in

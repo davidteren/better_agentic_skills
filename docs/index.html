@@ -176,6 +176,8 @@
   .you b { color: var(--fg); font-weight: 500; }
   @media (max-width: 30rem) {
     .rows td:last-child, .rows th:last-child { width: auto; }
+    .rows th, .rows td { padding-left: 0.6rem; padding-right: 0.6rem; }
+    .rows td:first-child { width: 2rem; }
     .phases li { padding: 0.65rem 0.6rem; font-size: 0.78rem; }
     .board-foot { grid-template-columns: 1fr; }
   }
@@ -186,7 +188,7 @@
   .facts div { padding: 1.5rem 1.25rem; display: flex; align-items: baseline; gap: 0.9rem; border-left: 1px solid var(--border); }
   .facts div:first-child { border-left: 0; padding-left: 0; }
   @media (max-width: 55.99rem) { .facts div:nth-child(odd) { border-left: 0; padding-left: 0; } .facts div:nth-child(n+3) { border-top: 1px solid var(--border); } }
-  .facts dt { font: 500 1.9rem/1 var(--mono); font-variant-numeric: tabular-nums; order: -1; }
+  .facts dt { font: 500 1.9rem/1 var(--mono); font-variant-numeric: tabular-nums; }
   .facts dd { margin: 0; color: var(--fg-dim); font-size: 0.92rem; line-height: 1.35; }
 
   /* Sections */
@@ -293,7 +295,7 @@
       <a href="#status">Where it stands</a>
       <a href="https://github.com/davidteren/better_agentic_skills">GitHub</a>
     </nav>
-    <button class="theme" id="theme" type="button" aria-label="Switch colour theme">
+    <button class="theme" id="theme" type="button" aria-label="Colour theme: Dark. Switch">
       <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg>
       <span id="theme-label">Dark</span>
     </button>
@@ -307,7 +309,7 @@
       <div>
         <h1><span>One go&#8209;ahead.</span> <span>One summary.</span></h1>
         <p class="sub">Hand Claude Code a whole batch of work, then come back to pull requests.</p>
-        <p class="lede">ba-orchestration is a Claude Code plugin for a release, a set of issues or a stage. One orchestrator session plans each group on the strongest model, builds it on a cheaper one, checks it against the plan, and opens the pull requests. It never merges. You do.</p>
+        <p class="lede">ba-orchestration is a Claude Code plugin for a release, a set of issues or a stage. One orchestrator session plans each group on the strongest model, builds it on a cheaper one, checks it against the plan, and opens the pull requests. It never merges into your main branch. You do.</p>
         <div class="actions">
           <a class="btn" href="#install">Install the plugin
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M8 2v11M3 8.5l5 5 5-5"/></svg>
@@ -331,7 +333,7 @@
           </tbody>
         </table>
         <div class="board-foot">
-          <span class="say" id="say" aria-live="polite"></span>
+          <span class="say" id="say" aria-live="off"></span>
           <span class="you">You: <b id="you">start the run</b></span>
         </div>
       </figure>
@@ -342,10 +344,10 @@
   <section class="facts-band">
     <div class="wrap">
       <dl class="facts">
-        <div><dd>questions asked<br>during a run</dd><dt>0</dt></div>
-        <div><dd>helper roles: planner,<br>builder, verifier</dd><dt>3</dt></div>
-        <div><dd>kinds of command that<br>a hook blocks in a run</dd><dt>6</dt></div>
-        <div><dd>summary to read<br>before you merge</dd><dt>1</dt></div>
+        <div><dt>0</dt><dd>questions asked<br>during a run</dd></div>
+        <div><dt>3</dt><dd>helper roles: planner,<br>builder, verifier</dd></div>
+        <div><dt>6</dt><dd>kinds of command that<br>a hook blocks in a run</dd></div>
+        <div><dt>1</dt><dd>summary to read<br>before you merge</dd></div>
       </dl>
     </div>
   </section>
@@ -438,7 +440,7 @@
         <div>
           <dt>The same quality</dt>
           <dd>
-            <p>Every pull request still passes the full gate: the local tests, a code review, a review against the plan, a third review that loops until it is clean, and a verifier that did not write the code.</p>
+            <p>Every pull request still passes the full gate, unless you skip a review on purpose: the local tests, a code review, a review against the plan, a third review that loops until it is clean, and a verifier that did not write the code.</p>
           </dd>
         </div>
         <div>
@@ -540,8 +542,9 @@
 <span class="p">$ </span>claude plugin marketplace add davidteren/expectation-fit
 <span class="p">$ </span>claude plugin install expectation-fit@expectation-fit-marketplace</code></pre></div>
 
-          <p class="label">Add cubic (see <a href="https://cubic.dev">cubic.dev</a> for the installer), then its skill</p>
-          <div class="cmd"><pre><code><span class="p">$ </span>cubic setup</code></pre></div>
+          <p class="label">Add cubic (see <a href="https://cubic.dev">cubic.dev</a> for the installer), sign in, then add its skill</p>
+          <div class="cmd"><pre><code><span class="p">$ </span>cubic auth
+<span class="p">$ </span>cubic setup</code></pre></div>
 
           <p class="label">Add a context retrieval tool. For Augment, install its <code>auggie</code> command first</p>
           <div class="cmd"><pre><code><span class="p">$ </span>claude mcp add-json auggie --scope user '{"type":"stdio","command":"auggie","args":["--mcp"]}'</code></pre></div>
@@ -615,7 +618,7 @@
       if (t) return t;
       return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
     }
-    function paint() { label.textContent = current() === 'dark' ? 'Dark' : 'Light'; }
+    function paint() { var name = current() === 'dark' ? 'Dark' : 'Light'; label.textContent = name; btn.setAttribute('aria-label', 'Colour theme: ' + name + '. Switch'); }
     btn.addEventListener('click', function () {
       var next = current() === 'dark' ? 'light' : 'dark';
       root.setAttribute('data-theme', next);
@@ -629,13 +632,17 @@
   document.querySelectorAll('.cmd').forEach(function (box) {
     if (!navigator.clipboard) return;
     var b = document.createElement('button');
-    b.type = 'button'; b.textContent = 'Copy';
+    var what = box.previousElementSibling && box.previousElementSibling.classList.contains('label') ? box.previousElementSibling.textContent : 'command';
+    b.type = 'button'; b.textContent = 'Copy'; b.setAttribute('aria-label', 'Copy: ' + what);
     b.addEventListener('click', function () {
       var code = box.querySelector('code').cloneNode(true);
       code.querySelectorAll('.p').forEach(function (p) { p.remove(); });
       navigator.clipboard.writeText(code.textContent).then(function () {
         b.textContent = 'Copied';
         setTimeout(function () { b.textContent = 'Copy'; }, 1600);
+      }, function () {
+        b.textContent = 'Copy failed';
+        setTimeout(function () { b.textContent = 'Copy'; }, 2400);
       });
     });
     box.appendChild(b);
@@ -669,9 +676,9 @@
     var phases = document.querySelectorAll('#phases li'), timer = null;
     function show(fr) {
       phases.forEach(function (li, i) {
-        if (i === fr.p) li.setAttribute('data-on', 'now');
-        else if (i < fr.p) li.setAttribute('data-on', 'past');
-        else li.removeAttribute('data-on');
+        if (i === fr.p) { li.setAttribute('data-on', 'now'); li.setAttribute('aria-current', 'step'); }
+        else if (i < fr.p) { li.setAttribute('data-on', 'past'); li.removeAttribute('aria-current'); }
+        else { li.removeAttribute('data-on'); li.removeAttribute('aria-current'); }
       });
       fr.s.forEach(function (pair, i) {
         var chip = document.getElementById('s' + i);
@@ -681,17 +688,23 @@
       document.getElementById('say').innerHTML = fr.say;
       document.getElementById('you').textContent = fr.you;
     }
+    var btn = document.getElementById('replay');
+    function stop() { clearInterval(timer); timer = null; btn.textContent = 'Replay'; }
     function play() {
       clearInterval(timer);
       var i = 0;
       show(frames[0]);
+      btn.textContent = 'Skip';
       timer = setInterval(function () {
         i += 1;
         show(frames[i]);
-        if (i === frames.length - 1) clearInterval(timer);
+        if (i === frames.length - 1) stop();
       }, 2600);
     }
-    document.getElementById('replay').addEventListener('click', play);
+    btn.addEventListener('click', function () {
+      document.getElementById('say').setAttribute('aria-live', 'polite');
+      if (timer) { stop(); show(frames[frames.length - 1]); } else play();
+    });
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) show(frames[frames.length - 1]);
     else play();
   })();

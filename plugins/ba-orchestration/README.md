@@ -196,7 +196,7 @@ claude plugin uninstall ba-orchestration@better-agentic-skills
 claude plugin marketplace remove better-agentic-skills
 ```
 
-Your run folders in `~/Projects/orchestration/` stay. A run that did not end can leave its marker at `<repository>/.git/ba-orchestration-run.json`. Delete that file by hand. A later install reads a left-over marker as a live run.
+Your run folders in `~/Projects/orchestration/` stay. A run that did not end can leave its marker at `<repository>/.git/ba-orchestration-run.json`. Delete that file by hand. The uninstall removed the guard, so nothing blocks the delete. A later install reads a left-over marker as a live run.
 
 ## Licence
 

@@ -27,6 +27,9 @@ There is no install step. Scripts and tests use the Python standard library only
 | `plugins/<plugin>/agents/` | Agent files for helpers: `ba-planner`, `ba-builder` and `ba-run-verifier` |
 | `evals/orchestration/` | A sample project and a fixture run folder for checks with no model |
 | `tests/` | Checks for the manifests, the skills, the agents, the run guard and the rule text |
+| `docs/` | The GitHub Pages website: one static `index.html` and a `.nojekyll` file |
+| `CHANGELOG.md` | One section per plugin version |
+| `LICENSE` | The MIT licence (a copy is in `plugins/ba-orchestration/`) |
 
 ## Repo rules
 

@@ -111,32 +111,34 @@ Status values:
 
 The contract for every helper. The repository's `AGENTS.md` wins if the two differ.
 
+The `RULES.md` template numbers its rules in its own way. Skills and agents cite those numbers, so this summary uses bullets.
+
 **Rules for a planner:**
 
-1. Read first, and reproduce each defect.
-2. Run `/fit-plan-assist` once before writing the plan.
-3. Write the plan in the repository's form. Recommend one option per choice, and list the limits left open.
-4. Validate with `/fit-validate-plan mode:agent` (after a second opinion if the run uses one).
-5. End with a "## Verdict" section (`go`, `go without #N`, `no-go`).
-6. Write the hand-back record. Change no code.
+- Read first, and reproduce each defect.
+- Run `/fit-plan-assist` once before writing the plan.
+- Write the plan in the repository's form. Recommend one option per choice, and list the limits left open.
+- Validate with `/fit-validate-plan mode:agent` (after a second opinion if the run uses one).
+- End with a "## Verdict" section (`go`, `go without #N`, `no-go`).
+- Write the hand-back record. Change no code.
 
 **Rules for a builder:**
 
-1. Work in your own worktree. Make one commit per issue. Run the local gate before every push.
-2. Run the review gate once per head: `/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>`, then `/cubic-loop`. Pass `prior:<last report>` on fix rounds. Never use default interactive mode. A builder that runs as a subagent leaves the first two reviews to the orchestrator.
-3. Write the pull request body: What/Why/How, "Decisions for David", and the "Planned by" and "Built by" lines.
-4. Wait for CI and the bots. Reply on every thread with the agent name in bold. Fix, or file a tracking item.
-5. Write a report, the triage file at the end of review round 1, and the hand-back record.
-6. Do at most 3 fix rounds after the pull request opens. Stop when two rounds in a row make no progress.
-7. No mid-build `/fit-review`, no per-group `/fit-audit`, and no `/fit-from-pr-learnings` in the run.
+- Work in your own worktree. Make one commit per issue. Run the local gate before every push.
+- Run the review gate once per head: the project's author self-check if it has one, then `/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>`, then `/cubic-loop`. Pass `prior:<last report>` on fix rounds. Never use default interactive mode. A builder that runs as a subagent leaves the first two reviews to the orchestrator.
+- Write the pull request body: What/Why/How, "Decisions for David", and the "Planned by" and "Built by" lines.
+- Wait for CI and the bots. Reply on every thread with the agent name in bold. Fix, or file a tracking item.
+- Write a report, the triage file at the end of review round 1, and the hand-back record.
+- Do at most 3 fix rounds after the pull request opens. Stop when two rounds in a row make no progress.
+- No mid-build `/fit-review`, no per-group `/fit-audit`, and no `/fit-from-pr-learnings` in the run.
 
 **Rules for a verifier:**
 
-1. With a fresh context, read only the plan, the diff and the builder's report.
-2. Run the file check `plan_coverage.py`.
-3. Give each plan unit `done`, `partly` or `not done`, with a quoted line of the diff.
-4. List the files outside the plan and the broken hard stops. Change nothing.
-5. Write the report and the hand-back record.
+- With a fresh context, read only the plan, the diff and the builder's report.
+- Run the file check `plan_coverage.py`.
+- Give each plan unit `done`, `partly` or `not done`, with a quoted line of the diff.
+- List the files outside the plan and the broken hard stops. Change nothing.
+- Write the report and the hand-back record.
 
 **Merge rules** (integration-branch mode only, and only when you allowed agent merges for this run): merge one pull request at a time. Merge only when the review gate, the checks, a reply on each thread and the labels are done. Merge the main branch forward with a merge commit, never a squash. Never merge the integration branch into the main branch.
 

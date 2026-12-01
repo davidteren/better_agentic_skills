@@ -25,7 +25,7 @@ and did not run `/fit-plan-assist`.
 | Nudge hook | `augment_first_nudge.sh`, which flags concept-like grep patterns |
 | Plugins | compound-engineering (`ce-code-review`), expectation-fit (`fit-plan-assist`, `fit-validate-plan`, `fit-review`), cubic (`cubic-loop`) |
 | Repo skill | mutineer `.claude/skills/author-self-check/` |
-| Run guard | the plugin's PreToolUse hook `hooks/run_guard.py`, which blocks selected Bash `git` and `gh` calls (merge, push to the main branch, force-push, tag, release, new label) while a run marker exists |
+| Run guard | the plugin's PreToolUse hook `hooks/run_guard.py`, which blocks selected Bash `git` and `gh` calls (a merge into any branch other than the run's integration branch, a push to the main branch, force-push, tag, release, new label) while a run marker exists |
 
 ## Part 1: the flow of each turn
 

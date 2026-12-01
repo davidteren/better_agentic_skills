@@ -80,6 +80,8 @@ def write_marker(cwd, run_folder, main_branch, merge_branch=None):
         raise MarkerError("the main branch must be a branch name")
     if merge_branch is not None and not merge_branch.strip():
         raise MarkerError("the merge branch must be a branch name, or left out")
+    main_branch = main_branch.strip()
+    merge_branch = merge_branch.strip() if merge_branch is not None else None
     if merge_branch and merge_branch == main_branch:
         raise MarkerError("the merge branch must not be the main branch (%s)" % main_branch)
     run_folder = str(Path(run_folder).expanduser().resolve())

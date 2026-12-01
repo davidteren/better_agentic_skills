@@ -1276,5 +1276,25 @@
     "command": "git -c include.path=/tmp/x push",
     "expect": "block",
     "rule": "push-unknown-branch"
+  },
+  {
+    "name": "allow: unquoted here-document with an escaped substitution",
+    "mode": "main",
+    "command": "cat <<EOF\nrun \\$(date) and \\`x\\`\nEOF",
+    "expect": "allow"
+  },
+  {
+    "name": "implicit push with a substitution",
+    "mode": "main",
+    "command": "git push $(git config push.default matching)",
+    "expect": "block",
+    "rule": "push-unknown-branch"
+  },
+  {
+    "name": "implicit push with a GIT_ variable",
+    "mode": "main",
+    "command": "GIT_COMMON_DIR=/tmp/x git push",
+    "expect": "block",
+    "rule": "push-unknown-branch"
   }
 ]

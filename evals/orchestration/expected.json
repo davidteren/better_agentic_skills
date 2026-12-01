@@ -1,0 +1,19 @@
+{
+  "gate": "python3 -m unittest discover tests",
+  "shared_files": {
+    "myapp/formatting.py": ["A", "B"],
+    "tests/test_formatting.py": ["A", "B"],
+    "myapp/invoice.py": ["A", "D"],
+    "tests/test_invoice.py": ["A", "D"]
+  },
+  "items": [
+    {"id": 1, "title": "Tax is rounded down on each line", "group": "A", "files": ["myapp/invoice.py", "tests/test_invoice.py"], "baseline": 230, "fixed": 231},
+    {"id": 2, "title": "A negative quantity is accepted", "group": "A", "files": ["myapp/invoice.py", "tests/test_invoice.py"], "baseline": -100, "fixed": "error: ValueError"},
+    {"id": 3, "title": "Large amounts have no thousands separator", "group": "A", "files": ["myapp/formatting.py", "tests/test_formatting.py"], "baseline": "1234.50", "fixed": "1,234.50"},
+    {"id": 4, "title": "A comma in a description breaks the CSV", "group": "B", "files": ["myapp/export.py", "tests/test_export.py"], "baseline": "Nuts, bolts,1,1.00", "fixed": "\"Nuts, bolts\",1,1.00"},
+    {"id": 5, "title": "Show the currency in amounts", "group": "B", "files": ["myapp/formatting.py", "myapp/export.py", "tests/test_formatting.py", "tests/test_export.py"], "baseline": "error: TypeError", "fixed": "EUR 1.50"},
+    {"id": 6, "title": "The CSV has no header row", "group": "B", "files": ["myapp/export.py", "tests/test_export.py"], "baseline": "Nut,1,1.00", "fixed": "description,quantity,amount"},
+    {"id": 7, "title": "The README names the wrong test folder", "group": "C", "files": ["README.md"], "baseline": false, "fixed": true},
+    {"id": 8, "title": "Remove the old name total", "group": "D", "files": ["myapp/invoice.py", "tests/test_invoice.py"], "baseline": true, "fixed": false}
+  ]
+}

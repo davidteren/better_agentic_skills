@@ -25,6 +25,7 @@ There is no install step. Scripts and tests use the Python standard library only
 | `plugins/<plugin>/scripts/` | Standard-library scripts that skills, hooks and runs call |
 | `plugins/ba-orchestration/schema/` | The hand-back schemas for planners and builders |
 | `plugins/<plugin>/agents/` | Agent files for helpers |
+| `evals/orchestration/` | A sample project and a fixture run folder for checks with no model |
 | `tests/` | Checks for the manifests, the skills, the agents, the run guard and the rule text |
 
 ## Repo rules

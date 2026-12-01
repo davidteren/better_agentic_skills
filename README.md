@@ -38,6 +38,7 @@ claude plugin install ba-orchestration@better-agentic-skills
 | `plugins/ba-orchestration/scripts/` | Standard-library scripts a run uses: `run_marker.py` (the run marker), `handback.py` (hand-back records) |
 | `plugins/ba-orchestration/schema/` | The hand-back schemas for planners and builders |
 | `plugins/ba-orchestration/agents/` | The `ba-planner` and `ba-builder` agent files for helpers |
+| `evals/orchestration/` | A sample project and a fixture run folder for checks with no model |
 | `tests/` | Checks for the manifests, the skills, the agents, the run guard and the rule text (standard library only) |
 
 ## Dependencies

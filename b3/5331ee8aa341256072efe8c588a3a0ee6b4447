@@ -1,0 +1,22 @@
+CHANGELOG.md
+  s_a6366f444695e7::t_ca4b2f46d31cc5 1-53
+README.md
+  s_a6366f444695e7::t_e0e0c73ee890e0 5-6,9,15,19,30-74,83,85,91-101,104-108,110-117,121-125
+  s_a6366f444695e7::t_555406aacb1995 109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b35331ee8aa341256072efe8c588a3a0ee6b4447",
+  "prompts": {},
+  "sessions": {
+    "s_a6366f444695e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eaf1628e-daba-4120-8c58-cf95333c5ccc",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

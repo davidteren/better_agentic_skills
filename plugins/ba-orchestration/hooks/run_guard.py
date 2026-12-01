@@ -651,9 +651,9 @@ def check_push(rest, marker, folder, resolvers, alone=True):
             continue
         positional.append(word)
         index += 1
-    # The shell can expand these into several words ({origin,x:main}, ?, [..], ~), also in the remote's word,
-    # and git refuses them in a ref name. The tokenizer drops quotes, so the raw word decides.
-    for word in positional:
+    # The shell can expand these into several words ({origin,x:main}, ?, [..], ~) in any word, an option value
+    # too, and git refuses them in a ref name. The tokenizer drops quotes, so the raw word decides.
+    for word in rest:
         if any(char in word for char in "{}?[]~") or "$" in word:
             raise Blocked("push-unknown-branch", "The guard cannot tell which refs this push updates ('%s'). Name "
                                                  "the remote and the branch in plain text: git push origin <branch>."

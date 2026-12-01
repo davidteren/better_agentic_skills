@@ -2229,5 +2229,12 @@
     ],
     "expect": "block",
     "rule": "push-unknown-branch"
+  },
+  {
+    "name": "expansion: brace in an option value",
+    "mode": "main",
+    "command": "git push -o {x,origin} main",
+    "expect": "block",
+    "rule": "push-unknown-branch"
   }
 ]

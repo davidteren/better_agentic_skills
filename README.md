@@ -1,6 +1,6 @@
 # better_agentic_skills
 
-A Claude Code plugin marketplace. It holds the skills from the better_agentic project that are ready to share. The repo is private until it is ready to be public.
+A Claude Code plugin marketplace. It holds the skills from the better_agentic project that are ready to share.
 
 ## What
 
@@ -14,7 +14,7 @@ The first plugin is `ba-orchestration`. It runs a batch of work (a release, a se
 
 ## Why
 
-The skills started in the private `better_agentic` repo, mixed with personal session data. A separate repo can become public later without that data, and other plugins can join the same marketplace.
+The skills started in the private `better_agentic` repo, mixed with personal session data. A separate public repo holds the skills without that data, and other plugins can join the same marketplace.
 
 ## How
 

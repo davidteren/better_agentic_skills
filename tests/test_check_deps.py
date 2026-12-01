@@ -118,6 +118,20 @@ class CheckDepsTest(unittest.TestCase):
         self.assertIn("installed but turned off", result.stdout)
         self.assertIn("  enable: claude plugin enable compound-engineering@compound-engineering-plugin", result.stdout)
 
+    def test_project_settings_override_the_user_settings(self):
+        fake = self.fake()
+        fake.everything()
+        key = "compound-engineering@compound-engineering-plugin"
+        fake.write_json(fake.claude_dir / "settings.json", {"enabledPlugins": {key: False}})
+        (fake.cwd / ".claude").mkdir()
+        fake.write_json(fake.cwd / ".claude" / "settings.json", {"enabledPlugins": {key: True}})
+        self.assertEqual(fake.run().returncode, 0)
+        fake.write_json(fake.claude_dir / "settings.json", {})
+        fake.write_json(fake.cwd / ".claude" / "settings.local.json", {"enabledPlugins": {key: False}})
+        result = fake.run()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("claude plugin enable " + key, result.stdout)
+
     def test_skill_of_a_turned_off_plugin_does_not_count(self):
         fake = self.fake()
         fake.everything()

@@ -10,7 +10,8 @@ It reads, and writes nothing:
 
 - <claude-dir>/plugins/installed_plugins.json: the installed plugins. A project or local
   install counts only inside its own project folder.
-- <claude-dir>/settings.json: "enabledPlugins", to see a plugin that is turned off.
+- "enabledPlugins" in <claude-dir>/settings.json, then <cwd>/.claude/settings.json and
+  settings.local.json (a later file wins), to see a plugin that is turned off.
 - <claude-dir>/skills/<skill>/SKILL.md, <cwd>/.claude/skills/ and each plugin's skills/ folder:
   the skills.
 - <claude-json> ("mcpServers", and "projects"/<cwd>/"mcpServers") and <cwd>/.mcp.json:
@@ -110,16 +111,25 @@ def installed_plugins(claude_dir, cwd):
     """Return a dict with the plugins that apply in cwd and what else the files say.
 
     "here": {name: [install paths]} for installs that apply in cwd and are not turned off.
-    "off": {name: plugin key} for plugins turned off in settings.json.
+    "off": {name: plugin key} for plugins turned off in the user or project settings.
     "elsewhere": {name: project path} for installs that apply only in another folder.
     "errors": the files that could not be read.
     """
     data, error = read_json(Path(claude_dir) / "plugins" / "installed_plugins.json")
-    settings, settings_error = read_json(Path(claude_dir) / "settings.json")
+    errors = [error] if error else []
+    # The user settings first, then the project's own settings: a later file wins for a plugin it names.
     off = {}
-    for key, value in as_dict(as_dict(settings).get("enabledPlugins")).items():
-        if value is False:
-            off[key.split("@", 1)[0]] = key
+    for settings_path in (Path(claude_dir) / "settings.json", cwd / ".claude" / "settings.json",
+                          cwd / ".claude" / "settings.local.json"):
+        settings, settings_error = read_json(settings_path)
+        if settings_error:
+            errors.append(settings_error)
+        for key, value in as_dict(as_dict(settings).get("enabledPlugins")).items():
+            name = key.split("@", 1)[0]
+            if value is False:
+                off[name] = key
+            elif value is True:
+                off.pop(name, None)
     here, elsewhere = {}, {}
     for key, entries in as_dict(as_dict(data).get("plugins")).items():
         name = key.split("@", 1)[0]
@@ -130,8 +140,7 @@ def installed_plugins(claude_dir, cwd):
                 elsewhere.setdefault(name, entry.get("projectPath") or "another folder")
             elif name not in off:
                 here.setdefault(name, []).append(entry["installPath"])
-    return {"here": here, "off": off, "elsewhere": elsewhere,
-            "errors": [text for text in (error, settings_error) if text]}
+    return {"here": here, "off": off, "elsewhere": elsewhere, "errors": errors}
 
 
 def mcp_servers(claude_json, cwd):
@@ -164,7 +173,7 @@ def check(claude_dir, claude_json, cwd, path):
             name = dep["plugin"]
             found = name in plugins["here"]
             if name in plugins["off"]:
-                note = "installed but turned off in settings.json"
+                note = "installed but turned off in the settings"
                 fix = "claude plugin enable %s" % plugins["off"][name]
             elif name in plugins["elsewhere"] and not found:
                 note = "installed only for the project %s; run the check from the project folder, or pass --cwd" \

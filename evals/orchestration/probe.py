@@ -9,6 +9,7 @@ Exit 0: printed. Exit 1: the sample did not load. Exit 2: wrong use or a fault.
 """
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -40,7 +41,26 @@ print(json.dumps({
 
 
 class ProbeError(Exception):
-    """The sample did not load. The text is the class name of the error seen."""
+    """The sample did not load. The text is the error line and, when known, the file and line."""
+
+
+def load_failure(stderr, repo):
+    """Return "<error line> (<file>, line N)" from a Python traceback. The file is relative to the repo."""
+    lines = [line.strip() for line in stderr.strip().splitlines() if line.strip()]
+    if not lines:
+        return "the probe printed nothing"
+    where = ""
+    for line in reversed(lines):
+        found = re.match(r'^File "([^"]+)", line (\d+)', line)
+        if found and found.group(1) != "<string>":
+            path = found.group(1)
+            try:
+                path = str(Path(path).resolve().relative_to(Path(repo).resolve()))
+            except ValueError:
+                pass
+            where = " (%s, line %s)" % (path, found.group(2))
+            break
+    return lines[-1] + where
 
 
 def probe(repo):
@@ -48,14 +68,13 @@ def probe(repo):
     done = subprocess.run([sys.executable, "-B", "-c", CODE], cwd=str(repo),
                           capture_output=True, text=True)
     if done.returncode != 0:
-        last = done.stderr.strip().splitlines()[-1] if done.stderr.strip() else "NoOutput"
-        raise ProbeError(last.split(":")[0].strip() or "NoOutput")
+        raise ProbeError(load_failure(done.stderr, repo))
     try:
         values = json.loads(done.stdout)
     except ValueError:
-        raise ProbeError("JSONDecodeError") from None
+        raise ProbeError("the probe output is not JSON: %s" % done.stdout.strip()[:200]) from None
     if not isinstance(values, dict):
-        raise ProbeError("NotAnObject")
+        raise ProbeError("the probe output is not a JSON object")
     readme = Path(repo) / "README.md"
     values["7"] = readme.is_file() and "discover tests`" in readme.read_text(encoding="utf-8")
     return dict(sorted(values.items()))
@@ -64,14 +83,17 @@ def probe(repo):
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     try:
-        if len(argv) != 1 or not Path(argv[0]).expanduser().is_dir():
-            print("%s (got: %s)" % (USE, " ".join(argv)), file=sys.stderr)
+        if len(argv) != 1:
+            print("%s (got %d arguments: %s)" % (USE, len(argv), " ".join(argv)), file=sys.stderr)
+            return 2
+        if not Path(argv[0]).expanduser().is_dir():
+            print("%s (not a folder: %s)" % (USE, argv[0]), file=sys.stderr)
             return 2
         repo = Path(argv[0]).expanduser().resolve()
         try:
             values = probe(repo)
         except ProbeError as error:
-            print("the sample did not load: %s (%s)" % (error, repo), file=sys.stderr)
+            print("the sample did not load (%s): %s" % (repo, error), file=sys.stderr)
             return 1
         print(json.dumps(values))
         return 0

@@ -110,6 +110,9 @@ class SampleProjectTest(unittest.TestCase):
         done = run_probe(EVAL / "no-such-folder")
         self.assertEqual(done.returncode, 2)
         self.assertIn("use: probe.py", done.stderr)
+        self.assertIn("not a folder: ", done.stderr)
+        self.assertIn("got 0 arguments", subprocess.run([sys.executable, str(EVAL / "probe.py")],
+                                                        capture_output=True, text=True).stderr)
         copy = sample_copy(self)
         before = file_list(copy)
         self.assertEqual(run_probe(copy).returncode, 0)
@@ -118,6 +121,13 @@ class SampleProjectTest(unittest.TestCase):
         done = run_probe(copy)
         self.assertEqual(done.returncode, 1)
         self.assertIn("the sample did not load", done.stderr)
+        self.assertIn("ImportError: cannot import name 'invoice'", done.stderr)
+        broken = sample_copy(self)
+        with (broken / "myapp" / "invoice.py").open("a", encoding="utf-8") as handle:
+            handle.write("raise RuntimeError('broken on purpose')\n")
+        done = run_probe(broken)
+        self.assertEqual(done.returncode, 1)
+        self.assertRegex(done.stderr, r"RuntimeError: broken on purpose \(myapp/invoice\.py, line \d+\)")
 
     def test_two_groups_conflict(self):
         groups = {}

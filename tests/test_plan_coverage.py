@@ -102,6 +102,11 @@ class PlanCoverageTest(unittest.TestCase):
         twice = "## Units and files\n\n| Unit | Item | Files |\n|---|---|---|\n| X1 | #1 | `a.py` |\n\n" + TABLE
         self.assertEqual(units_of(twice)[0][0], "U1")
 
+    def test_indented_heading_and_continuation_rows(self):
+        text = ("   ## Units and files\n\n| Unit | Item | Files |\n|---|---|---|\n| X1 | #1 | `a.py` |\n"
+                "|  |  | `b.py` |\n| X2 | #2 | `c.py` |\n")
+        self.assertEqual(pc.plan_units(text), [("X1", ["a.py", "b.py"]), ("X2", ["c.py"])])
+
     def test_changed_files(self):
         self.assertEqual(pc.changed_files(DIFF),
                          sorted(["myapp/invoice.py", "old name.py", "new name.py", "gone.py", "logo.png",

@@ -111,7 +111,7 @@ class VerifyStepTest(unittest.TestCase):
     def test_no_text_names_dropped_items(self):
         # Group B dropped the parked status (davidteren/better_agentic#125). The verify step must not lean on it.
         for name in ORCHESTRATORS:
-            section = read(T / name).split("## Verify step", 1)[1]
+            section = read(T / name).split("## Verify step\n", 1)[1].split("\n## ", 1)[0]
             self.assertIsNone(re.search(r"\bparked groups\b", section), name)
 
 

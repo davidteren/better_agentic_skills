@@ -33,8 +33,10 @@ class TerminalUseTest(unittest.TestCase):
     def test_run_skill_does_not_stop_outside_the_desktop_app(self):
         text = read(RUN_SKILL)
         self.assertIn("## Outside the desktop app", text.splitlines())
-        for words in ("This check does not", "orchestrator model unknown", "Ask nothing", TERMINAL_LINE):
-            self.assertIn(words, text)
+        branch = section(text, "## Outside the desktop app")
+        self.assertIn("This check does not", text)
+        for words in ("orchestrator model unknown", "Ask nothing", TERMINAL_LINE, "Then continue."):
+            self.assertIn(words, branch)
         self.assertNotIn("(outside the desktop app, or the tool refuses): stop", text)
 
     def test_desktop_branch_is_unchanged(self):

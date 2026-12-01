@@ -23,7 +23,7 @@ def whole_number_problem(fields, key):
     value = fields.get(key)
     if value is None:
         return "%s is missing" % key
-    if not value.isdigit() or int(value) <= 0:
+    if not value.isdecimal() or int(value) <= 0:
         return "%s must be a whole number above 0, not %r" % (key, value)
     return None
 

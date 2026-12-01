@@ -41,7 +41,7 @@ def plan_units(plan_text):
     lines = plan_text.splitlines()
     start = None
     for index, line in enumerate(lines):
-        if line.startswith("#") and "units and files" in line.lower():
+        if re.match(r"^ {0,3}#", line) and "units and files" in line.lower():
             start = index
     if start is None:
         return None
@@ -59,8 +59,11 @@ def plan_units(plan_text):
             seen_header = True
             continue
         unit = cells[0].strip("`* ")
+        files = re.findall(r"`([^`]+)`", cells[-1]) if len(cells) > 1 else []
         if unit:
-            units.append((unit, re.findall(r"`([^`]+)`", cells[-1]) if len(cells) > 1 else []))
+            units.append((unit, files))
+        elif units:
+            units[-1][1].extend(files)  # a row with a blank unit cell continues the unit above
     return units
 
 

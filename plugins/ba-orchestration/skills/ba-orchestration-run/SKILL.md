@@ -1,6 +1,6 @@
 ---
 name: ba-orchestration-run
-description: Start an orchestrated run from its ORCHESTRATOR.md. Give it the path to a run folder or to an ORCHESTRATOR.md under ~/Projects/orchestration/. It checks that the session is new and on the orchestrator model and effort (one tier below the strongest, medium, unless the file names another), then reads the file and runs it to the end with no questions. It works in the desktop app and in a terminal. Use when the user says "run the orchestrator", "start the run", "/ba-orchestration-run <path>", or pastes a path to an ORCHESTRATOR.md.
+description: Start an orchestrated run from its ORCHESTRATOR.md. Give it the path to a run folder or to an ORCHESTRATOR.md under the orchestration folder (default ~/Projects/orchestration/). It checks that the session is new and on the orchestrator model and effort (one tier below the strongest, medium, unless the file names another), then reads the file and runs it to the end with no questions. It works in the desktop app and in a terminal. Use when the user says "run the orchestrator", "start the run", "/ba-orchestration-run <path>", or pastes a path to an ORCHESTRATOR.md.
 ---
 
 # ba-orchestration-run
@@ -30,9 +30,16 @@ davidteren/better_agentic_skills#5.
 ## Input
 
 A path to a run folder or to its `ORCHESTRATOR.md`. A short name also works: `myapp/2026-01-15-billing-fixes` means
-`~/Projects/orchestration/myapp/2026-01-15-billing-fixes/ORCHESTRATOR.md`.
+`<orchestration folder>/myapp/2026-01-15-billing-fixes/ORCHESTRATOR.md`.
 
-With no path: list the run folders under `~/Projects/orchestration/` (newest first for each project),
+The orchestration folder is the path that
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" folder --cwd <this session's folder>` prints (default
+`~/Projects/orchestration`). A full path needs no lookup. Exit 1 means a config file is not valid: stop with its
+message on line 1, and on line 2: "Fix that file (the line the message names, if any) and run
+`/ba-orchestration-run <path>` again, or start with the full path of the run folder. A run that starts with a
+config file that is not valid has every guard on."
+
+With no path: list the run folders under the orchestration folder (newest first for each project),
 and ask which one. This is the only question the skill may ask.
 
 ## Checks before the run (stop if one fails)
@@ -104,7 +111,10 @@ claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/
 ## The run guard
 
 While the run marker exists, the plugin's hook blocks a merge, a push to the main branch, a force-push, a tag, a
-release and a new label, in every session in this repository and its worktrees where the hook runs. That it runs
+release and a new label, in every session in this repository and its worktrees where the hook runs. A project can
+allow some of these with switches in its config file (`.ba-orchestration.yml` in the main checkout, written by the
+setup skill). The marker script copies the switches into the marker when it writes it, and prints them. The hook
+reads them from the marker only, and blocks changes to the config file and the marker while the run is active. That it runs
 inside a helper is not yet checked (davidteren/better_agentic_skills#5, item 2). A block is a hard stop, not a
 question: note it and continue. Never remove the marker to get past a block.
 
@@ -116,6 +126,12 @@ and the marker file from the script's message), and that the owner clears it if 
 marker after a refusal. An unfilled `${CLAUDE_PLUGIN_ROOT}` already stopped the
 start at the lock ("The lock"). On any other failure of the script, stop with two lines: the script's message, and that the run does not
 start without its guard. Set this run's `QUEUE.md` row to `needs David (run guard: <message>)`.
+
+On success the script prints the guard switches set to true. Say that line. If they differ from "Hard stops" in
+`RULES.md` (the config changed after the run was prepared), change those lines of `RULES.md` to match the
+printed switches, and note it in `DECISIONS.md`: the guard enforces the printed switches. Say each `warning:` line in one line
+too, and continue: a config file that is not valid leaves every guard on, and a switch changed since the first
+start applies to the next run. Never change the config file during a run; the hook blocks it.
 
 Remove the marker before this session stops for any reason, except one: if a heartbeat or release says you do
 not hold the lock, another session took the run over and the marker is now its marker. Leave it in place. Else:
@@ -200,7 +216,7 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/R
 
 ## The queue
 
-`~/Projects/orchestration/QUEUE.md` lists every run and brief.
+`<orchestration folder>/QUEUE.md` lists every run and brief.
 
 1. At the start: set this run's row to `running`. Add the row if it is missing.
 2. At the end: set the row to `done` or `needs David`, with a few words on why. A run that ends with a group that

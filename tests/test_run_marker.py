@@ -3,12 +3,14 @@
 import contextlib
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "plugins" / "ba-orchestration" / "scripts"))
@@ -28,6 +30,10 @@ class MarkerTest(unittest.TestCase):
         self.plain.mkdir()
         self.run = base / "orchestration" / "myapp" / "2026-01-15-billing-fixes"
         self.other_run = base / "orchestration" / "myapp" / "2026-01-20-other"
+        # The user config file is read from here, so no real file is read.
+        patcher = mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(base / "xdg")})
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def main(self, *argv):
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
@@ -43,6 +49,72 @@ class MarkerTest(unittest.TestCase):
         self.assertEqual(run_marker.clear_marker(self.repo), path)
         self.assertFalse(path.exists())
         self.assertIsNone(run_marker.clear_marker(self.repo))
+
+    def config(self, text):
+        (self.repo / ".ba-orchestration.yml").write_text(text, encoding="utf-8")
+
+    def main_output(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = run_marker.main(list(argv))
+        return code, out.getvalue(), err.getvalue()
+
+    def test_no_config_file_gives_every_guard(self):
+        data = run_marker.read_marker(run_marker.write_marker(self.repo, self.run, "main"))
+        self.assertEqual(data["guards"], {key: False for key in run_marker.ba_config.GUARD_SWITCHES})
+        self.assertIsNone(data["config_error"])
+        self.assertEqual(data["config"], str(self.repo / ".ba-orchestration.yml"))
+        self.assertFalse(run_marker.allows(data, "allow_push_main"))
+
+    def test_marker_copies_the_switches(self):
+        self.config("allow_push_main: true\nallow_merge_main: true\n")
+        code, out, err = self.main_output("--cwd", str(self.repo), "write", "--run-folder", str(self.run),
+                                          "--main-branch", "main")
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("Guard switches set to true: allow_push_main, allow_merge_main", out)
+        data = run_marker.read_marker(run_marker.marker_path(self.repo))
+        self.assertTrue(run_marker.allows(data, "allow_push_main"))
+        self.assertFalse(run_marker.allows(data, "allow_tags"))
+
+    def test_invalid_config_keeps_every_guard_and_warns(self):
+        self.config("allow_push_main: true\nallow_tags: maybe\n")
+        code, out, err = self.main_output("--cwd", str(self.repo), "write", "--run-folder", str(self.run),
+                                          "--main-branch", "main")
+        self.assertEqual(code, 0)
+        self.assertIn("none. Every guard blocks.", out)
+        self.assertIn("warning: the config file is not valid", err)
+        self.assertIn(".ba-orchestration.yml:2:", err)
+        data = run_marker.read_marker(run_marker.marker_path(self.repo))
+        self.assertFalse(run_marker.allows(data, "allow_push_main"))
+        self.assertIn(":2:", data["config_error"])
+
+    def test_resumed_write_keeps_the_first_switches(self):
+        path = run_marker.write_marker(self.repo, self.run, "main")
+        self.config("allow_push_main: true\n")
+        code, _out, err = self.main_output("--cwd", str(self.repo), "write", "--run-folder", str(self.run),
+                                           "--main-branch", "main")
+        self.assertEqual(code, 0)
+        self.assertFalse(run_marker.allows(run_marker.read_marker(path), "allow_push_main"))
+        self.assertIn("allow_push_main is true", err)
+        self.assertIn("next run", err)
+
+    def test_bad_guards_field_is_unreadable(self):
+        path = run_marker.marker_path(self.repo)
+        base = {"run_folder": "/x", "main_branch": "main"}
+        for guards in ([], {"allow_everything": True}, {"allow_push_main": "true"}, {"allow_push_main": 1}):
+            with self.subTest(guards=guards):
+                path.write_text(json.dumps(dict(base, guards=guards)), encoding="utf-8")
+                with self.assertRaises(run_marker.MarkerError):
+                    run_marker.read_marker(path)
+        path.write_text(json.dumps(dict(base, config=5)), encoding="utf-8")
+        with self.assertRaises(run_marker.MarkerError):
+            run_marker.read_marker(path)
+
+    def test_an_old_marker_allows_nothing(self):
+        path = run_marker.marker_path(self.repo)
+        path.write_text(json.dumps({"run_folder": "/x", "main_branch": "main"}), encoding="utf-8")
+        data = run_marker.read_marker(path)
+        self.assertFalse(any(run_marker.allows(data, key) for key in run_marker.ba_config.GUARD_SWITCHES))
 
     def test_integration_mode(self):
         path = run_marker.write_marker(self.repo, self.run, "main", "integration/v2.0")

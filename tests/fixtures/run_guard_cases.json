@@ -1425,5 +1425,816 @@
     "command": "env -S rm .git/ba-orchestration-run.json",
     "expect": "block",
     "rule": "marker"
+  },
+  {
+    "name": "switch: push to main",
+    "mode": "main",
+    "command": "git push origin main",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: push HEAD to main",
+    "mode": "main",
+    "command": "git push origin HEAD:main",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: push with no branch on main",
+    "mode": "main",
+    "command": "git push",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "allow",
+    "current_branch": "main"
+  },
+  {
+    "name": "switch: push --all",
+    "mode": "main",
+    "command": "git push --all origin",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: push matching",
+    "mode": "main",
+    "command": "git push",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "allow",
+    "push_settings": {
+      "push.default": "matching"
+    }
+  },
+  {
+    "name": "switch: push to main still blocks force",
+    "mode": "main",
+    "command": "git push --force origin main",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "switch: push to main still blocks a + refspec",
+    "mode": "main",
+    "command": "git push origin +main",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "switch: push to main still blocks tags",
+    "mode": "main",
+    "command": "git push --tags origin main",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: push to main still blocks a merge",
+    "mode": "main",
+    "command": "gh pr merge 12 --squash",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "merge",
+    "pr_bases": {
+      "12": "main"
+    }
+  },
+  {
+    "name": "switch: push to main still blocks a tag",
+    "mode": "main",
+    "command": "git tag v1.0",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: merge into main",
+    "mode": "main",
+    "command": "gh pr merge 12 --squash",
+    "guards": [
+      "allow_merge_main"
+    ],
+    "expect": "allow",
+    "pr_bases": {
+      "12": "main"
+    }
+  },
+  {
+    "name": "switch: merge into another branch",
+    "mode": "main",
+    "command": "gh pr merge 12 --squash",
+    "guards": [
+      "allow_merge_main"
+    ],
+    "expect": "block",
+    "rule": "merge",
+    "pr_bases": {
+      "12": "release/1"
+    }
+  },
+  {
+    "name": "switch: merge base unknown",
+    "mode": "main",
+    "command": "gh pr merge 12 --squash",
+    "guards": [
+      "allow_merge_main"
+    ],
+    "expect": "block",
+    "rule": "merge-base-unknown",
+    "pr_bases": {}
+  },
+  {
+    "name": "switch: merge not alone",
+    "mode": "main",
+    "command": "gh pr merge 12 --squash && git status",
+    "guards": [
+      "allow_merge_main"
+    ],
+    "expect": "block",
+    "rule": "merge-not-alone",
+    "pr_bases": {
+      "12": "main"
+    }
+  },
+  {
+    "name": "switch: merge through gh api",
+    "mode": "main",
+    "command": "gh api -X PUT repos/o/r/pulls/12/merge",
+    "guards": [
+      "allow_merge_main"
+    ],
+    "expect": "block",
+    "rule": "api"
+  },
+  {
+    "name": "switch: merge does not allow a push to main",
+    "mode": "main",
+    "command": "git push origin main",
+    "guards": [
+      "allow_merge_main"
+    ],
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "switch: integration: merge into main",
+    "mode": "integration",
+    "command": "gh pr merge 12 --squash",
+    "guards": [
+      "allow_merge_main"
+    ],
+    "expect": "allow",
+    "pr_bases": {
+      "12": "main"
+    }
+  },
+  {
+    "name": "switch: integration: merge into the integration branch",
+    "mode": "integration",
+    "command": "gh pr merge 12 --squash",
+    "guards": [
+      "allow_merge_main"
+    ],
+    "expect": "allow",
+    "pr_bases": {
+      "12": "integration/v2.0"
+    }
+  },
+  {
+    "name": "switch: force-push a branch",
+    "mode": "main",
+    "command": "git push --force origin feat/a",
+    "guards": [
+      "allow_force_push"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: force-push with -f",
+    "mode": "main",
+    "command": "git push -f origin feat/a",
+    "guards": [
+      "allow_force_push"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: force-push with lease",
+    "mode": "main",
+    "command": "git push --force-with-lease origin feat/a",
+    "guards": [
+      "allow_force_push"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: force-push a + refspec",
+    "mode": "main",
+    "command": "git push origin +feat/a",
+    "guards": [
+      "allow_force_push"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: force-push to main",
+    "mode": "main",
+    "command": "git push --force origin main",
+    "guards": [
+      "allow_force_push"
+    ],
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "switch: force-push a + refspec to main",
+    "mode": "main",
+    "command": "git push origin +feat/a:main",
+    "guards": [
+      "allow_force_push"
+    ],
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "switch: mirror needs push to main",
+    "mode": "main",
+    "command": "git push --mirror origin",
+    "guards": [
+      "allow_force_push"
+    ],
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "switch: mirror needs tags",
+    "mode": "main",
+    "command": "git push --mirror origin",
+    "guards": [
+      "allow_force_push",
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: mirror with three switches",
+    "mode": "main",
+    "command": "git push --mirror origin",
+    "guards": [
+      "allow_force_push",
+      "allow_push_main",
+      "allow_tags"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: create a tag",
+    "mode": "main",
+    "command": "git tag v1.0",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: annotated tag",
+    "mode": "main",
+    "command": "git tag -a v1.0 -m x",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: push a tag",
+    "mode": "main",
+    "command": "git push origin v1.0.0",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "allow",
+    "tags": [
+      "v1.0.0"
+    ]
+  },
+  {
+    "name": "switch: push --tags",
+    "mode": "main",
+    "command": "git push --tags origin",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: push refs/tags",
+    "mode": "main",
+    "command": "git push origin refs/tags/v1",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: tags do not allow a push to main",
+    "mode": "main",
+    "command": "git push origin main",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "switch: tags do not allow a release",
+    "mode": "main",
+    "command": "gh release create v1.0 --notes x",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "block",
+    "rule": "release"
+  },
+  {
+    "name": "switch: glob refspec of tags",
+    "mode": "main",
+    "command": "git push origin 'refs/tags/*'",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: release",
+    "mode": "main",
+    "command": "gh release create v1.0 --verify-tag --notes x",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: release through gh api",
+    "mode": "main",
+    "command": "gh api -X POST repos/o/r/releases",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "block",
+    "rule": "api"
+  },
+  {
+    "name": "switch: new label",
+    "mode": "main",
+    "command": "gh label create bug",
+    "guards": [
+      "allow_new_labels"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: clone labels",
+    "mode": "main",
+    "command": "gh label clone o/r",
+    "guards": [
+      "allow_new_labels"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: label does not allow a release",
+    "mode": "main",
+    "command": "gh release create v1",
+    "guards": [
+      "allow_new_labels"
+    ],
+    "expect": "block",
+    "rule": "release"
+  },
+  {
+    "name": "switch: wide glob refspec can match tags",
+    "mode": "main",
+    "command": "git push origin '*:*'",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: branch glob refspec",
+    "mode": "main",
+    "command": "git push origin 'refs/heads/*'",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: ba_config write-project in a run",
+    "mode": "main",
+    "command": "python3 /x/scripts/ba_config.py write-project --allow allow_push_main",
+    "expect": "block",
+    "rule": "config"
+  },
+  {
+    "name": "switch: tag source to main with tags only",
+    "mode": "main",
+    "command": "git push origin refs/tags/v1:refs/heads/main",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "switch: tag source to short main with tags only",
+    "mode": "main",
+    "command": "git push origin refs/tags/v1:main",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "switch: tag source to main with tags and push to main",
+    "mode": "main",
+    "command": "git push origin refs/tags/v1:main",
+    "guards": [
+      "allow_tags",
+      "allow_push_main"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: push --tags on main",
+    "mode": "main",
+    "command": "git push --tags origin",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "allow",
+    "current_branch": "main"
+  },
+  {
+    "name": "switch: push --tags and main on main",
+    "mode": "main",
+    "command": "git push --tags origin main",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "block",
+    "rule": "push-main",
+    "current_branch": "main"
+  },
+  {
+    "name": "switch: delete main with push to main",
+    "mode": "main",
+    "command": "git push origin :main",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "switch: delete main with --delete",
+    "mode": "main",
+    "command": "git push --delete origin main",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "switch: delete main with two switches",
+    "mode": "main",
+    "command": "git push origin :main",
+    "guards": [
+      "allow_push_main",
+      "allow_force_push"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: delete a branch",
+    "mode": "main",
+    "command": "git push origin --delete feat/a",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: release that may create a tag",
+    "mode": "main",
+    "command": "gh release create v1.0 --notes x",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: release that may create a tag, with tags",
+    "mode": "main",
+    "command": "gh release create v1.0 --notes x",
+    "guards": [
+      "allow_releases",
+      "allow_tags"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: release delete with cleanup",
+    "mode": "main",
+    "command": "gh release delete v1.0 --cleanup-tag",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: release delete",
+    "mode": "main",
+    "command": "gh release delete v1.0 --yes",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: release delete cleanup with a value",
+    "mode": "main",
+    "command": "gh release delete v1.0 --cleanup-tag=true",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: release delete cleanup false",
+    "mode": "main",
+    "command": "gh release delete v1.0 --cleanup-tag=false",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: release create verify-tag as a notes value",
+    "mode": "main",
+    "command": "gh release create v1.0 --notes --verify-tag",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: release create verify-tag false",
+    "mode": "main",
+    "command": "gh release create v1.0 --verify-tag=false",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: release edit with --tag",
+    "mode": "main",
+    "command": "gh release edit v1.0 --tag v2.0",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: release edit with --draft=false",
+    "mode": "main",
+    "command": "gh release edit v1.0 --draft=false",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: release edit notes",
+    "mode": "main",
+    "command": "gh release edit v1.0 --notes x",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: release upload",
+    "mode": "main",
+    "command": "gh release upload v1.0 a.zip",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: ba_config write-user in a run",
+    "mode": "main",
+    "command": "python3 /x/scripts/ba_config.py write-user --folder ~/orch",
+    "expect": "allow"
+  },
+  {
+    "name": "switch: release verify-tag after --",
+    "mode": "main",
+    "command": "gh release create v1.0 -- --verify-tag",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: prune with --all",
+    "mode": "main",
+    "command": "git push --all --prune origin",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "switch: prune with a branch glob",
+    "mode": "main",
+    "command": "git push --prune origin 'refs/heads/*:refs/heads/*'",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "switch: prune with two switches",
+    "mode": "main",
+    "command": "git push --all --prune origin",
+    "guards": [
+      "allow_push_main",
+      "allow_force_push"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: release delete-asset",
+    "mode": "main",
+    "command": "gh release delete-asset v1.0 a.zip",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: release create prerelease with verify-tag",
+    "mode": "main",
+    "command": "gh release create v1 -p --verify-tag",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: tag glob with tags only",
+    "mode": "main",
+    "command": "git push origin 'refs/tags/v*'",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: tag glob with push to main only",
+    "mode": "main",
+    "command": "git push origin 'refs/tags/v*'",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: branch glob onto tags",
+    "mode": "main",
+    "command": "git push origin 'refs/heads/*:refs/tags/*'",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "switch: glob deletion",
+    "mode": "main",
+    "command": "git push --delete origin 'refs/heads/*'",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "switch: prune with force-push only",
+    "mode": "main",
+    "command": "git push --prune origin",
+    "guards": [
+      "allow_force_push"
+    ],
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "switch: tag glob with a variable",
+    "mode": "main",
+    "command": "git push origin 'refs/tags/*:refs/tags/$X'",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "block",
+    "rule": "push-unknown-branch"
+  },
+  {
+    "name": "expansion: brace expansion to main",
+    "mode": "main",
+    "command": "git push origin feat/{a,main}",
+    "expect": "block",
+    "rule": "push-unknown-branch"
+  },
+  {
+    "name": "expansion: brace expansion with tags",
+    "mode": "main",
+    "command": "git push origin refs/tags/v1:{main,x}",
+    "expect": "block",
+    "rule": "push-unknown-branch",
+    "guards": [
+      "allow_tags"
+    ]
+  },
+  {
+    "name": "expansion: question mark",
+    "mode": "main",
+    "command": "git push origin mai?",
+    "expect": "block",
+    "rule": "push-unknown-branch"
+  },
+  {
+    "name": "expansion: bracket",
+    "mode": "main",
+    "command": "git push origin ma[i]n",
+    "expect": "block",
+    "rule": "push-unknown-branch"
+  },
+  {
+    "name": "expansion: brace in the remote word",
+    "mode": "main",
+    "command": "git push {origin,refs/tags/v1:main}",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "block",
+    "rule": "push-unknown-branch"
+  },
+  {
+    "name": "expansion: brace in an option value",
+    "mode": "main",
+    "command": "git push -o {x,origin} main",
+    "expect": "block",
+    "rule": "push-unknown-branch"
   }
 ]

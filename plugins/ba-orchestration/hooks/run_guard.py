@@ -1,7 +1,11 @@
 """PreToolUse hook: block the hard stops of an orchestrated run.
 
 It reads the hook input (JSON) on stdin. It acts only on a git or gh call
-in a repository that has a run marker (see scripts/run_marker.py).
+in a repository that has a run marker (see scripts/run_marker.py), and on a
+change to the marker or to the project's config file (.ba-orchestration.yml),
+by Bash or by the Write, Edit, MultiEdit and NotebookEdit tools. The project's
+guard switches come from the marker only: run_marker.py copies them in when a
+run starts.
 Exit code 0 allows the command. Exit code 2 blocks it and sends the
 message on stderr to the agent. Exit code 1 means the guard did not check
 the command: the hook input could not be read, or the guard failed outside
@@ -20,7 +24,11 @@ from pathlib import Path
 
 MARKER_SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "run_marker.py"
 sys.path.insert(0, str(MARKER_SCRIPT.parent))
+import ba_config  # noqa: E402
 import run_marker  # noqa: E402
+
+# The guard switch that allows each rule, from the project's config file through the marker.
+RULE_SWITCH = {rule: key for key, (rule, _text) in ba_config.GUARD_SWITCHES.items()}
 
 PUNCTUATION = "();<>|&\n"
 GH_TIMEOUT = 10  # seconds for one gh call; hooks/hooks.json allows for it
@@ -45,6 +53,8 @@ WRAPPER_VALUE_OPTIONS = {
     "time": {"-f", "-o", "--format", "--output"},
 }
 FORCE_FLAG_CLUSTER = re.compile(r"-[A-Za-z]*f[A-Za-z]*")
+DELETE_FLAG = re.compile(r"-[A-Za-z]*d[A-Za-z]*")
+REF_SELECTORS = ("--tags", "--all", "--branches", "--mirror")
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"}
 PUSH_VALUE_OPTIONS = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
 TAG_LIST_OPTIONS = {"--list", "--contains", "--no-contains", "--points-at", "--merged", "--no-merged", "--verify"}
@@ -63,6 +73,10 @@ API_MUTATIONS = re.compile(r"\b(mergePullRequest|enablePullRequestAutoMerge|crea
 API_VALUE_OPTIONS = API_WRITE_FIELDS | {"-X", "--method", "-H", "--header", "-q", "--jq", "-t", "--template",
                                        "-p", "--preview", "--hostname", "--cache", "-R", "--repo"}
 RELEASE_READS = {None, "list", "view", "download", "verify", "verify-asset"}
+# The gh release options that take the next word as their value.
+RELEASE_VALUE_OPTIONS = {"-n", "--notes", "-F", "--notes-file", "-t", "--title", "--target", "--discussion-category",
+                         "--notes-start-tag", "-R", "--repo", "--tag", "--pattern", "-D", "--dir", "-A",
+                         "--archive", "-O", "--output", "-L", "--limit"}
 MARKER_WRITERS = {"rm", "mv", "tee", "truncate", "ln", "unlink", "shred", "dd", "install", "rsync", "touch",
                   "chmod", "chown"}
 MARKER_COPIERS = {"cp"}
@@ -82,6 +96,16 @@ HARD_STOP = ("This is a hard stop of the run, not a question. Do not try another
 CANNOT_JUDGE = ("The guard could not judge this command. Write it once more as one plain command that names "
                 "the branch or the pull request. If it is blocked again, note it in your report and continue.")
 CANNOT_JUDGE_RULES = {"unparseable", "push-unknown-branch", "merge-base-unknown", "merge-not-alone"}
+# The files a run never changes by hand: the marker, and the project's config file (its switches are copied into
+# the marker). Names are matched without case, because macOS and Windows file systems ignore case.
+PROTECTED = {run_marker.MARKER_NAME: "marker", ba_config.PROJECT_FILE: "config"}
+PROTECTED_REASON = {
+    "marker": "A run never changes or deletes the run marker by hand. Reading it passes. The run skill clears its "
+              "own marker with run_marker.py clear --run-folder.",
+    "config": "A run never changes the project's config file (%s). Reading it passes. The owner changes it "
+              "before a run starts; a run copies its guard switches when it starts." % ba_config.PROJECT_FILE,
+}
+FILE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 NO_MARKER_END = ("The guard blocks push, tag, merge, release and label calls in this repository. "
                  "Do not change or delete the file. Tell the owner in your report, and continue with other work.")
 
@@ -477,6 +501,8 @@ def check_command(command, cwd, markers, resolvers, nested=False):
         for index, word in enumerate(words):
             if base_name(word) == "run_marker.py":
                 check_marker_script(words[index + 1:], folder, marker_for)
+            if base_name(word) == "ba_config.py" and "write-project" in words[index + 1:]:
+                block_in_run(marker_for, folder, "config", PROTECTED_REASON["config"])
         if first == "cd":
             targets = [word for word in words[1:] if not word.startswith("-")]
             folder = join_folder(folder, targets[0]) if len(targets) == 1 else None
@@ -536,13 +562,26 @@ def check_git(arguments, folder, marker_for, resolvers, config_env=False, alone=
         if subcommand == "push":
             check_push(rest, marker, folder, resolvers, alone)
         else:
-            check_tag(rest)
+            check_tag(rest, marker)
     except Blocked as blocked:
         raise _blocked(marker, path, blocked.rule, blocked.reason)
 
 
-def check_tag(rest):
-    """Let `git tag` pass only when it lists or verifies tags."""
+def permits(marker, rule):
+    """True when the run's guard switch for this rule is on. A rule with no switch is never permitted."""
+    return run_marker.allows(marker, RULE_SWITCH.get(rule, ""))
+
+
+def deny(marker, rule, reason):
+    """Raise Blocked for the rule, unless the run's guard switch for that rule is on."""
+    if not permits(marker, rule):
+        raise Blocked(rule, reason)
+
+
+def check_tag(rest, marker):
+    """Let `git tag` pass only when it lists or verifies tags, or when the run allows tags."""
+    if permits(marker, "tag"):
+        return
     lists, names, index = False, [], 0
     while index < len(rest):
         word = rest[index]
@@ -576,7 +615,7 @@ def check_tag(rest):
 
 def check_push(rest, marker, folder, resolvers, alone=True):
     main = marker["main_branch"]
-    positional, index, no_follow_tags = [], 0, False
+    positional, index, no_follow_tags, selects, deletes = [], 0, False, False, False
     while index < len(rest):
         word = rest[index]
         if word == "--":
@@ -584,14 +623,26 @@ def check_push(rest, marker, folder, resolvers, alone=True):
             break
         if word.startswith("-"):
             no_follow_tags = no_follow_tags or word == "--no-follow-tags"
+            name = word.split("=", 1)[0]
+            # These options choose the refs themselves, so git does not add the current branch.
+            selects = selects or (len(name) > 2 and any(option.startswith(name) for option in REF_SELECTORS))
+            deletes = deletes or bool(DELETE_FLAG.fullmatch(word)) or (len(name) > 3 and "--delete".startswith(name))
+            if len(name) > 3 and "--prune".startswith(name):
+                # --prune deletes every remote branch with no local copy, the main branch among them.
+                deny(marker, "force-push", "'%s' deletes remote branches, maybe `%s`. Deleting a branch of the "
+                                           "remote counts as a force-push." % (word, main))
+                deny(marker, "push-main", "'%s' can delete `%s`." % (word, main))
             rule = risky_push_option(word)
             if rule == "force-push" or FORCE_FLAG_CLUSTER.fullmatch(word):
-                raise Blocked("force-push", "A run never force-pushes ('%s')." % word)
+                deny(marker, "force-push", "A run never force-pushes ('%s')." % word)
+                if rule == "force-push" and "--mirror".startswith(word.split("=", 1)[0]):
+                    deny(marker, "push-main", "'%s' also updates `%s` and every other branch." % (word, main))
+                    deny(marker, "tag", "'%s' also pushes every tag." % word)
             if rule == "tag":
-                raise Blocked("tag", "A run never pushes tags ('%s')." % word)
+                deny(marker, "tag", "A run never pushes tags ('%s')." % word)
             if rule == "push-main":
-                raise Blocked("push-main", "'%s' also pushes `%s`. Name one branch: git push origin <branch>."
-                              % (word, main))
+                deny(marker, "push-main", "'%s' also pushes `%s`. Name one branch: git push origin <branch>."
+                     % (word, main))
             # Git takes a unique start of a long option, so '--push-o' takes a value as '--push-option' does.
             takes_value = word in PUSH_VALUE_OPTIONS or (
                 word.startswith("--") and "=" not in word and len(word) > 2
@@ -600,15 +651,24 @@ def check_push(rest, marker, folder, resolvers, alone=True):
             continue
         positional.append(word)
         index += 1
+    # The shell can expand these into several words ({origin,x:main}, ?, [..], ~) in any word, an option value
+    # too, and git refuses them in a ref name. The tokenizer drops quotes, so the raw word decides.
+    for word in rest:
+        if any(char in word for char in "{}?[]~") or "$" in word:
+            raise Blocked("push-unknown-branch", "The guard cannot tell which refs this push updates ('%s'). Name "
+                                                 "the remote and the branch in plain text: git push origin <branch>."
+                          % word)
     refspecs = positional[1:]
     if "tag" in refspecs:
-        raise Blocked("tag", "A run never pushes tags.")
+        deny(marker, "tag", "A run never pushes tags.")
     if not no_follow_tags and folder is None:
         raise Blocked("push-unknown-branch", "The guard cannot tell which repository this push runs in, so it "
                                              "cannot read push.followTags. Run it from the repository folder.")
     if not no_follow_tags and resolvers.push_settings(folder).get("follow_tags"):
-        raise Blocked("tag", "push.followTags is set, so this push also pushes tags. Add --no-follow-tags: "
-                             "git push --no-follow-tags origin <branch>.")
+        deny(marker, "tag", "push.followTags is set, so this push also pushes tags. Add --no-follow-tags: "
+                            "git push --no-follow-tags origin <branch>.")
+    if not refspecs and selects:
+        return  # --tags, --all, --branches or --mirror: judged above, and they push no current branch
     if not refspecs:
         if not alone:
             # Another command in the same call could change the git settings the guard reads.
@@ -619,14 +679,21 @@ def check_push(rest, marker, folder, resolvers, alone=True):
         return
     for refspec in refspecs:
         if refspec.startswith("+"):
-            raise Blocked("force-push", "A run never force-pushes ('%s' forces the update)." % refspec)
-        if refspec == ":" or "*" in refspec:
-            raise Blocked("push-main", "'%s' can push several branches, `%s` among them. Name one branch: "
-                                       "git push origin <branch>." % (refspec, main))
+            deny(marker, "force-push", "A run never force-pushes ('%s' forces the update)." % refspec)
+            refspec = refspec[1:]
+        if refspec == ":":
+            deny(marker, "push-main", "':' pushes every matching branch, `%s` among them. Name one branch: "
+                                      "git push origin <branch>." % main)
+            continue
+        if "*" in refspec:
+            check_glob_refspec(refspec, marker, main, deletes)
+            continue
         source, _, target = refspec.partition(":")
         target = target or source
         if source.startswith("refs/tags/") or target.startswith("refs/tags/"):
-            raise Blocked("tag", "A run never pushes tags ('%s')." % refspec)
+            deny(marker, "tag", "A run never pushes tags ('%s')." % refspec)
+            if target.startswith("refs/tags/"):
+                continue  # a tag target is judged; a branch target from a tag source is checked below
         if "$" in target:
             raise Blocked("push-unknown-branch", "The guard cannot tell which branch this push updates ('%s'). "
                                                  "Name the branch in plain text: git push origin <branch>." % refspec)
@@ -640,9 +707,31 @@ def check_push(rest, marker, folder, resolvers, alone=True):
                 target = target[len(prefix):]
                 break
         if target == main:
-            raise Blocked("push-main", "A run never pushes to `%s`. The owner merges into it." % main)
+            deny(marker, "push-main", "A run never pushes to `%s`. The owner merges into it." % main)
+            if deletes or (":" in refspec and not source):
+                deny(marker, "force-push", "'%s' deletes `%s`. Deleting the main branch counts as a force-push."
+                     % (refspec, main))
         if ":" not in refspec and folder is not None and resolvers.ref_is_tag(source, folder):
-            raise Blocked("tag", "A run never pushes tags ('%s' is a tag)." % source)
+            deny(marker, "tag", "A run never pushes tags ('%s' is a tag)." % source)
+
+
+def check_glob_refspec(refspec, marker, main, deletes):
+    """A `*` refspec: judge it by the namespaces its source and its target can match."""
+    if "$" in refspec:
+        raise Blocked("push-unknown-branch", "The guard cannot tell which refs this push updates ('%s'). Name the "
+                                             "refs in plain text." % refspec)
+    source, _, target = refspec.partition(":")
+    destination = target or source
+    if deletes or not source:
+        deny(marker, "force-push", "'%s' can delete several branches. Deleting a branch of the remote counts as "
+                                   "a force-push." % refspec)
+    if source.startswith("refs/tags/") and destination.startswith("refs/tags/"):
+        deny(marker, "tag", "A run never pushes tags ('%s')." % refspec)
+        return
+    deny(marker, "push-main", "'%s' can push several branches, `%s` among them. Name one branch: "
+                              "git push origin <branch>." % (refspec, main))
+    if not (source.startswith("refs/heads/") and destination.startswith("refs/heads/")):
+        deny(marker, "tag", "'%s' can also match tags. Name one branch: git push origin <branch>." % refspec)
 
 
 def risky_push_option(word):
@@ -670,48 +759,46 @@ def check_implicit_push(marker, folder, resolvers):
         raise Blocked("push-unknown-branch", "A remote.<name>.push setting decides what this push updates. "
                                              "Name the branch: git push origin <branch>.")
     if mode == "matching":
-        raise Blocked("push-main", "push.default is 'matching', so this push also updates `%s`. Name one "
-                                   "branch: git push origin <branch>." % main)
+        deny(marker, "push-main", "push.default is 'matching', so this push also updates `%s`. Name one "
+                                  "branch: git push origin <branch>." % main)
     targets = {current}
     if mode in ("upstream", "tracking"):
         targets.add(settings.get("merge", {}).get(current) or current)
     if main in targets:
-        raise Blocked("push-main", "A run never pushes to `%s`. The owner merges into it." % main)
+        deny(marker, "push-main", "A run never pushes to `%s`. The owner merges into it." % main)
     for target in targets:
         if resolvers.ref_is_tag(target, folder):
-            raise Blocked("tag", "A run never pushes tags ('%s' is a tag)." % target)
+            deny(marker, "tag", "A run never pushes tags ('%s' is a tag)." % target)
 
 
-def writes_marker(words):
-    """Return the words that name the marker in a command that may change or delete it."""
-    name = run_marker.MARKER_NAME
+def writes_protected(words, name):
+    """Return the words that name a protected file in a command that may change or delete it."""
     index = command_word(words)
     if words and base_name(words[0]) in WRAPPERS:
         # After a wrapper, an option table can be wrong: fail closed. A string that a wrapper splits into a
         # command (env -S) and names the marker counts as a write, and every writer word is judged with its
         # own arguments.
-        if any(name in word and any(c in word for c in " \t") for word in words[1:]):
-            return [word for word in words[1:] if name in word]
+        if any(name in word.lower() and any(c in word for c in " \t") for word in words[1:]):
+            return [word for word in words[1:] if name in word.lower()]
         for position in range(1, len(words)):
             if base_name(words[position]) in WRAPPED_WRITERS:
-                named = _writes_marker_at(words, position)
+                named = _writes_protected_at(words, position, name)
                 if named:
                     return named
-    return _writes_marker_at(words, index)
+    return _writes_protected_at(words, index, name)
 
 
-def _writes_marker_at(words, index):
+def _writes_protected_at(words, index, name):
     """Judge the program at words[index] with the words after it."""
-    name = run_marker.MARKER_NAME
     if index >= len(words):
         return []
     program, later = base_name(words[index]), words[index + 1:]
-    named = [word for word in later if name in word]
+    named = [word for word in later if name in word.lower()]
     if not named:
         return []
     short = [word for word in later if word.startswith("-") and not word.startswith("--")]
     if program in MARKER_WRITERS \
-            or (program in MARKER_COPIERS and (name in later[-1] or any(
+            or (program in MARKER_COPIERS and (name in later[-1].lower() or any(
                 word.startswith("--target-directory") or (word in short and "t" in word) for word in later))) \
             or (program in IN_PLACE_EDITORS and (any("i" in word for word in short)
                                                  or any(word.startswith("--in-place") for word in later))) \
@@ -722,38 +809,72 @@ def _writes_marker_at(words, index):
 
 
 def check_marker_mentions(command, tokens, simple, cwd, markers):
-    """Block a command that may change or delete the marker file.
+    """Block a command that may change or delete the marker or the project's config file.
 
-    Reading it (cat, grep, jq, python3 -m json.tool) or naming it in text, such as a
+    Reading one (cat, grep, jq, python3 -m json.tool) or naming it in text, such as a
     commit message, passes. A write is: a program that writes, moves or deletes
-    files and names the marker, a redirection onto it, `sed -i` or `perl -i` on it,
+    files and names the file, a redirection onto it, `sed -i` or `perl -i` on it,
     `find -delete` or `-exec`, or a program that runs code (python, a shell) and
     names it, also in a here-document it reads.
     """
-    name = run_marker.MARKER_NAME
-    if name not in command:
-        return
-    named = [tokens[i + 1] for i, token in enumerate(tokens[:-1])
-             if is_operator(token) and ">" in token and name in tokens[i + 1]]
+    lowered = command.lower()
+    for name, rule in PROTECTED.items():
+        if name not in lowered:
+            continue
+        named = [tokens[i + 1] for i, token in enumerate(tokens[:-1])
+                 if is_operator(token) and ">" in token and name in tokens[i + 1].lower()]
+        for words in simple:
+            named += writes_protected(words, name)
+        in_a_body = lowered.count(name) > sum(token.lower().count(name) for token in tokens)
+        runs_a_body = any(base_name(words[command_word(words)]) in INTERPRETERS
+                          and any(w.startswith("<<") for w in words)
+                          for words in simple if command_word(words) < len(words))
+        if not named and not (in_a_body and runs_a_body):
+            continue
+        # A `cd` earlier in the command moves where a relative name points, so judge every folder it reaches.
+        for base in folders_reached(simple, cwd):
+            candidates = [base] + [os.path.dirname(os.path.join(base, os.path.expanduser(word))) for word in named]
+            for folder in candidates:
+                if os.path.isdir(folder):
+                    marker, path = markers.find(folder)
+                    if marker is not None:
+                        raise _blocked(marker, path, rule, PROTECTED_REASON[rule])
+
+
+def folders_reached(simple, cwd):
+    """Return the hook folder and every folder a `cd` in the command leads to, in order."""
+    folders, folder = [cwd], cwd
     for words in simple:
-        named += writes_marker(words)
-    in_a_body = command.count(name) > sum(token.count(name) for token in tokens)
-    runs_a_body = any(base_name(words[command_word(words)]) in INTERPRETERS and any(w.startswith("<<") for w in words)
-                      for words in simple if command_word(words) < len(words))
-    if not named and not (in_a_body and runs_a_body):
-        return
-    marker, path = markers.find(cwd)
-    if marker is None:
-        for word in named:
-            folder = os.path.dirname(os.path.join(cwd, os.path.expanduser(word)))
-            if os.path.isdir(folder):
-                marker, path = markers.find(folder)
-                if marker is not None:
-                    break
-    if marker is not None:
-        raise _blocked(marker, path, "marker", "A run never changes or deletes the run marker by hand. Reading "
-                                               "it passes. The run skill clears its own marker with "
-                                               "run_marker.py clear --run-folder.")
+        if words and words[0] in ("builtin", "command") and words[1:2] == ["cd"]:
+            words = words[1:]
+        if words and words[0] in ("cd", "pushd"):
+            targets = [word for word in words[1:] if not word.startswith("-")]
+            folder = join_folder(folder, targets[0]) if len(targets) == 1 else None
+            if folder is not None and folder not in folders:
+                folders.append(folder)
+            folder = folder or cwd
+    return folders
+
+
+def check_file_tool(tool_input, cwd, markers):
+    """Block a Write, Edit, MultiEdit or NotebookEdit call on a protected file while its repository has a run."""
+    if not isinstance(tool_input, dict):
+        raise ValueError("the tool input is not an object")
+    target = tool_input.get("file_path") or tool_input.get("notebook_path")
+    if not isinstance(target, str) or not target:
+        raise ValueError("the tool input names no file")
+    target = os.path.normpath(os.path.join(cwd, os.path.expanduser(target)))
+    # A symbolic link can carry another name than the file it writes, so judge both paths.
+    for candidate in dict.fromkeys((target, os.path.realpath(target))):
+        rule = PROTECTED.get(os.path.basename(candidate).lower())
+        if rule is None:
+            continue
+        folder = os.path.dirname(candidate)
+        while folder and not os.path.isdir(folder) and os.path.dirname(folder) != folder:
+            folder = os.path.dirname(folder)
+        marker, path = markers.find(folder)
+        if marker is not None:
+            raise _blocked(marker, path, rule, PROTECTED_REASON[rule])
 
 
 def check_marker_script(arguments, folder, marker_for):
@@ -815,6 +936,42 @@ def check_gh_api(words, marker, path):
                                             "through gh api ('%s %s')." % (method or "POST", endpoint))
 
 
+def release_tag_change(action, arguments):
+    """Return why a `gh release` write may create, move or delete a tag, or None when it cannot.
+
+    Flags are read as gh reads them: the value of an option is skipped, the last occurrence of a
+    flag wins, and a value other than true or false counts as a tag change (fail closed).
+    """
+    flags, index = {}, arguments.index("release") + 1 if "release" in arguments else 0
+    while index < len(arguments):
+        word = arguments[index]
+        if word == "--":
+            break  # every word after a bare -- is a file name, not a flag
+        name, equals, value = word.partition("=")
+        if word.startswith("-") and not equals and name in RELEASE_VALUE_OPTIONS:
+            flags[name] = arguments[index + 1] if index + 1 < len(arguments) else ""
+            index += 2
+            continue
+        if word.startswith("--"):
+            # gh reads 1, t and true as true, and 0, f and false as false.
+            value = value.lower() if equals else "true"
+            flags[name] = {"1": "true", "t": "true", "0": "false", "f": "false"}.get(value, value)
+        index += 1
+    if action in ("create", "new"):
+        if flags.get("--verify-tag") != "true":
+            return ("'gh release %s' creates the tag when it does not exist. Add --verify-tag, so the tag must "
+                    "exist already." % action)
+    elif action == "delete":
+        if flags.get("--cleanup-tag", "false") != "false":
+            return "'gh release delete --cleanup-tag' also deletes the tag."
+    elif action == "edit":
+        if any(flag in flags for flag in ("--tag", "--draft", "--target")):
+            return "'gh release edit' with --tag, --draft or --target can create or move a tag."
+    elif action not in ("upload", "delete-asset"):
+        return "'gh release %s' may change a tag." % action
+    return None
+
+
 def check_gh(arguments, folder, marker_for, resolvers, alone=True):
     repo, positional, index = None, [], 0
     while index < len(arguments):
@@ -851,11 +1008,20 @@ def check_gh(arguments, folder, marker_for, resolvers, alone=True):
         check_gh_api(arguments, marker, path)
         return
     if group == "release" and action not in RELEASE_READS:
-        raise _blocked(marker, path, "release", "A run never makes or changes a release ('gh release %s')." % action)
-    if group == "label" and action in ("create", "clone"):
+        if not permits(marker, "release"):
+            raise _blocked(marker, path, "release", "A run never makes or changes a release ('gh release %s')."
+                           % action)
+        # A release can also create, move or delete its tag, which needs the tag switch.
+        if not permits(marker, "tag"):
+            reason = release_tag_change(action, arguments)
+            if reason:
+                raise _blocked(marker, path, "tag", reason)
+    if group == "label" and action in ("create", "clone") and not permits(marker, "label"):
         raise _blocked(marker, path, "label", "A run never creates a label ('gh label %s')." % action)
     if group == "pr" and action == "merge":
-        allowed = marker.get("merge_branch")
+        allowed = [branch for branch in (marker.get("merge_branch"),) if branch]
+        if permits(marker, "merge"):
+            allowed.append(marker["main_branch"])
         if not allowed:
             raise _blocked(marker, path, "merge", "A run never merges a pull request. The owner merges into `%s`."
                            % marker["main_branch"])
@@ -867,14 +1033,15 @@ def check_gh(arguments, folder, marker_for, resolvers, alone=True):
         if base is None:
             raise _blocked(marker, path, "merge-base-unknown",
                            "The guard cannot read the base branch of this pull request, so it blocks the merge.")
-        if base != allowed:
-            raise _blocked(marker, path, "merge",
-                           "This run may merge only into `%s`. This pull request targets `%s`." % (allowed, base))
+        if base not in allowed:
+            raise _blocked(marker, path, "merge", "This run may merge only into %s. This pull request targets `%s`."
+                           % (" or ".join("`%s`" % branch for branch in allowed), base))
 
 
 def decide(hook_input, resolvers=None, markers=None):
     """Return (exit code, message) for one hook input."""
-    if hook_input.get("tool_name") != "Bash":
+    tool = hook_input.get("tool_name")
+    if tool != "Bash" and tool not in FILE_TOOLS:
         return 0, ""
     cwd = hook_input.get("cwd")
     if not isinstance(cwd, str) or not cwd:
@@ -882,9 +1049,13 @@ def decide(hook_input, resolvers=None, markers=None):
     markers = markers or Markers()
     _deadline[0] = time.monotonic() + GUARD_BUDGET
     try:
+        if tool in FILE_TOOLS:
+            check_file_tool(hook_input.get("tool_input"), cwd, markers)
+            return 0, ""
         command = (hook_input.get("tool_input") or {}).get("command") or ""
         loose = QUOTES_AND_ESCAPES.sub("", command)
-        if not (GIT_OR_GH.search(loose) or "run_marker" in loose or run_marker.MARKER_NAME in loose):
+        if not (GIT_OR_GH.search(loose) or "run_marker" in loose or "ba_config" in loose
+                or any(name in loose.lower() for name in PROTECTED)):
             return 0, ""
         check_command(command, cwd, markers, resolvers or Resolvers())
     except Blocked as blocked:
@@ -898,12 +1069,33 @@ def decide(hook_input, resolvers=None, markers=None):
 
 
 def block_message(blocked):
-    """The message for a block: the rule and reason, the run, the stale-marker note, and the last line."""
+    """The message for a block: the rule and reason, the run, the switch note, the stale-marker note, and the
+    last line."""
     marker = blocked.marker
     last = CANNOT_JUDGE if blocked.rule in CANNOT_JUDGE_RULES else HARD_STOP
-    return "ba-orchestration run guard: blocked (%s). %s\nRun: %s, started %s. Marker: %s.\n%s\n%s" % (
+    switch = switch_note(blocked.rule, marker)
+    return "ba-orchestration run guard: blocked (%s). %s\nRun: %s, started %s. Marker: %s.\n%s%s\n%s" % (
         blocked.rule, blocked.reason, marker["run_folder"], marker.get("started", "(not recorded)"),
-        blocked.path, stale_note(blocked.path), last)
+        blocked.path, switch + "\n" if switch else "", stale_note(blocked.path), last)
+
+
+def switch_note(rule, marker):
+    """Say which switch of the project's config file allows the rule, or why no switch applies now."""
+    if marker.get("config_error"):
+        return ("A config file was not valid when this run started, so every guard blocks: %s. "
+                "The owner fixes the file before the next run." % marker["config_error"])
+    key = RULE_SWITCH.get(rule)
+    if key is None or run_marker.allows(marker, key):
+        return ""  # no switch, or the switch is on and something else blocks the command
+    where = marker.get("config") or "%s in the main checkout" % ba_config.PROJECT_FILE
+    note = ("The owner can allow this in this project with `%s: true` in %s. The owner sets it before a run "
+            "starts: a run copies the switches when it starts, so a change applies to the next run. Do not "
+            "change the file during a run." % (key, where))
+    if rule == "merge":
+        note = note.replace("allow this", "allow a merge into `%s`" % marker["main_branch"])
+    if rule == "force-push":
+        note += " A force-push to the main branch also needs allow_push_main."
+    return note
 
 
 def stale_note(path):

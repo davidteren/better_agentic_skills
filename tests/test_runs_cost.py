@@ -1,5 +1,6 @@
 """Check the cost report (plugins/ba-orchestration/scripts/runs_cost.py) and the cost rule text."""
 
+import os
 import shutil
 import subprocess
 import sys
@@ -20,9 +21,9 @@ NEW = ORCH / "myapp" / "2026-01-15-billing-fixes"
 OLD = ORCH / "myapp" / "2026-01-10-old-shape"
 
 
-def run(*args, cwd=None):
+def run(*args, cwd=None, env=None):
     return subprocess.run([sys.executable, str(SCRIPT)] + [str(a) for a in args],
-                          capture_output=True, text=True, cwd=cwd)
+                          capture_output=True, text=True, cwd=cwd, env=env)
 
 
 def summary_for(folder):
@@ -40,6 +41,22 @@ class RunsCostTest(unittest.TestCase):
     def test_finds_both_runs(self):
         found = runs_cost.find_runs([ORCH])
         self.assertEqual(found, sorted([(OLD / "runs.jsonl").resolve(), (NEW / "runs.jsonl").resolve()]))
+
+    def config_env(self, text):
+        xdg = self.temp()
+        (xdg / "ba-orchestration").mkdir()
+        (xdg / "ba-orchestration" / "config.yml").write_text(text, encoding="utf-8")
+        return dict(os.environ, XDG_CONFIG_HOME=str(xdg))
+
+    def test_no_folder_reads_the_configured_folder(self):
+        result = run(cwd=self.temp(), env=self.config_env("orchestration_folder: %s\n" % ORCH))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("myapp/2026-01-15-billing-fixes", result.stdout)
+
+    def test_no_folder_with_a_bad_config(self):
+        result = run(cwd=self.temp(), env=self.config_env("orchestration_folder: relative\n"))
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("config.yml:1:", result.stderr)
 
     def test_new_shape_run(self):
         summary = summary_for(NEW)

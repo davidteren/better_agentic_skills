@@ -1,6 +1,6 @@
 # <project> <run name>: tracking folder
 
-Folder: `~/Projects/orchestration/<project>/<run folder>/`
+Folder: `<orchestration folder>/<project>/<run folder>/`
 This folder is outside every repository, so any session can write to it. Always use the absolute path.
 
 ## Status in three lines

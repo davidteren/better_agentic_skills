@@ -1,6 +1,6 @@
 ---
 name: ba-orchestration-prepare
-description: Prepare an orchestrated run for a project. Give it a project folder and a goal (a release, a label, a list of issues, a stage). It groups the work, sets the order and a model and effort for each group, writes the run folder under ~/Projects/orchestration/<project>/<YYYY-MM-DD>-<run-name>/, adds the row to QUEUE.md, and ends with the command that starts the run. Use when the user says "prepare a run", "prepare the orchestration", "set up an orchestration for X", or "/ba-orchestration-prepare". Next skills: ba-orchestration-run, ba-orchestration-status.
+description: Prepare an orchestrated run for a project. Give it a project folder and a goal (a release, a label, a list of issues, a stage). It groups the work, sets the order and a model and effort for each group, writes the run folder under <orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/ (default ~/Projects/orchestration), adds the row to QUEUE.md, and ends with the command that starts the run. Use when the user says "prepare a run", "prepare the orchestration", "set up an orchestration for X", or "/ba-orchestration-prepare". Next skills: ba-orchestration-run, ba-orchestration-status.
 ---
 
 # ba-orchestration-prepare
@@ -55,13 +55,21 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_deps.py" --cwd <project folder>
   and stop, as for exit 1. Go on only when the user says so: then write "Dependency check did not run:
   <message>" in the run's `DECISIONS.md` when you write the run folder.
 
-## Then: the folder exists
+## Then: the orchestration folder
 
-`~/Projects/orchestration/` is a plain folder outside every repository. Every agent session can write to it, also
+Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" show --cwd <project folder>`.
+
+- **Exit 1:** a config file is not valid. Show the message (it names the file and the line) and stop.
+- **No user file and no project file** (both say `(none)`): offer the setup skill once:
+  "Run `/ba-orchestration-setup` first to choose the orchestration folder and this project's run guard
+  switches?" On yes, run the setup skill, then come back here. On no, use the default folder.
+- Then run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" folder --cwd <project folder>`. The path it
+  prints is the **orchestration folder**. Below it is `<orchestration folder>`.
+- Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" init-folder --cwd <project folder>`. It creates the
+  folder with `README.md` and `QUEUE.md` when they are missing, and never overwrites a file.
+
+The orchestration folder is a plain folder outside every repository. Every agent session can write to it, also
 a session in a git worktree. Do not make it a link into a repository.
-
-If it does not exist, create it. Copy `references/orchestration-README.md` to its `README.md` and
-`references/QUEUE-template.md` to its `QUEUE.md`. Never overwrite a file that exists.
 
 A copy of the run folders into version control is optional and is not part of this plugin.
 
@@ -80,7 +88,7 @@ A copy of the run folders into version control is optional and is not part of th
    states its cause and fix. Build one tier lower at `medium`, or the middle tier for a small fix. Never the
    strongest model at `high` for a build, unless the code is truly complex, and then say why. For a risky group,
    add the note "verify on the strongest model" to its notes in `WORKLIST.md`.
-7. **Write the run folder** `~/Projects/orchestration/<project>/<YYYY-MM-DD>-<run-name>/` with `README.md`,
+7. **Write the run folder** `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` with `README.md`,
    `WORKLIST.md`, `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `returns/` and `briefs/`. The date is
    today.
    The run name is free text: a version, a goal or a stage.
@@ -96,6 +104,9 @@ A copy of the run folders into version control is optional and is not part of th
    - Write `briefs/<group>-verifier.md` from `references/templates/BRIEF.verifier.md` for each group that gets a
      planner. Fill every angle-bracket word.
    - Take the gate commands, the review steps, the labels and the bots from the project's own rules.
+   - Replace every `<orchestration folder>` with the orchestration folder, as a full path. `ba_config.py` refuses
+     a folder with a space, a tab, a quote, a backslash, `$` or a backtick (also the default one), so the commands
+     work without quotes. If the path holds one anyway, stop and tell the user.
    - Fill every angle-bracket word that names a choice of this project or this run: the project, the run folder,
      the branches, the labels, the gate commands, the review steps, the project rules.
    - Leave every other angle-bracket word in `RULES.md` and `ORCHESTRATOR.md` as it is: it names a value that a
@@ -118,8 +129,14 @@ A copy of the run folders into version control is optional and is not part of th
      per head after `/ce-code-review` and before `/cubic-loop`, with `plan:<path>` and with `prior:<last report>`
      on fix rounds; never default interactive mode for those skills; no mid-build `/fit-review`, no per-group
      `/fit-audit`, and no `/fit-from-pr-learnings` in the run.
+   - Guard switches: if `ba_config.py show` printed a switch as `true (project)`, change only the clause of the
+     matching line in "Hard stops" of `RULES.md` that names it, to say what this project allows (for example
+     "Pushes to the main branch are allowed in this project"). Keep the clauses of switches that print `false`,
+     and keep every other hard stop. Add one line per switch to `DECISIONS.md`. The run copies the switches
+     when it starts. `allow_merge_main` lets the guard pass a merge, but the main-branch workflow still leaves
+     merges to the owner (davidteren/better_agentic_skills#11): say so in `DECISIONS.md`.
    - Put each open question in `DECISIONS.md` with a default, so the run does not need an answer.
-8. **Add the row** to `~/Projects/orchestration/QUEUE.md`, with the status `waiting`.
+8. **Add the row** to `<orchestration folder>/QUEUE.md`, with the status `waiting`.
 9. **Do not start the run.**
 
 ## How much effort a group gets

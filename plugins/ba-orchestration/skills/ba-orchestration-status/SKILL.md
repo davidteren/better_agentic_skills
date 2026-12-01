@@ -49,6 +49,12 @@ first answer. Those come only when they ask for detail on one run.
 
 ## Sources
 
+The orchestration folder is the path that `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" folder` prints
+(default `~/Projects/orchestration`). A project can set its own folder in its config file; then run the command
+with `--cwd <that project>` too. Name the folder you read on the first line after the model line. Exit 1 means a
+config file is not valid: say its message in one line, then run the command again with `--cwd ~` (it then reads
+the user file only) and read that folder. If that fails too, read the default folder.
+
 Order: the state files and the lock first, then the queue, the run folders, then the pull requests.
 Sessions are an extra: use them only when the session tool exists.
 
@@ -65,8 +71,8 @@ folder with no `LOCK` and no `state/` folder was made by an older version: use t
 Say it in the user's words: a `fresh` lock means the run is running. A `stale` lock means it looks stopped.
 `-> skip` means that helper finished. `-> continue` means it has not finished.
 
-1. `~/Projects/orchestration/QUEUE.md`: every run and brief, its status and its start command.
-2. For each run folder under `~/Projects/orchestration/<project>/`: the status column of
+1. `<orchestration folder>/QUEUE.md`: every run and brief, its status and its start command.
+2. For each run folder under `<orchestration folder>/<project>/`: the status column of
    `WORKLIST.md`, the newest change time of any file in the folder, and if `reports/SUMMARY.md` exists.
 3. Sessions. In the desktop app, load `mcp__ccd_session_mgmt__list_sessions` with ToolSearch and call it. Match a
    session to a run by its title (`Orchestrator: <project> <run>`, `<project> <group>: plan` or `: build`,

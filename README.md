@@ -10,6 +10,7 @@ The first plugin is `ba-orchestration`. It runs a batch of work (a release, a se
 
 | Skill | What it does |
 |---|---|
+| `ba-orchestration-setup` | Chooses where run folders live, writes the config files, and sets which run guard stops a project allows. |
 | `ba-orchestration-prepare` | Groups the work, sets the order, picks a model and effort for each group, and writes the run folder. |
 | `ba-orchestration-run` | Starts or resumes a run from its `ORCHESTRATOR.md` and runs it to the end with no questions. |
 | `ba-orchestration-status` | Shows every run: healthy, problem, or needs you. |
@@ -27,6 +28,17 @@ claude plugin marketplace add davidteren/better_agentic_skills
 claude plugin install ba-orchestration@better-agentic-skills
 ```
 
+## Built for Claude Code
+
+This plugin is built for Claude Code. A run uses four things that Claude Code offers:
+
+- It sets a model and an effort level for each helper.
+- It starts each helper from an agent file.
+- It resumes a helper that stopped.
+- It enforces the hard stops with a hook.
+
+Other coding agents do not offer all of these. The portable part is the scripts and the run folder, which are plain Python and Markdown. Another agent can read a run folder, or do one job from a brief file. It cannot run the orchestrator.
+
 ## Before you start
 
 - **Claude Code** with plugin support.
@@ -38,9 +50,18 @@ claude plugin install ba-orchestration@better-agentic-skills
 
 **Cost warning.** A run uses many tokens. Planners run on your strongest model at `high`. Two runs at the same time reached a usage limit in a few hours. cubic is a paid service with its own account, and its reviews count against a paid quota.
 
+## Set up
+
+Run `/ba-orchestration-setup` once on each computer, and again in each project that needs its own settings, in a Claude Code session in that project folder. It explains and asks:
+
+1. **Where run folders go.** A run uses many sessions in many git worktrees. They all read and write one shared folder outside every repository. Default: `~/Projects/orchestration`. If you have no `~/Projects`, choose another place, such as `~/Desktop/orchestration`.
+2. **What this project allows.** While a run is active, a hook blocks merges, pushes to the main branch, force-pushes, tags, releases and new labels. A project can allow some of them. Example: on a greenfield project, allow pushes to main and merges into main.
+
+Then it shows a summary, and on your yes it creates what is missing: the folder with `QUEUE.md`, the user file `~/.config/ba-orchestration/config.yml` (or `$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is set to an absolute path), and (only when you want one) the project file `.ba-orchestration.yml`, which it adds to `.gitignore`. It keeps files that exist and tells you which line to edit. The files are short YAML with a comment on each key. Edit them by hand at any time; a change to the guard switches applies to the next run. Details: [Set up](plugins/ba-orchestration/README.md#set-up) and [Guard switches](plugins/ba-orchestration/README.md#guard-switches) in the plugin README.
+
 ## Your first run
 
-1. **Prepare.** Open a Claude Code session in your project folder, on your strongest model at `high`. Run `/ba-orchestration-prepare` with a goal, for example "the issues labelled release-1.2". It writes the run folder `~/Projects/orchestration/<project>/<date>-<run name>/` and prints the start command.
+1. **Prepare.** Open a Claude Code session in your project folder, on your strongest model at `high`. Run `/ba-orchestration-prepare` with a goal, for example "the issues labelled release-1.2". It writes the run folder `<orchestration folder>/<project>/<date>-<run name>/` and prints the start command. If you skipped setup, it offers it first.
 2. **Read the run folder.** `WORKLIST.md` shows the groups, their order and their models. `DECISIONS.md` shows the open questions and the defaults the run will take. Change what you do not want now, before the run starts.
 3. **Start the run in a new session.** Open a new session in the project folder, one model tier below the strongest, at `medium`. Paste the start command: `/ba-orchestration-run <project>/<run folder>`. The run asks no questions. Check on it from any folder with `/ba-orchestration-status`.
 4. **Read the summary.** When the run ends, read `reports/SUMMARY.md` in the run folder, and its "Decisions for David" section. That section lists every choice the run took for you.
@@ -66,11 +87,11 @@ claude plugin uninstall ba-orchestration@better-agentic-skills
 claude plugin marketplace remove better-agentic-skills
 ```
 
-Your run folders in `~/Projects/orchestration/` stay. A run that did not end can leave a run marker at `<repository>/.git/ba-orchestration-run.json`. In a linked worktree `.git` is a file, and the marker is in the main repository's git folder: `git rev-parse --git-common-dir` prints that folder. Delete the marker by hand. The uninstall removed the guard, so nothing blocks the delete. A later install reads a left-over marker as a live run, and blocks merges, pushes to the main branch and tags in that repository.
+Your run folders in the orchestration folder (default `~/Projects/orchestration/`) stay, and so do the config files. A run that did not end can leave a run marker at `<repository>/.git/ba-orchestration-run.json`. In a linked worktree `.git` is a file, and the marker is in the main repository's git folder: `git rev-parse --git-common-dir` prints that folder. Delete the marker by hand. The uninstall removed the guard, so nothing blocks the delete. A later install reads a left-over marker as a live run, and blocks merges, pushes to the main branch and tags in that repository.
 
 ## What a run will not do
 
-A run never merges into your main branch and never pushes to it. It never force-pushes, tags, releases or creates a label. While a run is active, a hook blocks these git and gh commands. You merge. The full list of hard stops, and how the hook works, is in [the plugin README](plugins/ba-orchestration/README.md#hard-stops).
+A run never merges into your main branch and never pushes to it. It never force-pushes, tags, releases or creates a label. While a run is active, a hook blocks these git and gh commands. You merge. A project can allow some of them with guard switches (see [Set up](#set-up)); the run reads them once, when it starts. The full list of hard stops, and how the hook works, is in [the plugin README](plugins/ba-orchestration/README.md#hard-stops).
 
 ---
 
@@ -96,6 +117,7 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - `runs_cost.py`: the cost report.
 - `plan_coverage.py`: the file check of the verify step.
 - `check_deps.py`: checks the plugins and tools a run needs.
+- `ba_config.py`: reads the user and project config files, prints the orchestration folder, and writes the config templates.
 
 [The plugin README](plugins/ba-orchestration/README.md#what-is-in-the-plugin) says more about each one.
 
@@ -108,7 +130,7 @@ The scripts in `plugins/ba-orchestration/scripts/`:
   - a context retrieval tool: [Augment](https://www.augmentcode.com), or another MCP server that searches code by meaning
 - **What happens without them.** `check_deps.py` marks every item but the context retrieval tool as required. A missing required item makes it exit 1, and the run stops at the start. To go on without one, list it under "Skipped review lenses" in the run's `DECISIONS.md`, with a reason. The run then records each missing review as skipped, with that reason. A run gives better results with all of them.
 - **Install commands and the check** are in "Requires" in [the plugin README](plugins/ba-orchestration/README.md#requires).
-- **Run folders** live in `~/Projects/orchestration/` on each computer, outside every repository. The path is fixed. The prepare skill creates the folder.
+- **Run folders** live in the orchestration folder on each computer, outside every repository. Default: `~/Projects/orchestration/`. The setup skill sets another place, and a project can set its own.
 - **No copy by default.** This plugin does not copy run folders anywhere. To keep a record in git, copy a folder yourself, or name a sync step in your own rules or the project's rules: the run skill then runs it after planning, after each pull request and when the run ends. Never copy it into the project's own repository.
 - **Desktop app or terminal.** `ba-orchestration-run` and `ba-orchestration-status` use Claude desktop session tools when they exist. Without them they still work: start a run in a terminal with `claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/<run folder>"`.
 

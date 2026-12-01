@@ -1,9 +1,9 @@
 {
-  "description": "Run guard: while a run marker exists, block a merge, a push to the main branch, a force-push, a tag, a release and a new label.",
+  "description": "Run guard: while a run marker exists, block a merge, a push to the main branch, a force-push, a tag, a release and a new label, unless the project allows it; block changes to the run marker and the project config file.",
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit",
         "hooks": [
           {
             "type": "command",

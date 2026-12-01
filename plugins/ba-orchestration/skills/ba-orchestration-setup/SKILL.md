@@ -1,0 +1,114 @@
+---
+name: ba-orchestration-setup
+description: Set up ba-orchestration on this computer and for one project. It explains why runs need one shared orchestration folder, asks where that folder goes (default ~/Projects/orchestration), creates it with README.md and QUEUE.md, checks the plugins a run needs, writes the user config file (~/.config/ba-orchestration/config.yml) and, when wanted, the project config file (.ba-orchestration.yml, added to .gitignore) with the run guard switches. Use when the user says "set up the orchestrator", "set up ba-orchestration", "where do run folders go", "allow pushes to main during a run", "change the run guard for this project", or "/ba-orchestration-setup". The prepare skill calls it when no config file exists. Next skill: ba-orchestration-prepare.
+---
+
+# ba-orchestration-setup
+
+Before the three run skills (prepare, run, status). Run it once on a computer, and once in each project that needs its own settings. It is safe to run
+again: it never overwrites a file.
+
+Model and effort: any model at `medium`. This skill asks questions. A run never does.
+
+All commands below call `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py"`. Below it is `ba_config.py`.
+
+## 1. Show what is there now
+
+Run `ba_config.py show --cwd <project folder>`. It prints the user file, the project file, and each setting with
+its source: `project`, `user` or `default`.
+
+- **Exit 1:** a config file is not valid. Show the message (it names the file and the line) and stop. The user
+  fixes that line and runs setup again.
+- **A file exists:** do not rewrite it. Say its path and its values. If the user wants a change, name the file
+  and the line to edit, and let the user edit it (or edit it yourself when the user asks). A change to the guard
+  switches applies to the next run.
+
+## 2. Explain the orchestration folder
+
+Say this in your own words, in three or four short lines:
+
+- A run uses many sessions at once: the orchestrator, and planners and builders in their own git worktrees.
+- They all read and write the same plain files: the run folder with its worklist, plans, reports and state.
+- So the files live in one folder outside every repository, which every session can reach. A worktree cannot
+  share a folder that lives inside another worktree.
+- `QUEUE.md` at the top of that folder lists every run on this computer.
+
+## 3. Ask where the folder goes
+
+Only when no user file exists. Ask one question with these choices:
+
+- `~/Projects/orchestration` (the default; recommended when `~/Projects` exists)
+- `~/Desktop/orchestration`
+- (The path may not hold a space, a tab, a quote, a backslash, `$` or a backtick: run commands use it as it is.)
+- `~/orchestration`
+- Another place (the user types an absolute path or a path that starts with `~/`)
+
+Do not offer a folder inside a git repository. If the user names one, say why it does not work (step 2) and ask
+again.
+
+## 4. Ask about this project's run guard
+
+Only when the current folder is in a git repository and it has no project file. While a run is active, the run
+guard blocks these actions for agents. Ask two multi-select questions of three switches each (a question takes
+at most four choices): first `allow_push_main`, `allow_merge_main` and `allow_force_push`, then `allow_tags`,
+`allow_releases` and `allow_new_labels`. Recommend none:
+
+| Switch | Allows | Typical use |
+|---|---|---|
+| `allow_push_main` | a push that updates the main branch | a new project where agents push straight to main |
+| `allow_merge_main` | `gh pr merge` into the main branch | a project where agents merge their own pull requests |
+| `allow_force_push` | `--force`, `--force-with-lease`, `--force-if-includes`, `-f`, `--prune`, a `+` refspec. A force-push to main, or deleting main, also needs `allow_push_main`. `--mirror` needs `allow_push_main` and `allow_tags` too. | rewriting a feature branch after a rebase |
+| `allow_tags` | creating, changing and pushing tags | a project that tags builds |
+| `allow_releases` | `gh release create`, `edit`, `delete`, `upload`. Without `allow_tags`, `create` needs `--verify-tag` (the tag must exist), and a release command that can create, move or delete a tag stays blocked. | a project where agents publish releases (usually with `allow_tags`) |
+| `allow_new_labels` | `gh label create`, `gh label clone` | a project where agents manage labels |
+
+Add one line: "Example: on a greenfield project, choose `allow_push_main` and `allow_merge_main`."
+
+Also ask whether this project needs its own orchestration folder. Default: no (it uses the folder from step 3).
+Say what an own folder means: it gets its own `QUEUE.md`. The status skill sees its runs only when it runs in
+this project (or with `--cwd` set to it). `runs_cost.py` sees them only when it runs in this project, or when
+it gets that folder as its argument.
+
+If the user wants no switch and no own folder, write no project file.
+
+## 5. Confirm, then write
+
+Show a short summary first: each file that will be written, with its full path and its values, and the
+`.gitignore` line. If a chosen switch needs a partner that was not chosen (see the table), say so in one line.
+Ask to go on. On no, write nothing and stop.
+
+On yes, in this order:
+
+1. User file (only when none exists): `ba_config.py write-user --folder <folder>`.
+2. Project file (only when wanted): `ba_config.py write-project --cwd <project folder> --allow <switch>` (one
+   `--allow` for each chosen switch). It writes `.ba-orchestration.yml` in the root of the main checkout, and adds
+   `/.ba-orchestration.yml` to that root's `.gitignore`. For an own folder, edit the commented
+   `orchestration_folder` line of the new file.
+3. The folder: `ba_config.py init-folder --cwd <project folder>`. It creates the folder with `README.md` and
+   `QUEUE.md`, and never overwrites them.
+
+Each command prints one line per file. A file that exists already is kept and reported, and that is not an
+error: `write-project` and `init-folder` exit 0 then. Exit 1 means a value is wrong, `write-user` found an
+existing user file, a write failed, or `write-project` found an active run: show the message.
+
+## 6. Check the dependencies
+
+Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_deps.py" --cwd <project folder>`. Say each `missing:` line with
+its `install:` or `enable:` line, and each `warning:` line. A missing item does not undo the setup.
+
+## 7. Output
+
+1. One line: the orchestration folder.
+2. The output of `ba_config.py show --cwd <project folder>`.
+3. What is missing from step 6, or "Every required plugin and tool is found."
+4. The next step: "Run `/ba-orchestration-prepare` with a goal."
+
+## Notes
+
+- The project file must stay out of git. A project file that git tracks is an error, and every guard stays on:
+  a commit must not be able to turn a guard off.
+- Every git worktree of the repository reads the one project file in the main checkout.
+- A folder change leaves existing runs where they are. Do not move a prepared run: its files hold full paths to
+  its own folder. Finish it in place, or prepare it again in the new folder.
+- The file format and every key are in the templates: `references/config.user.yml` and
+  `references/config.project.yml`.

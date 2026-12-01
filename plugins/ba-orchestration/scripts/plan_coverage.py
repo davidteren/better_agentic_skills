@@ -55,6 +55,29 @@ def plan_units(plan_text):
     return units
 
 
+def unquote(path):
+    """Decode a path that git wrote in C-style quotes ("caf\\303\\251.py"). Other paths come back as they are."""
+    if len(path) < 2 or not (path.startswith('"') and path.endswith('"')):
+        return path
+    raw, index, body = bytearray(), 0, path[1:-1]
+    escapes = {"n": b"\n", "t": b"\t", '"': b'"', "\\": b"\\", "a": b"\a", "b": b"\b", "f": b"\f",
+               "r": b"\r", "v": b"\v"}
+    while index < len(body):
+        char = body[index]
+        if char == "\\" and index + 1 < len(body):
+            octal = body[index + 1:index + 4]
+            if len(octal) == 3 and all(c in "01234567" for c in octal):
+                raw.append(int(octal, 8))
+                index += 4
+                continue
+            raw += escapes.get(body[index + 1], body[index + 1].encode("utf-8"))
+            index += 2
+            continue
+        raw += char.encode("utf-8")
+        index += 1
+    return raw.decode("utf-8", errors="replace")
+
+
 def changed_files(diff_text):
     files, in_header = [], False
 
@@ -66,19 +89,22 @@ def changed_files(diff_text):
         if line.startswith("diff --git "):
             in_header = True
             rest = line[len("diff --git "):]
+            quoted = re.match(r'^"a/((?:[^"\\]|\\.)*)" "b/((?:[^"\\]|\\.)*)"$', rest)
             half = (len(rest) - 5) // 2
-            if half > 0 and rest == "a/%s b/%s" % (rest[2:2 + half], rest[2:2 + half]):
+            if quoted and quoted.group(1) == quoted.group(2):
+                add(unquote('"%s"' % quoted.group(1)))
+            elif half > 0 and rest == "a/%s b/%s" % (rest[2:2 + half], rest[2:2 + half]):
                 add(rest[2:2 + half])
         elif line.startswith("@@"):
             in_header = False
         elif in_header:
             text = line.split("\t")[0]
             if text[:5] in ('--- "', '+++ "'):
-                text = text[:4] + text[5:].rstrip('"')
+                text = text[:4] + unquote(text[4:])
             if text.startswith("--- a/") or text.startswith("+++ b/"):
                 add(text[6:])
             elif text.startswith("rename from ") or text.startswith("rename to "):
-                add(text.split(" ", 2)[2])
+                add(unquote(text.split(" ", 2)[2]))
     return sorted(files)
 
 

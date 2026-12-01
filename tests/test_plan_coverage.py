@@ -63,6 +63,8 @@ diff --git "a/caf\\303\\251.py" "b/caf\\303\\251.py"
 @@ -1 +1 @@
 -a
 +b
+diff --git "a/t\\303\\274r.png" "b/t\\303\\274r.png"
+Binary files "a/t\\303\\274r.png" and "b/t\\303\\274r.png" differ
 """
 
 EXAMPLE = """changed files: 6
@@ -103,8 +105,10 @@ class PlanCoverageTest(unittest.TestCase):
     def test_changed_files(self):
         self.assertEqual(pc.changed_files(DIFF),
                          sorted(["myapp/invoice.py", "old name.py", "new name.py", "gone.py", "logo.png",
-                                 "caf\\303\\251.py"]))
+                                 "caf\u00e9.py", "t\u00fcr.png"]))
         self.assertNotIn("not/a/header", pc.changed_files(DIFF))
+        self.assertEqual(pc.unquote('"a\\"b\\\\c\\td.py"'), 'a"b\\c\td.py')
+        self.assertEqual(pc.unquote("plain name.py"), "plain name.py")
 
     def test_statuses(self):
         changed = ["myapp/invoice.py", "tests/test_invoice.py", "myapp/formatting.py", "docs/guide/a.md"]

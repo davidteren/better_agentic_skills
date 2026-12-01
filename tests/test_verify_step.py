@@ -71,6 +71,14 @@ class VerifyStepTest(unittest.TestCase):
             for status in ("verified #N", "needs-fix #N"):
                 self.assertIn(status, text, "%s: %s" % (skill, status))
 
+    def test_verify_step_is_the_same_in_both_templates(self):
+        sections = []
+        for name in ORCHESTRATORS:
+            text = read(T / name)
+            start = text.index("## Verify step\n")
+            sections.append(text[start:text.index("\n## ", start + 1)])
+        self.assertEqual(sections[0], sections[1])
+
     def test_no_text_names_dropped_items(self):
         # Group B dropped the parked status (davidteren/better_agentic#125). The verify step must not lean on it.
         for name in ORCHESTRATORS:

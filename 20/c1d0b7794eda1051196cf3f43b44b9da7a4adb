@@ -1,0 +1,40 @@
+evals/orchestration/README.md
+  s_18b6c194276bab::t_193a6cfe185404 40
+plugins/ba-orchestration/docs/TURNS.md
+  s_18b6c194276bab::t_193a6cfe185404 5
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_18b6c194276bab::t_193a6cfe185404 147
+plugins/ba-orchestration/README.md
+  s_18b6c194276bab::t_193a6cfe185404 75
+plugins/ba-orchestration/docs/README.md
+  s_18b6c194276bab::t_193a6cfe185404 34
+README.md
+  s_18b6c194276bab::t_193a6cfe185404 57
+  s_18b6c194276bab::t_2c319079af6e6a 79
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_18b6c194276bab::t_193a6cfe185404 68-69
+plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md
+  s_18b6c194276bab::t_193a6cfe185404 47-48,70,138,172,175
+plugins/ba-orchestration/docs/FILES.md
+  s_18b6c194276bab::t_193a6cfe185404 132,224
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/orchestration-README.md
+  s_18b6c194276bab::t_193a6cfe185404 41
+docs/index.html
+  s_18b6c194276bab::t_193a6cfe185404 395,472,475,520
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "20c1d0b7794eda1051196cf3f43b44b9da7a4adb",
+  "prompts": {},
+  "sessions": {
+    "s_18b6c194276bab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4dc25b25-ba56-4f40-a356-d0da105a8a54",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

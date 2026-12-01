@@ -49,8 +49,18 @@ class MarkerTest(unittest.TestCase):
         self.assertEqual(run_marker.read_marker(path)["merge_branch"], "integration/v2.0")
 
     def test_same_run_writes_again(self):
-        run_marker.write_marker(self.repo, self.run, "main")
-        run_marker.write_marker(self.repo, self.run, "main")
+        path = run_marker.write_marker(self.repo, self.run, "main")
+        before = path.read_text(encoding="utf-8")
+        self.assertEqual(run_marker.write_marker(self.repo, self.run, "main"), path)
+        # A resumed run keeps its marker: it never replaces a file that another run may have written meanwhile.
+        self.assertEqual(path.read_text(encoding="utf-8"), before)
+
+    def test_blank_branch_names_are_refused(self):
+        for main_branch, merge_branch in (("", None), ("  ", None), ("main", ""), ("main", " ")):
+            with self.subTest(main=main_branch, merge=merge_branch):
+                with self.assertRaises(run_marker.MarkerError):
+                    run_marker.write_marker(self.repo, self.run, main_branch, merge_branch)
+                self.assertIsNone(run_marker.marker_path(self.repo).exists() or None)
 
     def test_write_leaves_no_temporary_file(self):
         path = run_marker.write_marker(self.repo, self.run, "main")
@@ -60,7 +70,7 @@ class MarkerTest(unittest.TestCase):
     def test_first_write_refuses_a_marker_made_meanwhile(self):
         path = run_marker.write_marker(self.repo, self.other_run, "main")
         with self.assertRaises(run_marker.MarkerError):
-            run_marker._write_atomic(path, "{}", replace=False)
+            run_marker._write_atomic(path, "{}")
         self.assertEqual(run_marker.read_marker(path)["run_folder"], str(self.other_run.resolve()))
         self.assertEqual([p.name for p in path.parent.glob(".ba-orchestration-run.*")], [])
 

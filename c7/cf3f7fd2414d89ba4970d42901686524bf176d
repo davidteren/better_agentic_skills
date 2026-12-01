@@ -1,0 +1,29 @@
+plugins/ba-orchestration/scripts/check_deps.py
+  s_69a20b29270c59::t_2af06b572d5061 1-17,20-181,185-186,188-205
+  s_69a20b29270c59::t_5caea90b7b35bc 18-19,182-184,187
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_69a20b29270c59::t_ef7d34ba4d7a0c 12,56-64
+  s_69a20b29270c59::t_1e42a82bebd5a9 65
+plugins/ba-orchestration/.claude-plugin/plugin.json
+  s_69a20b29270c59::t_fd1051e6d692e6 3-4
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_69a20b29270c59::t_ef7d34ba4d7a0c 16,36-52
+tests/test_check_deps.py
+  s_69a20b29270c59::t_04ede4082f87fa 1-196
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c7cf3f7fd2414d89ba4970d42901686524bf176d",
+  "prompts": {},
+  "sessions": {
+    "s_69a20b29270c59": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "70bb03b4-1d4a-4e8b-9f65-cd9680cf1f57",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

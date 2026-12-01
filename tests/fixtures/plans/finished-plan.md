@@ -6,6 +6,12 @@ Planned by: Fable 5.2, effort high, 2026-01-15
 
 Round once, at the end.
 
+## Units and files
+
+| Unit | Item | Files |
+|---|---|---|
+| U1 | #101 | `lib/billing.py`, `tests/test_billing.py` |
+
 ## Decisions for David
 
 | # | Choice | Taken | Other option |

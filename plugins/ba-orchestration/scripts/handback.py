@@ -23,7 +23,9 @@ Commands:
       Write the line for a helper that left no valid record. A verifier needs
       --pr and takes no --complete; its line gets the result "unknown".
   handback.py plan-ready <plan.md> [--validate-report <path>]
-      Say whether a plan is complete, and print its verdict. A read.
+      Say whether a plan is complete, and print its verdict. A read. Complete means:
+      a verdict, a "Planned by:" line, "Decisions for David", "Limits left open",
+      a "Units and files" table with a file for each unit, and a second opinion.
 
 Exit codes: 0 done, or the answer is yes. 1 the answer is no (a bad record,
 a plan that is not ready). 2 wrong use, or something is broken.
@@ -192,6 +194,18 @@ def verifier_rule_errors(record):
     return errors
 
 
+def load_plan_coverage():
+    """Return (module, fault). plan_coverage.py reads the plan's "Units and files" table."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import plan_coverage
+    except ImportError as error:
+        return None, "cannot load plan_coverage.py next to handback.py (%s)" % error
+    finally:
+        sys.path.pop(0)
+    return plan_coverage, None
+
+
 def verifier_plan_errors(record, plan_path):
     """Compare the unit ids of a verifier record with the plan's "Units and files" table.
 
@@ -200,13 +214,9 @@ def verifier_plan_errors(record, plan_path):
     """
     if not plan_path.is_file():
         return [], "no plan file at %s" % plan_path
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    try:
-        import plan_coverage
-    except ImportError as error:
-        return [], "cannot load plan_coverage.py next to handback.py (%s)" % error
-    finally:
-        sys.path.pop(0)
+    plan_coverage, fault = load_plan_coverage()
+    if fault:
+        return [], fault
     units = plan_coverage.plan_units(plan_path.read_text(encoding="utf-8"))
     if not units or record["result"] != "verified":
         return [], None
@@ -363,6 +373,19 @@ def plan_ready(plan_path, validate_report):
         missing.append('no section "Decisions for David"')
     if not _has_heading(lines, "Limits left open"):
         missing.append('no section "Limits left open"')
+    plan_coverage, fault = load_plan_coverage()
+    if fault:
+        raise RuntimeError(fault)
+    units = plan_coverage.plan_units(text)
+    if units is None:
+        missing.append('no section "Units and files" (one table row per unit: the unit id, the item, and every '
+                       'file the unit changes, each in back-ticks; the verify step reads it)')
+    elif not units:
+        missing.append('the "Units and files" table has no unit')
+    else:
+        empty = [unit for unit, files in units if not files]
+        if empty:
+            missing.append('the "Units and files" table names no file for %s' % ", ".join(empty))
     report_ok = False
     if validate_report:
         report = Path(validate_report)

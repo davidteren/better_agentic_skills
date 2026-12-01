@@ -449,6 +449,32 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertIn("Passes means the plan is complete, not that it is a go: a `no-go` verdict still sets "
                       "`plan-no-go`.", worklist)
 
+    def test_plan_ready_needs_the_units_and_files_table(self):
+        report = PLANS / "finished-validate-report.md"
+        folder = self.make_run()
+        text = (PLANS / "finished-plan.md").read_text()
+        table_start = text.index("## Units and files")
+        table_end = text.index("## Decisions for David")
+        no_table = folder / "no-table.md"
+        no_table.write_text(text[:table_start] + text[table_end:])
+        one = run("plan-ready", no_table, "--validate-report", report)
+        self.assertEqual(one.returncode, 1)
+        self.assertIn('not ready: no section "Units and files"', one.stderr)
+        empty_unit = folder / "empty-unit.md"
+        empty_unit.write_text(text.replace("| U1 | #101 | `lib/billing.py`, `tests/test_billing.py` |",
+                                           "| U1 | #101 | |\n| U2 | #102 | `lib/tax.py` |"))
+        two = run("plan-ready", empty_unit, "--validate-report", report)
+        self.assertEqual(two.returncode, 1)
+        self.assertIn('the "Units and files" table names no file for U1', two.stderr)
+        no_rows = folder / "no-rows.md"
+        no_rows.write_text(text.replace("| U1 | #101 | `lib/billing.py`, `tests/test_billing.py` |\n", ""))
+        three = run("plan-ready", no_rows, "--validate-report", report)
+        self.assertIn('the "Units and files" table has no unit', three.stderr)
+        sample = ROOT / "evals" / "orchestration" / "run-folders" / "myapp" / "2026-02-01-sample"
+        four = run("plan-ready", sample / "plans" / "A-plan.md", "--validate-report",
+                   sample / "reports" / "A-fit-validate-plan.md")
+        self.assertEqual(four.returncode, 0, four.stderr)
+
     def test_verdict_first_lines(self):
         cases = [
             ("`go without U6 (#125)`. It is too large.", "go without U6 (#125)"),

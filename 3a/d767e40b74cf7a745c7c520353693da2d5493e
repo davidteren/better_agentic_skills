@@ -1,0 +1,27 @@
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_69a20b29270c59::t_b0b841ac766901 10-29
+plugins/ba-orchestration/README.md
+  s_69a20b29270c59::t_924a65b80954ee 12-35
+README.md
+  s_69a20b29270c59::t_bd5d528c13af1b 38,46
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_69a20b29270c59::t_b0b841ac766901 14-27
+plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md
+  s_69a20b29270c59::t_b0b841ac766901 13-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3ad767e40b74cf7a745c7c520353693da2d5493e",
+  "prompts": {},
+  "sessions": {
+    "s_69a20b29270c59": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "70bb03b4-1d4a-4e8b-9f65-cd9680cf1f57",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

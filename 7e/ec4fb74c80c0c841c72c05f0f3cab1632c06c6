@@ -1,0 +1,29 @@
+plugins/ba-orchestration/docs/README.md
+  s_a6366f444695e7::t_0ca5a0b963cb3f 3,7,10,12-14,18,26,28-29,31-43,47-66,71-72,78
+plugins/ba-orchestration/docs/FILES.md
+  s_a6366f444695e7::t_7f65609d8f426d 4-8,17,24,28,31,33-38,41,45,47,56-62,64,91-93,96-97,104,106-107,114-143,150,152-154,156,175-180,187,189,192,204,215-218,222-224,228,241-242,244,246-247,249,264,272-279,292-300,305
+plugins/ba-orchestration/docs/IMPROVEMENTS.md
+  s_a6366f444695e7::t_3fcb399a42d69a 5-6,12,20,24-27,31-35,40
+evals/orchestration/README.md
+  s_a6366f444695e7::t_fb92d7852efac2 19,22,40
+plugins/ba-orchestration/docs/LEARNINGS.md
+  s_a6366f444695e7::t_171fb13b02815f 3,7,9-12,14,16-24,49-62
+plugins/ba-orchestration/docs/TURNS.md
+  s_a6366f444695e7::t_8e9de5a4caed41 3,5,7-20,26,31,33-34,36-37,57,68,85,89-90,101,151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7eec4fb74c80c0c841c72c05f0f3cab1632c06c6",
+  "prompts": {},
+  "sessions": {
+    "s_a6366f444695e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eaf1628e-daba-4120-8c58-cf95333c5ccc",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

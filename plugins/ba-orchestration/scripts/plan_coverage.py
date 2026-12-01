@@ -10,10 +10,17 @@ It reads file names only: it never says that a unit is done. A verifier reads
 the diff next.
 
 --run-name is the name of the run folder, for example 2026-01-15-billing-fixes.
-A changed path with that name as one of its parts is a run-folder file.
+A changed path with that name as one of its parts is a run-folder file. So is a
+path the plan does not name whose first part is a run-folder folder (plans/,
+reports/, returns/, state/, briefs/) or whose file name is a run-folder file
+name (WORKLIST.md, RULES.md, runs.jsonl and the others in RUN_ONLY_NAMES).
+A repository's own docs/plans/ is not a run-folder folder.
 
-Exit codes: 0 nothing found. 1 findings, or not checked. 2 wrong use, or
-something is broken.
+Exit codes:
+  0 nothing found. Units the plan names no file for are listed as
+    "not checked", and the last line counts them; they do not change the code.
+  1 findings, or the whole check did not run ("file check: not checked").
+  2 wrong use, or something is broken.
 
 Python 3.9 or later, standard library only.
 """
@@ -24,7 +31,9 @@ import sys
 from pathlib import Path
 
 USE = "use: plan_coverage.py <plan.md> <pull-request.diff> [--run-name NAME]"
-RUN_ONLY_NAMES = ("ORCHESTRATOR.md", "WORKLIST.md", "runs.jsonl", "STATE.md", "LOCK", "LIMIT", "QUEUE.md")
+RUN_ONLY_NAMES = ("ORCHESTRATOR.md", "WORKLIST.md", "runs.jsonl", "STATE.md", "LOCK", "LIMIT", "QUEUE.md",
+                  "RULES.md", "DECISIONS.md", "SUMMARY.md", "RETRO.md")
+RUN_ONLY_FOLDERS = ("plans", "reports", "returns", "state", "briefs")
 LAST_LINE = "This check reads file names only. It cannot say that a unit is done. Read the diff next."
 
 
@@ -118,7 +127,8 @@ def coverage(units, changed, run_name=None):
     for path in changed:
         named = any(covers(plan_path, path) for plan_path in planned)
         parts = path.split("/")
-        if (run_name and run_name in parts) or (not named and parts[-1] in RUN_ONLY_NAMES):
+        run_shaped = parts[-1] in RUN_ONLY_NAMES or (len(parts) > 1 and parts[0] in RUN_ONLY_FOLDERS)
+        if (run_name and run_name in parts) or (not named and run_shaped):
             run_files.append(path)
         elif not named:
             outside.append(path)
@@ -211,8 +221,8 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     try:
         args = build_parser().parse_args(argv)
-    except UseError:
-        print("%s (got: %s)" % (USE, " ".join(argv)), file=sys.stderr)
+    except UseError as error:
+        print("%s (got: %s): %s" % (USE, " ".join(argv), error), file=sys.stderr)
         return 2
     if args.run_name is not None and ("/" in args.run_name or not args.run_name.strip()):
         print("--run-name is the name of the run folder, not a path (got: %s)" % args.run_name, file=sys.stderr)

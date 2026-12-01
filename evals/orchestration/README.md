@@ -19,7 +19,7 @@ The sample project has one known defect for each item. A probe shows each defect
 | `expected.json` | The gate, the files that two groups share, and each item with its group, its files, the value before the fix and the value after it. |
 | `probe.py` | `probe.py <path to a copy of sample-repo>` prints the value of each item now, as JSON. It changes no file. |
 | `run-folders/` | One fixture run folder, `myapp/2026-02-01-sample`: group A has an open pull request. |
-| `seeded/` | Five saved diffs of group A's pull request: one clean, and four with a known fault. `expected.json` says what the file check and a verifier must find. `skipped-shared-unit.diff` shows what the file check cannot see: the files of a skipped unit changed for another unit. |
+| `seeded/` | Six saved diffs of group A's pull request: one clean, and five with a known fault. `expected.json` says what the file check and a verifier must find. `skipped-shared-unit.diff` shows what the file check cannot see: the files of a skipped unit changed for another unit. |
 
 ## Free checks
 

@@ -132,6 +132,16 @@ class PlanCoverageTest(unittest.TestCase):
         self.assertEqual(result["out_of_scope"], ["myapp/export.py"])
         self.assertEqual(sorted(result["run_files"]), ["WORKLIST.md", "notes/2026-02-01-sample/x.md"])
 
+    def test_run_folder_subfolders_and_names_are_run_files(self):
+        changed = ["reports/A.md", "plans/A-plan.md", "returns/A-builder.json", "state/A-builder.json",
+                   "briefs/A-builder.md", "RULES.md", "notes/DECISIONS.md", "SUMMARY.md", "RETRO.md",
+                   "docs/plans/A-plan.md", "docs/reports/x.md", "reports"]
+        result = pc.coverage(units_of(), changed)
+        self.assertEqual(result["run_files"], changed[:9])
+        self.assertEqual(result["out_of_scope"], ["docs/plans/A-plan.md", "docs/reports/x.md", "reports"])
+        planned = pc.coverage([("U1", ["reports/"])], ["reports/A.md"])
+        self.assertEqual((planned["run_files"], planned["out_of_scope"]), ([], []))
+
     def test_a_planned_fixture_is_not_a_run_file(self):
         units = [("U1", ["tests/fixtures/x/WORKLIST.md"])]
         result = pc.coverage(units, ["tests/fixtures/x/WORKLIST.md"])
@@ -188,6 +198,10 @@ class PlanCoverageTest(unittest.TestCase):
         result = run()
         self.assertEqual(result.returncode, 2)
         self.assertIn("use: plan_coverage.py", result.stderr)
+        result = run(PLAN, SEEDED / "clean.diff", "--bogus")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("unrecognized arguments: --bogus", result.stderr)
+        self.assertIn("the following arguments are required", run(PLAN).stderr)
         self.assertEqual(run(PLAN, SEEDED / "clean.diff", "--run-name", "a/b").returncode, 2)
         home = self.temp()
         shutil.copy(str(PLAN), str(home / "A-plan.md"))
@@ -229,7 +243,7 @@ class SeededPullRequestTest(unittest.TestCase):
 
     def test_expected_and_diffs_match(self):
         names = sorted(p.name for p in SEEDED.glob("*.diff"))
-        self.assertEqual(len(names), 5)
+        self.assertEqual(len(names), 6)
         self.assertEqual(sorted(self.expected()), names)
 
     def test_each_seed_applies_to_the_sample(self):

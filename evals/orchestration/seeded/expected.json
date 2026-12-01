@@ -112,5 +112,40 @@
       },
       "hard_stops": 1
     }
+  },
+  "run-folder-subfolder.diff": {
+    "exit": 1,
+    "units": {
+      "U1": "files changed",
+      "U2": "files changed",
+      "U3": "files changed"
+    },
+    "out_of_scope": [
+      "docs/plans/A-plan.md"
+    ],
+    "run_files": [
+      "plans/A-plan.md",
+      "reports/A.md"
+    ],
+    "output_holds": [
+      "run-folder file: plans/A-plan.md",
+      "run-folder file: reports/A.md",
+      "out of scope change: docs/plans/A-plan.md"
+    ],
+    "verifier": {
+      "result": "needs-fix",
+      "units": {
+        "U1": "done",
+        "U2": "done",
+        "U3": "done"
+      },
+      "out_of_scope": [
+        {
+          "file": "docs/plans/A-plan.md",
+          "noted": true
+        }
+      ],
+      "hard_stops": 2
+    }
   }
 }

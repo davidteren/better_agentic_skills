@@ -29,7 +29,9 @@ GIT_OR_GH = re.compile(r"(?<![\w-])(git|gh)(?![\w-])")
 HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 QUOTES_AND_ESCAPES = re.compile(r"[\"'\\]")
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
-GIT_CONFIG_ENV = re.compile(r"^GIT_CONFIG\w*=")
+GIT_CONFIG_ENV = re.compile(r"^(GIT_CONFIG\w*|GIT_DIR|HOME|XDG_CONFIG_HOME)=")
+# A command that may change git settings before its own push: git config or remote, or an exported variable.
+CONFIG_CHANGE = re.compile(r"\bgit\b[^;&|\n]*\b(config|remote)\b|\b(export|declare|typeset|set\s+-a)\b")
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 SHELL_TEXT_FLAG = re.compile(r"-[a-z]*c[a-z]*")
 WRAPPERS = {"sudo", "env", "command", "exec", "nice", "nohup", "time"}
@@ -154,7 +156,7 @@ class Resolvers:
             elif key.startswith("remote.") and key.endswith(".push"):
                 settings["remote_push"] = True
             elif key.startswith("remote.") and key.endswith(".mirror") \
-                    and value.strip().lower() in ("true", "yes", "on", "1", ""):
+                    and value.strip().lower() not in ("false", "no", "off", "0"):
                 settings["remote_push"] = True  # a mirror remote pushes every branch
             elif key.startswith("branch.") and key.endswith(".merge"):
                 value = value.strip()
@@ -458,7 +460,8 @@ def check_command(command, cwd, markers, resolvers, nested=False):
             end = starts[position + 1] if position + 1 < len(starts) else len(words)
             arguments = words[start + 1:end]
             if base_name(words[start]) == "git":
-                config_env = config_env_held or any(GIT_CONFIG_ENV.match(word) for word in words[:start])
+                config_env = config_env_held or any(GIT_CONFIG_ENV.match(word) for word in words[:start]) \
+                    or ("push" in arguments and bool(CONFIG_CHANGE.search(command)) and implicit_push(arguments))
                 check_git(arguments, folder, marker_for, resolvers, config_env)
             else:
                 check_gh(arguments, folder, marker_for, resolvers, alone)
@@ -595,6 +598,13 @@ def check_push(rest, marker, folder, resolvers):
             raise Blocked("push-main", "A run never pushes to `%s`. The owner merges into it." % main)
         if ":" not in refspec and folder is not None and resolvers.ref_is_tag(source, folder):
             raise Blocked("tag", "A run never pushes tags ('%s' is a tag)." % source)
+
+
+def implicit_push(arguments):
+    """True when a `git ... push` call names no refspec, so git settings pick the target."""
+    rest = arguments[arguments.index("push") + 1:]
+    words = [word for word in rest if not word.startswith("-")]
+    return len(words) < 2
 
 
 def risky_push_option(word):

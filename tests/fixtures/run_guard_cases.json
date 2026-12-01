@@ -1235,5 +1235,25 @@
     "mode": "main",
     "command": "git -c core.quotepath=off push origin feat/a",
     "expect": "allow"
+  },
+  {
+    "name": "implicit push after git config in the same command",
+    "mode": "main",
+    "command": "git config push.default matching && git push",
+    "expect": "block",
+    "rule": "push-unknown-branch"
+  },
+  {
+    "name": "implicit push after export in the same command",
+    "mode": "main",
+    "command": "export GIT_CONFIG_GLOBAL=/tmp/x; git push origin",
+    "expect": "block",
+    "rule": "push-unknown-branch"
+  },
+  {
+    "name": "allow: named push after git config",
+    "mode": "main",
+    "command": "git config user.name x && git push origin feat/a",
+    "expect": "allow"
   }
 ]

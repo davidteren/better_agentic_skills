@@ -1,0 +1,196 @@
+"""Check the dependency check (plugins/ba-orchestration/scripts/check_deps.py) with fake paths."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from script_loader import ROOT, SCRIPTS  # noqa: E402
+
+SCRIPT = SCRIPTS / "check_deps.py"
+P = ROOT / "plugins" / "ba-orchestration"
+
+
+class FakeComputer:
+    """A fake ~/.claude folder, ~/.claude.json, project folder and PATH."""
+
+    def __init__(self, root):
+        self.root = root
+        self.claude_dir = root / "claude"
+        self.claude_json = root / "claude.json"
+        self.cwd = root / "project"
+        self.bin = root / "bin"
+        for folder in (self.claude_dir / "plugins", self.claude_dir / "skills", self.cwd, self.bin):
+            folder.mkdir(parents=True)
+        self.plugins = {}
+        self.write_json(self.claude_json, {})
+
+    @staticmethod
+    def write_json(path, value):
+        path.write_text(json.dumps(value), encoding="utf-8")
+
+    def add_plugin(self, key, skills=()):
+        install = self.root / "cache" / key.replace("@", "_")
+        for skill in skills:
+            (install / "skills" / skill).mkdir(parents=True)
+            (install / "skills" / skill / "SKILL.md").write_text("---\nname: %s\n---\n" % skill)
+        install.mkdir(parents=True, exist_ok=True)
+        self.plugins[key] = [{"scope": "user", "installPath": str(install)}]
+        self.write_json(self.claude_dir / "plugins" / "installed_plugins.json",
+                        {"version": 2, "plugins": self.plugins})
+
+    def add_user_skill(self, name):
+        (self.claude_dir / "skills" / name).mkdir()
+        (self.claude_dir / "skills" / name / "SKILL.md").write_text("---\nname: %s\n---\n" % name)
+
+    def add_command(self, name):
+        path = self.bin / name
+        path.write_text("#!/bin/sh\n")
+        path.chmod(0o755)
+
+    def everything(self):
+        self.add_plugin("compound-engineering@compound-engineering-plugin", ["ce-code-review"])
+        self.add_plugin("expectation-fit@expectation-fit-marketplace", ["fit-review"])
+        self.add_user_skill("cubic-loop")
+        self.add_command("cubic")
+        self.write_json(self.claude_json, {"mcpServers": {"auggie": {"command": "auggie"}}})
+
+    def run(self):
+        env = dict(os.environ)
+        env.pop("CLAUDE_CONFIG_DIR", None)
+        return subprocess.run(
+            [sys.executable, str(SCRIPT), "--claude-dir", str(self.claude_dir),
+             "--claude-json", str(self.claude_json), "--cwd", str(self.cwd), "--path", str(self.bin)],
+            capture_output=True, text=True, env=env)
+
+
+class CheckDepsTest(unittest.TestCase):
+    def fake(self):
+        root = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, str(root), True)
+        return FakeComputer(root)
+
+    def test_everything_found(self):
+        fake = self.fake()
+        fake.everything()
+        result = fake.run()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("missing", result.stdout)
+        self.assertIn("Ready:", result.stdout)
+
+    def test_nothing_found_names_every_install_command(self):
+        result = self.fake().run()
+        self.assertEqual(result.returncode, 1)
+        for text in ("missing: compound-engineering", "missing: expectation-fit", "missing: cubic (",
+                     "missing: cubic-loop", "warning: missing: Augment",
+                     "claude plugin install compound-engineering@compound-engineering-plugin",
+                     "claude plugin install expectation-fit@expectation-fit-marketplace",
+                     "https://cubic.dev/install", "claude mcp add-json auggie"):
+            self.assertIn(text, result.stdout)
+        self.assertIn("Not ready: compound-engineering, expectation-fit, cubic, cubic-loop missing", result.stdout)
+
+    def test_missing_plugin_fails(self):
+        fake = self.fake()
+        fake.everything()
+        fake.plugins.pop("expectation-fit@expectation-fit-marketplace")
+        fake.write_json(fake.claude_dir / "plugins" / "installed_plugins.json", {"version": 2, "plugins": fake.plugins})
+        result = fake.run()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("missing: expectation-fit", result.stdout)
+        self.assertIn("found: compound-engineering", result.stdout)
+
+    def test_plugin_turned_off_counts_as_missing(self):
+        fake = self.fake()
+        fake.everything()
+        fake.write_json(fake.claude_dir / "settings.json",
+                        {"enabledPlugins": {"compound-engineering@compound-engineering-plugin": False}})
+        result = fake.run()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("installed but turned off", result.stdout)
+
+    def test_missing_command_fails(self):
+        fake = self.fake()
+        fake.everything()
+        (fake.bin / "cubic").unlink()
+        result = fake.run()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("missing: cubic (", result.stdout)
+
+    def test_missing_skill_fails_and_plugin_skill_counts(self):
+        fake = self.fake()
+        fake.everything()
+        shutil.rmtree(str(fake.claude_dir / "skills" / "cubic-loop"))
+        self.assertIn("missing: cubic-loop", fake.run().stdout)
+        fake.add_plugin("cubic@cubic-marketplace", ["cubic-loop"])
+        result = fake.run()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("found: cubic-loop", result.stdout)
+
+    def test_missing_augment_only_warns(self):
+        fake = self.fake()
+        fake.everything()
+        fake.write_json(fake.claude_json, {})
+        result = fake.run()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("warning: missing: Augment", result.stdout)
+        self.assertIn("grep", result.stdout)
+
+    def test_augment_in_project_scope_or_mcp_json(self):
+        fake = self.fake()
+        fake.everything()
+        fake.write_json(fake.claude_json, {"projects": {str(fake.cwd): {"mcpServers": {"auggie-mcp": {}}}}})
+        self.assertIn("found: Augment", fake.run().stdout)
+        fake.write_json(fake.claude_json, {})
+        fake.write_json(fake.cwd / ".mcp.json", {"mcpServers": {"augment": {}}})
+        self.assertIn("found: Augment", fake.run().stdout)
+
+    def test_unreadable_plugin_list_is_named(self):
+        fake = self.fake()
+        fake.everything()
+        (fake.claude_dir / "plugins" / "installed_plugins.json").write_text("{not json")
+        result = fake.run()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("cannot read", result.stdout)
+
+    def test_wrong_use_exits_2(self):
+        result = subprocess.run([sys.executable, str(SCRIPT), "--no-such-flag"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+
+
+class RequiresTextTest(unittest.TestCase):
+    """The README and the three skills name every dependency."""
+
+    NAMES = ("compound-engineering", "/ce-code-review", "expectation-fit", "/fit-plan-assist",
+             "/fit-validate-plan", "/fit-review", "cubic", "/cubic-loop", "Augment")
+
+    def test_requires_sections(self):
+        files = [P / "README.md"] + [P / "skills" / name / "SKILL.md" for name in
+                                     ("ba-orchestration-prepare", "ba-orchestration-run",
+                                      "ba-orchestration-status")]
+        for path in files:
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("## Requires", text, path)
+            section = text.split("## Requires", 1)[1].split("\n## ", 1)[0]
+            for name in self.NAMES:
+                self.assertIn(name, section, "%s: %s" % (path, name))
+
+    def test_prepare_and_run_call_the_check(self):
+        for name in ("ba-orchestration-prepare", "ba-orchestration-run"):
+            text = (P / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+            self.assertIn("scripts/check_deps.py", text, name)
+
+    def test_readme_names_install_commands(self):
+        text = (P / "README.md").read_text(encoding="utf-8")
+        for command in ("claude plugin install compound-engineering@compound-engineering-plugin",
+                        "claude plugin install expectation-fit@expectation-fit-marketplace",
+                        "https://cubic.dev/install", "claude mcp add-json auggie"):
+            self.assertIn(command, text)
+
+
+if __name__ == "__main__":
+    unittest.main()

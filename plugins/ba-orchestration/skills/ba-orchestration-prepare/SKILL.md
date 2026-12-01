@@ -13,7 +13,7 @@ group costs a whole run. Say the model in one line when you start.
 
 ## Requires
 
-The run that this skill prepares calls these. Step "First: check the dependencies" checks them.
+The run that this skill prepares calls these. "First: check the dependencies" checks them.
 
 | Dependency | Kind | Used for |
 |---|---|---|
@@ -33,7 +33,23 @@ The install commands are in "Requires" in the plugin's `README.md`.
 - The mode: **main branch** (each group is a pull request against the main branch, a person merges) or
   **integration branch** (a long-lived branch, the agent merges into it). Default: main branch.
 
-## First: the folder exists
+## First: check the dependencies
+
+Run the check before anything else:
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_deps.py" --cwd <project folder>
+```
+
+- **Exit 0:** say "Every required plugin and tool is found." Say each `warning:` line in one line too.
+- **Exit 1:** a required item is missing. Show the user each `missing:` line with its `install:` line, and stop.
+  The user installs it, starts a new session, and prepares again. Only when the user says to go on without
+  one: go on, and write a section "Skipped review lenses" in the run's `DECISIONS.md`, one line per item:
+  the item and the user's reason. The run reads that section.
+- **Any other exit:** say the message in one line and go on. Write "Dependency check did not run: <message>"
+  in `DECISIONS.md`.
+
+## Then: the folder exists
 
 `~/Projects/orchestration/` is a plain folder outside every repository. Every agent session can write to it, also
 a session in a git worktree. Do not make it a link into a repository.

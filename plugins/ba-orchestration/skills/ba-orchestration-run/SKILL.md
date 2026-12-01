@@ -9,7 +9,7 @@ One command starts or resumes an orchestrated run. Calling this skill is David's
 
 ## Requires
 
-The helpers of a run call these. "Check the dependencies" checks them at every start.
+The helpers of a run call these. Check 4 of "Checks before the run" checks them at every start.
 
 | Dependency | Kind | Used for |
 |---|---|---|
@@ -52,6 +52,16 @@ and ask which one. This is the only question the skill may ask.
      - They differ, and the tool refuses the switch: stop.
    - **The tool is not there** (a terminal, an editor, any place outside the desktop app). This check does not
      stop the run. Follow "Outside the desktop app".
+
+4. **The plugins and tools are there.** Run
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_deps.py" --cwd <repository>`. A missing prerequisite is not a
+   question: the run never asks about it.
+   - Exit 0: continue. Say each `warning:` line in one line. Without Augment, helpers use exact search.
+   - Exit 1: read the section "Skipped review lenses" in `DECISIONS.md`. If it names every missing item with a
+     reason, say one line per item and continue. Add to every builder brief: "Record `<item>` in
+     `tools_skipped` with the reason: <reason>." Else stop: set this run's `QUEUE.md` row to
+     `needs David (missing: <items>)`, and show each `missing:` line with its `install:` line.
+   - Any other exit: say the message in one line, write it to `STATE.md` after the lock, and continue.
 
 When a check fails, stop with this shape and do nothing else:
 

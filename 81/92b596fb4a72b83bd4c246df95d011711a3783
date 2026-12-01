@@ -1,0 +1,23 @@
+plugins/ba-orchestration/scripts/handback.py
+  s_4c4c52015a90c8::t_45a1853137954e 52-54,177-182,189-192,206-213,218-219,221,325,327,331-333,356-360,362,367,385-386,388-389
+tests/test_handback.py
+  s_4c4c52015a90c8::t_2aaead049594b9 66-73,139,184,195-231,257-264,299-301,312-317,326-328,345,358
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/WORKLIST.md
+  s_4c4c52015a90c8::t_7de24498279171 30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8192b596fb4a72b83bd4c246df95d011711a3783",
+  "prompts": {},
+  "sessions": {
+    "s_4c4c52015a90c8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8777b0b7-b986-4537-be4b-fcc58c481d14",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

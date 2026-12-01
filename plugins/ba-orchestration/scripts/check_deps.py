@@ -23,7 +23,7 @@ when it is set),
 --cwd the current folder, --path $PATH.
 
 Exit codes: 0 every required item is found (an optional item may be missing).
-1 a required item is missing or turned off. 2 wrong use, or the script failed.
+1 a required item is missing or turned off, or a config file cannot be read. 2 wrong use, or the script failed.
 
 Python 3.9 or later, standard library only.
 """
@@ -47,6 +47,7 @@ DEPENDENCIES = [
         "install": "claude plugin marketplace add EveryInc/compound-engineering-plugin && "
                    "claude plugin install compound-engineering@compound-engineering-plugin",
         "plugin": "compound-engineering",
+        "skills": ("ce-code-review",),
     },
     {
         "name": "expectation-fit",
@@ -55,6 +56,7 @@ DEPENDENCIES = [
         "install": "claude plugin marketplace add davidteren/expectation-fit && "
                    "claude plugin install expectation-fit@expectation-fit-marketplace",
         "plugin": "expectation-fit",
+        "skills": ("fit-plan-assist", "fit-validate-plan", "fit-review"),
     },
     {
         "name": "cubic",
@@ -76,7 +78,7 @@ DEPENDENCIES = [
         "gives": "codebase-retrieval (semantic code search). Without it, use exact search (grep, rg)",
         "install": "claude mcp add-json auggie --scope user "
                    "'{\"type\":\"stdio\",\"command\":\"auggie\",\"args\":[\"--mcp\"]}'",
-        "mcp": ("auggie", "augment"),
+        "mcp": ("auggie", "augment", "auggie-mcp"),  # the server names, matched whole
     },
 ]
 
@@ -110,27 +112,29 @@ def as_dict(value):
 def installed_plugins(claude_dir, cwd):
     """Return a dict with the plugins that apply in cwd and what else the files say.
 
-    "here": {name: [install paths]} for installs that apply in cwd and are not turned off.
-    "off": {name: plugin key} for plugins turned off in the user or project settings.
+    "here": {name: [install paths]} for installs that apply in cwd, are not turned off, and whose
+    folder exists.
+    "off": {name: plugin key} for installed plugins turned off in the user or project settings.
+    "gone": {name: install path} for installs whose folder is missing.
     "elsewhere": {name: project path} for installs that apply only in another folder.
     "errors": the files that could not be read.
+
+    Each install keeps its own key (name@marketplace), so a turned-off copy from one marketplace
+    does not hide an enabled copy from another.
     """
     data, error = read_json(Path(claude_dir) / "plugins" / "installed_plugins.json")
     errors = [error] if error else []
-    # The user settings first, then the project's own settings: a later file wins for a plugin it names.
-    off = {}
+    # The user settings first, then the project's own settings: a later file wins for a key it names.
+    enabled = {}
     for settings_path in (Path(claude_dir) / "settings.json", cwd / ".claude" / "settings.json",
                           cwd / ".claude" / "settings.local.json"):
         settings, settings_error = read_json(settings_path)
         if settings_error:
             errors.append(settings_error)
         for key, value in as_dict(as_dict(settings).get("enabledPlugins")).items():
-            name = key.split("@", 1)[0]
-            if value is False:
-                off[name] = key
-            elif value is True:
-                off.pop(name, None)
-    here, elsewhere = {}, {}
+            if isinstance(value, bool):
+                enabled[key] = value
+    here, off, gone, elsewhere = {}, {}, {}, {}
     for key, entries in as_dict(as_dict(data).get("plugins")).items():
         name = key.split("@", 1)[0]
         for entry in entries if isinstance(entries, list) else []:
@@ -138,9 +142,13 @@ def installed_plugins(claude_dir, cwd):
                 continue
             if not applies_here(entry, cwd):
                 elsewhere.setdefault(name, entry.get("projectPath") or "another folder")
-            elif name not in off:
+            elif enabled.get(key, enabled.get(name)) is False:
+                off.setdefault(name, key)
+            elif not Path(entry["installPath"]).is_dir():
+                gone.setdefault(name, entry["installPath"])
+            else:
                 here.setdefault(name, []).append(entry["installPath"])
-    return {"here": here, "off": off, "elsewhere": elsewhere, "errors": errors}
+    return {"here": here, "off": off, "gone": gone, "elsewhere": elsewhere, "errors": errors}
 
 
 def mcp_servers(claude_json, cwd):
@@ -171,11 +179,20 @@ def check(claude_dir, claude_json, cwd, path):
         note, fix = "", dep["install"]
         if "plugin" in dep:
             name = dep["plugin"]
-            found = name in plugins["here"]
-            if name in plugins["off"]:
+            paths = plugins["here"].get(name, [])
+            lacking = [skill for skill in dep.get("skills", ())
+                       if not any((Path(path) / "skills" / skill / "SKILL.md").is_file() for path in paths)]
+            found = bool(paths) and not lacking
+            if paths and lacking:
+                note = "installed, but its skills %s are missing; reinstall it" % ", ".join(lacking)
+            elif found:
+                pass
+            elif name in plugins["off"]:
                 note = "installed but turned off in the settings"
                 fix = "claude plugin enable %s" % plugins["off"][name]
-            elif name in plugins["elsewhere"] and not found:
+            elif name in plugins["gone"]:
+                note = "listed as installed, but its folder %s is missing; reinstall it" % plugins["gone"][name]
+            elif name in plugins["elsewhere"]:
                 note = "installed only for the project %s; run the check from the project folder, or pass --cwd" \
                        % plugins["elsewhere"][name]
         elif "command" in dep:
@@ -183,7 +200,7 @@ def check(claude_dir, claude_json, cwd, path):
         elif "skill" in dep:
             found = has_skill(dep["skill"], claude_dir, cwd, plugins["here"])
         else:
-            found = any(any(word in name.lower() for word in dep["mcp"]) for name in servers)
+            found = any(name.lower() in dep["mcp"] for name in servers)
             if mcp_error and not found:
                 note = mcp_error
         results.append((dep, found, note, fix))
@@ -209,6 +226,10 @@ def report(results, warnings=()):
         lines.append("Not ready: missing %s. Install or enable each one, start a new session, and run the check "
                      "again. To go on without one, the owner lists it under \"Skipped review lenses\" in the "
                      "run's DECISIONS.md, with a reason." % ", ".join(missing_required))
+        return 1, "\n".join(lines)
+    if warnings:
+        lines.append("Not ready: a config file cannot be read, so a plugin that is turned off may look found. "
+                     "Fix the file named above and run the check again.")
         return 1, "\n".join(lines)
     lines.append("Ready: every required plugin and tool is found.")
     return 0, "\n".join(lines)

@@ -58,7 +58,8 @@ class FakeComputer:
 
     def everything(self):
         self.add_plugin("compound-engineering@compound-engineering-plugin", ["ce-code-review"])
-        self.add_plugin("expectation-fit@expectation-fit-marketplace", ["fit-review"])
+        self.add_plugin("expectation-fit@expectation-fit-marketplace",
+                        ["fit-plan-assist", "fit-validate-plan", "fit-review"])
         self.add_user_skill("cubic-loop")
         self.add_command("cubic")
         self.write_json(self.claude_json, {"mcpServers": {"auggie": {"command": "auggie"}}})
@@ -166,6 +167,54 @@ class CheckDepsTest(unittest.TestCase):
         result = fake.run()
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("found: cubic-loop", result.stdout)
+
+    def test_plugin_without_its_skills_or_folder_is_missing(self):
+        fake = self.fake()
+        fake.everything()
+        key = "expectation-fit@expectation-fit-marketplace"
+        shutil.rmtree(str(Path(fake.plugins[key][0]["installPath"]) / "skills" / "fit-plan-assist"))
+        result = fake.run()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("its skills fit-plan-assist are missing", result.stdout)
+        shutil.rmtree(fake.plugins[key][0]["installPath"])
+        result = fake.run()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("its folder", result.stdout)
+
+    def test_a_turned_off_copy_does_not_hide_an_enabled_copy(self):
+        fake = self.fake()
+        fake.everything()
+        fake.add_plugin("compound-engineering@other-market", ["ce-code-review"])
+        fake.write_json(fake.claude_dir / "settings.json",
+                        {"enabledPlugins": {"compound-engineering@other-market": False}})
+        result = fake.run()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("found: compound-engineering", result.stdout)
+
+    def test_turned_off_name_that_is_not_installed_gets_the_install_command(self):
+        fake = self.fake()
+        fake.everything()
+        fake.plugins.pop("expectation-fit@expectation-fit-marketplace")
+        fake.write_json(fake.claude_dir / "plugins" / "installed_plugins.json", {"version": 2, "plugins": fake.plugins})
+        fake.write_json(fake.claude_dir / "settings.json",
+                        {"enabledPlugins": {"expectation-fit@expectation-fit-marketplace": False}})
+        result = fake.run()
+        self.assertNotIn("claude plugin enable expectation-fit", result.stdout)
+        self.assertIn("  install: claude plugin marketplace add davidteren/expectation-fit", result.stdout)
+
+    def test_unreadable_settings_is_not_ready(self):
+        fake = self.fake()
+        fake.everything()
+        (fake.claude_dir / "settings.json").write_text("{not json")
+        result = fake.run()
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("Not ready: a config file cannot be read", result.stdout)
+
+    def test_augment_name_must_match_whole(self):
+        fake = self.fake()
+        fake.everything()
+        fake.write_json(fake.claude_json, {"mcpServers": {"not-augment": {}}})
+        self.assertIn("warning: missing: Augment", fake.run().stdout)
 
     def test_missing_augment_only_warns(self):
         fake = self.fake()

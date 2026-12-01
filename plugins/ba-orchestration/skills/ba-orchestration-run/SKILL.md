@@ -66,7 +66,10 @@ and ask which one. This is the only question the skill may ask.
      `install:` or `enable:` line. Line 2 of the stop names both ways on: install or enable each item, start a
      new session and run `/ba-orchestration-run <path>` again; or add a section "Skipped review lenses" to
      `DECISIONS.md` with one line per item: the item, the reviews it gives, and the reason.
-   - Any other exit: say the message in one line, write it to `STATE.md` after the lock, and continue.
+   - Any other exit: the check did not run, so the required reviews are not known. Go on only when
+     `DECISIONS.md` has a line "Dependency check did not run: <reason>" that the owner wrote; then say it in one
+     line and continue. Else stop with the shape below, like exit 1: set the `QUEUE.md` row to
+     `needs David (dependency check failed)`, and name the message on line 1.
 
 When a check fails, stop with this shape and do nothing else (check 4 also sets the queue row):
 

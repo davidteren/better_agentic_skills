@@ -47,8 +47,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_deps.py" --cwd <project folder>
   one: go on, and write a section "Skipped review lenses" in the run's `DECISIONS.md`, one line per item:
   the item, the reviews it gives (`ce-code-review`, `fit-review`, `cubic-loop`), and the user's reason. The
   run reads that section.
-- **Any other exit:** say the message in one line and go on. Write "Dependency check did not run: <message>"
-  in `DECISIONS.md`.
+- **Any other exit:** the check did not run, so the required items are not known. Say the message in one line
+  and stop, as for exit 1. Go on only when the user says so: then write "Dependency check did not run:
+  <message>" in the run's `DECISIONS.md` when you write the run folder.
 
 ## Then: the folder exists
 

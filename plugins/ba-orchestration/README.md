@@ -55,7 +55,7 @@ python3 ~/.claude/plugins/cache/better-agentic-skills/ba-orchestration/<version>
 
 `<version>` is the installed plugin version (see `/plugin`).
 
-Or delete the file `<repository>/.git/ba-orchestration-run.json`. An agent never clears another run's marker: the run skill uses `clear --run-folder <run folder>`, which refuses a marker of another run.
+Or delete the marker file at the path that the block message names. In a linked worktree `.git` is a file, and the marker lives in the main repository's git folder. An agent never clears another run's marker: the run skill uses `clear --run-folder <run folder>`, which refuses a marker of another run.
 
 ## Two hooks, two jobs
 

@@ -35,16 +35,10 @@ claude plugin install ba-orchestration@better-agentic-skills
 | `plugins/ba-orchestration/skills/` | The three orchestration skills and their templates |
 | `plugins/ba-orchestration/docs/` | How runs work, the turns, the learnings and the open improvements |
 | `plugins/ba-orchestration/hooks/` | The run guard: a PreToolUse hook that blocks the hard stops while a run marker exists |
-<<<<<<< HEAD
-| `plugins/ba-orchestration/scripts/` | Standard-library scripts a run uses: `run_marker.py` (the run marker), `handback.py` (hand-back records), `plan_coverage.py` (the file check of the verify step) |
+| `plugins/ba-orchestration/scripts/` | Standard-library scripts a run uses: `run_marker.py` (the run marker), `handback.py` (hand-back records), `runstate.py` (the run lock and the helper state files), `runs_cost.py` (the cost report), `plan_coverage.py` (the file check of the verify step) |
 | `plugins/ba-orchestration/schema/` | The hand-back schemas for planners, builders and verifiers |
 | `plugins/ba-orchestration/agents/` | The `ba-planner`, `ba-builder` and `ba-run-verifier` agent files for helpers |
 | `evals/orchestration/` | A sample project and a fixture run folder for checks with no model |
-=======
-| `plugins/ba-orchestration/scripts/` | Standard-library scripts a run uses: `run_marker.py` (the run marker), `handback.py` (hand-back records), `runstate.py` (the run lock and the helper state files), `runs_cost.py` (the cost report) |
-| `plugins/ba-orchestration/schema/` | The hand-back schemas for planners and builders |
-| `plugins/ba-orchestration/agents/` | The `ba-planner` and `ba-builder` agent files for helpers |
->>>>>>> origin/feat/b-handback-cost-briefs-state
 | `tests/` | Checks for the manifests, the skills, the agents, the run guard and the rule text (standard library only) |
 
 ## Dependencies

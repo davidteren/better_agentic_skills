@@ -1,0 +1,31 @@
+AGENTS.md
+  s_a6366f444695e7::t_f28c0ab794df3b 34,38-39
+plugins/ba-orchestration/agents/ba-builder.md
+  s_a6366f444695e7::t_6374d3c58ee278 17,23
+plugins/ba-orchestration/agents/ba-planner.md
+  s_a6366f444695e7::t_4c21d88614454c 23
+plugins/ba-orchestration/agents/ba-run-verifier.md
+  s_a6366f444695e7::t_46f7a7dab2030a 3
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_a6366f444695e7::t_c48ceef391067d 45-46,63,104-106,111-112,124,131
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_a6366f444695e7::t_4935276531ff50 8,40,61-62,106,186,226-227,229,235
+plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md
+  s_a6366f444695e7::t_9053190fdf4994 3,37,52,114,133,150,152,154,157,181-182
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0aadf353a84ac20d617a23b370fb1c33ba84b378",
+  "prompts": {},
+  "sessions": {
+    "s_a6366f444695e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eaf1628e-daba-4120-8c58-cf95333c5ccc",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

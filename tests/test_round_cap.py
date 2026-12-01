@@ -33,7 +33,7 @@ class RoundCapTest(unittest.TestCase):
     def test_docs_describe_it(self):
         text = read(PLUGIN / "docs" / "FILES.md")
         self.assertIn(STATUS, text)
-        self.assertIn("fix rounds", text)
+        self.assertIn("at most 3 fix rounds", text)
 
 
 if __name__ == "__main__":

@@ -29,7 +29,6 @@ GIT_OR_GH = re.compile(r"(?<![\w-])(git|gh)(?![\w-])")
 HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 QUOTES_AND_ESCAPES = re.compile(r"[\"'\\]")
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
-UNESCAPED_SUBSTITUTION = re.compile(r"(?<!\\)(?:\\\\)*(?:\$\(|`)")
 GIT_CONFIG_ENV = re.compile(r"^(GIT_\w*|HOME|XDG_CONFIG_HOME)=")  # any of these can change where a push goes
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 SHELL_TEXT_FLAG = re.compile(r"-[a-z]*c[a-z]*")
@@ -252,7 +251,8 @@ def read_shell(command):
             if index >= len(lines):
                 raise ValueError("the here-document '%s' does not close" % delimiter)
             text = "\n".join(lines[body:index])
-            if expands and UNESCAPED_SUBSTITUTION.search(text):
+            # Escapes are not trusted here: a backslash-newline the shell joins can hide one.
+            if expands and ("$(" in text or "`" in text):
                 # An unquoted delimiter runs the $( ) and backticks of the body.
                 raise ExpandingHereDocument(delimiter)
             if capture_depth is not None:
@@ -405,7 +405,7 @@ def check_command(command, cwd, markers, resolvers, nested=False):
         check_command(substitution, cwd, markers, resolvers, nested=True)
     simple = [words for words in segments(tokens) if words not in ("(", ")", "|")]
     # A substitution or a second git call can change state before the checked call runs.
-    alone = len(simple) == 1 and not nested and not hidden and not UNESCAPED_SUBSTITUTION.search(command) \
+    alone = len(simple) == 1 and not nested and not hidden and "$(" not in command and "`" not in command \
         and sum(base_name(word) in ("git", "gh") for word in simple[0]) <= 1 if simple else False
     check_marker_mentions(command, tokens, simple, cwd, markers)
     folder, held_in_variable, saved, piped, here_document = cwd, False, [], False, False

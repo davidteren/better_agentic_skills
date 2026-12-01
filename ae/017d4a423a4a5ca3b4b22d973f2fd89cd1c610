@@ -1,0 +1,20 @@
+plugins/ba-orchestration/README.md
+  s_a6366f444695e7::t_089a75ad8320c7 165
+  s_a6366f444695e7::t_12b6b234bd5bbd 3,12-13,16,20-28,30,33,36-55,57-67,73,78-83,87-109,113-114,122-127,130-132,137-145,149,157,159,167-168,176,178,180,184,187,190-203
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ae017d4a423a4a5ca3b4b22d973f2fd89cd1c610",
+  "prompts": {},
+  "sessions": {
+    "s_a6366f444695e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eaf1628e-daba-4120-8c58-cf95333c5ccc",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -23,8 +23,8 @@ The install commands are in "Requires" in the plugin's `README.md`.
 
 **Known limit.** `/ce-code-review` and `/fit-review` start their own reviewer agents, so they hang inside a
 helper subagent. Run these two reviews yourself, at the top level, on the builder's head commit, after the
-builder returns. Then add both names to `tools_used` in `returns/<group>-builder.json` before you record the
-hand-back. A builder that runs as its own side session runs them itself. The fix is item 5 of
+builder returns. The builder lists them in `tools_skipped` with the reason "subagent: the orchestrator runs
+it". Move both names to `tools_used` in `returns/<group>-builder.json` before you record the hand-back. A builder that runs as its own side session runs them itself. The fix is item 5 of
 davidteren/better_agentic_skills#5.
 
 ## Input

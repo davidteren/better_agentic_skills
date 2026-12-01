@@ -31,7 +31,7 @@ python3 ~/.claude/plugins/cache/better-agentic-skills/ba-orchestration/<version>
 - A missing optional item gives a warning only.
 - A run that goes on without a required review lens records it as skipped, with a reason, in each builder's hand-back record (`tools_skipped`). The hand-back check refuses a finished builder record that lists neither `ce-code-review` and `fit-review` in `tools_used` nor a reason for each one.
 
-**Known limit: two review skills hang inside a helper.** `/ce-code-review` and `/fit-review` start their own reviewer agents, and a helper subagent cannot start agents. So the orchestrator runs these two reviews itself, at the top level, on the builder's head commit. It then adds both names to `tools_used` in the builder's record before it records the hand-back. A builder that runs as its own side session can run them itself. The fix is item 5 of davidteren/better_agentic_skills#5.
+**Known limit: two review skills hang inside a helper.** `/ce-code-review` and `/fit-review` start their own reviewer agents, and a helper subagent cannot start agents. So the orchestrator runs these two reviews itself, at the top level, on the builder's head commit. The builder lists them in `tools_skipped` with the reason "subagent: the orchestrator runs it". The orchestrator moves both names to `tools_used` in the builder's record before it records the hand-back. A builder that runs as its own side session can run them itself. The fix is item 5 of davidteren/better_agentic_skills#5.
 
 ## What is in the plugin
 

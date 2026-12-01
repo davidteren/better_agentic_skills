@@ -9,6 +9,13 @@
     "fit-review",
     "cubic-loop"
   ],
+  "tools_used": [
+    "ce-code-review",
+    "fit-review",
+    "cubic-loop",
+    "cubic",
+    "codebase-retrieval"
+  ],
   "pr": 12,
   "head": "0a1b2c3",
   "items_closed": [

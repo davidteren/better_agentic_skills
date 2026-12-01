@@ -69,6 +69,38 @@
         "minLength": 1
       }
     },
+    "tools_used": {
+      "description": "The review skills, commands and MCP tools the helper used, for example ce-code-review, fit-review, cubic-loop, cubic and codebase-retrieval. A finished builder record must name ce-code-review and fit-review here, or in tools_skipped with a reason. The helper fills it; the orchestrator adds a review it ran itself for the helper.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "tools_skipped": {
+      "description": "Each review skill or tool the helper did not run, with the reason. Empty when there is none.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tool",
+          "reason"
+        ],
+        "properties": {
+          "tool": {
+            "description": "The skill or tool, for example fit-review.",
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "description": "Why it did not run, for example: expectation-fit is not installed on this computer (DECISIONS.md).",
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
     "verdict": {
       "description": "The plan's verdict. unknown means no verdict was reached; partial is then true.",
       "type": "string",

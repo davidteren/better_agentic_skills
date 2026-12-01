@@ -50,6 +50,7 @@ TYPES = {
     "null": lambda v: v is None,
 }
 ROLES = ("planner", "builder", "verifier")
+REVIEW_LENSES = ("ce-code-review", "fit-review")
 COST_FIELDS = ("helper_id", "context_tokens", "tool_uses", "turns", "duration_ms")
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 VERDICT_LINE = re.compile(
@@ -133,7 +134,32 @@ def check_record(record):
     errors = check_value(record, load_schema(role))
     if role == "verifier" and not errors:
         errors = verifier_rule_errors(record)
+    if role == "builder" and not errors:
+        errors = builder_review_errors(record)
     return role, errors
+
+
+def tool_name(text):
+    """Return a tool name in one form: "/compound-engineering:ce-code-review" gives "ce-code-review"."""
+    return text.strip().lstrip("/").rsplit(":", 1)[-1].strip().lower()
+
+
+def builder_review_errors(record):
+    """A finished builder record names each review lens as used, or as skipped with a reason.
+
+    A partial record (the builder stopped before the review gate) and a line the orchestrator
+    wrote for a helper that left no record are not checked.
+    """
+    if record["partial"] or record["written_by"] != "helper":
+        return []
+    used = {tool_name(name) for name in record.get("tools_used", [])}
+    skipped = {tool_name(row["tool"]) for row in record.get("tools_skipped", []) if row["reason"].strip()}
+    errors = []
+    for lens in REVIEW_LENSES:
+        if lens not in used and lens not in skipped:
+            errors.append('record.tools_used: must name "%s", or record.tools_skipped must name it with a reason'
+                          % lens)
+    return errors
 
 
 def verifier_rule_errors(record):
@@ -361,6 +387,8 @@ def missing_record(args, now):
             "model": args.model,
             "effort": args.effort,
             "skills": [],
+            "tools_used": [],
+            "tools_skipped": [],
             "pr": args.pr,
             "head": None,
             "result": "unknown",
@@ -382,6 +410,8 @@ def missing_record(args, now):
         "model": args.model,
         "effort": args.effort,
         "skills": [],
+        "tools_used": [],
+        "tools_skipped": [],
     }
     if args.role == "planner":
         record["verdict"] = args.verdict or "unknown"

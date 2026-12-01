@@ -99,6 +99,58 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
             for line in wanted:
                 self.assertTrue(any(e.startswith(line) for e in errors), "%s: %s not in %s" % (name, line, errors))
 
+    def test_builder_needs_both_review_lenses(self):
+        record = dict(load("builder-valid-1"), tools_used=["cubic-loop"])
+        errors = handback.check_record(record)[1]
+        self.assertEqual(errors, [
+            'record.tools_used: must name "ce-code-review", or record.tools_skipped must name it with a reason',
+            'record.tools_used: must name "fit-review", or record.tools_skipped must name it with a reason'])
+        no_field = {k: v for k, v in load("builder-valid-1").items() if k != "tools_used"}
+        self.assertEqual(len(handback.check_record(no_field)[1]), 2)
+
+    def test_builder_lens_names_are_normalised(self):
+        record = dict(load("builder-valid-1"), tools_used=["/compound-engineering:ce-code-review", "FIT-REVIEW"])
+        self.assertEqual(handback.check_record(record)[1], [])
+
+    def test_builder_skipped_lens_needs_a_reason(self):
+        skipped = [{"tool": "ce-code-review", "reason": "subagent: the orchestrator runs it"},
+                   {"tool": "fit-review", "reason": "  "}]
+        record = dict(load("builder-valid-1"), tools_used=[], tools_skipped=skipped)
+        self.assertEqual(handback.check_record(record)[1], [
+            'record.tools_used: must name "fit-review", or record.tools_skipped must name it with a reason'])
+        skipped[1]["reason"] = "expectation-fit is not installed (DECISIONS.md)"
+        self.assertEqual(handback.check_record(record)[1], [])
+        bad = dict(record, tools_skipped=[{"tool": "fit-review"}])
+        self.assertIn("record.tools_skipped[0].reason: is required", handback.check_record(bad)[1])
+
+    def test_lens_rule_skips_partial_and_orchestrator_records(self):
+        partial = dict(load("builder-valid-1"), tools_used=[], partial=True)
+        self.assertEqual(handback.check_record(partial)[1], [])
+        written = dict(load("builder-valid-1"), tools_used=[], written_by="orchestrator")
+        self.assertEqual(handback.check_record(written)[1], [])
+        planner = dict(load("planner-valid-1"), tools_used=[])
+        self.assertEqual(handback.check_record(planner)[1], [])
+
+    def test_record_refuses_a_builder_without_the_lenses(self):
+        folder = self.make_run()
+        (folder / "returns").mkdir()
+        path = folder / "returns" / "A-builder.json"
+        path.write_text(json.dumps(dict(load("builder-valid-1"), tools_used=["cubic-loop"])))
+        result = run("record", folder, path)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('must name "ce-code-review"', result.stderr)
+        self.assertFalse((folder / "runs.jsonl").exists())
+
+    def test_record_keeps_tools_used_in_the_line(self):
+        folder = self.make_run()
+        (folder / "returns").mkdir()
+        path = folder / "returns" / "A-builder.json"
+        path.write_text(json.dumps(load("builder-valid-1")))
+        self.assertEqual(run("record", folder, path).returncode, 0)
+        line = json.loads((folder / "runs.jsonl").read_text().splitlines()[0])
+        self.assertEqual(list(line)[5:8], ["skills", "tools_used", "pr"])
+        self.assertIn("fit-review", line["tools_used"])
+
     def test_true_is_not_an_integer(self):
         self.assertEqual(len(handback.check_value(True, {"type": ["integer", "null"]})), 1)
         record = dict(load("planner-valid-1"), schema_version=True)
@@ -373,6 +425,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertIsNone(line["head"])
         self.assertEqual(line["items_closed"], [])
         self.assertEqual(line["parked_choices"], [])
+        self.assertEqual((line["tools_used"], line["tools_skipped"]), ([], []))
 
     def test_plan_ready(self):
         report = PLANS / "finished-validate-report.md"

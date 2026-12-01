@@ -22,7 +22,7 @@ The header sets Haiku at `low` for this skill's turn only. The session's own mod
 3. End the answer with one line: "Back on <model> at <effort> for your next message."
 
 If you cannot read the session's settings (no session tool), say "Using Haiku at `low` for this status check." in
-step 2, and leave out the last line of step 3.
+step 2, and skip step 3. The last line then comes from "With no session tool".
 
 Do not change the session's settings with a tool. The header does the switch, and it ends with the turn.
 
@@ -102,7 +102,7 @@ Outside the desktop app there is no session list. Use the rules above that need 
 
 - Skip the two rules that need a session ("waiting for the user", "session no longer exists").
 - Never say that a run has a problem because you cannot see its session.
-- End the answer with one line: "Sessions are not visible here. This status comes from the run files, the lock and the pull requests."
+- End the answer with one line, in place of the "Back on" line: "Sessions are not visible here. This status comes from the run files, the lock and the pull requests."
 
 ## Output
 

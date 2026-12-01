@@ -1,6 +1,6 @@
 ---
 name: ba-run-verifier
-description: Read-only verifier for an orchestrated run. With a fresh context it checks one pull request against its plan and reports each plan unit as done, partly or not done. It changes no code. Used only by ba-orchestration-run. It is not ba-verifier, which serves the audit skills.
+description: Verifier for an orchestrated run. With a fresh context it checks one pull request against its plan and reports each plan unit as done, partly or not done. It changes no code, plan or pull request. It writes only its report, its hand-back record and its state file in the run folder, and a copy of the diff in the temp folder. Used only by ba-orchestration-run. It is not ba-verifier, which serves the audit skills.
 model: sonnet
 effort: medium
 maxTurns: 40

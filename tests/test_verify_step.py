@@ -36,6 +36,13 @@ class VerifyStepTest(unittest.TestCase):
             self.assertIn(words, text)
         self.assertFalse((P / "agents" / "ba-verifier.md").exists())
 
+    def test_verifier_is_named_where_the_layout_is(self):
+        self.assertNotIn("Read-only", frontmatter(read(P / "agents" / "ba-run-verifier.md"))["description"])
+        for path in (P / ".claude-plugin" / "plugin.json", ROOT / "README.md", ROOT / "AGENTS.md"):
+            text = read(path)
+            for name in ("ba-run-verifier", "plan_coverage.py"):
+                self.assertIn(name, text, "%s: %s" % (path.name, name))
+
     def test_rules_template(self):
         text = read(T / "RULES.md")
         self.assertIn("## Rules for a verifier", headings(text))

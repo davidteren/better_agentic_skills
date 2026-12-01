@@ -542,8 +542,9 @@
 <span class="p">$ </span>claude plugin marketplace add davidteren/expectation-fit
 <span class="p">$ </span>claude plugin install expectation-fit@expectation-fit-marketplace</code></pre></div>
 
-          <p class="label">Add cubic (see <a href="https://cubic.dev">cubic.dev</a> for the installer), sign in, then add its skill</p>
-          <div class="cmd"><pre><code><span class="p">$ </span>cubic auth
+          <p class="label">Add <a href="https://cubic.dev">cubic</a>, sign in, then add its skill</p>
+          <div class="cmd"><pre><code><span class="p">$ </span>curl -fsSL https://cubic.dev/install | bash
+<span class="p">$ </span>cubic auth
 <span class="p">$ </span>cubic setup</code></pre></div>
 
           <p class="label">Add a context retrieval tool. For Augment, install its <code>auggie</code> command first</p>

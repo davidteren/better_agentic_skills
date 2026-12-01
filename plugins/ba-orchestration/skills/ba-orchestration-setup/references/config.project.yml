@@ -24,13 +24,14 @@ allow_push_main: false
 allow_merge_main: false
 
 # A force-push: --force, --force-with-lease, -f, or a + refspec. A force-push to the main
-# branch also needs allow_push_main.
+# branch also needs allow_push_main. Deleting the main branch needs both switches.
 allow_force_push: false
 
 # Creating, changing or deleting a tag, and pushing tags.
 allow_tags: false
 
-# gh release create, edit, delete and upload.
+# gh release create, edit, delete and upload. Without allow_tags, gh release create needs
+# --verify-tag (the tag must exist already), and gh release delete --cleanup-tag stays blocked.
 allow_releases: false
 
 # gh label create and gh label clone.

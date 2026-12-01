@@ -205,6 +205,13 @@ class SwitchMessageTest(GuardTestCase):
         code, message = self.decide("gh pr merge 12")
         self.assertIn("allow a merge into `main` in this project with `allow_merge_main: true`", message)
 
+    def test_no_switch_note_when_the_switch_is_on(self):
+        self.write_marker(guards=["allow_merge_main"])
+        code, message = self.decide("gh pr merge 12", case={"pr_bases": {"12": "release/1"}})
+        self.assertEqual(code, 2)
+        self.assertIn("may merge only into `main`", message)
+        self.assertNotIn("allow_merge_main: true", message)
+
     def test_no_switch_for_a_rule_without_one(self):
         self.write_marker()
         code, message = self.decide("gh api -X PUT repos/o/r/pulls/12/merge")
@@ -287,6 +294,15 @@ class ConfigFileTest(GuardTestCase):
         self.write_marker()
         self.assertEqual(self.file_tool("Write", self.plain / ".ba-orchestration.yml")[0], 0)
         self.assertEqual(self.file_tool("Edit", self.repo / "README.md")[0], 0)
+
+    def test_bash_write_after_cd_from_outside_the_repository(self):
+        self.write_marker()
+        for command in ("cd %s && printf 'allow_push_main: true' > .ba-orchestration.yml" % self.repo,
+                        "cd %s; rm .ba-orchestration.yml" % self.repo):
+            with self.subTest(command=command):
+                code, message = self.decide(command, cwd=self.plain)
+                self.assertEqual(code, 2, message)
+                self.assertIn("(config)", message)
 
     def test_file_tool_through_a_symbolic_link(self):
         self.write_marker()

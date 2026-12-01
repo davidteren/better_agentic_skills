@@ -169,11 +169,11 @@ Each switch in the project file `.ba-orchestration.yml` allows one rule. All are
 
 | Switch | Allows rule | What passes |
 |---|---|---|
-| `allow_push_main` | `push-main` | A push that updates the main branch: a named main branch, `--all`, `--branches`, a matching push, a `*` refspec of branches. |
+| `allow_push_main` | `push-main` | A push that updates the main branch: a named main branch, `--all`, `--branches`, a matching push, a `*` refspec of branches. Deleting the main branch also needs `allow_force_push`. |
 | `allow_merge_main` | `merge` | `gh pr merge` of a pull request into the main branch. The checks of `merge-not-alone` and `merge-base-unknown` still apply. |
 | `allow_force_push` | `force-push` | `--force`, `--force-with-lease`, `--force-if-includes`, `-f`, a `+` refspec. A force-push to the main branch also needs `allow_push_main`. `--mirror` needs `allow_push_main` and `allow_tags` too. |
 | `allow_tags` | `tag` | Creating, changing, deleting and pushing tags. |
-| `allow_releases` | `release` | `gh release create`, `edit`, `delete`, `upload`. |
+| `allow_releases` | `release` | `gh release create`, `edit`, `delete`, `upload`. Without `allow_tags`, `gh release create` needs `--verify-tag` (the tag must exist), and `gh release delete --cleanup-tag` stays blocked. |
 | `allow_new_labels` | `label` | `gh label create`, `gh label clone`. |
 
 - A greenfield project that lets agents push to main and merge their own pull requests sets `allow_push_main: true` and `allow_merge_main: true`.

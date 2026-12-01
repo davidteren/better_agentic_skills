@@ -22,30 +22,16 @@ from pathlib import Path
 
 import ba_config
 
-MARKER_NAME = "ba-orchestration-run.json"
+MARKER_NAME = ba_config.MARKER_NAME
 REQUIRED = ("run_folder", "main_branch")
-GIT_TIMEOUT = 5  # seconds for one git call; hooks/hooks.json allows for it
+GIT_TIMEOUT = ba_config.GIT_TIMEOUT
 
 
 class MarkerError(Exception):
     """The marker file cannot be used, or cannot be written."""
 
 
-def git_common_dir(cwd):
-    """Return the common git folder for cwd, or None outside a repository."""
-    try:
-        result = subprocess.run(
-            ["git", "-C", str(cwd), "rev-parse", "--git-common-dir"],
-            capture_output=True, text=True, timeout=GIT_TIMEOUT,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if result.returncode != 0 or not result.stdout.strip():
-        return None
-    path = Path(result.stdout.strip())
-    if not path.is_absolute():
-        path = Path(cwd) / path
-    return path.resolve()
+git_common_dir = ba_config.git_common_dir
 
 
 def marker_path(cwd):

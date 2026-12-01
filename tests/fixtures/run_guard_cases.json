@@ -1790,7 +1790,7 @@
   {
     "name": "switch: release",
     "mode": "main",
-    "command": "gh release create v1.0 --notes x",
+    "command": "gh release create v1.0 --verify-tag --notes x",
     "guards": [
       "allow_releases"
     ],
@@ -1859,5 +1859,134 @@
     "command": "python3 /x/scripts/ba_config.py write-project --allow allow_push_main",
     "expect": "block",
     "rule": "config"
+  },
+  {
+    "name": "switch: tag source to main with tags only",
+    "mode": "main",
+    "command": "git push origin refs/tags/v1:refs/heads/main",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "switch: tag source to short main with tags only",
+    "mode": "main",
+    "command": "git push origin refs/tags/v1:main",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "switch: tag source to main with tags and push to main",
+    "mode": "main",
+    "command": "git push origin refs/tags/v1:main",
+    "guards": [
+      "allow_tags",
+      "allow_push_main"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: push --tags on main",
+    "mode": "main",
+    "command": "git push --tags origin",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "allow",
+    "current_branch": "main"
+  },
+  {
+    "name": "switch: push --tags and main on main",
+    "mode": "main",
+    "command": "git push --tags origin main",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "block",
+    "rule": "push-main",
+    "current_branch": "main"
+  },
+  {
+    "name": "switch: delete main with push to main",
+    "mode": "main",
+    "command": "git push origin :main",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "switch: delete main with --delete",
+    "mode": "main",
+    "command": "git push --delete origin main",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "switch: delete main with two switches",
+    "mode": "main",
+    "command": "git push origin :main",
+    "guards": [
+      "allow_push_main",
+      "allow_force_push"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: delete a branch",
+    "mode": "main",
+    "command": "git push origin --delete feat/a",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: release that may create a tag",
+    "mode": "main",
+    "command": "gh release create v1.0 --notes x",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: release that may create a tag, with tags",
+    "mode": "main",
+    "command": "gh release create v1.0 --notes x",
+    "guards": [
+      "allow_releases",
+      "allow_tags"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: release delete with cleanup",
+    "mode": "main",
+    "command": "gh release delete v1.0 --cleanup-tag",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: release delete",
+    "mode": "main",
+    "command": "gh release delete v1.0 --yes",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "allow"
   }
 ]

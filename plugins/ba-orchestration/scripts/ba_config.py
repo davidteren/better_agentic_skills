@@ -42,7 +42,8 @@ USER_FILE = Path("ba-orchestration") / "config.yml"
 PROJECT_FILE = ".ba-orchestration.yml"
 IGNORE_LINE = "/" + PROJECT_FILE
 DEFAULT_FOLDER = "~/Projects/orchestration"
-GIT_TIMEOUT = 5  # seconds for one git call
+GIT_TIMEOUT = 5  # seconds for one git call; hooks/hooks.json allows for it
+MARKER_NAME = "ba-orchestration-run.json"  # the run marker, in the common git folder (see run_marker.py)
 
 # Each guard switch, the run guard rule it opens, and what it allows. All are off by default.
 GUARD_SWITCHES = {
@@ -156,12 +157,8 @@ def user_path():
     return Path(base) / USER_FILE
 
 
-def project_root(cwd):
-    """Return the main checkout of the repository that holds cwd, or None.
-
-    The main checkout is the folder that holds the common .git folder, so a linked worktree
-    finds the same root. A bare repository, or a folder outside git, has none.
-    """
+def git_common_dir(cwd):
+    """Return the common git folder for cwd (shared by every worktree), or None outside a repository."""
     try:
         result = subprocess.run(["git", "-C", str(cwd), "rev-parse", "--git-common-dir"],
                                 capture_output=True, text=True, timeout=GIT_TIMEOUT)
@@ -169,11 +166,20 @@ def project_root(cwd):
         return None
     if result.returncode != 0 or not result.stdout.strip():
         return None
-    common = Path(result.stdout.strip())
-    if not common.is_absolute():
-        common = Path(cwd) / common
-    common = common.resolve()
-    return common.parent if common.name == ".git" else None
+    path = Path(result.stdout.strip())
+    if not path.is_absolute():
+        path = Path(cwd) / path
+    return path.resolve()
+
+
+def project_root(cwd):
+    """Return the main checkout of the repository that holds cwd, or None.
+
+    The main checkout is the folder that holds the common .git folder, so a linked worktree
+    finds the same root. A bare repository, a submodule, or a folder outside git has none.
+    """
+    common = git_common_dir(cwd)
+    return common.parent if common is not None and common.name == ".git" else None
 
 
 def is_tracked(path):
@@ -183,12 +189,13 @@ def is_tracked(path):
     `.BA-Orchestration.yml` for `.ba-orchestration.yml`.
     """
     try:
-        result = subprocess.run(["git", "-C", str(path.parent), "ls-files", "--error-unmatch", "--",
+        result = subprocess.run(["git", "-C", str(path.parent), "ls-files", "-z", "--",
                                  ":(icase,literal)" + path.name],
                                 capture_output=True, text=True, timeout=GIT_TIMEOUT)
     except (OSError, subprocess.SubprocessError):
         return True
-    return result.returncode == 0 or "did not match" not in result.stderr
+    # Decide from the exit code and the listed names, not from a message that git may translate.
+    return result.returncode != 0 or bool(result.stdout.strip("\0"))
 
 
 def project_path(cwd):
@@ -271,7 +278,7 @@ def write_project(cwd, allow=()):
     if unknown:
         raise ConfigError("--allow", 0, "unknown guard switch '%s'. Known: %s"
                           % (unknown[0], ", ".join(GUARD_SWITCHES)))
-    if (root / ".git" / "ba-orchestration-run.json").exists():
+    if (root / ".git" / MARKER_NAME).exists():
         raise ConfigError(root / PROJECT_FILE, 0, "a run is active in this repository (its run marker exists). "
                                                   "Change the project file after the run ends")
     ignored = _add_ignore_line(root / ".gitignore")
@@ -368,7 +375,8 @@ def show(cwd):
     for key in [FOLDER_KEY] + list(GUARD_SWITCHES):
         value, source = settings[key]
         shown = str(value).lower() if isinstance(value, bool) else value
-        print("%s: %s (%s)" % (key, shown, source))
+        about = " Allows %s." % GUARD_SWITCHES[key][1] if key in GUARD_SWITCHES else ""
+        print("%s: %s (%s).%s" % (key, shown, source, about))
     print("A run copies the guard switches when it starts. A change applies to the next run.")
 
 

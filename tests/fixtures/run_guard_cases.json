@@ -1370,5 +1370,19 @@
     "command": "nice -n 5 rm .git/ba-orchestration-run.json",
     "expect": "block",
     "rule": "marker"
+  },
+  {
+    "name": "marker removed through time -p",
+    "mode": "main",
+    "command": "time -p rm .git/ba-orchestration-run.json",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "marker removed through sudo --user=alice",
+    "mode": "main",
+    "command": "sudo --user=alice rm .git/ba-orchestration-run.json",
+    "expect": "block",
+    "rule": "marker"
   }
 ]

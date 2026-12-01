@@ -35,8 +35,15 @@ GIT_SETTINGS_ENV = re.compile(r"^(GIT_CONFIG\w*|GIT_DIR|GIT_COMMON_DIR|HOME|XDG_
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 SHELL_TEXT_FLAG = re.compile(r"-[a-z]*c[a-z]*")
 WRAPPERS = {"sudo", "env", "command", "exec", "nice", "nohup", "time"}
-WRAPPER_VALUE_OPTIONS = {"-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-U", "-n", "-f", "-o", "-S", "-a",
-                         "--user", "--group", "--chdir", "--unset", "--split-string", "--adjustment"}
+# The options of each wrapper that take the next word as their value.
+WRAPPER_VALUE_OPTIONS = {
+    "sudo": {"-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-U", "-T", "--user", "--group", "--chdir",
+             "--host", "--prompt", "--role", "--type", "--other-user", "--close-from", "--command-timeout"},
+    "env": {"-u", "-C", "-S", "--unset", "--chdir", "--split-string"},
+    "nice": {"-n", "--adjustment"},
+    "exec": {"-a"},
+    "time": {"-f", "-o", "--format", "--output"},
+}
 FORCE_FLAG_CLUSTER = re.compile(r"-[A-Za-z]*f[A-Za-z]*")
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"}
 PUSH_VALUE_OPTIONS = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
@@ -359,11 +366,15 @@ def join_folder(folder, target):
 
 def command_word(words):
     """Return the index of the word that names the program, after wrappers such as env or sudo."""
-    index = 0
+    index, wrapper = 0, None
     while index < len(words) and (base_name(words[index]) in WRAPPERS or words[index].startswith("-")
                                   or ASSIGNMENT.match(words[index])):
+        word = words[index]
+        if base_name(word) in WRAPPERS:
+            wrapper = base_name(word)
         # A wrapper option such as `sudo -u alice` or `nice -n 5` takes the next word as its value.
-        index += 2 if words[index] in WRAPPER_VALUE_OPTIONS and index > 0 else 1
+        takes_value = word.startswith("-") and "=" not in word and word in WRAPPER_VALUE_OPTIONS.get(wrapper, ())
+        index += 2 if takes_value else 1
     return index
 
 

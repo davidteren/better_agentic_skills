@@ -109,7 +109,7 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - **What happens without them.** `check_deps.py` marks every item but the context retrieval tool as required. A missing required item makes it exit 1, and the run stops at the start. To go on without one, list it under "Skipped review lenses" in the run's `DECISIONS.md`, with a reason. The run then records each missing review as skipped, with that reason. A run gives better results with all of them.
 - **Install commands and the check** are in "Requires" in [the plugin README](plugins/ba-orchestration/README.md#requires).
 - **Run folders** live in `~/Projects/orchestration/` on each computer, outside every repository. The path is fixed. The prepare skill creates the folder.
-- **No copy.** This plugin does not copy run folders anywhere. To keep a record in git, copy a folder yourself. Never copy it into the project's own repository.
+- **No copy by default.** This plugin does not copy run folders anywhere. To keep a record in git, copy a folder yourself, or name a sync step in your own rules or the project's rules: the run skill then runs it after planning, after each pull request and when the run ends. Never copy it into the project's own repository.
 - **Desktop app or terminal.** `ba-orchestration-run` and `ba-orchestration-status` use Claude desktop session tools when they exist. Without them they still work: start a run in a terminal with `claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/<run folder>"`.
 
 ## Changes

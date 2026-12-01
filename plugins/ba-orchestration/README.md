@@ -40,7 +40,7 @@ python3 ~/.claude/plugins/cache/better-agentic-skills/ba-orchestration/<version>
 - The cubic-loop skill counts when it is in `~/.claude/skills/`, in the project's `.claude/skills/`, or in any enabled plugin.
 - The context retrieval check looks for an MCP server named `auggie`, `augment` or `auggie-mcp`, in `~/.claude.json` or the project's `.mcp.json`. With another server, the check prints a warning. You can ignore it.
 - Exit 0: every required item is found. A missing optional item gives a warning only.
-- Exit 1: a required item is missing or turned off, or a settings file cannot be read. For a file that cannot be read, fix the file and run the check again.
+- Exit 1: a required item is missing or turned off, or a plugin settings file (`installed_plugins.json` or a `settings.json`) cannot be read. For a file that cannot be read, fix the file and run the check again. An MCP file (`~/.claude.json` or `.mcp.json`) that cannot be read does not change the exit code: it adds a note to the context retrieval line.
 - Exit 2: wrong use, or the script failed.
 - Other flags, used by the tests: `--claude-dir`, `--claude-json`, `--path`.
 

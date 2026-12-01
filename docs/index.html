@@ -386,7 +386,7 @@
         <h3>Who does what</h3>
         <p>Each helper is an agent file in the plugin, with a model, an effort level and a cap on turns. The models are defaults. You can change them for each group.</p>
       </div>
-      <div class="scroll">
+      <div class="scroll" tabindex="0" role="region" aria-label="Who does what table">
         <table class="table">
           <thead><tr><th>Role</th><th>Default model</th><th>Turn cap</th><th>What it does</th></tr></thead>
           <tbody>
@@ -465,7 +465,7 @@
         <h2>What a run will not do.</h2>
         <p>While a run is active, a hook reads each <code>git</code> and <code>gh</code> command in that repository before it runs. It blocks the commands below and names the rule in its message.</p>
       </div>
-      <div class="scroll">
+      <div class="scroll" tabindex="0" role="region" aria-label="Hard stops table">
         <table class="table">
           <thead><tr><th>Hard stop</th><th>Rule</th><th>What the hook blocks</th></tr></thead>
           <tbody>

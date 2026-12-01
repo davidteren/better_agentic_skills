@@ -29,9 +29,7 @@ GIT_OR_GH = re.compile(r"(?<![\w-])(git|gh)(?![\w-])")
 HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 QUOTES_AND_ESCAPES = re.compile(r"[\"'\\]")
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
-GIT_CONFIG_ENV = re.compile(r"^(GIT_CONFIG\w*|GIT_DIR|HOME|XDG_CONFIG_HOME)=")
-# A command that may change git settings before its own push: git config or remote, or an exported variable.
-CONFIG_CHANGE = re.compile(r"\bgit\b[^;&|\n]*\b(config|remote)\b|\b(export|declare|typeset|set\s+-a)\b")
+GIT_CONFIG_ENV = re.compile(r"^(GIT_CONFIG\w*|GIT_DIR|GIT_WORK_TREE|HOME|XDG_CONFIG_HOME)=")
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 SHELL_TEXT_FLAG = re.compile(r"-[a-z]*c[a-z]*")
 WRAPPERS = {"sudo", "env", "command", "exec", "nice", "nohup", "time"}
@@ -460,9 +458,8 @@ def check_command(command, cwd, markers, resolvers, nested=False):
             end = starts[position + 1] if position + 1 < len(starts) else len(words)
             arguments = words[start + 1:end]
             if base_name(words[start]) == "git":
-                config_env = config_env_held or any(GIT_CONFIG_ENV.match(word) for word in words[:start]) \
-                    or ("push" in arguments and bool(CONFIG_CHANGE.search(command)) and implicit_push(arguments))
-                check_git(arguments, folder, marker_for, resolvers, config_env)
+                config_env = config_env_held or any(GIT_CONFIG_ENV.match(word) for word in words[:start])
+                check_git(arguments, folder, marker_for, resolvers, config_env, alone)
             else:
                 check_gh(arguments, folder, marker_for, resolvers, alone)
 
@@ -473,13 +470,14 @@ def _blocked(marker, path, rule, reason):
     return blocked
 
 
-def check_git(arguments, folder, marker_for, resolvers, config_env=False):
+def check_git(arguments, folder, marker_for, resolvers, config_env=False, alone=True):
     index, alias, push_config = 0, False, config_env
     while index < len(arguments) and arguments[index].startswith("-"):
         option = arguments[index]
         value = arguments[index + 1] if option in ("-c", "--config-env") and index + 1 < len(arguments) else \
             option.split("=", 1)[1] if option.startswith("--config-env=") else ""
-        push_config = push_config or value.lower().startswith(("push.", "remote.", "branch."))
+        push_config = push_config or value.lower().startswith(("push.", "remote.", "branch.", "include")) \
+            or option.split("=", 1)[0] in ("--git-dir", "--work-tree", "--namespace")
         if option in ("-c", "--config-env") and index + 1 < len(arguments) and \
                 arguments[index + 1].lower().startswith("alias."):
             alias = True
@@ -505,7 +503,7 @@ def check_git(arguments, folder, marker_for, resolvers, config_env=False):
                                                             "git push origin <branch>.")
     try:
         if subcommand == "push":
-            check_push(rest, marker, folder, resolvers)
+            check_push(rest, marker, folder, resolvers, alone)
         else:
             check_tag(rest)
     except Blocked as blocked:
@@ -545,7 +543,7 @@ def check_tag(rest):
         raise Blocked("tag", "A run never creates a tag ('git tag %s'). To list tags: git tag -l." % names[0])
 
 
-def check_push(rest, marker, folder, resolvers):
+def check_push(rest, marker, folder, resolvers, alone=True):
     main = marker["main_branch"]
     positional, index = [], 0
     while index < len(rest):
@@ -570,6 +568,10 @@ def check_push(rest, marker, folder, resolvers):
     if "tag" in refspecs:
         raise Blocked("tag", "A run never pushes tags.")
     if not refspecs:
+        if not alone:
+            # Another command in the same call could change the git settings the guard reads.
+            raise Blocked("push-unknown-branch", "A push with no branch must be the only command in its Bash "
+                                                 "call. Name the branch: git push origin <branch>.")
         check_implicit_push(marker, folder, resolvers)
         return
     for refspec in refspecs:
@@ -598,13 +600,6 @@ def check_push(rest, marker, folder, resolvers):
             raise Blocked("push-main", "A run never pushes to `%s`. The owner merges into it." % main)
         if ":" not in refspec and folder is not None and resolvers.ref_is_tag(source, folder):
             raise Blocked("tag", "A run never pushes tags ('%s' is a tag)." % source)
-
-
-def implicit_push(arguments):
-    """True when a `git ... push` call names no refspec, so git settings pick the target."""
-    rest = arguments[arguments.index("push") + 1:]
-    words = [word for word in rest if not word.startswith("-")]
-    return len(words) < 2
 
 
 def risky_push_option(word):

@@ -1255,5 +1255,26 @@
     "mode": "main",
     "command": "git config user.name x && git push origin feat/a",
     "expect": "allow"
+  },
+  {
+    "name": "implicit push after another command",
+    "mode": "main",
+    "command": "echo hi > note.txt; git push",
+    "expect": "block",
+    "rule": "push-unknown-branch"
+  },
+  {
+    "name": "push with --git-dir",
+    "mode": "main",
+    "command": "git --git-dir=/tmp/other/.git push",
+    "expect": "block",
+    "rule": "push-unknown-branch"
+  },
+  {
+    "name": "push with an include config",
+    "mode": "main",
+    "command": "git -c include.path=/tmp/x push",
+    "expect": "block",
+    "rule": "push-unknown-branch"
   }
 ]

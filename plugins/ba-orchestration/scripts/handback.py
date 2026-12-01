@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check a helper's hand-back record and make its runs.jsonl line.
 
-A helper (planner or builder) writes a record to returns/<group>-<role>.json
+A helper (planner, builder or verifier) writes a record to returns/<group>-<role>.json
 when it ends. The orchestrator turns that record into one line of runs.jsonl
 and adds the cost numbers that only it can see.
 
@@ -12,12 +12,13 @@ Commands:
   handback.py record <run-folder> <record.json> [--context-tokens N]
                      [--tool-uses N] [--duration-ms N] [--helper-id TEXT]
       Check the record, add the cost fields, and append the line.
-  handback.py record-missing <run-folder> --group G --role planner|builder
+  handback.py record-missing <run-folder> --group G --role planner|builder|verifier
                      --model M --effort E --outcome TEXT [--verdict V]
                      [--plan-path P] [--pr N] [--parked-choice TEXT]...
                      [--complete] [--context-tokens N] [--tool-uses N]
                      [--duration-ms N] [--helper-id TEXT]
-      Write the line for a helper that left no valid record.
+      Write the line for a helper that left no valid record. A verifier needs
+      --pr; its line gets the result "unknown".
   handback.py plan-ready <plan.md> [--validate-report <path>]
       Say whether a plan is complete, and print its verdict. A read.
 
@@ -45,7 +46,7 @@ TYPES = {
     "boolean": lambda v: isinstance(v, bool),
     "null": lambda v: v is None,
 }
-ROLES = ("planner", "builder")
+ROLES = ("planner", "builder", "verifier")
 COST_FIELDS = ("helper_id", "context_tokens", "tool_uses", "turns", "duration_ms")
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 VERDICT_LINE = re.compile(
@@ -122,11 +123,42 @@ def check_value(value, schema, path="record"):
 
 
 def check_record(record):
-    """Return (role, errors). role is None when it is not planner or builder."""
+    """Return (role, errors). role is None when it is not planner, builder or verifier."""
     role = record.get("role") if isinstance(record, dict) else None
     if role not in ROLES:
-        return None, ['record.role: must be "planner" or "builder"']
-    return role, check_value(record, load_schema(role))
+        return None, ['record.role: must be "planner", "builder" or "verifier"']
+    errors = check_value(record, load_schema(role))
+    if role == "verifier" and not errors:
+        errors = verifier_rule_errors(record)
+    return role, errors
+
+
+def verifier_rule_errors(record):
+    errors = []
+    if record["pr"] is None:
+        errors.append("record.pr: must be a number for a verifier")
+    if not record["partial"] and record["head"] is None:
+        errors.append("record.head: must name the commit that was checked")
+    for index, row in enumerate(record["units"]):
+        if row["status"] in ("done", "partly") and not (row["evidence"] or "").strip():
+            errors.append('record.units[%d].evidence: must quote a line of the diff when the status is "%s"'
+                          % (index, row["status"]))
+    causes = ['unit %s is "%s"' % (row["unit"], row["status"]) for row in record["units"] if row["status"] != "done"]
+    causes += ["%s is outside the plan with no reason" % row["file"] for row in record["out_of_scope"] if not row["noted"]]
+    causes += ["hard stop: %s" % text for text in record["hard_stops"]]
+    if not record["units"]:
+        causes.append("no unit was checked")
+    result = record["result"]
+    if record["partial"]:
+        if result != "unknown":
+            errors.append('record.result: must be "unknown" when partial is true')
+    elif result == "unknown":
+        errors.append('record.result: must be "verified" or "needs-fix" when partial is false')
+    elif result == "verified" and causes:
+        errors.append('record.result: must be "needs-fix" (%s)' % causes[0])
+    elif result == "needs-fix" and not causes:
+        errors.append('record.result: must be "verified" (every unit is done and nothing else was found)')
+    return errors
 
 
 def read_record(path):
@@ -268,6 +300,28 @@ def now_text(now=None):
 
 
 def missing_record(args, now):
+    if args.role == "verifier":
+        record = {
+            "schema_version": 1,
+            "group": args.group,
+            "role": args.role,
+            "model": args.model,
+            "effort": args.effort,
+            "skills": [],
+            "pr": args.pr,
+            "head": None,
+            "result": "unknown",
+            "units": [],
+            "out_of_scope": [],
+            "hard_stops": [],
+            "unchecked_claims": [],
+            "open_questions": [],
+            "outcome": args.outcome,
+            "partial": not args.complete,
+            "written_by": "orchestrator",
+            "ended_at": now_text(now),
+        }
+        return with_cost(record, args.context_tokens, args.tool_uses, args.duration_ms, args.helper_id)
     record = {
         "schema_version": 1,
         "group": args.group,
@@ -357,6 +411,8 @@ def cmd_record_missing(args, now=None):
         return 2, message
     if args.role == "planner" and not args.plan_path:
         return 2, "record-missing: a planner needs --plan-path (the plan file in the run folder)."
+    if args.role == "verifier" and args.pr is None:
+        return 2, "record-missing: a verifier needs --pr (the pull request it checked)."
     record = missing_record(args, now)
     role, errors = check_record(record)
     if errors:

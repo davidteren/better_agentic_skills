@@ -136,7 +136,8 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/R
 `~/Projects/orchestration/QUEUE.md` lists every run and brief.
 
 1. At the start: set this run's row to `running`. Add the row if it is missing.
-2. At the end: set the row to `done` or `needs David`, with a few words on why.
+2. At the end: set the row to `done` or `needs David`, with a few words on why. A run that ends with a group that
+   needs a fix or is not verified sets `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`.
 3. In the last message: list every row that can start now (status `waiting`, and its "Start after" condition
    is true), with its start command. Do not start it yourself.
 
@@ -186,14 +187,18 @@ this order:
      work. If `runs.jsonl` has no line for it, record its hand-back now ("When a helper hands back"; a second
      `record` call adds nothing). `WORKLIST.md` decides if the group needs new work.
    - A `helper:` line that ends with `-> continue`: read the group's row in `WORKLIST.md` first. If it says
-     `blocked`, `waiting`, `merged`, `skipped` or `plan-no-go`, start nothing for this line: the helper
+     `blocked`, `waiting`, `merged`, `verified #N`, `skipped` or `plan-no-go`, start nothing for this line: the helper
      stopped on purpose, or its work is over. Else do not start that work from zero. First find out if the helper
      still runs (a side session, or new pushes on its branch). A helper whose state is more than 120 minutes old,
      with no push in that time, is gone. If it runs, wait for it. If it is gone, start one helper with a copy of
      its brief ("Briefs" in `ORCHESTRATOR.md`), and add to the copy: "Continue from `<moment>`. Read
      `state/<group>-<role>.json`, the triage file and the report first."
+   - A `needs-fix #N` row, or a `pr-open #N` row whose builder is done: "Verify step" in `ORCHESTRATOR.md` says
+     what may start, from the count of verifier lines in `runs.jsonl` and the head commit. A row that says "final"
+     starts nothing.
    - A group with no `helper:` line: the state files do not know this group. Take its state from `WORKLIST.md`.
-     If the row says `planning`, `building` or `pr-open #N`, treat it as `-> continue`. Only a `todo` or
+     If the row says `planning`, `building`, `pr-open #N` or `needs-fix #N`, treat it as `-> continue`. A `verified #N`
+     row starts nothing. Only a `todo` or
      `plan-go` row has not started.
    - A run folder whose `RULES.md` has no section "Helper state" was prepared with an older version: its helpers
      write no state files. Use `WORKLIST.md` for every group.

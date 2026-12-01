@@ -43,7 +43,8 @@ A copy of the run folders into version control is optional and is not part of th
    and name the pairs that are safe to build at the same time.
 6. **Set the models.** For each group: plan on the strongest model at `high`, or "none" when each item already
    states its cause and fix. Build one tier lower at `medium`, or the middle tier for a small fix. Never the
-   strongest model at `high` for a build, unless the code is truly complex, and then say why.
+   strongest model at `high` for a build, unless the code is truly complex, and then say why. For a risky group,
+   add the note "verify on the strongest model" to its notes in `WORKLIST.md`.
 7. **Write the run folder** `~/Projects/orchestration/<project>/<YYYY-MM-DD>-<run-name>/` with `README.md`,
    `WORKLIST.md`, `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `returns/` and `briefs/`. The date is
    today.
@@ -57,6 +58,8 @@ A copy of the run folders into version control is optional and is not part of th
      worklist: the objective from the group row and its items, the output, the sources and the notes, the limits
      (take the shared files from "Files that more than one group changes"), and the stop rule (take the cap from
      the "Budget" table). A brief keeps no angle-bracket word.
+   - Write `briefs/<group>-verifier.md` from `references/templates/BRIEF.verifier.md` for each group that gets a
+     planner. Fill every angle-bracket word.
    - Take the gate commands, the review steps, the labels and the bots from the project's own rules.
    - Fill every angle-bracket word that names a choice of this project or this run: the project, the run folder,
      the branches, the labels, the gate commands, the review steps, the project rules.

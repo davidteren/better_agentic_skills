@@ -10,7 +10,7 @@ On 30 Nov 2026 the Expectation Fit calls in the planner and builder turns were s
 The v2.0 run used `/fit-validate-plan` and `/fit-review` without `mode:agent` or `plan:` / `prior:`,
 and did not run `/fit-plan-assist`.
 
-Later changes (davidteren/better_agentic#116, #113, #114, #120): a helper now writes a hand-back record and the orchestrator makes the `runs.jsonl` line; each helper gets a saved brief file; a run has a lock and one state file per helper. Part 1 below still shows the v2.0 run as it happened.
+Later changes (davidteren/better_agentic#116, #113, #114, #120): a helper now writes a hand-back record and the orchestrator makes the `runs.jsonl` line; each helper gets a saved brief file; a run has a lock and one state file per helper. A verify step now follows each pull request (davidteren/better_agentic#117). Part 1 below still shows the v2.0 run as it happened.
 
 ## Sources, with short names
 
@@ -92,6 +92,7 @@ Later changes (davidteren/better_agentic#116, #113, #114, #120): a helper now wr
 | One builder at a time | Each group starts from the branch as the last merge left it, so each conflict is fixed once. | Run file, phase 2 step 5 |
 | Merge `main` forward first | Later conflicts stay small. A sync uses a merge commit, never a squash. | Run rules, merge rules 5 and 6 |
 | Verify the builder's result myself | A helper's report is a claim, not proof. | Run file, phase 2 step 6; Harness ("a note is that session's report, not proof") |
+| Verify each pull request against its plan with a fresh helper | A report is a claim, not proof. | Run file, "Verify step" |
 | Squash-merge into the branch only | David allowed merges into `integration/v2.0`, never into `main`. | Run rules, merge rules 1 to 4, and "Hard stops"; Run guard |
 | Usage limit: note it and wait, do not skip | The group keeps its place. | Run file, "How helpers run" |
 | Treat a complete plan file as `go` after a limit stop | The plan held a verdict and a Codex review. Waiting 5 days would block the build. | My own judgment in this run. Not written in a rule yet. |

@@ -1,0 +1,82 @@
+"""Check the rule text of the verify step (davidteren/better_agentic#117)."""
+
+import re
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_manifests import frontmatter  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+P = ROOT / "plugins" / "ba-orchestration"
+T = P / "skills" / "ba-orchestration-prepare" / "references" / "templates"
+D = P / "docs"
+ORCHESTRATORS = ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md")
+
+
+def read(path):
+    return path.read_text(encoding="utf-8")
+
+
+def headings(text):
+    return [line for line in text.splitlines() if line.startswith("## ")]
+
+
+class VerifyStepTest(unittest.TestCase):
+    def test_agent_file(self):
+        text = read(P / "agents" / "ba-run-verifier.md")
+        fields = frontmatter(text)
+        self.assertEqual(fields["name"], "ba-run-verifier")
+        self.assertEqual(fields["model"], "sonnet")
+        self.assertEqual(fields["effort"], "medium")
+        self.assertTrue(fields["maxTurns"].isdigit())
+        self.assertEqual(fields["tools"], "Read, Grep, Glob, Bash, Write")
+        for words in ("Rules for a verifier", "Change nothing", "fresh context"):
+            self.assertIn(words, text)
+        self.assertFalse((P / "agents" / "ba-verifier.md").exists())
+
+    def test_rules_template(self):
+        text = read(T / "RULES.md")
+        self.assertIn("## Rules for a verifier", headings(text))
+        for words in ("plan_coverage.py", "not done", "out of scope change", "hard_stops", "unchecked_claims",
+                      "Do not run the tests", "Units and files"):
+            self.assertIn(words, text)
+
+    def test_orchestrator_templates(self):
+        for name in ORCHESTRATORS:
+            text = read(T / name)
+            self.assertIn("## Verify step", headings(text), name)
+            for words in ("ba-run-verifier", "verified #N", "needs-fix #N", "Count the verifier lines",
+                          "final: David reads", "final, not verified", "not verified: no plan"):
+                self.assertIn(words, text, "%s: %s" % (name, words))
+
+    def test_statuses(self):
+        status_line = next(l for l in read(T / "WORKLIST.md").splitlines() if l.startswith("Status values:"))
+        files = read(D / "FILES.md")
+        for status in ("verified #N", "needs-fix #N"):
+            self.assertIn("`%s`" % status, status_line)
+            self.assertIn("| `%s` |" % status, files)
+
+    def test_verifier_brief(self):
+        brief = read(T / "BRIEF.verifier.md")
+        self.assertEqual(headings(brief), headings(read(T / "BRIEF.md")))
+        self.assertIn("returns/<group>-verifier.json", brief)
+        self.assertIn("handback.py check", brief)
+        self.assertIn("BRIEF.verifier.md", read(P / "skills" / "ba-orchestration-prepare" / "SKILL.md"))
+
+    def test_skills_know_the_statuses(self):
+        for skill in ("ba-orchestration-run", "ba-orchestration-status"):
+            text = read(P / "skills" / skill / "SKILL.md")
+            for status in ("verified #N", "needs-fix #N"):
+                self.assertIn(status, text, "%s: %s" % (skill, status))
+
+    def test_no_text_names_dropped_items(self):
+        # Group B dropped the parked status (davidteren/better_agentic#125). The verify step must not lean on it.
+        for name in ORCHESTRATORS:
+            section = read(T / name).split("## Verify step", 1)[1]
+            self.assertIsNone(re.search(r"\bparked groups\b", section), name)
+
+
+if __name__ == "__main__":
+    unittest.main()

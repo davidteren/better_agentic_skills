@@ -1,0 +1,43 @@
+diff --git a/myapp/invoice.py b/myapp/invoice.py
+index 091b068..d0fa63d 100644
+--- a/myapp/invoice.py
++++ b/myapp/invoice.py
+@@ -3,16 +3,15 @@
+ 
+ def line_total(quantity, unit_cents):
+     """Return the net amount of one line."""
++    if quantity < 0:
++        raise ValueError("quantity must not be negative: %d" % quantity)
+     return quantity * unit_cents
+ 
+ 
+ def invoice_total(lines, tax_percent):
+     """Return the total of all lines with tax."""
+-    total = 0
+-    for quantity, unit_cents in lines:
+-        net = line_total(quantity, unit_cents)
+-        total += net + net * tax_percent // 100
+-    return total
++    net = sum(line_total(quantity, unit_cents) for quantity, unit_cents in lines)
++    return net + (net * tax_percent + 50) // 100
+ 
+ 
+ def total(lines, tax_percent):
+diff --git a/tests/test_invoice.py b/tests/test_invoice.py
+index 9779234..04167dd 100644
+--- a/tests/test_invoice.py
++++ b/tests/test_invoice.py
+@@ -13,6 +13,13 @@ class InvoiceTest(unittest.TestCase):
+     def test_old_name_gives_the_same_total(self):
+         self.assertEqual(total([(2, 500)], 10), 1100)
+ 
++    def test_negative_quantity_is_refused(self):
++        with self.assertRaises(ValueError):
++            line_total(-1, 100)
++
++    def test_tax_is_added_once_on_the_sum(self):
++        self.assertEqual(invoice_total([(1, 105), (1, 105)], 10), 231)
++
+ 
+ if __name__ == "__main__":
+     unittest.main()

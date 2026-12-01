@@ -85,6 +85,10 @@ A run **has a problem** only when there is evidence:
 
 When you are not sure, say "quiet" and give the times. Do not guess.
 
+A `verified #N` group waits for the merge. It is not a problem. A group that needs a fix or is not verified is not
+a problem while the run is running. When the run has ended with a row that says "final", the run needs David: mark
+it `YOU`.
+
 ## Output
 
 ### 1. Overview
@@ -95,7 +99,7 @@ One line for each run or brief that has started, in `QUEUE.md` order. No table, 
 
 - Marks: `OK` running and healthy, `QUIET` quiet, `YOU` needs David, `PROBLEM`, `DONE`.
 - State examples: "running, 3 of 6 groups have a pull request, last activity 4 minutes ago",
-  "needs your answer: build the plan?", "no activity for 3 hours".
+  "needs your answer: build the plan?", "no activity for 3 hours", "running, 2 of 4 groups verified".
 - In the desktop app, make the run name a link to its orchestrator session: `[name](#<sessionId>)`.
 
 ### 2. Queued
@@ -112,6 +116,10 @@ For each line in the overview, two to four short lines:
 - What it does now, if a session is running.
 - What it needs from David, if anything, with the exact reply or the folder to open.
 - For a problem: the evidence, in one line.
+- A `needs-fix #N` group: the open points from `reports/<group>-verify.md`, and what David can do: merge it as it
+  is, or tell an agent to fix the open points on the branch. A `pr-open #N` group with "not verified": the reason,
+  and what David can do: read the pull request and merge it, or (not for "no plan") tell an agent to verify it
+  again.
 
 Leave out group names, issue numbers and pull request numbers, unless one is the thing David must act on.
 

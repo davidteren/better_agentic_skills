@@ -1,0 +1,35 @@
+plugins/ba-orchestration/scripts/handback.py
+  s_019926456a77a5::t_c36927e7f65348 207,210-212,310-313,341,487-488
+plugins/ba-orchestration/scripts/runstate.py
+  s_019926456a77a5::t_c36927e7f65348 41,311
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_019926456a77a5::t_c36927e7f65348 82
+tests/test_handback.py
+  s_019926456a77a5::t_c36927e7f65348 347-367
+tests/fixtures/returns/planner-valid-2.json
+  s_019926456a77a5::t_c36927e7f65348 12
+tests/test_brief_template.py
+  s_019926456a77a5::t_c36927e7f65348 30-33
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_019926456a77a5::t_c36927e7f65348 74
+tests/test_agent_files.py
+  s_019926456a77a5::t_c36927e7f65348 161
+tests/test_runstate.py
+  s_019926456a77a5::t_c36927e7f65348 114,163,205-208
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5bb8946c5049095cc8f01e49de7e7b201d68cf04",
+  "prompts": {},
+  "sessions": {
+    "s_019926456a77a5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cd40eb87-c982-4a71-87d2-6df661b00189",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

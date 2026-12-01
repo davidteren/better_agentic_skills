@@ -1,0 +1,19 @@
+plugins/ba-orchestration/agents/ba-planner.md
+  s_019926456a77a5::t_8e6e7cb23b86e1 17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "82e4bcb42fb64167607efa572aa68e78b0726ec6",
+  "prompts": {},
+  "sessions": {
+    "s_019926456a77a5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cd40eb87-c982-4a71-87d2-6df661b00189",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

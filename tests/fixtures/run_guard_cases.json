@@ -1201,5 +1201,39 @@
     "mode": "main",
     "command": "cat <<'EOF'\n$(git push origin main)\nEOF",
     "expect": "allow"
+  },
+  {
+    "name": "push with -c push.default",
+    "mode": "main",
+    "command": "git -c push.default=upstream push",
+    "expect": "block",
+    "rule": "push-unknown-branch"
+  },
+  {
+    "name": "push with GIT_CONFIG env",
+    "mode": "main",
+    "command": "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=push.default GIT_CONFIG_VALUE_0=matching git push",
+    "expect": "block",
+    "rule": "push-unknown-branch"
+  },
+  {
+    "name": "substitution after an escaped space and a #",
+    "mode": "main",
+    "command": "echo a\\ #\"$(git push origin main)\"",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "unquoted here-document with any substitution",
+    "mode": "main",
+    "command": "cat <<EOF\n$(g''it push origin main)\nEOF",
+    "expect": "block",
+    "rule": "unparseable"
+  },
+  {
+    "name": "allow: push with an unrelated -c",
+    "mode": "main",
+    "command": "git -c core.quotepath=off push origin feat/a",
+    "expect": "allow"
   }
 ]

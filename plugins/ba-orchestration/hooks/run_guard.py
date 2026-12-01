@@ -29,6 +29,7 @@ GIT_OR_GH = re.compile(r"(?<![\w-])(git|gh)(?![\w-])")
 HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 QUOTES_AND_ESCAPES = re.compile(r"[\"'\\]")
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+GIT_CONFIG_ENV = re.compile(r"^GIT_CONFIG\w*=")
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 SHELL_TEXT_FLAG = re.compile(r"-[a-z]*c[a-z]*")
 WRAPPERS = {"sudo", "env", "command", "exec", "nice", "nohup", "time"}
@@ -144,7 +145,7 @@ class Resolvers:
         is set), and `merge` (the branch.<name>.merge of each branch, without refs/heads/).
         """
         text = _output(["git", "-C", str(folder), "config", "--get-regexp",
-                        r"^(push\.default|remote\..*\.push|branch\..*\.merge)$"]) or ""
+                        r"^(push\.default|remote\..*\.(push|mirror)|branch\..*\.merge)$"]) or ""
         settings = {"push.default": None, "remote_push": False, "merge": {}}
         for line in text.splitlines():
             key, _, value = line.partition(" ")
@@ -152,6 +153,9 @@ class Resolvers:
                 settings["push.default"] = value.strip().lower()
             elif key.startswith("remote.") and key.endswith(".push"):
                 settings["remote_push"] = True
+            elif key.startswith("remote.") and key.endswith(".mirror") \
+                    and value.strip().lower() in ("true", "yes", "on", "1", ""):
+                settings["remote_push"] = True  # a mirror remote pushes every branch
             elif key.startswith("branch.") and key.endswith(".merge"):
                 value = value.strip()
                 settings["merge"][key[len("branch."):-len(".merge")]] = \
@@ -219,7 +223,7 @@ def read_shell(command):
                 stack.append(line[i:i + step])
             elif top == '"':
                 pass
-            elif char == "#" and (i == 0 or line[i - 1] in " \t;&|()"):
+            elif char == "#" and starts_a_word(line, i):
                 break  # a comment: a `<<` after it is not a here-document
             elif char in "'\"(":
                 stack.append(char)
@@ -247,7 +251,7 @@ def read_shell(command):
             if index >= len(lines):
                 raise ValueError("the here-document '%s' does not close" % delimiter)
             text = "\n".join(lines[body:index])
-            if expands and ("$(" in text or "`" in text) and GIT_OR_GH.search(text):
+            if expands and ("$(" in text or "`" in text):
                 # An unquoted delimiter runs the $( ) and backticks of the body.
                 raise ExpandingHereDocument(delimiter)
             if capture_depth is not None:
@@ -257,8 +261,18 @@ def read_shell(command):
     return "\n".join(kept), hidden
 
 
+def starts_a_word(line, i):
+    """True when position i starts a shell word: the line start, or a separator that no backslash escapes."""
+    if i == 0:
+        return True
+    if line[i - 1] not in " \t;&|()":
+        return False
+    backslashes = len(line[:i - 1]) - len(line[:i - 1].rstrip("\\"))
+    return backslashes % 2 == 0
+
+
 class ExpandingHereDocument(ValueError):
-    """A here-document with an unquoted delimiter runs command substitutions that name git or gh."""
+    """A here-document with an unquoted delimiter runs command substitutions in its body."""
 
     def __init__(self, delimiter):
         super().__init__(delimiter)
@@ -378,7 +392,7 @@ def check_command(command, cwd, markers, resolvers, nested=False):
         tokens = tokenize(text)
     except ExpandingHereDocument as error:
         block_in_run(marker_for, cwd, "unparseable", "The here-document '%s' has an unquoted delimiter, so the "
-                                                     "$( ) or backticks in its body run git or gh. Quote the "
+                                                     "$( ) or backticks in its body run as commands. Quote the "
                                                      "delimiter (<<'%s') or run the command on its own. %s"
                                                      % (error.delimiter, error.delimiter, PLAIN))
         return
@@ -408,7 +422,9 @@ def check_command(command, cwd, markers, resolvers, nested=False):
             block_in_run(marker_for, folder, "unparseable", "The guard cannot follow commands that are piped "
                                                             "into a shell. " + PLAIN)
         here_document = here_document or any(word.startswith("<<") for word in words)
+        config_env_held = False
         while words and ASSIGNMENT.match(words[0]):
+            config_env_held = config_env_held or bool(GIT_CONFIG_ENV.match(words[0]))
             held_in_variable = held_in_variable or bool(GIT_OR_GH.search(words[0].split("=", 1)[1]))
             words = words[1:]
         if not words:
@@ -442,7 +458,8 @@ def check_command(command, cwd, markers, resolvers, nested=False):
             end = starts[position + 1] if position + 1 < len(starts) else len(words)
             arguments = words[start + 1:end]
             if base_name(words[start]) == "git":
-                check_git(arguments, folder, marker_for, resolvers)
+                config_env = config_env_held or any(GIT_CONFIG_ENV.match(word) for word in words[:start])
+                check_git(arguments, folder, marker_for, resolvers, config_env)
             else:
                 check_gh(arguments, folder, marker_for, resolvers, alone)
 
@@ -453,10 +470,13 @@ def _blocked(marker, path, rule, reason):
     return blocked
 
 
-def check_git(arguments, folder, marker_for, resolvers):
-    index, alias = 0, False
+def check_git(arguments, folder, marker_for, resolvers, config_env=False):
+    index, alias, push_config = 0, False, config_env
     while index < len(arguments) and arguments[index].startswith("-"):
         option = arguments[index]
+        value = arguments[index + 1] if option in ("-c", "--config-env") and index + 1 < len(arguments) else \
+            option.split("=", 1)[1] if option.startswith("--config-env=") else ""
+        push_config = push_config or value.lower().startswith(("push.", "remote.", "branch."))
         if option in ("-c", "--config-env") and index + 1 < len(arguments) and \
                 arguments[index + 1].lower().startswith("alias."):
             alias = True
@@ -476,6 +496,10 @@ def check_git(arguments, folder, marker_for, resolvers):
     if alias or subcommand == "send-pack":
         raise _blocked(marker, path, "unparseable", "The guard cannot follow a git alias set with -c, or "
                                                     "send-pack. " + PLAIN)
+    if subcommand == "push" and push_config:
+        raise _blocked(marker, path, "push-unknown-branch", "A -c, --config-env or GIT_CONFIG setting changes "
+                                                            "where this push goes. Push without it: "
+                                                            "git push origin <branch>.")
     try:
         if subcommand == "push":
             check_push(rest, marker, folder, resolvers)

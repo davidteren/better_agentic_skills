@@ -344,6 +344,27 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertTrue(self.lines(folder)[1]["partial"])
         self.assertEqual(self.missing(folder).returncode, 2)
 
+    def test_record_missing_complete_planner_needs_a_verdict(self):
+        folder = self.make_run()
+        result = self.missing(folder, "--plan-path", "plans/C-plan.md", "--complete")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("needs --verdict", result.stderr)
+        self.assertFalse((folder / "runs.jsonl").exists())
+
+    def test_record_that_is_not_an_object_is_a_bad_record(self):
+        folder = self.make_run()
+        bad = folder / "returns" / "A-builder.json"
+        bad.parent.mkdir()
+        bad.write_text("[1, 2]")
+        result = run("record", folder, bad)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("not a JSON object", result.stderr)
+
+    def test_heading_must_match_exactly(self):
+        self.assertTrue(handback._has_heading(["## Decisions for David"], "Decisions for David"))
+        self.assertTrue(handback._has_heading(["### decisions for david  "], "Decisions for David"))
+        self.assertFalse(handback._has_heading(["## Not Decisions for David"], "Decisions for David"))
+
     def test_record_missing_is_safe_to_repeat_with_a_helper_id(self):
         folder = self.make_run()
         self.missing(folder, "--plan-path", "plans/C-plan.md", "--helper-id", "a1b2c3")

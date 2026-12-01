@@ -27,7 +27,10 @@ class BriefTemplateTest(unittest.TestCase):
 
     def test_orchestrator_templates_save_the_brief_first(self):
         for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
-            self.assertIn("Save the brief in `briefs/` before you send it.", (T / name).read_text(), name)
+            text = (T / name).read_text()
+            # The save is its own step, and the send that follows it sends only the saved file.
+            self.assertIn("Save the brief in `briefs/` before you send it.** Then send only this: \"Read "
+                          "`~/Projects/orchestration/<project>/<run folder>/briefs/<group>-<role>.md`", text, name)
 
     def test_prepare_skill_writes_the_briefs(self):
         text = (P / "skills" / "ba-orchestration-prepare" / "SKILL.md").read_text()

@@ -38,7 +38,7 @@ STALE_SECONDS = 120 * 60
 MOMENTS = ("started", "branch-pushed", "pr-opened", "ci-ended", "done", "stopped")
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 GROUP_RE = r"[A-Za-z0-9][A-Za-z0-9._-]*"
-ROLE_RE = r"[a-z][a-z0-9-]*"
+ROLE_RE = r"[a-z][a-z0-9]*"  # no '-': the last '-' of <group>-<role>.json then always splits the two
 SESSION_RE = r"[A-Za-z0-9][A-Za-z0-9._-]{7,}"
 
 
@@ -308,7 +308,7 @@ def _release(run, session):
 
 def write_helper(run, group, role, moment, now, pr=None, branch=None, note=None):
     check_name("group", group, GROUP_RE, "letters, digits, '.', '_' and '-'")
-    check_name("role", role, ROLE_RE, "lower-case words such as planner or builder")
+    check_name("role", role, ROLE_RE, "one lower-case word such as planner or builder")
     if moment not in MOMENTS:
         raise UsageError("bad moment: %r. Allowed: %s" % (moment, ", ".join(MOMENTS)))
     path = Path(run) / "state" / ("%s-%s.json" % (group, role))

@@ -28,6 +28,17 @@ claude plugin marketplace add davidteren/better_agentic_skills
 claude plugin install ba-orchestration@better-agentic-skills
 ```
 
+## Built for Claude Code
+
+This plugin is built for Claude Code. A run uses four things that Claude Code offers:
+
+- It sets a model and an effort level for each helper.
+- It starts each helper from an agent file.
+- It resumes a helper that stopped.
+- It enforces the hard stops with a hook.
+
+Other coding agents do not offer all of these. The portable part is the scripts and the run folder, which are plain Python and Markdown. Another agent can read a run folder, or do one job from a brief file. It cannot run the orchestrator.
+
 ## Before you start
 
 - **Claude Code** with plugin support.

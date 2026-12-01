@@ -11,6 +11,10 @@ claude plugin install ba-orchestration@better-agentic-skills
 
 The basics a run needs (operating system, Python, git, gh, models) and a first-run walkthrough are in [the root README](../../README.md#before-you-start).
 
+## Built for Claude Code
+
+A run sets a model and an effort level for each helper, starts helpers from agent files, resumes them, and enforces the hard stops with a hook. These are Claude Code features, so the orchestrator runs only in Claude Code. The scripts and the run folder are plain Python and Markdown, and another agent can read them. See [Built for Claude Code](../../README.md#built-for-claude-code) in the root README.
+
 ## Set up
 
 Run `/ba-orchestration-setup` once on each computer, and again in a project that needs its own settings. It asks questions, confirms, and then writes:

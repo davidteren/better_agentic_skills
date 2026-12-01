@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ba-orchestration: orchestrated runs for Claude Code</title>
+<meta name="description" content="A Claude Code plugin. One orchestrator session plans a batch of work on the strongest model, builds it on a cheaper one, checks it and opens the pull requests. You give one go-ahead and read one summary.">
+<meta name="color-scheme" content="dark light">
+<script>
+  // Set the theme before the first paint. The viewer's choice wins over the system setting.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('theme'); } catch (e) {}
+    if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  /* Night shift: ink blue, lamp amber, periwinkle. Dark is the default look; light gets the same care. */
+  :root {
+    --bg: #f0f2fa;
+    --bg-2: #fbfcff;
+    --bg-3: #e1e6f4;
+    --border: #b8c1dd;
+    --fg: #151d3b;
+    --fg-dim: #46507c;
+    --accent: #2a3fb5;
+    --on-accent: #f6f8ff;
+    --link: #2a3fb5;
+    --live: #2a3fb5;
+    --live-wash: #dde3ff;
+    --done: #151d3b;
+    --on-done: #f6f8ff;
+    --warn: #a3222f;
+    --warn-wash: #ffe0e2;
+    --note-wash: #fff1d6;
+    --note-line: #d9a23c;
+    --maxw: 1240px;
+    --radius: 3px;
+    --sans: "Archivo", "Helvetica Neue", Arial, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    --ease: cubic-bezier(.16, 1, .3, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0f1730;
+      --bg-2: #162042;
+      --bg-3: #1f2c57;
+      --border: #33427a;
+      --fg: #eef1fc;
+      --fg-dim: #b6c0e2;
+      --accent: #ffc56b;
+      --on-accent: #2b1d04;
+      --link: #ffd595;
+      --live: #b9c6ff;
+      --live-wash: #26356d;
+      --done: #ffc56b;
+      --on-done: #2b1d04;
+      --warn: #ffa3a8;
+      --warn-wash: #4b1f2d;
+      --note-wash: #2b2a3a;
+      --note-line: #8a6a2c;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0f1730;
+    --bg-2: #162042;
+    --bg-3: #1f2c57;
+    --border: #33427a;
+    --fg: #eef1fc;
+    --fg-dim: #b6c0e2;
+    --accent: #ffc56b;
+    --on-accent: #2b1d04;
+    --link: #ffd595;
+    --live: #b9c6ff;
+    --live-wash: #26356d;
+    --done: #ffc56b;
+    --on-done: #2b1d04;
+    --warn: #ffa3a8;
+    --warn-wash: #4b1f2d;
+    --note-wash: #2b2a3a;
+    --note-line: #8a6a2c;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 5rem; scrollbar-color: var(--border) var(--bg); }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 400 1.0625rem/1.6 var(--sans); font-stretch: 100%;
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  }
+  ::selection { background: var(--accent); color: var(--on-accent); }
+  a { color: var(--link); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--radius); }
+  code, pre, kbd { font-family: var(--mono); font-size: 0.86em; }
+  :not(pre) > code { background: var(--bg-3); padding: 0.1em 0.38em; border-radius: var(--radius); white-space: nowrap; }
+  strong { font-weight: 700; }
+
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 clamp(1.1rem, 3.2vw, 2.5rem); }
+
+  /* Display type: the wide, heavy cut of Archivo */
+  h1, h2, h3 { font-family: var(--sans); font-stretch: 114%; font-weight: 800; letter-spacing: -0.03em; text-wrap: balance; margin: 0; }
+  h1 { font-size: clamp(2.5rem, 5.5vw, 4.7rem); line-height: 0.96; letter-spacing: -0.04em; text-wrap: wrap; }
+  h1 span { display: block; }
+  h2 { font-size: clamp(2rem, 4vw, 3.1rem); line-height: 1; }
+  h3 { font-size: 1.3rem; line-height: 1.2; letter-spacing: -0.02em; font-stretch: 108%; font-weight: 700; }
+
+  /* Top bar */
+  .bar { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--border); }
+  .bar .wrap { display: flex; align-items: center; gap: 1.5rem; min-height: 4rem; }
+  .brand { display: flex; align-items: center; gap: 0.7rem; color: var(--fg); text-decoration: none; font-stretch: 112%; font-weight: 800; letter-spacing: -0.02em; font-size: 1.1rem; white-space: nowrap; }
+  .mark { width: 1.9rem; height: 1.9rem; background: var(--accent); color: var(--on-accent); border-radius: var(--radius); display: grid; place-items: center; flex: none; }
+  .mark svg { width: 1.15rem; height: 1.15rem; }
+  .bar nav { display: flex; gap: 1.6rem; margin-left: auto; overflow-x: auto; scrollbar-width: none; font-size: 0.95rem; }
+  .bar nav::-webkit-scrollbar { display: none; }
+  .bar nav a { color: var(--fg-dim); text-decoration: none; white-space: nowrap; padding: 0.4rem 0; }
+  .bar nav a:hover { color: var(--fg); }
+  .theme {
+    display: inline-flex; align-items: center; gap: 0.5rem; flex: none; cursor: pointer;
+    font: 500 0.82rem/1 var(--mono); color: var(--fg); background: transparent;
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 0.6rem 0.8rem;
+  }
+  .theme:hover { border-color: var(--fg-dim); }
+  .theme svg { width: 0.9rem; height: 0.9rem; }
+  @media (max-width: 44rem) {
+    .bar .wrap { flex-wrap: wrap; gap: 0.4rem 1rem; padding-top: 0.6rem; padding-bottom: 0.3rem; }
+    .brand { margin-right: auto; }
+    .bar nav { order: 3; width: 100%; margin-left: 0; gap: 1.3rem; }
+  }
+
+  /* Hero */
+  .hero { display: grid; gap: 3rem; padding: clamp(3rem, 7vw, 6rem) 0 clamp(3rem, 6vw, 5rem); align-items: center; }
+  @media (min-width: 64rem) { .hero { grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); gap: 4rem; } }
+  .hero .sub { font-size: clamp(1.3rem, 2.2vw, 1.6rem); line-height: 1.25; font-stretch: 106%; font-weight: 600; letter-spacing: -0.015em; margin: 1.6rem 0 1rem; max-width: 26ch; }
+  .hero .lede { color: var(--fg-dim); margin: 0 0 2rem; max-width: 52ch; }
+  .actions { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 1.6rem; text-decoration: none;
+    background: var(--accent); color: var(--on-accent); font-weight: 700; font-stretch: 106%;
+    padding: 1rem 1.15rem 1rem 1.3rem; border-radius: var(--radius);
+    transition: transform 0.25s var(--ease);
+  }
+  .btn svg { width: 1rem; height: 1rem; transition: transform 0.25s var(--ease); }
+  .btn:hover svg { transform: translateY(3px); }
+  .btn:active { transform: scale(0.98); }
+  .fine { color: var(--fg-dim); font-size: 0.86rem; margin: 1.4rem 0 0; }
+
+  /* The run board */
+  .board { margin: 0; background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .board-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.8rem 1.1rem; border-bottom: 1px solid var(--border); font: 500 0.8rem/1.2 var(--mono); color: var(--fg-dim); }
+  .board-top b { color: var(--fg); font-weight: 500; }
+  .replay { font: 500 0.78rem/1 var(--mono); color: var(--fg); background: transparent; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.45rem 0.65rem; cursor: pointer; }
+  .replay:hover { border-color: var(--fg-dim); }
+  .phases { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--border); list-style: none; margin: 0; padding: 0; }
+  .phases li { padding: 0.75rem 1.1rem; font-size: 0.86rem; color: var(--fg-dim); border-left: 1px solid var(--border); position: relative; transition: color 0.4s var(--ease), background 0.4s var(--ease); }
+  .phases li:first-child { border-left: 0; }
+  .phases li[data-on="past"] { color: var(--fg); }
+  .phases li[data-on="now"] { color: var(--on-accent); background: var(--accent); font-weight: 700; }
+  .rows { width: 100%; border-collapse: collapse; }
+  .rows th { text-align: left; font: 500 0.74rem/1 var(--mono); color: var(--fg-dim); padding: 0.75rem 1.1rem; border-bottom: 1px solid var(--border); }
+  .rows td { padding: 0.95rem 1.1rem; border-bottom: 1px solid var(--border); vertical-align: top; font-size: 0.98rem; }
+  .rows td:first-child { font: 500 0.86rem/1.6 var(--mono); width: 3.2rem; color: var(--fg-dim); }
+  .rows .who { display: block; color: var(--fg-dim); font-size: 0.84rem; min-height: 1.4em; }
+  .rows td:last-child, .rows th:last-child { text-align: right; width: 9.5rem; }
+  .chip { display: inline-block; font: 500 0.78rem/1 var(--mono); font-variant-numeric: tabular-nums; padding: 0.42rem 0.55rem; border-radius: var(--radius); white-space: nowrap; background: var(--live-wash); color: var(--live); transition: background 0.4s var(--ease), color 0.4s var(--ease); }
+  .chip[data-s="idle"] { background: transparent; color: var(--fg-dim); box-shadow: inset 0 0 0 1px var(--border); }
+  .chip[data-s="warn"] { background: var(--warn-wash); color: var(--warn); }
+  .chip[data-s="done"] { background: var(--done); color: var(--on-done); }
+  .board-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; align-items: center; padding: 0.95rem 1.1rem; min-height: 4.4rem; font-size: 0.95rem; }
+  .board-foot .say { color: var(--fg-dim); }
+  .board-foot .say strong, .board-foot .say code { color: var(--fg); }
+  .you { font: 500 0.78rem/1 var(--mono); color: var(--fg-dim); white-space: nowrap; }
+  .you b { color: var(--fg); font-weight: 500; }
+  @media (max-width: 30rem) {
+    .rows td:last-child, .rows th:last-child { width: auto; }
+    .phases li { padding: 0.65rem 0.6rem; font-size: 0.78rem; }
+    .board-foot { grid-template-columns: 1fr; }
+  }
+
+  /* Facts strip */
+  .facts { display: grid; grid-template-columns: repeat(2, 1fr); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin: 0; }
+  @media (min-width: 56rem) { .facts { grid-template-columns: repeat(4, 1fr); } }
+  .facts div { padding: 1.5rem 1.25rem; display: flex; align-items: baseline; gap: 0.9rem; border-left: 1px solid var(--border); }
+  .facts div:first-child { border-left: 0; padding-left: 0; }
+  @media (max-width: 55.99rem) { .facts div:nth-child(odd) { border-left: 0; padding-left: 0; } .facts div:nth-child(n+3) { border-top: 1px solid var(--border); } }
+  .facts dt { font: 500 1.9rem/1 var(--mono); font-variant-numeric: tabular-nums; order: -1; }
+  .facts dd { margin: 0; color: var(--fg-dim); font-size: 0.92rem; line-height: 1.35; }
+
+  /* Sections */
+  section { padding: clamp(3.5rem, 8vw, 6.5rem) 0; border-top: 1px solid var(--border); }
+  section.facts-band { padding: 0; border-top: 0; }
+  .head { display: grid; gap: 1.25rem 4rem; margin-bottom: clamp(2rem, 4vw, 3.5rem); align-items: end; }
+  @media (min-width: 56rem) { .head { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .head p { margin: 0; color: var(--fg-dim); max-width: 54ch; font-size: 1.1rem; line-height: 1.55; }
+
+  /* Steps: a real sequence */
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2.5rem 2rem; counter-reset: step; }
+  @media (min-width: 40rem) { .steps { grid-template-columns: repeat(2, 1fr); } }
+  @media (min-width: 68rem) { .steps { grid-template-columns: repeat(4, 1fr); } }
+  .steps li { counter-increment: step; border-top: 2px solid var(--fg); padding-top: 1.1rem; }
+  .steps li::before { content: counter(step, decimal-leading-zero); display: block; font: 500 0.82rem/1 var(--mono); color: var(--accent); margin-bottom: 1rem; }
+  .steps p { margin: 0.6rem 0 1rem; color: var(--fg-dim); font-size: 0.98rem; }
+  .steps .who { font-size: 0.86rem; color: var(--fg); margin: 0; }
+
+  /* Tables */
+  .scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-2); }
+  .table { width: 100%; border-collapse: collapse; min-width: 38rem; }
+  .table th { text-align: left; font: 500 0.74rem/1 var(--mono); color: var(--fg-dim); padding: 0.95rem 1.2rem; background: var(--bg-3); }
+  .table td { padding: 1rem 1.2rem; border-top: 1px solid var(--border); vertical-align: top; font-size: 0.98rem; }
+  .table td:first-child { font-weight: 700; white-space: nowrap; }
+  .table .m { font: 500 0.84rem/1.7 var(--mono); white-space: nowrap; }
+  .sub-head { margin: clamp(3rem, 6vw, 4.5rem) 0 1.5rem; display: grid; gap: 0.6rem 4rem; align-items: end; }
+  @media (min-width: 56rem) { .sub-head { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .sub-head p { margin: 0; color: var(--fg-dim); max-width: 54ch; }
+
+  /* Run folder */
+  .tree { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-2); }
+  .tree li { display: grid; gap: 0.1rem 1.5rem; padding: 0.8rem 1.2rem; border-top: 1px solid var(--border); }
+  .tree li:first-child { border-top: 0; background: var(--bg-3); }
+  @media (min-width: 44rem) { .tree li { grid-template-columns: 15rem minmax(0, 1fr); align-items: baseline; } .tree li:first-child { grid-template-columns: 1fr; } }
+  .tree li > code { background: none; padding: 0; font-size: 0.86rem; color: var(--fg); white-space: normal; overflow-wrap: anywhere; }
+  .tree span { color: var(--fg-dim); font-size: 0.96rem; }
+
+  /* Rows: heading left, body right */
+  .lines { margin: 0; }
+  .lines > div { display: grid; gap: 0.5rem 4rem; padding: 1.8rem 0; border-top: 1px solid var(--border); }
+  .lines > div:last-child { border-bottom: 1px solid var(--border); }
+  @media (min-width: 56rem) { .lines > div { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); } }
+  .lines dt { font-stretch: 108%; font-weight: 700; font-size: 1.45rem; line-height: 1.15; letter-spacing: -0.02em; }
+  .lines dt a { color: var(--fg); }
+  .lines dt small { display: block; font: 400 0.92rem/1.4 var(--sans); font-stretch: 100%; letter-spacing: 0; color: var(--fg-dim); margin-top: 0.5rem; }
+  .lines dd { margin: 0; max-width: 60ch; }
+  .lines dd p { margin: 0 0 0.6rem; }
+  .lines dd p:last-child { margin: 0; }
+  .lines .dim { color: var(--fg-dim); font-size: 0.95rem; }
+
+  /* Notes */
+  .note { border: 1px solid var(--note-line); background: var(--note-wash); border-radius: var(--radius); padding: 1.2rem 1.4rem; max-width: 62rem; margin-top: 1.5rem; }
+  .note p { margin: 0; max-width: 72ch; }
+  .note p + p { margin-top: 0.6rem; }
+
+  /* Install */
+  .install { display: grid; gap: 3rem 4rem; }
+  @media (min-width: 60rem) { .install { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); } }
+  .install h3 { margin-bottom: 0.9rem; }
+  .install .label { font-size: 0.92rem; color: var(--fg-dim); margin: 1.6rem 0 0.6rem; }
+  .install .label:first-of-type { margin-top: 0; }
+  .cmd { position: relative; background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius); }
+  .cmd pre { margin: 0; padding: 1rem 5.2rem 1rem 1.1rem; overflow-x: auto; line-height: 1.75; font-size: 0.84rem; scrollbar-color: var(--border) var(--bg-2); }
+  .cmd pre code { font-size: inherit; }
+  .cmd .p { color: var(--accent); user-select: none; }
+  .cmd button { position: absolute; top: 0.6rem; right: 0.6rem; font: 500 0.76rem/1 var(--mono); color: var(--fg); background: var(--bg-3); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.55rem 0.7rem; cursor: pointer; }
+  .cmd button:hover { border-color: var(--fg-dim); }
+  .first { list-style: none; counter-reset: first; margin: 0; padding: 0; }
+  .first li { counter-increment: first; display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); padding: 1rem 0; border-top: 1px solid var(--border); }
+  .first li:first-child { border-top: 0; padding-top: 0; }
+  .first li::before { content: counter(first); font: 500 0.86rem/1.9 var(--mono); color: var(--accent); }
+  .first p { margin: 0; }
+  .first .dim { color: var(--fg-dim); font-size: 0.95rem; margin-top: 0.3rem; }
+
+  footer { border-top: 1px solid var(--border); padding: 2.5rem 0 4rem; color: var(--fg-dim); font-size: 0.94rem; }
+  footer .wrap { display: grid; gap: 1.5rem 4rem; }
+  @media (min-width: 56rem) { footer .wrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  footer p { margin: 0 0 0.5rem; max-width: 56ch; }
+  footer b { color: var(--fg); }
+  footer ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 2rem; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M4 6h10M4 12h16M4 18h7"/></svg>
+      </span>
+      ba-orchestration
+    </a>
+    <nav aria-label="Sections">
+      <a href="#how">How a run works</a>
+      <a href="#why">Why use it</a>
+      <a href="#stops">Hard stops</a>
+      <a href="#with">Install with it</a>
+      <a href="#install">Install</a>
+      <a href="#status">Where it stands</a>
+      <a href="https://github.com/davidteren/better_agentic_skills">GitHub</a>
+    </nav>
+    <button class="theme" id="theme" type="button" aria-label="Switch colour theme">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg>
+      <span id="theme-label">Dark</span>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap">
+
+    <div class="hero">
+      <div>
+        <h1><span>One go&#8209;ahead.</span> <span>One summary.</span></h1>
+        <p class="sub">Hand Claude Code a whole batch of work, then come back to pull requests.</p>
+        <p class="lede">ba-orchestration is a Claude Code plugin for a release, a set of issues or a stage. One orchestrator session plans each group on the strongest model, builds it on a cheaper one, checks it against the plan, and opens the pull requests. It never merges. You do.</p>
+        <div class="actions">
+          <a class="btn" href="#install">Install the plugin
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M8 2v11M3 8.5l5 5 5-5"/></svg>
+          </a>
+          <a href="#how">See how a run works</a>
+        </div>
+        <p class="fine">Public on GitHub. Works in the Claude desktop app and in a terminal, on macOS and Linux.</p>
+      </div>
+
+      <figure class="board" aria-label="A sample run, from the start command to the summary">
+        <div class="board-top"><span><b>WORKLIST.md</b> in a sample run</span><button class="replay" id="replay" type="button">Replay</button></div>
+        <ol class="phases" id="phases">
+          <li>Plan</li><li>Build</li><li>Verify</li><li>Summary</li>
+        </ol>
+        <table class="rows">
+          <thead><tr><th>Group</th><th>Work</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr><td>A</td><td>Invoice rounding fixes<span class="who" id="w0"></span></td><td><span class="chip" id="s0" data-s="idle">waiting</span></td></tr>
+            <tr><td>B</td><td>CSV export options<span class="who" id="w1"></span></td><td><span class="chip" id="s1" data-s="idle">waiting</span></td></tr>
+            <tr><td>C</td><td>Date format setting<span class="who" id="w2"></span></td><td><span class="chip" id="s2" data-s="idle">waiting</span></td></tr>
+          </tbody>
+        </table>
+        <div class="board-foot">
+          <span class="say" id="say" aria-live="polite"></span>
+          <span class="you">You: <b id="you">start the run</b></span>
+        </div>
+      </figure>
+    </div>
+
+  </div>
+
+  <section class="facts-band">
+    <div class="wrap">
+      <dl class="facts">
+        <div><dd>questions asked<br>during a run</dd><dt>0</dt></div>
+        <div><dd>helper roles: planner,<br>builder, verifier</dd><dt>3</dt></div>
+        <div><dd>kinds of command that<br>a hook blocks in a run</dd><dt>6</dt></div>
+        <div><dd>summary to read<br>before you merge</dd><dt>1</dt></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <div class="head">
+        <h2>Plan high. Build low. Check before done.</h2>
+        <p>A run has four steps. You act in the first and the last. Between them, the orchestrator starts a helper for each job, and each helper writes its details to a file and returns a few lines.</p>
+      </div>
+
+      <ol class="steps">
+        <li>
+          <h3>Prepare</h3>
+          <p>The prepare skill reads the issues and groups them by the code they change. It sets the order, gives each group a model and an effort level, and writes a run folder.</p>
+          <p class="who"><code>/ba-orchestration-prepare</code></p>
+        </li>
+        <li>
+          <h3>Run</h3>
+          <p>You start the run in a new session. It plans each group, builds it in its own worktree, opens the pull request and answers the review bots. It does not stop to ask.</p>
+          <p class="who"><code>/ba-orchestration-run</code></p>
+        </li>
+        <li>
+          <h3>Check in</h3>
+          <p>You do not need to watch. When you want to know, the status skill shows every run from any folder: healthy, problem, or needs you.</p>
+          <p class="who"><code>/ba-orchestration-status</code></p>
+        </li>
+        <li>
+          <h3>Review and merge</h3>
+          <p>One summary lists each pull request and each choice the run took, with the other option. Change what you want, then merge.</p>
+          <p class="who"><code>reports/SUMMARY.md</code></p>
+        </li>
+      </ol>
+
+      <div class="sub-head">
+        <h3>Who does what</h3>
+        <p>Each helper is an agent file in the plugin, with a model, an effort level and a cap on turns. The models are defaults. You can change them for each group.</p>
+      </div>
+      <div class="scroll">
+        <table class="table">
+          <thead><tr><th>Role</th><th>Default model</th><th>Turn cap</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td>Orchestrator</td><td class="m">one tier below strongest, medium</td><td class="m">none</td><td>Starts the helpers, tracks the state, and records each decision. It is the session you start.</td></tr>
+            <tr><td>Planner</td><td class="m">strongest, high</td><td class="m">60</td><td>Finds the code, reproduces each defect, and writes a plan a cheaper model can build from. It gives one recommendation for every choice.</td></tr>
+            <tr><td>Builder</td><td class="m">one tier below strongest, medium</td><td class="m">150</td><td>Builds from the plan, one commit per item. Runs the tests and the reviews, then opens the pull request.</td></tr>
+            <tr><td>Verifier</td><td class="m">middle tier, medium</td><td class="m">40</td><td>Reads the pull request with a fresh context and checks it against the plan, file by file.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="sub-head">
+        <h3>A run lives in a folder, not in a chat</h3>
+        <p>The run folder is outside your repository, so nothing from a run lands in your code. A run that stops can resume from these files alone.</p>
+      </div>
+      <ul class="tree">
+        <li><code>~/Projects/orchestration/myapp/2026-02-01-sample/</code></li>
+        <li><code>WORKLIST.md</code><span>The one status table: groups, items, models, plan state, pull requests.</span></li>
+        <li><code>ORCHESTRATOR.md</code><span>How this run works, and the one command that starts or resumes it.</span></li>
+        <li><code>RULES.md</code><span>The rules for every planner, builder and verifier, and the hard stops.</span></li>
+        <li><code>DECISIONS.md</code><span>Open questions with a default each, and the choices the run took.</span></li>
+        <li><code>plans/</code><span>One plan per group, with the model that wrote it.</span></li>
+        <li><code>briefs/</code><span>One brief per helper: objective, output, tools, limits, stop rule.</span></li>
+        <li><code>returns/</code><span>One hand-back record per helper. A script checks each record.</span></li>
+        <li><code>reports/</code><span>The group reports, the summary for you, and a retro for the next run.</span></li>
+        <li><code>runs.jsonl</code><span>One line per helper: model, effort, tools used, pull request, cost.</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="why">
+    <div class="wrap">
+      <div class="head">
+        <h2>Less of your attention. The same review bar.</h2>
+        <p>The plugin came out of a review of one developer's own coding-agent sessions. It fixes what that review found: too many stops, the costly model used for routine work, and rules that lived only in prose.</p>
+      </div>
+      <dl class="lines">
+        <div>
+          <dt>Fewer stops</dt>
+          <dd>
+            <p>A run never stops to ask. It takes the planner's recommendation and writes each choice, with the other option, under "Decisions" in the pull request. You change what you want before the merge.</p>
+            <p class="dim">In the author's sessions, 23% of typed prompts were "continue" or "yes".</p>
+          </dd>
+        </div>
+        <div>
+          <dt>Lower cost</dt>
+          <dd>
+            <p>The strongest model plans. Its plan holds enough detail for a cheaper model: the files, the order of commits, the tests to write. The cheaper model builds from it, and the main session stays small because helpers return only a few lines.</p>
+          </dd>
+        </div>
+        <div>
+          <dt>The same quality</dt>
+          <dd>
+            <p>Every pull request still passes the full gate: the local tests, a code review, a review against the plan, a third review that loops until it is clean, and a verifier that did not write the code.</p>
+          </dd>
+        </div>
+        <div>
+          <dt>Rules that are code</dt>
+          <dd>
+            <p>A hook blocks the hard stops while a run is active. A script refuses a helper's record that skips a review without a reason. A turn cap ends a helper that loops, and a round cap ends a review that does not converge.</p>
+          </dd>
+        </div>
+        <div>
+          <dt>A record of every run</dt>
+          <dd>
+            <p>Each plan and report names the model that made it. Each helper records the tools it used and what it cost. The last step of a run writes what to do better next time.</p>
+          </dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="stops">
+    <div class="wrap">
+      <div class="head">
+        <h2>What a run will not do.</h2>
+        <p>While a run is active, a hook reads each <code>git</code> and <code>gh</code> command in that repository before it runs. It blocks the commands below and names the rule in its message.</p>
+      </div>
+      <div class="scroll">
+        <table class="table">
+          <thead><tr><th>Hard stop</th><th>Rule</th><th>What the hook blocks</th></tr></thead>
+          <tbody>
+            <tr><td>No merge</td><td class="m">merge</td><td><code>gh pr merge</code> into your main branch. A run with an integration branch can merge into that branch only.</td></tr>
+            <tr><td>No push to main</td><td class="m">push-main</td><td>A push to the main branch, and a push of all branches.</td></tr>
+            <tr><td>No force-push</td><td class="m">force-push</td><td><code>--force</code>, <code>--force-with-lease</code>, <code>--mirror</code> and a <code>+</code> refspec.</td></tr>
+            <tr><td>No tag</td><td class="m">tag</td><td>Creating, changing, deleting or pushing a tag. Listing tags passes.</td></tr>
+            <tr><td>No release</td><td class="m">release</td><td>Creating, changing or deleting a release with <code>gh release</code>. Reading one passes.</td></tr>
+            <tr><td>No new labels</td><td class="m">label</td><td><code>gh label create</code> and <code>gh label clone</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note">
+        <p><strong>It is a guardrail, not a sandbox.</strong> It stops an honest agent's mistakes during a run. It does not stop an agent that tries to get around it. Keep deny rules in your Claude Code settings as the second layer.</p>
+        <p>The full rule list and the known gaps are in the <a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/README.md#the-run-guard">plugin README</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="with">
+    <div class="wrap">
+      <div class="head">
+        <h2>Install these with it.</h2>
+        <p>A run calls review skills and a code search tool from other projects. A run works without them: it records each missing review as skipped, with a reason. Install all four for the best results, because each one catches a different kind of mistake.</p>
+      </div>
+      <dl class="lines">
+        <div>
+          <dt><a href="https://github.com/EveryInc/compound-engineering-plugin">Compound Engineering</a><small>Claude Code plugin, by Every</small></dt>
+          <dd>
+            <p>Gives <code>/ce-code-review</code>, the first review of each pull request. It looks for bugs, regressions and missing tests, with several reviewers that each read the change from one angle.</p>
+            <p class="dim">Without it: no code review before the pull request opens.</p>
+          </dd>
+        </div>
+        <div>
+          <dt><a href="https://github.com/davidteren/expectation-fit">Expectation Fit</a><small>Claude Code plugin</small></dt>
+          <dd>
+            <p>Gives <code>/fit-plan-assist</code> and <code>/fit-validate-plan</code> for the planner, and <code>/fit-review</code> for the built code. It looks for surprise: code that does not behave the way its name, the plan or the project's conventions say.</p>
+            <p class="dim">Without it: plans are not validated, and the code is not checked against the plan's intent.</p>
+          </dd>
+        </div>
+        <div>
+          <dt><a href="https://cubic.dev">cubic</a><small>Command-line tool and review service</small></dt>
+          <dd>
+            <p>Gives the <code>cubic review</code> command and the <code>/cubic-loop</code> skill. It is a third review that runs on your computer before each push, and loops until it is clean.</p>
+            <p class="dim">Without it: one less independent review. cubic is a paid service with its own terms.</p>
+          </dd>
+        </div>
+        <div>
+          <dt>A context retrieval tool<small>For example <a href="https://www.augmentcode.com">Augment</a>, as an MCP server</small></dt>
+          <dd>
+            <p>A planner must find the code that an issue is about. A tool that searches code by meaning finds it in fewer steps than exact search, and finds code that uses other words than the issue. The plugin's check looks for Augment's <code>codebase-retrieval</code>. Another MCP server that does the same job works too.</p>
+            <p class="dim">Without it: helpers use exact search (<code>grep</code>, <code>rg</code>). Plans take longer and can miss code.</p>
+          </dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <div class="head">
+        <h2>Start with one small batch.</h2>
+        <p>You need Claude Code on macOS or Linux, <code>git</code>, a signed-in GitHub <code>gh</code> command and Python 3.9 or later. A run uses many tokens, so choose two or three small issues in one repository for the first run.</p>
+      </div>
+      <div class="install">
+        <div>
+          <p class="label">Add the marketplace and the plugin</p>
+          <div class="cmd"><pre><code><span class="p">$ </span>claude plugin marketplace add davidteren/better_agentic_skills
+<span class="p">$ </span>claude plugin install ba-orchestration@better-agentic-skills</code></pre></div>
+
+          <p class="label">Add the two review plugins</p>
+          <div class="cmd"><pre><code><span class="p">$ </span>claude plugin marketplace add EveryInc/compound-engineering-plugin
+<span class="p">$ </span>claude plugin install compound-engineering@compound-engineering-plugin
+<span class="p">$ </span>claude plugin marketplace add davidteren/expectation-fit
+<span class="p">$ </span>claude plugin install expectation-fit@expectation-fit-marketplace</code></pre></div>
+
+          <p class="label">Add cubic (see <a href="https://cubic.dev">cubic.dev</a> for the installer), then its skill</p>
+          <div class="cmd"><pre><code><span class="p">$ </span>cubic setup</code></pre></div>
+
+          <p class="label">Add a context retrieval tool. For Augment, install its <code>auggie</code> command first</p>
+          <div class="cmd"><pre><code><span class="p">$ </span>claude mcp add-json auggie --scope user '{"type":"stdio","command":"auggie","args":["--mcp"]}'</code></pre></div>
+        </div>
+
+        <div>
+          <h3>Your first run</h3>
+          <ol class="first">
+            <li><div><p>Start a new Claude Code session in your repository, so it loads the plugins.</p></div></li>
+            <li><div><p>Run <code>/ba-orchestration-prepare</code> and name the goal: a label, a milestone or a list of issues.</p><p class="dim">It checks what is installed. A missing item comes with its install command.</p></div></li>
+            <li><div><p>Read the run folder it wrote. Answer the open decisions in <code>DECISIONS.md</code>, or leave the defaults.</p></div></li>
+            <li><div><p>Start a new session with the start command it printed.</p></div></li>
+            <li><div><p>Come back to <code>reports/SUMMARY.md</code>. Review, change, merge.</p></div></li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="status">
+    <div class="wrap">
+      <div class="head">
+        <h2>Where it stands.</h2>
+        <p>This is early work, and it says so. Each known limit is written down, here and in the repository.</p>
+      </div>
+      <dl class="lines">
+        <div>
+          <dt>The numbers are starting guesses</dt>
+          <dd><p>The turn caps and the token budgets come from a few runs. They change when more runs give data.</p></dd>
+        </div>
+        <div>
+          <dt>Two reviews run at the top level</dt>
+          <dd><p><code>/ce-code-review</code> and <code>/fit-review</code> start their own reviewer agents, and a helper cannot start agents. So the orchestrator runs these two itself, on the builder's last commit.</p></dd>
+        </div>
+        <div>
+          <dt>Tested most in the desktop app</dt>
+          <dd><p>The run and status skills use the Claude desktop app's session tools when they exist. They work in a plain terminal too, with less testing there.</p></dd>
+        </div>
+        <div>
+          <dt>The paid checks are not run yet</dt>
+          <dd><p>The free tests run on every change. A measured run of the verifier on a fixed sample project is planned.</p></dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <p><b>ba-orchestration</b> is the first plugin in <a href="https://github.com/davidteren/better_agentic_skills">better_agentic_skills</a>, a Claude Code plugin marketplace.</p>
+      <p>Found a problem, or a run that went wrong? <a href="https://github.com/davidteren/better_agentic_skills/issues">Open an issue</a>.</p>
+    </div>
+    <ul>
+      <li><a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/README.md">Plugin README</a></li>
+      <li><a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/docs/README.md">How runs work</a></li>
+      <li><a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/docs/FILES.md">Files in a run folder</a></li>
+      <li><a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/docs/TURNS.md">What happens in a turn</a></li>
+      <li><a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/docs/LEARNINGS.md">Learnings from each run</a></li>
+      <li><a href="https://github.com/davidteren/mutineer">Mutineer, by the same author</a></li>
+    </ul>
+  </div>
+</footer>
+
+<script>
+  // Theme toggle. Default: the system setting. After a click: the viewer's choice.
+  (function () {
+    var root = document.documentElement, btn = document.getElementById('theme'), label = document.getElementById('theme-label');
+    function current() {
+      var t = root.getAttribute('data-theme');
+      if (t) return t;
+      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    function paint() { label.textContent = current() === 'dark' ? 'Dark' : 'Light'; }
+    btn.addEventListener('click', function () {
+      var next = current() === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      try { localStorage.setItem('theme', next); } catch (e) {}
+      paint();
+    });
+    paint();
+  })();
+
+  // Copy buttons. The "$ " prompt is not copied.
+  document.querySelectorAll('.cmd').forEach(function (box) {
+    if (!navigator.clipboard) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', function () {
+      var code = box.querySelector('code').cloneNode(true);
+      code.querySelectorAll('.p').forEach(function (p) { p.remove(); });
+      navigator.clipboard.writeText(code.textContent).then(function () {
+        b.textContent = 'Copied';
+        setTimeout(function () { b.textContent = 'Copy'; }, 1600);
+      });
+    });
+    box.appendChild(b);
+  });
+
+  // The run board: one pass through a sample run, then it rests on the end state.
+  (function () {
+    var frames = [
+      { p: -1, you: 'start the run',
+        s: [['waiting', 'idle'], ['waiting', 'idle'], ['waiting', 'idle']], w: ['3 issues', '2 issues', '1 issue'],
+        say: 'You run <code>/ba-orchestration-run</code> in a new session.' },
+      { p: 0, you: 'away',
+        s: [['planning', 'live'], ['planning', 'live'], ['planning', 'live']], w: ['planner, strongest model', 'planner, strongest model', 'planner, strongest model'],
+        say: 'Three planners read the issues and the code. Each one writes a plan.' },
+      { p: 1, you: 'away',
+        s: [['building', 'live'], ['plan-go', 'live'], ['plan-go', 'live']], w: ['builder, cheaper model', 'plan ready', 'plan ready'],
+        say: 'A builder on a cheaper model builds group A from its plan.' },
+      { p: 1, you: 'away',
+        s: [['PR #41', 'live'], ['building', 'live'], ['plan-go', 'live']], w: ['reviews passed', 'builder, cheaper model', 'plan ready'],
+        say: 'Group A has a pull request. The builder answers the review bots.' },
+      { p: 2, you: 'away',
+        s: [['verified #41', 'done'], ['needs-fix #42', 'warn'], ['PR #43', 'live']], w: ['matches its plan', 'verifier: one file missing', 'reviews passed'],
+        say: 'A verifier finds a file that the plan names and pull request 42 does not change.' },
+      { p: 2, you: 'away',
+        s: [['verified #41', 'done'], ['verified #42', 'done'], ['verified #43', 'done']], w: ['matches its plan', 'fixed, matches its plan', 'matches its plan'],
+        say: 'The builder fixes it. All three pull requests match their plans.' },
+      { p: 3, you: 'read, then merge',
+        s: [['verified #41', 'done'], ['verified #42', 'done'], ['verified #43', 'done']], w: ['matches its plan', 'fixed, matches its plan', 'matches its plan'],
+        say: '<strong>Done.</strong> One summary lists three pull requests and each choice the run took.' }
+    ];
+    var phases = document.querySelectorAll('#phases li'), timer = null;
+    function show(fr) {
+      phases.forEach(function (li, i) {
+        if (i === fr.p) li.setAttribute('data-on', 'now');
+        else if (i < fr.p) li.setAttribute('data-on', 'past');
+        else li.removeAttribute('data-on');
+      });
+      fr.s.forEach(function (pair, i) {
+        var chip = document.getElementById('s' + i);
+        chip.textContent = pair[0]; chip.setAttribute('data-s', pair[1]);
+        document.getElementById('w' + i).textContent = fr.w[i];
+      });
+      document.getElementById('say').innerHTML = fr.say;
+      document.getElementById('you').textContent = fr.you;
+    }
+    function play() {
+      clearInterval(timer);
+      var i = 0;
+      show(frames[0]);
+      timer = setInterval(function () {
+        i += 1;
+        show(frames[i]);
+        if (i === frames.length - 1) clearInterval(timer);
+      }, 2600);
+    }
+    document.getElementById('replay').addEventListener('click', play);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) show(frames[frames.length - 1]);
+    else play();
+  })();
+</script>
+</body>
+</html>

@@ -18,6 +18,14 @@ Model for the orchestrator session: <one tier below the strongest>, effort `medi
 /ba-orchestration-run <project>/<run folder>
 ```
 
+From a terminal, outside the desktop app, use this one line in `<project folder>`:
+
+```
+claude --model <model alias> --effort medium "/ba-orchestration-run <project>/<run folder>"
+```
+
+If the session opens and the run does not start, type the `/ba-orchestration-run` line there.
+
 The same command resumes a run. Every start follows the order in the run skill ("Every start, in order"): the lock, the tools, the helper state files, then this file and `WORKLIST.md`. A helper that is done is not started again for the same work.
 
 ## The no-questions rule

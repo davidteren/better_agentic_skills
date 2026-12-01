@@ -46,7 +46,7 @@ Written on 2026-11-25 from the mutineer `2026-11-24-v2.0` run. For the overview 
 The program of the run. Its sections:
 
 - **Goal:** what the run produces, and what it never does (merge to the main branch, tag, release).
-- **Start command:** the folder to start in, the model and effort of the orchestrator session, and the text to paste. The same command resumes a run.
+- **Start command:** the folder to start in, the model and effort of the orchestrator session, and the text to paste. The same command resumes a run. It also gives the one line for a terminal: `claude --model <model alias> --effort <effort> "/ba-orchestration-run ..."`.
 - **The no-questions rule:** take the planner's recommendation and write each choice down.
 - **Phases:** 0 setup (for example, cut an integration branch), 1 plan, 2 build and merge, 3 close.
 - **Verify step:** before a group counts as done, a verifier with a fresh context checks its pull request against the plan. At most two verifier runs and one fix round for a group.

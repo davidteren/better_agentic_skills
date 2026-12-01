@@ -45,7 +45,7 @@ claude plugin install ba-orchestration@better-agentic-skills
 
 - Run folders live in `~/Projects/orchestration/` on each computer, outside every repository.
 - A copy of the run folders into version control is optional. The owner's `better_agentic` repository owns that sync tool. If its checkout is missing, the skills note it and continue.
-- `ba-orchestration-run` and `ba-orchestration-status` use Claude desktop session tools. Work outside the desktop app is tracked in better_agentic issue #121.
+- `ba-orchestration-run` and `ba-orchestration-status` use Claude desktop session tools when they exist. Without them they still work: start a run in a terminal with `claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/<run folder>"`.
 
 ## Origin
 

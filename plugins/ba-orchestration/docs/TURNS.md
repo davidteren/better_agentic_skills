@@ -10,7 +10,7 @@ On 30 Nov 2026 the Expectation Fit calls in the planner and builder turns were s
 The v2.0 run used `/fit-validate-plan` and `/fit-review` without `mode:agent` or `plan:` / `prior:`,
 and did not run `/fit-plan-assist`.
 
-Later changes (davidteren/better_agentic#116, #113, #114, #120): a helper now writes a hand-back record and the orchestrator makes the `runs.jsonl` line; each helper gets a saved brief file; a run has a lock and one state file per helper. A verify step now follows each pull request (davidteren/better_agentic#117). Part 1 below still shows the v2.0 run as it happened.
+Later changes (davidteren/better_agentic#116, #113, #114, #120): a helper now writes a hand-back record and the orchestrator makes the `runs.jsonl` line; each helper gets a saved brief file; a run has a lock and one state file per helper. A verify step now follows each pull request (davidteren/better_agentic#117). The run and status skills work outside the desktop app (davidteren/better_agentic#121). Part 1 below still shows the v2.0 run as it happened.
 
 ## Sources, with short names
 

@@ -21,12 +21,18 @@ The header sets Haiku at `low` for this skill's turn only. The session's own mod
    Haiku setting did not apply here."
 3. End the answer with one line: "Back on <model> at <effort> for your next message."
 
+If you cannot read the session's settings (no session tool), say "Using Haiku at `low` for this status check." in
+step 2, and leave out the last line of step 3.
+
 Do not change the session's settings with a tool. The header does the switch, and it ends with the turn.
 
 The reader wants an overview he can take in at a glance. Do not list groups, issues or pull requests in the
 first answer. Those come only when he asks for detail on one run.
 
 ## Sources
+
+Order: the queue, the run folders with their state files and the lock, then the pull requests.
+Sessions are an extra: use them only when the session tool exists.
 
 **Read the state files first.** For each run folder, run:
 
@@ -46,7 +52,8 @@ Say it in the owner's words: a `fresh` lock means the run is running. A `stale` 
    `WORKLIST.md`, the newest change time of any file in the folder, and if `reports/SUMMARY.md` exists.
 3. Sessions. In the desktop app, load `mcp__ccd_session_mgmt__list_sessions` with ToolSearch and call it. Match a
    session to a run by its title (`Orchestrator: <project> <run>`, `<project> <group>: plan` or `: build`,
-   `ba-orchestration-run ...`) or its branch. Outside the desktop app, say that sessions are not visible.
+   `ba-orchestration-run ...`) or its branch. If the session tool is missing, skip sources 3 and 4. The
+   other sources give a full answer: see "With no session tool".
 
 4. **The live state of each run.** The files are only as fresh as the last time the orchestrator wrote them, and
    a helper that runs inside the orchestrator session is not in the session list. So for each session that
@@ -89,6 +96,14 @@ A `verified #N` group waits for the merge. It is not a problem. A group that nee
 a problem while the run is running. When the run has ended with a row that says "final", the run needs David: mark
 it `YOU`.
 
+### With no session tool
+
+Outside the desktop app there is no session list. Use the rules above that need no session: the lock and helper lines of `runstate.py status`, the file times, `QUEUE.md`, and a `blocked` group. Read "session activity" as "a sign of life in `runstate.py status`".
+
+- Skip the two rules that need a session ("waiting for the user", "session no longer exists").
+- Never say that a run has a problem because you cannot see its session.
+- End the answer with one line: "Sessions are not visible here. This status comes from the run files, the lock and the pull requests."
+
 ## Output
 
 ### 1. Overview
@@ -126,7 +141,8 @@ Leave out group names, issue numbers and pull request numbers, unless one is the
 ### 4. Start commands
 
 Only for rows that can start now: the folder to run it from, the model and effort, and the command in its own
-fenced block.
+fenced block. Outside the desktop app, give the terminal line from "Start command" in the run's `ORCHESTRATOR.md`,
+if it has one.
 
 ### 5. Offer more detail
 
@@ -138,7 +154,7 @@ for each run, and put runs with a problem first. Otherwise ask in one line.
 Read that run's `WORKLIST.md`, `DECISIONS.md`, `reports/SUMMARY.md`, `runs.jsonl` and its open pull requests
 (`gh pr list` for the project's repository). Then show:
 
-1. One table: group, issues, status, pull request with its checks, session.
+1. One table: group, issues, status, pull request with its checks, session (only when the session tool exists).
 2. Open decisions, and the choices the run took.
 3. For a problem: what the evidence is, and the smallest step to fix it.
 

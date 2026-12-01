@@ -1,0 +1,30 @@
+plugins/ba-orchestration/scripts/plan_coverage.py
+  s_4c4c52015a90c8::t_3a35ca4a48ae06 13-23,34-36,130-131,224-225
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_4c4c52015a90c8::t_ace4804f30d4e6 47
+evals/orchestration/seeded/expected.json
+  s_4c4c52015a90c8::t_0732af27c87e7a 115-149
+tests/test_plan_coverage.py
+  s_4c4c52015a90c8::t_0732af27c87e7a 246
+  s_4c4c52015a90c8::t_4665c6c7edf33f 135-144,201-204
+evals/orchestration/seeded/run-folder-subfolder.diff
+  s_4c4c52015a90c8::t_ace4804f30d4e6 1-96
+evals/orchestration/README.md
+  s_4c4c52015a90c8::t_0732af27c87e7a 22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "92a419fcfcc363e0e7186557856f915b49538dfb",
+  "prompts": {},
+  "sessions": {
+    "s_4c4c52015a90c8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8777b0b7-b986-4537-be4b-fcc58c481d14",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

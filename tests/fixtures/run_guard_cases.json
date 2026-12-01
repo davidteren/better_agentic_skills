@@ -2219,5 +2219,15 @@
     "command": "git push origin ma[i]n",
     "expect": "block",
     "rule": "push-unknown-branch"
+  },
+  {
+    "name": "expansion: brace in the remote word",
+    "mode": "main",
+    "command": "git push {origin,refs/tags/v1:main}",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "block",
+    "rule": "push-unknown-branch"
   }
 ]

@@ -651,6 +651,13 @@ def check_push(rest, marker, folder, resolvers, alone=True):
             continue
         positional.append(word)
         index += 1
+    # The shell can expand these into several words ({origin,x:main}, ?, [..], ~), also in the remote's word,
+    # and git refuses them in a ref name. The tokenizer drops quotes, so the raw word decides.
+    for word in positional:
+        if any(char in word for char in "{}?[]~") or "$" in word:
+            raise Blocked("push-unknown-branch", "The guard cannot tell which refs this push updates ('%s'). Name "
+                                                 "the remote and the branch in plain text: git push origin <branch>."
+                          % word)
     refspecs = positional[1:]
     if "tag" in refspecs:
         deny(marker, "tag", "A run never pushes tags.")
@@ -671,10 +678,6 @@ def check_push(rest, marker, folder, resolvers, alone=True):
         check_implicit_push(marker, folder, resolvers)
         return
     for refspec in refspecs:
-        # The shell can expand these into other refs ({main,x}, ?, [..], ~), and git refuses them in a ref name.
-        if any(char in refspec for char in "{}?[]~") or "$" in refspec:
-            raise Blocked("push-unknown-branch", "The guard cannot tell which refs this push updates ('%s'). Name "
-                                                 "the branch in plain text: git push origin <branch>." % refspec)
         if refspec.startswith("+"):
             deny(marker, "force-push", "A run never force-pushes ('%s' forces the update)." % refspec)
             refspec = refspec[1:]

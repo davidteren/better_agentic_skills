@@ -64,6 +64,8 @@ at most four choices): first `allow_push_main`, `allow_merge_main` and `allow_fo
 Add one line: "Example: on a greenfield project, choose `allow_push_main` and `allow_merge_main`."
 
 Also ask whether this project needs its own orchestration folder. Default: no (it uses the folder from step 3).
+Say what an own folder means: it gets its own `QUEUE.md`, and the status skill and `runs_cost.py` see its runs
+only when they run in this project (or with `--cwd` set to it).
 
 If the user wants no switch and no own folder, write no project file.
 

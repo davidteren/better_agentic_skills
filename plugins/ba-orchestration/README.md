@@ -21,7 +21,7 @@ Run `/ba-orchestration-setup` once on each computer, and again in a project that
 
 - **The orchestration folder.** Every run folder lives here, with `QUEUE.md` at the top. A run uses many sessions in many git worktrees, and they all read and write the same files, so the folder is outside every repository. Default: `~/Projects/orchestration`. Choose another place, such as `~/Desktop/orchestration`, if you have no `~/Projects`.
 - **The user file** `~/.config/ba-orchestration/config.yml` (or `$XDG_CONFIG_HOME/ba-orchestration/config.yml`). It holds `orchestration_folder`.
-- **The project file** `.ba-orchestration.yml` in the root of the project's main checkout, only when you want one. It can hold its own `orchestration_folder`, and the run guard switches (see "Guard switches"). The skill adds `/.ba-orchestration.yml` to the project's `.gitignore`. Every git worktree of the project reads the one file in the main checkout.
+- **The project file** `.ba-orchestration.yml` in the root of the project's main checkout, only when you want one. It can hold its own `orchestration_folder` (that folder then has its own `QUEUE.md`, and the status skill sees it only from this project), and the run guard switches (see "Guard switches"). The skill adds `/.ba-orchestration.yml` to the project's `.gitignore`. Every git worktree of the project reads the one file in the main checkout.
 
 The project file wins over the user file, and the user file wins over the defaults. With no file, the folder is `~/Projects/orchestration` and every guard is on, as in version 0.5.1. The prepare skill offers setup when no file exists.
 
@@ -173,7 +173,7 @@ Each switch in the project file `.ba-orchestration.yml` allows one rule. All are
 | `allow_merge_main` | `merge` | `gh pr merge` of a pull request into the main branch. The checks of `merge-not-alone` and `merge-base-unknown` still apply. |
 | `allow_force_push` | `force-push` | `--force`, `--force-with-lease`, `--force-if-includes`, `-f`, a `+` refspec, `--prune`. A force-push to the main branch also needs `allow_push_main`. `--mirror` needs `allow_push_main` and `allow_tags` too. |
 | `allow_tags` | `tag` | Creating, changing, deleting and pushing tags. |
-| `allow_releases` | `release` | `gh release create`, `edit`, `delete`, `upload`. Without `allow_tags`, `gh release create` needs `--verify-tag` (the tag must exist), and `gh release delete --cleanup-tag` stays blocked. |
+| `allow_releases` | `release` | `gh release create`, `edit`, `delete`, `upload`. Without `allow_tags`, `gh release create` needs `--verify-tag` (the tag must exist), and any release command that can create, move or delete a tag stays blocked: `delete --cleanup-tag`, and `edit` with `--tag`, `--draft` or `--target`. `upload` and `delete-asset` pass. |
 | `allow_new_labels` | `label` | `gh label create`, `gh label clone`. |
 
 - A greenfield project that lets agents push to main and merge their own pull requests sets `allow_push_main: true` and `allow_merge_main: true`.

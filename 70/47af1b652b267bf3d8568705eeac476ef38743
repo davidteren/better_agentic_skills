@@ -1,0 +1,19 @@
+docs/index.html
+  s_4e72ab47d2553a::t_d3491470c77d54 545-547
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7047af1b652b267bf3d8568705eeac476ef38743",
+  "prompts": {},
+  "sessions": {
+    "s_4e72ab47d2553a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f2b05e76-3008-418c-8c7a-b42e5ea1376f",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

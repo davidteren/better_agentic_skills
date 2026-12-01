@@ -1,0 +1,19 @@
+CHANGELOG.md
+  s_a6366f444695e7::t_60dae3511d40ef 8-9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "48f2d3fe65051a46d4c0247260a0983e47996607",
+  "prompts": {},
+  "sessions": {
+    "s_a6366f444695e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eaf1628e-daba-4120-8c58-cf95333c5ccc",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

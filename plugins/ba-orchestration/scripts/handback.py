@@ -150,10 +150,11 @@ def tool_name(text):
 def builder_review_errors(record):
     """A finished builder record names each review lens as used, or as skipped with a reason.
 
-    A partial record (the builder stopped before the review gate) and a line the orchestrator
-    wrote for a helper that left no record are not checked.
+    A partial record (the builder stopped before the review gate) is not checked. A complete line
+    that the orchestrator writes (record-missing --complete) needs the lenses too: it names them
+    with --tool-used after it ran them or saw them run on the head commit.
     """
-    if record["partial"] or record["written_by"] != "helper":
+    if record["partial"]:
         return []
     used = {tool_name(name) for name in record.get("tools_used", []) + record["skills"]}
     skipped = {tool_name(row["tool"]) for row in record.get("tools_skipped", []) if row["reason"].strip()}
@@ -448,7 +449,7 @@ def missing_record(args, now):
         "model": args.model,
         "effort": args.effort,
         "skills": [],
-        "tools_used": [],
+        "tools_used": list(args.tool_used or []),
         "tools_skipped": [],
     }
     if args.role == "planner":
@@ -557,7 +558,11 @@ def cmd_record_missing(args, now=None):
     record = missing_record(args, now)
     role, errors = check_record(record)
     if errors:
-        return 1, "\n".join("record-missing: %s" % error for error in errors)
+        text = "\n".join("record-missing: %s" % error for error in errors)
+        if args.role == "builder" and args.complete:
+            text += ("\nrecord-missing: add --tool-used <lens> for each review that ran on the head commit, "
+                     "or leave out --complete.")
+        return 1, text
     runs = folder / "runs.jsonl"
     if args.helper_id is not None:
         # A resumed helper keeps its id but ends again with new numbers: that is a new line.
@@ -615,6 +620,8 @@ def build_parser():
     missing.add_argument("--pr", type=int)
     missing.add_argument("--parked-choice", action="append")
     missing.add_argument("--complete", action="store_true")
+    missing.add_argument("--tool-used", action="append",
+                         help="a review lens that ran on the head commit (builder; repeat for each)")
     _add_cost(missing)
     ready = sub.add_parser("plan-ready")
     ready.add_argument("plan")

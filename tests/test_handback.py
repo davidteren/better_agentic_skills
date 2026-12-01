@@ -291,6 +291,18 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertIn("Leave out --complete", complete.stderr)
         self.assertEqual(len(self.lines(folder)), 1)
 
+    def test_record_missing_complete_builder_needs_the_reviews(self):
+        folder = self.make_run()
+        base = ["record-missing", folder, "--group", "A", "--role", "builder", "--model", "Opus 5.5",
+                "--effort", "medium", "--outcome", "no record", "--pr", "12", "--complete"]
+        refused = run(*base)
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("--tool-used", refused.stderr)
+        self.assertFalse((folder / "runs.jsonl").exists())
+        result = run(*(base + ["--tool-used", "ce-code-review", "--tool-used", "fit-review"]))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.lines(folder)[0]["tools_used"], ["ce-code-review", "fit-review"])
+
     def test_record_a_verifier_hand_back(self):
         folder = self.make_run()
         result = run("record", folder, self.returns_file(folder, "verifier-valid-1"), "--context-tokens", "41000")

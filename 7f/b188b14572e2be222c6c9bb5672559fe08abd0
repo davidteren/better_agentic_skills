@@ -1,0 +1,31 @@
+tests/test_verify_step.py
+  s_4c4c52015a90c8::t_265755f54b7a2a 39-45
+tests/test_terminal_use.py
+  s_4c4c52015a90c8::t_265755f54b7a2a 66-68
+AGENTS.md
+  s_4c4c52015a90c8::t_19b3f1ea118c82 25-27
+README.md
+  s_4c4c52015a90c8::t_479a2c2734e8ac 38-40
+plugins/ba-orchestration/.claude-plugin/plugin.json
+  s_4c4c52015a90c8::t_69e87ce404109d 3-4
+plugins/ba-orchestration/agents/ba-run-verifier.md
+  s_4c4c52015a90c8::t_84f75b74f70356 3
+plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md
+  s_4c4c52015a90c8::t_a6f928be2ba06e 25,105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7fb188b14572e2be222c6c9bb5672559fe08abd0",
+  "prompts": {},
+  "sessions": {
+    "s_4c4c52015a90c8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8777b0b7-b986-4537-be4b-fcc58c481d14",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

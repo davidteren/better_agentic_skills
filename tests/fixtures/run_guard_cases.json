@@ -1384,5 +1384,25 @@
     "command": "sudo --user=alice rm .git/ba-orchestration-run.json",
     "expect": "block",
     "rule": "marker"
+  },
+  {
+    "name": "marker removed through env -S",
+    "mode": "main",
+    "command": "env -S 'rm .git/ba-orchestration-run.json'",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "marker removed through sudo -R",
+    "mode": "main",
+    "command": "sudo -R / rm .git/ba-orchestration-run.json",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "allow: sudo cat of the marker",
+    "mode": "main",
+    "command": "sudo cat .git/ba-orchestration-run.json",
+    "expect": "allow"
   }
 ]

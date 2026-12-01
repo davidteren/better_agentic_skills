@@ -685,6 +685,15 @@ def writes_marker(words):
     """Return the words that name the marker in a command that may change or delete it."""
     name = run_marker.MARKER_NAME
     index = command_word(words)
+    if words and base_name(words[0]) in WRAPPERS:
+        # After a wrapper, an option table can be wrong: fail closed. A string that a wrapper splits into a
+        # command (env -S) and names the marker counts as a write, and so does any later writer word.
+        if any(name in word and any(c in word for c in " \t") for word in words[1:]):
+            return [word for word in words[1:] if name in word]
+        for position in range(1, len(words)):
+            if base_name(words[position]) in MARKER_WRITERS | MARKER_COPIERS | IN_PLACE_EDITORS | INTERPRETERS:
+                index = position
+                break
     if index >= len(words):
         return []
     program, later = base_name(words[index]), words[index + 1:]

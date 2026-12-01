@@ -27,7 +27,7 @@ Context tokens are the size of a helper's context at its last step, as the harne
 
 | Cap | Value | When it is passed |
 |---|---|---|
-| One planner | <200,000 context tokens, or the project's value> | The orchestrator does not resume that planner. It starts a new one from the plan file, or takes the plan if `handback.py plan-ready` passes. |
+| One planner | <200,000 context tokens, or the project's value> | The orchestrator does not resume that planner. It starts a new one from the plan file, or takes the plan if `handback.py plan-ready` passes. Passes means the plan is complete, not that it is a go: a `no-go` verdict still sets `plan-no-go`. |
 | One builder | <250,000 context tokens, or the project's value> | The orchestrator does not resume that builder. A new builder continues from the triage file and the state file. |
 | The whole run | <(planners x 200,000 + builders x 250,000) x 1.5> | The orchestrator starts no new helper. It lets the running helpers end, writes the state, and says so in the summary. |
 

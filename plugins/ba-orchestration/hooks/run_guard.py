@@ -561,13 +561,14 @@ def check_tag(rest):
 
 def check_push(rest, marker, folder, resolvers, alone=True):
     main = marker["main_branch"]
-    positional, index = [], 0
+    positional, index, no_follow_tags = [], 0, False
     while index < len(rest):
         word = rest[index]
         if word == "--":
             positional += rest[index + 1:]
             break
         if word.startswith("-"):
+            no_follow_tags = no_follow_tags or word == "--no-follow-tags"
             rule = risky_push_option(word)
             if rule == "force-push" or FORCE_FLAG_CLUSTER.fullmatch(word):
                 raise Blocked("force-push", "A run never force-pushes ('%s')." % word)
@@ -583,7 +584,10 @@ def check_push(rest, marker, folder, resolvers, alone=True):
     refspecs = positional[1:]
     if "tag" in refspecs:
         raise Blocked("tag", "A run never pushes tags.")
-    if folder is not None and "--no-follow-tags" not in rest and resolvers.push_settings(folder).get("follow_tags"):
+    if not no_follow_tags and folder is None:
+        raise Blocked("push-unknown-branch", "The guard cannot tell which repository this push runs in, so it "
+                                             "cannot read push.followTags. Run it from the repository folder.")
+    if not no_follow_tags and resolvers.push_settings(folder).get("follow_tags"):
         raise Blocked("tag", "push.followTags is set, so this push also pushes tags. Add --no-follow-tags: "
                              "git push --no-follow-tags origin <branch>.")
     if not refspecs:

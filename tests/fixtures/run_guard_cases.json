@@ -1336,5 +1336,15 @@
     "command": "export GIT_CONFIG_PARAMETERS=\"'push.followtags'='true'\"; git push origin feat/a",
     "expect": "block",
     "rule": "push-unknown-branch"
+  },
+  {
+    "name": "--no-follow-tags as an option value does not count",
+    "mode": "main",
+    "command": "git push -o --no-follow-tags origin feat/a",
+    "push_settings": {
+      "follow_tags": true
+    },
+    "expect": "block",
+    "rule": "tag"
   }
 ]

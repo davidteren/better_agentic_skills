@@ -25,6 +25,8 @@ Python 3.9 or later, standard library only.
 """
 
 import argparse
+import contextlib
+import fcntl
 import json
 import os
 import re
@@ -178,8 +180,27 @@ def _create_lock(path, session, now):
         tmp.unlink()
 
 
+@contextlib.contextmanager
+def _mutex(run):
+    """Hold an OS file lock while one command reads and changes LOCK.
+
+    Without it, a release or heartbeat that read LOCK could delete or overwrite a lock that
+    another session took over between the read and the write.
+    """
+    with open(str(Path(run) / "LOCK.mutex"), "a") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
 def acquire(run, session, now):
-    run = Path(run)
+    with _mutex(run):
+        return _acquire(Path(run), session, now)
+
+
+def _acquire(run, session, now):
     path = run / "LOCK"
     if _create_lock(path, session, now):
         return 0, "lock taken by %s (%s)" % (session, path)
@@ -189,7 +210,7 @@ def acquire(run, session, now):
         return 1, ("LOCK cannot be read: %s.\nDo not start. If no orchestrator runs this run, the owner deletes "
                    "that file, then starts again." % path)
     if lock is None:
-        return acquire(run, session, now)
+        return _acquire(run, session, now)
     if lock["session"] == session:
         lock["heartbeat_at"] = time_text(now)
         write_json(path, lock)
@@ -247,7 +268,11 @@ def _not_holder(reason):
 
 
 def heartbeat(run, session, now):
-    run = Path(run)
+    with _mutex(run):
+        return _heartbeat(Path(run), session, now)
+
+
+def _heartbeat(run, session, now):
     try:
         lock = read_lock(run)
     except UnreadableError:
@@ -262,6 +287,11 @@ def heartbeat(run, session, now):
 
 
 def release(run, session):
+    with _mutex(run):
+        return _release(run, session)
+
+
+def _release(run, session):
     path = Path(run) / "LOCK"
     try:
         lock = read_lock(run)

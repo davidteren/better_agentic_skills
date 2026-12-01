@@ -71,6 +71,29 @@ class LockTest(RunMixin, unittest.TestCase):
             self.assertIn(part, message)
         self.assertEqual(self.lock(folder)["session"], "session-1")
 
+    def test_release_waits_and_keeps_a_takeover(self):
+        # A release that read LOCK must not delete a lock that another session took over meanwhile.
+        import threading
+        folder = self.make_run()
+        self.assertEqual(runstate.acquire(folder, "session-1", NOW)[0], 0)
+        results = []
+        with runstate._mutex(folder):
+            worker = threading.Thread(target=lambda: results.append(runstate.release(folder, "session-1")))
+            worker.start()
+            worker.join(0.3)
+            self.assertTrue(worker.is_alive())
+            runstate.write_json(folder / "LOCK", runstate._new_lock("session-2", minutes(200)))
+        worker.join(5)
+        self.assertEqual(results[0][0], 1)
+        self.assertEqual(self.lock(folder)["session"], "session-2")
+
+    def test_heartbeat_does_not_undo_a_takeover(self):
+        folder = self.make_run()
+        self.assertEqual(runstate.acquire(folder, "session-1", NOW)[0], 0)
+        self.assertEqual(runstate.acquire(folder, "session-2", minutes(200))[0], 0)
+        self.assertEqual(runstate.heartbeat(folder, "session-1", minutes(201))[0], 1)
+        self.assertEqual(self.lock(folder)["session"], "session-2")
+
     def test_same_session_keeps_the_lock(self):
         folder = self.make_run()
         self.assertEqual(runstate.acquire(folder, "session-1", NOW)[0], 0)
@@ -102,7 +125,7 @@ class LockTest(RunMixin, unittest.TestCase):
         runstate.acquire(folder, "session-2", minutes(200))
         self.assertFalse(runstate._take_stale(folder / "LOCK", stale, "session-3", minutes(201)))
         self.assertEqual(self.lock(folder)["session"], "session-2")
-        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["LOCK", "STATE.md", "WORKLIST.md"])
+        self.assertEqual(sorted(p.name for p in folder.iterdir() if p.name != "LOCK.mutex"), ["LOCK", "STATE.md", "WORKLIST.md"])
 
     def test_takeover_loses_when_the_lock_is_gone(self):
         folder = self.make_run()
@@ -110,7 +133,7 @@ class LockTest(RunMixin, unittest.TestCase):
         stale = self.lock(folder)
         (folder / "LOCK").unlink()
         self.assertFalse(runstate._take_stale(folder / "LOCK", stale, "session-3", minutes(201)))
-        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["WORKLIST.md"])
+        self.assertEqual(sorted(p.name for p in folder.iterdir() if p.name != "LOCK.mutex"), ["WORKLIST.md"])
 
     def test_takeover_loses_when_the_lock_is_made_again_during_it(self):
         folder = self.make_run()
@@ -131,7 +154,7 @@ class LockTest(RunMixin, unittest.TestCase):
             module.os.link = real_link
         self.assertFalse(won)
         self.assertEqual(self.lock(folder)["session"], "session-2")
-        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["LOCK", "WORKLIST.md"])
+        self.assertEqual(sorted(p.name for p in folder.iterdir() if p.name != "LOCK.mutex"), ["LOCK", "WORKLIST.md"])
 
     def test_lost_takeover_names_a_next_step(self):
         folder = self.copy_fixture()
@@ -155,7 +178,7 @@ class LockTest(RunMixin, unittest.TestCase):
                 module.acquire(folder, "session-1", NOW)
         finally:
             module.os.link = real_link
-        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["WORKLIST.md"])
+        self.assertEqual(sorted(p.name for p in folder.iterdir() if p.name != "LOCK.mutex"), ["WORKLIST.md"])
         self.assertEqual(runstate.acquire(folder, "session-1", NOW)[0], 0)
         self.assertEqual(self.lock(folder)["session"], "session-1")
 

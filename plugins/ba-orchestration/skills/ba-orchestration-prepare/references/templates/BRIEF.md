@@ -11,7 +11,7 @@ Agent file: <`ba-planner` or `ba-builder`>.
 ## 2. Output
 
 - <Planner: the plan file `plans/<group>-plan.md`. Builder: one pull request against `<base branch>`, and the report `reports/<group>.md`.>
-- <Planner only: a section "Key files" in the plan, with the 5 to 10 files a builder must read first.>
+- <Planner only: a section "Key files" in the plan, with the 5 to 10 files a builder must read first, and a section "Units and files".>
 - The hand-back record `~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json`, in the form of `~/Projects/orchestration/<project>/<run folder>/tools/schema/<role>-return.schema.json`. Check it with `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py check ~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json`.
 - Return only these lines: <planner: the plan path, the verdict, the files the group changes, the open questions. Builder: the pull request, the items closed, the items dropped, the open questions.>
 

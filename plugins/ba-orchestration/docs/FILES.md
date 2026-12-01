@@ -20,7 +20,7 @@ Written on 2026-11-25 from the mutineer `2026-11-24-v2.0` run. For the overview 
 | `README.md` | The prepare skill; the orchestrator updates its three status lines at the end. | David |
 | `ORCHESTRATOR.md` | The prepare skill. Nobody edits it during a run. | The orchestrator |
 | `WORKLIST.md` | The prepare skill; then only the orchestrator. | The orchestrator, the status skill. Helpers read their row, but keep their state in `state/`. |
-| `RULES.md` | The prepare skill. The orchestrator may change a rule when a plan decision needs it, and records that in `DECISIONS.md`. | Every planner and builder |
+| `RULES.md` | The prepare skill. The orchestrator may change a rule when a plan decision needs it, and records that in `DECISIONS.md`. | Every planner, builder and verifier |
 | `DECISIONS.md` | The prepare skill (open and made decisions); the orchestrator ("Taken by the run"); a helper ("Facts"). | David, before the branch goes to the main branch |
 | `STATE.md` | The orchestrator: one line at each state moment, and a stop block before it stops. `runstate.py` adds a line when a lock is taken over. | The next orchestrator session |
 | `LOCK` | `runstate.py`, for the orchestrator. | A second start, the status skill |
@@ -28,6 +28,7 @@ Written on 2026-11-25 from the mutineer `2026-11-24-v2.0` run. For the overview 
 | `briefs/<group>-<role>.md` | The prepare skill; the orchestrator adds late facts before it sends it. | That helper |
 | `plans/<group>-plan.md` | One planner per group. | The builder of that group |
 | `reports/<group>.md` | The builder (or planner) of that group. | The orchestrator, David |
+| `reports/<group>-verify.md` | The verifier of that group. | The orchestrator, David |
 | `reports/SUMMARY.md`, `reports/RETRO.md` | The orchestrator, in the last phase. | David, the next run |
 | `runs.jsonl` | The orchestrator, one line per helper hand-back, made by `handback.py` from the helper's record. | The retro, dashboards |
 | `returns/<group>-<role>.json` | That helper, when it ends. | The orchestrator |
@@ -45,9 +46,10 @@ Written on 2026-11-25 from the mutineer `2026-11-24-v2.0` run. For the overview 
 The program of the run. Its sections:
 
 - **Goal:** what the run produces, and what it never does (merge to the main branch, tag, release).
-- **Start command:** the folder to start in, the model and effort of the orchestrator session, and the text to paste. The same command resumes a run.
+- **Start command:** the folder to start in, the model and effort of the orchestrator session, and the text to paste. The same command resumes a run. It also gives the one line for a terminal: `claude --model <model alias> --effort <effort> "/ba-orchestration-run ..."`.
 - **The no-questions rule:** take the planner's recommendation and write each choice down.
 - **Phases:** 0 setup (for example, cut an integration branch), 1 plan, 2 build and merge, 3 close.
+- **Verify step:** before a group counts as done, a verifier with a fresh context checks its pull request against the plan. At most two verifier runs and one fix round for a group.
 - **Briefs:** each helper's brief is a saved file in `briefs/`; save it before you send it.
 - **How helpers run:** subagent or side session, one builder at a time, at most three planners at a time, what to do on a usage limit or after two failures, and when to start a new orchestrator session (about 200,000 tokens).
 - **After the run:** what David reads and decides.
@@ -77,7 +79,9 @@ Status values:
 | `plan-go` | The plan's verdict is go. | Start a builder when its turn comes. |
 | `plan-no-go` | The plan says do not build. | Report it in the summary. |
 | `building` | A builder works on it. | Wait for the builder. |
-| `pr-open #N` | The pull request is open and not merged. | Check checks and threads, then merge. |
+| `pr-open #N` | The pull request is open and not merged. | The verify step. Then the merge. With "final, not verified" in the row: David reads the pull request, then merges it or has it verified again. |
+| `verified #N` | A verifier checked the pull request against the plan: the diff holds every unit, and no hard stop is broken. It did not run the tests. | The merge: David, or the orchestrator on an integration branch. |
+| `needs-fix #N` | The verifier found a unit that is not done, a file outside the plan with no reason, or a broken hard stop. | The builder fixes it once, then a second verify. With "final" in the row: David reads the verify report, then merges it as it is or has it fixed. |
 | `merged` | Merged into the run's base branch. | Nothing. |
 | `waiting` | It waits for a condition (named in the row). | Check the condition before each group. |
 | `blocked` | A helper failed twice. | David reads the cause in the summary. |
@@ -98,6 +102,7 @@ The contract for every helper. The repository's `AGENTS.md` wins if the two diff
 
 - **Rules for a planner:** read first, reproduce each defect, run `/fit-plan-assist` once before writing the plan, write the plan in the repo's form, recommend one option per choice, list the limits left open, validate with `/fit-validate-plan mode:agent` (after a second opinion if the run uses one), end with a "## Verdict" section (`go`, `go without #N`, `no-go`), write the hand-back record, change no code.
 - **Rules for a builder:** own worktree, one commit per issue, the local gate, the pre-PR gate once per head (`/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>`, then `/cubic-loop`; `prior:<last report>` on fix rounds; never default interactive mode), the pull request body ("Decisions for David", What/Why/How, labels), wait for CI and bots, reply on every thread with the agent prefix, fix or file, write a report, the triage file at the end of review round 1, and the hand-back record; at most 3 fix rounds after the pull request opens, and a stop when two rounds make no progress. No mid-build `/fit-review`, no per-group `/fit-audit`, and no `/fit-from-pr-learnings` in the run.
+- **Rules for a verifier:** with a fresh context, read only the plan, the diff and the builder's report, run the file check `plan_coverage.py`, give each plan unit `done`, `partly` or `not done` with a quoted line of the diff, list files outside the plan and broken hard stops, change nothing, and write the report and the hand-back record.
 - **Merge rules:** when an agent may merge into the run's branch, squash for features, a merge commit for a sync from the main branch.
 - **Hard stops:** never merge to the main branch, never tag or release, never force-push, never create a label, never stop to ask. The run guard enforces merge, push to the main branch, force-push, tag, release and new label.
 
@@ -141,18 +146,21 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - One plan per group: `plans/<group>-<short-name>-plan.md`, in the repository's plan form.
 - It starts with "Planned by: <model>, effort <effort>, <date>".
 - It holds the units in commit order, the files and functions, the tests to write, "Decisions for David", "Limits left open", the second opinion (for example Codex), and the verdict.
+- It ends its file list with "Units and files", one table that the verify step reads.
 - A planner may leave side files here, for example a trial patch.
 - The builder copies the plan into the repository's `docs/plans/` in the pull request.
 
 ## `briefs/`
 
 - `briefs/<group>-planner.md` and `briefs/<group>-builder.md`: one brief per helper, from the `BRIEF.md` template. Five sections: objective, output, tools and sources, limits, stop rule.
+- `briefs/<group>-verifier.md`: the verifier's brief, from the `BRIEF.verifier.md` template, with the same five sections. The orchestrator adds the pull request and head commit as its last line. The second verify uses a copy, `briefs/<group>-verifier-2.md`.
 - The file is what is sent. The orchestrator adds late facts to the file, saves it, and sends only "Read the brief file and do it".
 - A helper that continues the work of an earlier one gets a copy named `briefs/<group>-<role>-<n>.md`.
 
 ## `reports/`
 
 - `reports/<group>.md`: the builder's details: commits, gate results, findings and fixes, follow-up issues, deviations from the plan.
+- `reports/<group>-verify.md`: the verifier's report: its model, the head commit, the result, one line per unit with the quoted line, the files outside the plan, the hard stops, and the claims it could not check. A second verify replaces it.
 - `reports/<group>-fit-validate-plan.md`: the plan validation report from `/fit-validate-plan mode:agent`.
 - `/fit-plan-assist` writes no report unless the planner asks it to. The planner may note that it ran in the plan or the hand-back.
 - `reports/SUMMARY.md`: one line per group, "Decisions for David", what still waits, a "Models used" table.
@@ -163,12 +171,12 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 
 - `returns/<group>-<role>.json`: the hand-back record of one helper. The helper writes it before it returns, also when it stops early (`partial` is then `true`).
 - The helper checks it with `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py check <record>`. Exit 0: good. Exit 1: the record is wrong; fix it and check again. Exit 2: the tools are at fault; the helper notes it and returns.
-- The orchestrator makes the `runs.jsonl` line with `handback.py record`, and adds the cost numbers from the helper's notice. It changes no worklist row for that helper before the line is recorded.
+- The orchestrator makes the `runs.jsonl` line with `handback.py record`, and adds the cost numbers from the helper's notice. For a verifier it adds `--plan <the group's plan>`, so a `verified` record that leaves out a plan unit is refused. It changes no worklist row for that helper before the line is recorded.
 - A missing or bad record, or the record of an earlier helper of the same group and role: the orchestrator writes the line itself with `handback.py record-missing`, marked `written_by: orchestrator`. It does not send the helper back.
 
 ## `tools/`
 
-The run skill copies the plugin's `scripts/` and `schema/` folders into `tools/` at each start, also on a resume. Helpers read plain files, and a worktree or a side session cannot see the plugin folder. The copy replaces older files, so a resumed run uses the installed version.
+The run skill copies the plugin's `scripts/` and `schema/` folders into `tools/` at each start, also on a resume. Helpers read plain files, and a worktree or a side session cannot see the plugin folder. The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `run_marker.py` and `plan_coverage.py` (the file check of the verify step). The copy replaces older files, so a resumed run uses the installed version.
 
 ## `runs.jsonl`
 
@@ -178,7 +186,7 @@ One JSON object per line, one line per helper hand-back. `handback.py record` or
 |---|---|---|---|
 | `schema_version` | integer | helper | Always 1. |
 | `group` | text | helper | The group id from `WORKLIST.md`. |
-| `role` | text | helper | `planner` or `builder`. |
+| `role` | text | helper | `planner`, `builder` or `verifier`. |
 | `model`, `effort` | text | helper | The model and effort named in the brief. |
 | `skills` | list of text | helper | The skills the helper ran. |
 | `verdict` | text | planner only | `go`, `go without <item>`, `no-go`, or `unknown` when no verdict was reached. |
@@ -190,6 +198,9 @@ One JSON object per line, one line per helper hand-back. `handback.py record` or
 | `open_questions` | list of text | helper | What the helper could not settle or did not check. |
 | `parked_choices` | list of text | helper | Choices that cannot be undone or that touch money, data or a public contract. |
 | `review_findings`, `fix_rounds` | integer or null | helper | Review findings, and fix rounds after the pull request opened. |
+| `result` | text | verifier only | `verified`, `needs-fix`, or `unknown` when the verifier stopped early. |
+| `units`, `out_of_scope` | list | verifier only | Each plan unit with `done`, `partly` or `not done` and a quoted line; each changed file outside the plan, with `noted` and the quoted reason when the builder's report gives one. |
+| `hard_stops`, `unchecked_claims` | list of text | verifier only | Broken hard stops, and claims of the report that the diff cannot show. |
 | `outcome` | text | helper | One short line on how the work ended. |
 | `partial` | true or false | helper | `true` when the helper stopped before its work was complete. |
 | `written_by` | text | helper or orchestrator | `helper`, or `orchestrator` when the helper left no valid record. |

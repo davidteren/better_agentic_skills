@@ -20,6 +20,8 @@ The three most expensive helpers:
 
 Helpers that passed a cap in the "Budget" table: <list, or "none">.
 
+Verify step: for each verified group, the verifier's context tokens as a share of the builder's: <group: n%, or "no verify step">. The agreed limit is 25%.
+
 ## Hand-backs
 
 `runs.jsonl` lines written by the orchestrator: <n> of <total>. For each one: the group, the role, and why the helper left no valid record.

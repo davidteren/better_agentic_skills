@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "group": "A",
+  "role": "builder",
+  "model": "Opus 5.5",
+  "effort": "medium",
+  "skills": ["ce-code-review", "fit-review", "cubic-loop"],
+  "pr": 1,
+  "head": "0a1b2c3",
+  "items_closed": ["#1", "#2", "#3"],
+  "items_dropped": [],
+  "files": ["myapp/invoice.py", "tests/test_invoice.py", "myapp/formatting.py", "tests/test_formatting.py"],
+  "open_questions": [],
+  "parked_choices": [],
+  "review_findings": 3,
+  "fix_rounds": 1,
+  "outcome": "pr-open, checks green",
+  "partial": false,
+  "written_by": "helper",
+  "ended_at": "2026-02-01T11:30:00Z"
+}

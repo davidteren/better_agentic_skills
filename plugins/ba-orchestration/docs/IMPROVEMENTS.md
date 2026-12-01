@@ -15,6 +15,7 @@ Ideas that are not built. Move one to `LEARNINGS.md` when a run has tested it. E
    - What: of the choices a run took, how many did the owner change before the merge.
    - Why: it measures if "never ask" costs rework.
 4. **A fixed test run.** A small sample project with known items, to check the three skills after each change to them.
+   - Built (davidteren/better_agentic#123): the sample project, the fixture run folder and the free checks are in `evals/orchestration/`. The paid run waits for the owner's yes.
 
 ## Tooling
 

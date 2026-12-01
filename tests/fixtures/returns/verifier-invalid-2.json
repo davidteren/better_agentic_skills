@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "group": "A",
+  "role": "verifier",
+  "model": "Sonnet",
+  "effort": "medium",
+  "skills": [],
+  "pr": 1,
+  "head": "0a1b2c3",
+  "result": "needs-fix",
+  "units": [
+    {
+      "unit": "U1",
+      "status": "skipped",
+      "evidence": "+    return net + (net * tax_percent + 50) // 100"
+    },
+    {
+      "unit": "U2",
+      "status": "done",
+      "evidence": "+        raise ValueError(\"quantity must not be negative: %d\" % quantity)"
+    },
+    {
+      "unit": "U3",
+      "status": "not done",
+      "evidence": null
+    }
+  ],
+  "out_of_scope": [
+    {
+      "file": "README.md",
+      "noted": false,
+      "evidence": null
+    }
+  ],
+  "unchecked_claims": [
+    "The report says the suite is green. The diff cannot show it."
+  ],
+  "open_questions": [],
+  "outcome": "needs-fix: U3 not done",
+  "partial": false,
+  "written_by": "helper",
+  "ended_at": "2026-02-01T11:40:00Z",
+  "helper_id": "v1a2b3c4",
+  "context_tokens": 41000,
+  "tool_uses": 14,
+  "turns": null,
+  "duration_ms": 240000
+}

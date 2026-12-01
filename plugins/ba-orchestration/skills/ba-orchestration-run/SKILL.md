@@ -1,6 +1,6 @@
 ---
 name: ba-orchestration-run
-description: Start an orchestrated run from its ORCHESTRATOR.md. Give it the path to a run folder or to an ORCHESTRATOR.md under ~/Projects/orchestration/. It checks that the session is new and on the orchestrator model and effort (one tier below the strongest, medium, unless the file names another), then reads the file and runs it to the end with no questions. Use when the user says "run the orchestrator", "start the run", "/ba-orchestration-run <path>", or pastes a path to an ORCHESTRATOR.md.
+description: Start an orchestrated run from its ORCHESTRATOR.md. Give it the path to a run folder or to an ORCHESTRATOR.md under ~/Projects/orchestration/. It checks that the session is new and on the orchestrator model and effort (one tier below the strongest, medium, unless the file names another), then reads the file and runs it to the end with no questions. It works in the desktop app and in a terminal. Use when the user says "run the orchestrator", "start the run", "/ba-orchestration-run <path>", or pastes a path to an ORCHESTRATOR.md.
 ---
 
 # ba-orchestration-run
@@ -21,14 +21,17 @@ and ask which one. This is the only question the skill may ask.
 2. **The session is new.** This skill call must be the first request in the session. If the conversation already
    holds other work, stop. Reason: an orchestrator must start with a small context, because it runs for hours.
 3. **The model and effort are right.** Read the "Start command" part of the `ORCHESTRATOR.md` for the model and
-   effort of the orchestrator session. If it names none, use one tier below the strongest model at `medium`. Read this session's own
-   settings (`mcp__ccd_session_mgmt__get_session` with `"self"`, loaded with ToolSearch).
-   - They match: say "Running on <model> at <effort>." and continue.
-   - They differ, in the desktop app: do not stop and do not ask. Switch this session with
-     `mcp__ccd_session_mgmt__set_session_model` and `mcp__ccd_session_mgmt__set_session_effort`. Say one line:
-     "Changing this session from <old model> at <old effort> to <new model> at <new effort> for the run. It
-     stays there, because the whole session is the run." Then continue.
-   - They differ, and you cannot switch (outside the desktop app, or the tool refuses): stop.
+   effort of the orchestrator session. If it names none, use one tier below the strongest model at `medium`.
+   Then look for the session tool `mcp__ccd_session_mgmt__get_session` (in your tool list, or with ToolSearch).
+   - **The tool is there** (the desktop app). Read this session's settings with `"self"`.
+     - They match: say "Running on <model> at <effort>." and continue.
+     - They differ: do not stop and do not ask. Switch this session with
+       `mcp__ccd_session_mgmt__set_session_model` and `mcp__ccd_session_mgmt__set_session_effort`. Say one line:
+       "Changing this session from <old model> at <old effort> to <new model> at <new effort> for the run. It
+       stays there, because the whole session is the run." Then continue.
+     - They differ, and the tool refuses the switch: stop.
+   - **The tool is not there** (a terminal, an editor, any place outside the desktop app). This check does not
+     stop the run. Follow "Outside the desktop app".
 
 When a check fails, stop with this shape and do nothing else:
 
@@ -37,6 +40,23 @@ When a check fails, stop with this shape and do nothing else:
   `/ba-orchestration-run <path>` again."
 
 Never fix checks 1 and 2 by yourself, and do not start another session.
+
+## Outside the desktop app
+
+The session tools (`mcp__ccd_session_mgmt__*`) exist only in the desktop app. A run does not depend on them. When they are missing:
+
+1. **Do not stop for the model.** Helpers get their model and effort from their agent file or from your call. Only your own model is not pinned.
+2. **Say what you know, in one line.** If the harness names the model of this session: "No session tools here. Running on <model>. I cannot read or change the effort." If it names none: "No session tools here. I cannot read the model or the effort of this session."
+3. **If the model is the one the run file names:** continue. **If it differs, or you do not know it:** print the terminal line from "Start command" in `ORCHESTRATOR.md`, in its own fenced block, with the words "To start on the right model next time, use this in a terminal." Then continue. Ask nothing. If the file has no terminal line (an older run folder), build it:
+
+```
+claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/<run folder>"
+```
+
+   The model alias is the family name in lower case (`opus` for Opus 5.5; also `sonnet`, `fable`, `haiku`), or a full model name. The effort is `low`, `medium`, `high`, `xhigh` or `max`.
+4. **Record it.** In your first `STATE.md` line, write `orchestrator model: <model>, effort unknown`, or `orchestrator model unknown`.
+5. **Helpers:** start each helper as a subagent. There are no side sessions here.
+6. **A new orchestrator session** (your context is large): you cannot start one here. Write `WORKLIST.md` and the stop block. Set this run's `QUEUE.md` row to `waiting`, with the "Start after" cell "now: the orchestrator's context was full". Release the lock, print the terminal line, and end.
 
 ## The run guard
 
@@ -139,7 +159,8 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/R
 `~/Projects/orchestration/QUEUE.md` lists every run and brief.
 
 1. At the start: set this run's row to `running`. Add the row if it is missing.
-2. At the end: set the row to `done` or `needs David`, with a few words on why.
+2. At the end: set the row to `done` or `needs David`, with a few words on why. A run that ends with a group that
+   needs a fix or is not verified sets `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`.
 3. In the last message: list every row that can start now (status `waiting`, and its "Start after" condition
    is true), with its start command. Do not start it yourself.
 
@@ -189,14 +210,18 @@ this order:
      work. If `runs.jsonl` has no line for it, record its hand-back now ("When a helper hands back"; a second
      `record` call adds nothing). `WORKLIST.md` decides if the group needs new work.
    - A `helper:` line that ends with `-> continue`: read the group's row in `WORKLIST.md` first. If it says
-     `blocked`, `waiting`, `merged`, `skipped` or `plan-no-go`, start nothing for this line: the helper
+     `blocked`, `waiting`, `merged`, `verified #N`, `skipped` or `plan-no-go`, start nothing for this line: the helper
      stopped on purpose, or its work is over. Else do not start that work from zero. First find out if the helper
      still runs (a side session, or new pushes on its branch). A helper whose state is more than 120 minutes old,
      with no push in that time, is gone. If it runs, wait for it. If it is gone, start one helper with a copy of
      its brief ("Briefs" in `ORCHESTRATOR.md`), and add to the copy: "Continue from `<moment>`. Read
      `state/<group>-<role>.json`, the triage file and the report first."
+   - A `needs-fix #N` row, or a `pr-open #N` row whose builder is done: "Verify step" in `ORCHESTRATOR.md` says
+     what may start, from the count of verifier lines in `runs.jsonl` and the head commit. A row that says "final"
+     starts nothing.
    - A group with no `helper:` line: the state files do not know this group. Take its state from `WORKLIST.md`.
-     If the row says `planning`, `building` or `pr-open #N`, treat it as `-> continue`. Only a `todo` or
+     If the row says `planning`, `building`, `pr-open #N` or `needs-fix #N`, treat it as `-> continue`. A `verified #N`
+     row starts nothing. Only a `todo` or
      `plan-go` row has not started.
    - A run folder whose `RULES.md` has no section "Helper state" was prepared with an older version: its helpers
      write no state files. Use `WORKLIST.md` for every group.

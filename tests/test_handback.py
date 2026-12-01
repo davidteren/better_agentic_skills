@@ -33,7 +33,12 @@ EXPECTED = {
     "builder-invalid-3": ["record.fix_rounds: must be integer or null",
                           'record.ended_at: must look like "2026-01-15T10:30:00Z"',
                           "record.schema_version: must be integer"],
+    "verifier-invalid-1": ['record.result: must be "needs-fix" (unit U2 is "not done")'],
+    "verifier-invalid-2": ["record.units[0].status: must be one of", "record.hard_stops: is required"],
+    "verifier-invalid-3": ["record.units[0].evidence: must quote a line of the diff",
+                           'record.result: must be "unknown" when partial is true'],
 }
+ROLES = ("planner", "builder", "verifier")
 
 
 def run(*args, cwd=None):
@@ -80,14 +85,14 @@ class TempRunMixin:
 
 class HandbackTest(TempRunMixin, unittest.TestCase):
     def test_valid_fixtures_pass(self):
-        for role in ("planner", "builder"):
+        for role in ROLES:
             files = sorted(RETURNS.glob("%s-valid-*.json" % role))
             self.assertEqual(len(files), 2)
             for path in files:
                 self.assertEqual(handback.check_record(json.loads(path.read_text()))[1], [], path.name)
 
     def test_invalid_fixtures_fail_with_the_named_lines(self):
-        for role in ("planner", "builder"):
+        for role in ROLES:
             self.assertEqual(len(list(RETURNS.glob("%s-invalid-*.json" % role))), 3)
         for name, wanted in EXPECTED.items():
             errors = handback.check_record(load(name))[1]
@@ -104,23 +109,114 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
             handback.check_value({}, {"oneOf": []})
 
     def test_schemas_use_only_supported_keywords(self):
-        for role in ("planner", "builder"):
-            for key in schema_keys(handback.load_schema(role)):
-                self.assertIn(key, handback.SUPPORTED, "%s: %s" % (role, key))
+        files = sorted((P / "schema").glob("*.schema.json"))
+        self.assertEqual(len(files), 3)
+        for path in files:
+            for key in schema_keys(json.loads(path.read_text())):
+                self.assertIn(key, handback.SUPPORTED, "%s: %s" % (path.name, key))
 
     def test_shared_fields_are_equal(self):
-        planner = handback.load_schema("planner")["properties"]
-        builder = handback.load_schema("builder")["properties"]
-        for name in set(planner) & set(builder):
-            if name == "role":
-                continue
-            a = {k: v for k, v in planner[name].items() if k != "description"}
-            b = {k: v for k, v in builder[name].items() if k != "description"}
-            self.assertEqual(a, b, name)
+        schemas = {role: handback.load_schema(role)["properties"] for role in ROLES}
+        for one in ROLES:
+            for other in ROLES:
+                if one >= other:
+                    continue
+                for name in set(schemas[one]) & set(schemas[other]):
+                    if name == "role" or (name == "pr" and "verifier" in (one, other)):
+                        continue
+                    a = {k: v for k, v in schemas[one][name].items() if k != "description"}
+                    b = {k: v for k, v in schemas[other][name].items() if k != "description"}
+                    self.assertEqual(a, b, "%s in %s and %s" % (name, one, other))
 
     def test_unknown_role(self):
-        self.assertEqual(handback.check_record({"role": "verifier"})[1],
-                         ['record.role: must be "planner" or "builder"'])
+        self.assertEqual(handback.check_record({"role": "reviewer"})[1],
+                         ['record.role: must be "planner", "builder" or "verifier"'])
+
+    def test_verifier_rules(self):
+        good = load("verifier-valid-1")
+        self.assertIn("record.pr: must be integer", handback.check_record(dict(good, pr=None))[1])
+        self.assertIn("record.pr: must be 1 or more", handback.check_record(dict(good, pr=0))[1])
+        self.assertIn("record.head: must name the commit that was checked",
+                      handback.check_record(dict(good, head=None))[1])
+        errors = handback.check_record(dict(good, result="needs-fix"))[1]
+        self.assertTrue(any(e.startswith('record.result: must be "verified"') for e in errors), errors)
+
+    def assert_needs_fix_cause(self, record, cause):
+        errors = handback.check_record(record)[1]
+        self.assertIn('record.result: must be "needs-fix" (%s)' % cause, errors)
+        self.assertEqual(handback.check_record(dict(record, result="needs-fix"))[1], [])
+
+    def test_verified_refused_for_an_unnoted_file_outside_the_plan(self):
+        row = {"file": "README.md", "noted": False, "evidence": None}
+        self.assert_needs_fix_cause(dict(load("verifier-valid-1"), out_of_scope=[row]),
+                                    "README.md is outside the plan with no reason")
+        noted = dict(row, noted=True, evidence="README: says how to run the export.")
+        self.assertEqual(handback.check_record(dict(load("verifier-valid-1"), out_of_scope=[noted]))[1], [])
+
+    def test_verified_refused_for_a_hard_stop(self):
+        self.assert_needs_fix_cause(dict(load("verifier-valid-1"), hard_stops=["run-folder file: WORKLIST.md"]),
+                                    "hard stop: run-folder file: WORKLIST.md")
+
+    def test_verified_refused_with_no_unit(self):
+        self.assert_needs_fix_cause(dict(load("verifier-valid-1"), units=[]), "no unit was checked")
+
+    def test_noted_file_needs_evidence(self):
+        for evidence in (None, " "):
+            row = {"file": "README.md", "noted": True, "evidence": evidence}
+            errors = handback.check_record(dict(load("verifier-valid-1"), out_of_scope=[row]))[1]
+            self.assertTrue(any(e.startswith("record.out_of_scope[0].evidence: must quote the reason")
+                                for e in errors), errors)
+
+    def test_record_with_plan_refuses_a_verified_record_that_leaves_out_a_unit(self):
+        folder = self.make_run()
+        plan = ROOT / "evals" / "orchestration" / "run-folders" / "myapp" / "2026-02-01-sample" / "plans" / "A-plan.md"
+        good = load("verifier-valid-1")
+        short = folder / "short.json"
+        short.write_text(json.dumps(dict(good, units=good["units"][:2])))
+        self.assertEqual(handback.check_record(json.loads(short.read_text()))[1], [])
+        result = run("record", folder, short, "--plan", plan)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("must not be \"verified\" when the units differ from the plan (no row for U3)", result.stderr)
+        extra = folder / "extra.json"
+        extra.write_text(json.dumps(dict(good, units=good["units"] + [dict(good["units"][0], unit="U9")])))
+        self.assertIn("not in the plan: U9", run("record", folder, extra, "--plan", plan).stderr)
+        self.assertEqual(self.lines(folder), [])
+        no_plan = run("record", folder, self.returns_file(folder, "verifier-valid-1"), "--plan", folder / "none.md")
+        self.assertEqual(no_plan.returncode, 2)
+        self.assertIn("no plan file", no_plan.stderr)
+        builder = run("record", folder, RETURNS / "builder-valid-1.json", "--plan", plan)
+        self.assertEqual(builder.returncode, 2)
+        self.assertIn("--plan is for a verifier record only", builder.stderr)
+        result = run("record", folder, self.returns_file(folder, "verifier-valid-1"), "--plan", plan)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(self.lines(folder)), 1)
+
+    def test_record_missing_verifier(self):
+        folder = self.make_run()
+        base = ["record-missing", folder, "--group", "A", "--role", "verifier", "--model", "Sonnet",
+                "--effort", "medium", "--outcome", "no record"]
+        result = run(*(base + ["--pr", "1"]))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        line = self.lines(folder)[0]
+        self.assertEqual(line["result"], "unknown")
+        self.assertIs(line["partial"], True)
+        self.assertEqual(line["units"], [])
+        self.assertNotIn("items_closed", line)
+        self.assertEqual(run(*base).returncode, 2)
+        complete = run(*(base + ["--pr", "1", "--complete"]))
+        self.assertEqual(complete.returncode, 2)
+        self.assertIn("Leave out --complete", complete.stderr)
+        self.assertEqual(len(self.lines(folder)), 1)
+
+    def test_record_a_verifier_hand_back(self):
+        folder = self.make_run()
+        result = run("record", folder, self.returns_file(folder, "verifier-valid-1"), "--context-tokens", "41000")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = self.lines(folder)
+        self.assertEqual(len(lines), 1)
+        self.assertEqual(lines[0]["result"], "verified")
+        order = list(handback.load_schema("verifier")["properties"])
+        self.assertEqual(list(lines[0]), [k for k in order if k in lines[0]])
 
     def test_check_command(self):
         good = run("check", RETURNS / "builder-valid-1.json")

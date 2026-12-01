@@ -22,9 +22,10 @@ There is no install step. Scripts and tests use the Python standard library only
 | `plugins/<plugin>/skills/<skill>/SKILL.md` | One folder per skill |
 | `plugins/ba-orchestration/docs/` | How orchestrated runs work, learnings, improvements |
 | `plugins/<plugin>/hooks/` | Hook scripts and their `hooks.json` |
-| `plugins/<plugin>/scripts/` | Standard-library scripts that skills, hooks and runs call |
-| `plugins/ba-orchestration/schema/` | The hand-back schemas for planners and builders |
-| `plugins/<plugin>/agents/` | Agent files for helpers |
+| `plugins/<plugin>/scripts/` | Standard-library scripts that skills, hooks and runs call, such as `handback.py` and the file check `plan_coverage.py` |
+| `plugins/ba-orchestration/schema/` | The hand-back schemas for planners, builders and verifiers |
+| `plugins/<plugin>/agents/` | Agent files for helpers: `ba-planner`, `ba-builder` and `ba-run-verifier` |
+| `evals/orchestration/` | A sample project and a fixture run folder for checks with no model |
 | `tests/` | Checks for the manifests, the skills, the agents, the run guard and the rule text |
 
 ## Repo rules

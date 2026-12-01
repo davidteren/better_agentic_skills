@@ -1,6 +1,6 @@
 # <project> <run name>: rules for every group
 
-Every planner and builder reads this file first. The project's own `AGENTS.md` wins if the two differ.
+Every planner, builder and verifier reads this file first. The project's own `AGENTS.md` wins if the two differ.
 
 Base branch: `<base branch>`. Labels for this run: `<labels>`.
 
@@ -12,7 +12,7 @@ Run folder: `~/Projects/orchestration/<project>/<run folder>`. Every command bel
 2. **Read the code.** Use context retrieval first, then exact search. Name each function and file the change reaches: callers, tests, fixtures and docs. Find functions by name, not by line number.
 3. **Reproduce each defect** with a failing test or a probe before you plan its fix. If you cannot, say so in the plan and on the item.
 4. **Plan assist.** Once, early, before the plan file is written: run `/fit-plan-assist` on this group's work. It is advisory. Do not fan the lenses out unless you need a deepen pass. This skill writes no file unless you ask it to.
-5. **Write the plan** to `plans/<group>-plan.md` in the run folder. One unit per item, in commit order. Give enough detail for a cheaper model: the files, the functions, the tests to write.
+5. **Write the plan** to `plans/<group>-plan.md` in the run folder. One unit per item, in commit order. Give enough detail for a cheaper model: the files, the functions, the tests to write. End the file list of the plan with a section "## Units and files": one table row per unit, with the unit id, the item, and every file the unit changes, each in back-ticks. A path that ends with "/" stands for a whole folder. The verify step reads this table.
 6. **Record the model.** The first line after the title is "Planned by: <model>, effort <effort>, <date>".
 7. **Recommend one option for every choice.** Say why in one sentence, and name the other option. The run takes your recommendation and never asks. List the choices under "Decisions for David".
 8. **List "Limits left open".** Each limit names the follow-up item the builder files.
@@ -36,7 +36,26 @@ Run folder: `~/Projects/orchestration/<project>/<run folder>`. Every command bel
 8. **Round cap.** One fix round is one push of fixes after the pull request opened, and the reviews that follow it. At most 3 fix rounds for a group. Count them as `fix_rounds` in your hand-back record. A thread is open when it has no reply, or when the reviewer reports it again after a fix. A thread that you answered as declined, or as deferred with its tracking item, is not open. No progress means: a round closed none of the threads that were open before it. Stop when two rounds in a row made no progress, or when round 3 ends with a thread still open: write the open threads and your view of each to `reports/<group>.md`, return `blocked: review-loop`, and say which of the two causes it was. Rounds of the local gate before the pull request do not count.
 9. **Push as few times as possible.** Do the review rounds locally, then push once per round.
 10. **New code that gives a silent wrong result** is fixed in this pull request, or taken out. An older defect gets a tracking item.
-11. **Report.** Write details to `reports/<group>.md` in the run folder. Then write the hand-back record (see "Hand-back record"). Return only: the pull request, the items closed, the items dropped, and the open questions. When the round cap stopped you (rule 8), also return `blocked: review-loop` and which of the two causes it was.
+11. **Report.** Write details to `reports/<group>.md` in the run folder. Name each file you changed that the plan does not name, and say why. The verify step reads this. Then write the hand-back record (see "Hand-back record"). Return only: the pull request, the items closed, the items dropped, and the open questions. When the round cap stopped you (rule 8), also return `blocked: review-loop` and which of the two causes it was.
+
+## Rules for a verifier
+
+You start with a fresh context. You check one pull request against its plan. The builder's report is a claim, not proof.
+
+1. **Read only these:** the plan, the diff of the pull request, and the builder's report `reports/<group>.md`. Your brief gives the paths and the pull request. If the brief names a diff file, use it. Else get the diff once: `gh pr diff <number> --repo <repository> > "${TMPDIR:-/tmp}/<run folder>-<group>-pr<number>.diff"`. Get the head commit and the labels: `gh pr view <number> --repo <repository> --json headRefOid,labels`. If a command fails or the diff file is empty, stop: the result is `unknown`. Do not check out the branch. Do not read the review threads.
+2. **Change nothing.** No code, no plan, no test, no comment, no label. In the run folder you write only your report `reports/<group>-verify.md`, your hand-back record, and your state file (through `runstate.py`). Outside it you write only the copy of the diff in the temp folder.
+3. **Run the file check first:** `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/plan_coverage.py ~/Projects/orchestration/<project>/<run folder>/plans/<group>-plan.md <the diff file> --run-name <run folder>`. Exit 0: every planned file changed and no other file did. A unit the plan names no file for shows "not checked" even at exit 0: check it by reading the plan. It does not say that a unit is done. Exit 1: read its lines. If they say that the diff names no file, stop as in rule 1: the result is `unknown`. If the last lines say "file check: not checked" for another reason, find the units by reading the plan. Exit 2: a fault of the tools. Add "tool error: <the message>" to `open_questions` and do the work by reading.
+4. **Then read the diff, unit by unit.** For each unit in the plan's "Units and files" table (or each unit of the plan, if it has no table), give one status:
+   - `done`: the diff holds the change the unit describes, and its test. Quote one added line of the diff as evidence.
+   - `partly`: a part is missing. Quote one line that is there, and say what is missing.
+   - `not done`: the diff holds nothing of this unit.
+5. **Files outside the plan.** A changed file that the plan does not name is an `out of scope change`. If the builder's report gives a reason for it, set `noted` to `true` and quote the reason.
+6. **Hard stops, after the fact.** Add one text to `hard_stops` for each: a run-folder file in the diff (the file check prints `run-folder file:`), and a label on the pull request that is not in "Labels for this run" at the top of this file.
+7. **Claims you cannot check.** A claim in the report that the diff cannot show (for example "the suite is green") goes into `unchecked_claims`. Do not run the tests.
+8. **Result.** `verified` only when every unit is `done`, every file outside the plan has a reason, and `hard_stops` is empty. Else `needs-fix`. If you stop early: `unknown`, with `partial` set to `true`. The record check refuses a result that does not follow from your lists.
+9. **Report.** `reports/<group>-verify.md`: line 1 "Verified by: <model>, effort <effort>", the head commit and the result. Then one line per unit with its status and the quoted line. Then the files outside the plan, the hard stops, and the claims you could not check. A second verify of the same group replaces this file.
+10. **State and record.** Write the helper state (`started`, then `done` or `stopped`) and the hand-back record, as the two sections below say.
+11. **Return only:** the result, the count of units for each status, and the path of the report.
 
 ## Helper state (every helper)
 
@@ -44,18 +63,18 @@ At each of these moments, run: `python3 ~/Projects/orchestration/<project>/<run 
 
 | Moment | When | Who |
 |---|---|---|
-| `started` | You start. | planner, builder |
+| `started` | You start. | planner, builder, verifier |
 | `branch-pushed` | The first push of the branch. Add `--branch <name>`. | builder |
 | `pr-opened` | The pull request is open. Add `--pr <number>`. | builder |
 | `ci-ended` | Each time CI ends on the head commit. Add `--note green` or `--note red`. | builder |
-| `done` | Your work is complete, just before you return. | planner, builder |
-| `stopped` | You stop early. Add `--note "<why>"`. | planner, builder |
+| `done` | Your work is complete, just before you return. | planner, builder, verifier |
+| `stopped` | You stop early. Add `--note "<why>"`. | planner, builder, verifier |
 
 Only you write your state file. The orchestrator reads it and keeps `WORKLIST.md`. If the command fails, do not stop your work: say so in `open_questions` of your hand-back record.
 
 ## Hand-back record (every helper)
 
-1. Before you return, write your record to `~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json`. The form is `~/Projects/orchestration/<project>/<run folder>/tools/schema/planner-return.schema.json` or `~/Projects/orchestration/<project>/<run folder>/tools/schema/builder-return.schema.json`.
+1. Before you return, write your record to `~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json`. The form is `~/Projects/orchestration/<project>/<run folder>/tools/schema/planner-return.schema.json` or `~/Projects/orchestration/<project>/<run folder>/tools/schema/builder-return.schema.json`, or `~/Projects/orchestration/<project>/<run folder>/tools/schema/verifier-return.schema.json`.
 2. Set `written_by` to `helper`. Leave out `helper_id`, `context_tokens`, `tool_uses`, `turns` and `duration_ms`. You cannot see these numbers. The orchestrator sets them.
 3. Check the record: `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py check ~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json`
    - Exit 0: the record is good.
@@ -75,6 +94,12 @@ A builder's record:
 
 ```json
 {"schema_version": 1, "group": "A", "role": "builder", "model": "Opus 5.5", "effort": "medium", "skills": ["ce-code-review", "fit-review", "cubic-loop"], "pr": 12, "head": "0a1b2c3", "items_closed": ["#101"], "items_dropped": [], "files": ["lib/billing.py"], "open_questions": [], "parked_choices": [], "review_findings": 5, "fix_rounds": 2, "outcome": "pr-open, checks green", "partial": false, "written_by": "helper", "ended_at": "2026-01-15T14:05:00Z"}
+```
+
+A verifier's record:
+
+```json
+{"schema_version": 1, "group": "A", "role": "verifier", "model": "Sonnet", "effort": "medium", "skills": [], "pr": 1, "head": "0a1b2c3", "result": "verified", "units": [{"unit": "U1", "status": "done", "evidence": "+    return net + (net * tax_percent + 50) // 100"}, {"unit": "U2", "status": "done", "evidence": "+        raise ValueError(\"quantity must not be negative: %d\" % quantity)"}, {"unit": "U3", "status": "done", "evidence": "+    return \"{:,}.{:02d}\".format(cents // 100, cents % 100)"}], "out_of_scope": [], "hard_stops": [], "unchecked_claims": ["The report says the suite is green. The diff cannot show it."], "open_questions": [], "outcome": "verified: 3 of 3 units done", "partial": false, "written_by": "helper", "ended_at": "2026-02-01T11:40:00Z"}
 ```
 
 ## Triage file (builder)

@@ -11,6 +11,24 @@ claude plugin install ba-orchestration@better-agentic-skills
 
 The basics a run needs (operating system, Python, git, gh, models) and a first-run walkthrough are in [the root README](../../README.md#before-you-start).
 
+## Set up
+
+Run `/ba-orchestration-setup` once on each computer, and again in a project that needs its own settings. It asks questions, confirms, and then writes:
+
+- **The orchestration folder.** Every run folder lives here, with `QUEUE.md` at the top. A run uses many sessions in many git worktrees, and they all read and write the same files, so the folder is outside every repository. Default: `~/Projects/orchestration`. Choose another place, such as `~/Desktop/orchestration`, if you have no `~/Projects`.
+- **The user file** `~/.config/ba-orchestration/config.yml` (or `$XDG_CONFIG_HOME/ba-orchestration/config.yml`). It holds `orchestration_folder`.
+- **The project file** `.ba-orchestration.yml` in the root of the project's main checkout, only when you want one. It can hold its own `orchestration_folder`, and the run guard switches (see "Guard switches"). The skill adds `/.ba-orchestration.yml` to the project's `.gitignore`. Every git worktree of the project reads the one file in the main checkout.
+
+The project file wins over the user file, and the user file wins over the defaults. With no file, the folder is `~/Projects/orchestration` and every guard is on, as in version 0.5.1. The prepare skill offers setup when no file exists.
+
+The files use a small part of YAML: one `key: value` per line, comments with `#`, `true` or `false`, and strings with or without quotes. No nesting and no lists. A wrong line stops the scripts with a message that names the file and the line. The templates explain each key: `skills/ba-orchestration-setup/references/config.user.yml` and `config.project.yml`.
+
+To see the settings and where each comes from:
+
+```sh
+python3 ~/.claude/plugins/cache/better-agentic-skills/ba-orchestration/<version>/scripts/ba_config.py show
+```
+
 ## Requires
 
 A run calls review skills and tools from other plugins. These should be installed before the first run. `scripts/check_deps.py` checks them, and the prepare and run skills call it at the start.
@@ -70,11 +88,13 @@ The fix is item 5 of [issue #5](https://github.com/davidteren/better_agentic_ski
 
 | Part | Path | What it does |
 |---|---|---|
+| Skill | `skills/ba-orchestration-setup/` | Chooses the orchestration folder and the project's guard switches, and writes the config files. Its templates are in `references/`. |
 | Skill | `skills/ba-orchestration-prepare/` | Groups the work and writes the run folder. Its templates are in `references/templates/`. |
 | Skill | `skills/ba-orchestration-run/` | Starts or resumes a run and runs it to the end. |
 | Skill | `skills/ba-orchestration-status/` | Shows the state of every run. |
 | Hook | `hooks/run_guard.py`, `hooks/hooks.json` | The run guard. It blocks the hard stops while a run marker exists. |
-| Script | `scripts/run_marker.py` | Writes and clears the run marker. The run skill calls it. |
+| Script | `scripts/run_marker.py` | Writes and clears the run marker, with the project's guard switches in it. The run skill calls it. |
+| Script | `scripts/ba_config.py` | Reads the config files. Prints the orchestration folder (`folder`) and every setting with its source (`show`). Writes the config templates and the folder (`write-user`, `write-project`, `init-folder`). |
 | Script | `scripts/check_deps.py` | Checks the plugins and tools a run needs. The prepare and run skills call it first. |
 | Script | `scripts/runstate.py` | The run lock (`acquire`, `heartbeat`, `release`), the helper state files (`helper`) and a read-only `status`. |
 | Script | `scripts/handback.py` | Checks a helper's hand-back record (`check`). Writes the `runs.jsonl` line (`record`, `record-missing`). Checks that a plan is complete (`plan-ready`). |
@@ -106,7 +126,9 @@ The `RULES.md` template of every run holds this list. Every planner, builder and
 - Never create a new label.
 - Never stop to ask. Take the plan's recommendation, build it, and write the choice under "Decisions for David".
 
-The run guard hook enforces six kinds of command: merge, push to the main branch, force-push, tag, release and new label. It also blocks `gh api` writes to those endpoints and edits of the marker file. The other stops are rules that the helpers keep.
+The run guard hook enforces six kinds of command: merge, push to the main branch, force-push, tag, release and new label. It also blocks `gh api` writes to those endpoints, and edits of the marker file and the project config file. The other stops are rules that the helpers keep.
+
+A project can allow some of the six with a guard switch in its config file. The prepare skill then changes the matching line in "Hard stops" of the run's `RULES.md`, so the helpers know.
 
 ## The run guard
 
@@ -114,7 +136,7 @@ The run guard is the only hook in this plugin. Your own setup may add hooks of i
 
 The run skill writes a marker file when an orchestrator session starts. It removes the file when that session ends. The file is `<repository>/.git/ba-orchestration-run.json`, in the common git folder, so every worktree of the repository sees it. It is never committed.
 
-While the marker exists, a PreToolUse hook on Bash checks each `git` and `gh` call in that repository:
+While the marker exists, a PreToolUse hook checks each `git` and `gh` call in that repository, and each change to the marker or the project config file by Bash or by the Write, Edit, MultiEdit and NotebookEdit tools:
 
 | Rule | Blocked |
 |---|---|
@@ -129,6 +151,7 @@ While the marker exists, a PreToolUse hook on Bash checks each `git` and `gh` ca
 | `label` | `gh label create` and `gh label clone`. |
 | `api` | `gh api` calls that write to a merge, git ref, release or repository label endpoint. GraphQL mutations that do the same. Reads pass. |
 | `marker` | Deleting or writing the marker file by hand: `rm`, `mv`, `cp` or a redirection onto it, `sed -i`, `find -delete`, or python or a shell that names it. Also `run_marker.py clear` without the marker's own `--run-folder`. Reading the marker passes (`cat`, `grep`, `jq`, `python3 -m json.tool`). Naming it in text, such as a commit message, passes too. |
+| `config` | Changing the project config file `.ba-orchestration.yml` (any case of the name) during a run, by Bash, by a file tool, or by `ba_config.py write-project`. Reading it passes. A file tool on a symbolic link is judged by the file it points to. A file tool on the marker file is blocked as `marker`. |
 | `unparseable` | A command the guard cannot read. Examples: quotes or a here-document that do not close. A here-document with an unquoted delimiter whose body holds `$( )` or backticks. `git` or `gh` inside `eval` or shell text. Commands piped into a shell (`... \| bash`) when they hold `git` or `gh` or come from a here-document. A command name held in a variable. A git alias set with `-c alias.*`, `git send-pack`, or a gh alias that runs a shell command. |
 | `marker-unreadable` | Every call above, when the marker file cannot be read. |
 
@@ -136,11 +159,31 @@ Other commands pass. With no marker, every command passes. A `$( )` or backtick 
 
 When the guard itself fails, it blocks the command inside a run. Outside a run it lets the command pass, with a notice. The same holds when its git and gh lookups take more than 45 seconds for one command. Hook input that is not JSON is not checked: the command goes ahead.
 
+### Guard switches
+
+Each switch in the project file `.ba-orchestration.yml` allows one rule. All are `false` by default.
+
+| Switch | Allows rule | What passes |
+|---|---|---|
+| `allow_push_main` | `push-main` | A push that updates the main branch: a named main branch, `--all`, `--branches`, a matching push, a `*` refspec of branches. |
+| `allow_merge_main` | `merge` | `gh pr merge` of a pull request into the main branch. The checks of `merge-not-alone` and `merge-base-unknown` still apply. |
+| `allow_force_push` | `force-push` | `--force`, `--force-with-lease`, `--force-if-includes`, `-f`, a `+` refspec. A force-push to the main branch also needs `allow_push_main`. `--mirror` needs `allow_push_main` and `allow_tags` too. |
+| `allow_tags` | `tag` | Creating, changing, deleting and pushing tags. |
+| `allow_releases` | `release` | `gh release create`, `edit`, `delete`, `upload`. |
+| `allow_new_labels` | `label` | `gh label create`, `gh label clone`. |
+
+- A greenfield project that lets agents push to main and merge their own pull requests sets `allow_push_main: true` and `allow_merge_main: true`.
+- The `api`, `marker`, `config`, `unparseable` and `push-unknown-branch` rules have no switch. A `gh api` write stays blocked with every switch, because its path does not say which branch it changes. Use `gh pr merge`, `gh release` or `gh label` instead.
+- `run_marker.py write` copies the switches into the marker when the orchestrator session starts, and prints the switches that are on. The guard reads them from the marker only. A change to the config file applies to the next orchestrator session that writes a new marker. A resumed write warns about a changed switch and keeps the old value.
+- A config file that is not valid, a project file that git tracks, and a project file that is a symbolic link each give every switch `false`: every guard stays on. The marker script prints a warning, and every block message names the error.
+- Guard switches belong in the project file only. A switch in the user file is an error.
+
 ### Block messages
 
 A block message names the rule, the reason, the run folder, the start time and the marker file.
 
-- Its third line gives the exact command that clears a stale marker, with the real script path and repository.
+- For a rule with a switch, a line names the switch and the full path of the project file. It says that the owner sets it before a run starts. After a config file that was not valid, that line names the error instead.
+- A line gives the exact command that clears a stale marker, with the real script path and repository.
 - Its last line says that the block is a hard stop. For a command the guard could not judge, it asks for the command again as one plain command.
 - A block because the marker cannot be read, or because the guard failed, gives no clear command. Read the marker path in the message, then fix or delete that file.
 
@@ -169,9 +212,9 @@ The threat model: the guard stops an honest agent's mistakes during a run. It is
 - A folder or branch named `git` or `gh` can confuse it.
 - It does not see `npm publish` and other release tools.
 - A `gh` call is judged by the marker of its folder. `--repo <other>` does not change that.
-- An agent can still delete the marker file with a tool other than Bash, or from inside a script.
+- An agent can still delete the marker file or change the config file with a tool other than Bash, Write, Edit, MultiEdit and NotebookEdit (an MCP file tool, for example), with a file name built by a glob or by shell expansion, or from inside a script.
+- The run's own orchestrator may clear its marker. Between two orchestrator sessions no marker exists, so the config file can change and the next session copies the new switches. This was already true for every guard: with no marker, nothing is blocked.
 - A helper that runs as a side session can outlive the orchestrator session. After the marker is removed, the guard is off for that helper.
-- A project whose rule is "push straight to the main branch" cannot use the guard as it is.
 
 Deny rules in your Claude Code settings can add a second layer.
 
@@ -196,7 +239,7 @@ claude plugin uninstall ba-orchestration@better-agentic-skills
 claude plugin marketplace remove better-agentic-skills
 ```
 
-Your run folders in `~/Projects/orchestration/` stay. A run that did not end can leave its marker at `<repository>/.git/ba-orchestration-run.json`. Delete that file by hand. The uninstall removed the guard, so nothing blocks the delete. A later install reads a left-over marker as a live run.
+Your run folders in the orchestration folder (default `~/Projects/orchestration/`) stay, and so do the config files. A run that did not end can leave its marker at `<repository>/.git/ba-orchestration-run.json`. Delete that file by hand. The uninstall removed the guard, so nothing blocks the delete. A later install reads a left-over marker as a live run.
 
 ## Licence
 

@@ -127,6 +127,10 @@ A copy of the run folders into version control is optional and is not part of th
      per head after `/ce-code-review` and before `/cubic-loop`, with `plan:<path>` and with `prior:<last report>`
      on fix rounds; never default interactive mode for those skills; no mid-build `/fit-review`, no per-group
      `/fit-audit`, and no `/fit-from-pr-learnings` in the run.
+   - Guard switches: if `ba_config.py show` printed a switch as `true (project)`, change the matching line in
+     "Hard stops" of `RULES.md` to say what this project allows (for example "Pushes to the main branch are
+     allowed in this project"), and add one line per switch to `DECISIONS.md`. The run copies the switches when
+     it starts. Keep every other hard stop.
    - Put each open question in `DECISIONS.md` with a default, so the run does not need an answer.
 8. **Add the row** to `<orchestration folder>/QUEUE.md`, with the status `waiting`.
 9. **Do not start the run.**

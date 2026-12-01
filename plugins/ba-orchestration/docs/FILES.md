@@ -11,11 +11,15 @@ Some names are fixed text that the scripts and skills look for: the heading "Dec
 
 | Path | What |
 |---|---|
-| `~/Projects/orchestration/QUEUE.md` | The one list of every run and brief, on this computer. |
-| `~/Projects/orchestration/README.md` | The layout of the orchestration folder. |
-| `~/Projects/orchestration/<project>/<YYYY-MM-DD>-<run-name>/` | One run folder. |
+| `<orchestration folder>/QUEUE.md` | The one list of every run and brief, on this computer. |
+| `<orchestration folder>/README.md` | The layout of the orchestration folder. |
+| `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` | One run folder. |
+| `~/.config/ba-orchestration/config.yml` | The user config file (`$XDG_CONFIG_HOME` when set). It names the orchestration folder. Written by the setup skill. |
+| `<main checkout>/.ba-orchestration.yml` | The project config file, in `.gitignore`. Its own orchestration folder and the run guard switches. Written by the setup skill. |
 | A copy in a record repository | Optional. A copy you make yourself, never in the project's own repository. This plugin makes no copy. |
-| `<repository>/.git/ba-orchestration-run.json` | The run marker. Written by the run skill at the start of an orchestrator session, removed at its end. The run guard reads it. |
+| `<repository>/.git/ba-orchestration-run.json` | The run marker. Written by the run skill at the start of an orchestrator session, removed at its end. It holds the project's guard switches from that start. The run guard reads it. |
+
+The orchestration folder is the path that `scripts/ba_config.py folder` prints: the project file's `orchestration_folder`, else the user file's, else `~/Projects/orchestration` (the default).
 
 ## Who writes what
 
@@ -213,7 +217,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 ## `returns/`
 
 - `returns/<group>-<role>.json`: the hand-back record of one helper. The helper writes it before it returns, also when it stops early (`partial` is then `true`).
-- The helper checks it with `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py check <record>`. Exit 0: good. Exit 1: the record is wrong; fix it and check again. Exit 2: the tools are at fault; the helper notes it and returns.
+- The helper checks it with `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py check <record>`. Exit 0: good. Exit 1: the record is wrong; fix it and check again. Exit 2: the tools are at fault; the helper notes it and returns.
 - The orchestrator makes the `runs.jsonl` line with `handback.py record`, and adds the cost numbers from the helper's notice. It changes no worklist row for that helper before the line is recorded.
 - For a verifier, the orchestrator adds `--plan <the group's plan>`. A `verified` record that leaves out a plan unit is then refused.
 - A missing or bad record, or the record of an earlier helper of the same group and role: the orchestrator writes the line itself with `handback.py record-missing`. The line is marked `written_by: orchestrator`. The orchestrator does not send the helper back.
@@ -272,11 +276,11 @@ The orchestrator copies `context_tokens`, `tool_uses` and `duration_ms` from the
 ### The cost report
 
 ```sh
-python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/runs_cost.py ~/Projects/orchestration/<project>/<run folder>
+python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py <orchestration folder>/<project>/<run folder>
 ```
 
 - It prints one run: the helper rows, the run total, the three largest helpers, and the cost per merged item. It writes nothing.
-- Give it a project folder or a whole orchestration folder (also a copy in another repository) to print every run below it. With no folder it reads `~/Projects/orchestration`.
+- Give it a project folder or a whole orchestration folder (also a copy in another repository) to print every run below it. With no folder it reads the orchestration folder from the config files (default `~/Projects/orchestration`).
 - A group counts as merged only when its `WORKLIST.md` status is `merged`. In main-branch mode the run never sets it, because you merge after the run. Set it by hand after you merge, then run the report again.
 - Exit 1: no `runs.jsonl` was found. Exit 2: a folder that does not exist, or a file that cannot be read.
 

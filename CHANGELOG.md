@@ -2,6 +2,19 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.6.0 (1 Dec 2026)
+
+Set up the orchestration folder and the run guard for each project. Closes item 6 of issue #5 ("projects that push straight to main cannot use the run guard").
+
+- A new skill, `ba-orchestration-setup`, explains why runs need one shared folder, asks where it goes (default `~/Projects/orchestration`), and asks which hard stops the project allows. It confirms, then writes the folder with `README.md` and `QUEUE.md`, and the config files. It runs the dependency check.
+- Two config files: the user file `~/.config/ba-orchestration/config.yml` (honours `XDG_CONFIG_HOME`) and the project file `.ba-orchestration.yml` in the main checkout, which setup adds to `.gitignore`. The project file wins over the user file. With no file, nothing changes from 0.5.1.
+- `scripts/ba_config.py` reads them with a small YAML subset parser (`key: value`, comments, booleans, strings). An error names the file and the line. It prints the folder (`folder`) and every setting with its source (`show`), and writes the templates (`write-user`, `write-project`, `init-folder`). It never overwrites a file.
+- Six guard switches in the project file, all off by default: `allow_push_main`, `allow_merge_main`, `allow_force_push`, `allow_tags`, `allow_releases`, `allow_new_labels`. `gh api` writes stay blocked.
+- `run_marker.py write` copies the switches into the marker at the start. The guard reads them from the marker only. A config file that is not valid, tracked by git, or a symbolic link leaves every guard on, with a warning and a note in each block message.
+- The guard blocks changes to the project config file and the marker while a run is active, by Bash and by the Write, Edit, MultiEdit and NotebookEdit tools. The hook now matches those tools too. A block message names the switch that would allow the command, and the file.
+- The guard treats a `*` refspec that can match tags as a tag push.
+- The prepare skill offers setup when no config file exists, and makes the folder with `ba_config.py`. The prepare, run and status skills, the templates and `runs_cost.py` read the folder from the config instead of the fixed `~/Projects/orchestration`.
+
 ## 0.5.1 (1 Dec 2026)
 
 Docs, licence and website. No script changes.

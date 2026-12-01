@@ -28,6 +28,19 @@ first answer. Those come only when he asks for detail on one run.
 
 ## Sources
 
+**Read the state files first.** For each run folder, run:
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/runstate.py" status "<run folder>"
+```
+
+It is read-only. It prints the lock with the age of the last sign of life, and one line per helper with its last
+moment and its age. The helpers write these files themselves, so use these lines before the worklist. A run
+folder with no `LOCK` and no `state/` folder was made by an older version: use the sources below.
+
+Say it in the owner's words: a `fresh` lock means the run is running. A `stale` lock means it looks stopped.
+`-> skip` means that helper finished. `-> continue` means it has not finished.
+
 1. `~/Projects/orchestration/QUEUE.md`: every run and brief, its status and its start command.
 2. For each run folder under `~/Projects/orchestration/<project>/`: the status column of
    `WORKLIST.md`, the newest change time of any file in the folder, and if `reports/SUMMARY.md` exists.
@@ -55,6 +68,7 @@ the flag changes from second to second. Never report "stopped" from that flag al
 
 A run is **running and healthy** when any one of these is true:
 
+- `runstate.py status` says its lock is `fresh`.
 - Its orchestrator session or one of its helper sessions has `isRunning: true`.
 - Its orchestrator session has `lastActivityAt` within the last 20 minutes.
 - A file in its run folder changed within the last 30 minutes.
@@ -94,6 +108,7 @@ One line for each `waiting` row: what it is, and what it waits for. Mark the one
 For each line in the overview, two to four short lines:
 
 - Where it is in its work (planning, building, closing), as a count: groups done out of the total.
+- Say the age of each source you used: the lock, the newest helper state, `WORKLIST.md`, the session.
 - What it does now, if a session is running.
 - What it needs from David, if anything, with the exact reply or the folder to open.
 - For a problem: the evidence, in one line.

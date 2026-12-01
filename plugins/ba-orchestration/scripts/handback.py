@@ -1,0 +1,484 @@
+#!/usr/bin/env python3
+"""Check a helper's hand-back record and make its runs.jsonl line.
+
+A helper (planner or builder) writes a record to returns/<group>-<role>.json
+when it ends. The orchestrator turns that record into one line of runs.jsonl
+and adds the cost numbers that only it can see.
+
+Commands:
+
+  handback.py check <record.json>
+      Check one record against its schema. A read: it writes nothing.
+  handback.py record <run-folder> <record.json> [--context-tokens N]
+                     [--tool-uses N] [--duration-ms N] [--helper-id TEXT]
+      Check the record, add the cost fields, and append the line.
+  handback.py record-missing <run-folder> --group G --role planner|builder
+                     --model M --effort E --outcome TEXT [--verdict V]
+                     [--plan-path P] [--pr N] [--parked-choice TEXT]...
+                     [--complete] [--context-tokens N] [--tool-uses N]
+                     [--duration-ms N] [--helper-id TEXT]
+      Write the line for a helper that left no valid record.
+  handback.py plan-ready <plan.md> [--validate-report <path>]
+      Say whether a plan is complete, and print its verdict. A read.
+
+Exit codes: 0 done, or the answer is yes. 1 the answer is no (a bad record,
+a plan that is not ready). 2 wrong use, or something is broken.
+
+Python 3.9 or later, standard library only.
+"""
+
+import argparse
+import json
+import re
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+SUPPORTED = {"$schema", "title", "description", "examples", "type", "properties", "required",
+             "additionalProperties", "enum", "const", "items", "minLength", "maxLength",
+             "minimum", "pattern"}
+TYPES = {
+    "object": lambda v: isinstance(v, dict),
+    "array": lambda v: isinstance(v, list),
+    "string": lambda v: isinstance(v, str),
+    "integer": lambda v: isinstance(v, int) and not isinstance(v, bool),
+    "boolean": lambda v: isinstance(v, bool),
+    "null": lambda v: v is None,
+}
+ROLES = ("planner", "builder")
+TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+VERDICT_LINE = re.compile(
+    r"^[\s>*`_-]*(?:verdict\s*[:.]?\s*)?[*`_]*\s*"
+    r"(no-go(?=[`*_]|[.,:;](?:\s|$)|\s+because\b|\s*$)"
+    r"|go without [^`*\n]+?(?=[`*]|[.:;](?:\s|$)|\s+because\b|\s*$)"
+    r"|go(?=[`*_]|[.,:;](?:\s|$)|\s+because\b|\s*$))",
+    re.IGNORECASE,
+)
+
+
+class SchemaError(Exception):
+    """The schema file is missing or uses a keyword this script does not know."""
+
+
+def schema_dir():
+    return Path(__file__).resolve().parent.parent / "schema"
+
+
+def load_schema(role):
+    path = schema_dir() / ("%s-return.schema.json" % role)
+    if not path.is_file():
+        raise SchemaError("schema file missing: %s" % path)
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise SchemaError("schema file is not valid JSON: %s (%s)" % (path, error))
+
+
+def check_value(value, schema, path="record"):
+    errors = []
+    unknown = set(schema) - SUPPORTED
+    if unknown:
+        raise SchemaError("unsupported schema keyword at %s: %s" % (path, ", ".join(sorted(unknown))))
+    if "type" in schema:
+        names = schema["type"] if isinstance(schema["type"], list) else [schema["type"]]
+        for name in names:
+            if name not in TYPES:
+                raise SchemaError("unsupported type at %s: %s" % (path, name))
+        if not any(TYPES[name](value) for name in names):
+            errors.append("%s: must be %s" % (path, " or ".join(names)))
+            return errors
+    if "const" in schema and value != schema["const"]:
+        errors.append("%s: must be %s" % (path, json.dumps(schema["const"])))
+    if "enum" in schema and value not in schema["enum"]:
+        errors.append("%s: must be one of %s" % (path, ", ".join(json.dumps(v) for v in schema["enum"])))
+    if isinstance(value, str):
+        if "minLength" in schema and len(value) < schema["minLength"]:
+            errors.append("%s: must have at least %d characters" % (path, schema["minLength"]))
+        if "maxLength" in schema and len(value) > schema["maxLength"]:
+            errors.append("%s: must have at most %d characters" % (path, schema["maxLength"]))
+        if "pattern" in schema and not re.search(schema["pattern"], value):
+            if schema.get("examples"):
+                shown = " or ".join(json.dumps(v) for v in schema["examples"])
+                errors.append("%s: must look like %s" % (path, shown))
+            else:
+                errors.append("%s: must match %s" % (path, schema["pattern"]))
+    if TYPES["integer"](value) and "minimum" in schema and value < schema["minimum"]:
+        errors.append("%s: must be %d or more" % (path, schema["minimum"]))
+    if isinstance(value, list) and "items" in schema:
+        for index, item in enumerate(value):
+            errors.extend(check_value(item, schema["items"], "%s[%d]" % (path, index)))
+    if isinstance(value, dict):
+        props = schema.get("properties", {})
+        for key in schema.get("required", []):
+            if key not in value:
+                errors.append("%s.%s: is required" % (path, key))
+        for key, item in value.items():
+            if key in props:
+                errors.extend(check_value(item, props[key], "%s.%s" % (path, key)))
+            elif schema.get("additionalProperties") is False:
+                errors.append("%s.%s: is not a known field" % (path, key))
+    return errors
+
+
+def check_record(record):
+    """Return (role, errors). role is None when it is not planner or builder."""
+    role = record.get("role") if isinstance(record, dict) else None
+    if role not in ROLES:
+        return None, ['record.role: must be "planner" or "builder"']
+    return role, check_value(record, load_schema(role))
+
+
+def read_record(path):
+    """Return (record, error)."""
+    path = Path(path)
+    if not path.is_file():
+        return None, "%s: no such file" % path
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as error:
+        return None, "%s: not valid JSON (%s)" % (path, error)
+    if not isinstance(record, dict):
+        return None, "%s: not a JSON object" % path
+    return record, None
+
+
+def with_cost(record, context_tokens, tool_uses, duration_ms, helper_id):
+    """Return a copy with the five orchestrator fields set. A helper's guess is dropped."""
+    result = dict(record)
+    result["helper_id"] = helper_id
+    result["context_tokens"] = context_tokens
+    result["tool_uses"] = tool_uses
+    result["turns"] = None
+    result["duration_ms"] = duration_ms
+    return result
+
+
+def line_for(record, schema):
+    order = list(schema.get("properties", {}))
+    ordered = {key: record[key] for key in order if key in record}
+    for key in record:
+        if key not in ordered:
+            ordered[key] = record[key]
+    return json.dumps(ordered, separators=(",", ":"), ensure_ascii=False)
+
+
+def read_lines(runs_path):
+    """Yield each readable JSON object in runs.jsonl. Bad lines are skipped."""
+    runs_path = Path(runs_path)
+    if not runs_path.is_file():
+        return
+    for text in runs_path.read_text(encoding="utf-8").splitlines():
+        try:
+            value = json.loads(text)
+        except ValueError:
+            continue
+        if isinstance(value, dict):
+            yield value
+
+
+def recorded_state(runs_path, record):
+    """Return (state, old_helper_id). state is "new", "same" or "earlier-helper".
+
+    A line with the same group, role and ended_at is the same hand-back record. It is the record of an
+    earlier helper when this call names a helper id and the line holds another id or none.
+    When this call names no helper id, the two cannot be told apart, and the line counts as the same.
+    """
+    for line in read_lines(runs_path):
+        if (line.get("group"), line.get("role"), line.get("ended_at")) != (
+                record.get("group"), record.get("role"), record.get("ended_at")):
+            continue
+        old_id = line.get("helper_id")
+        new_id = record.get("helper_id")
+        if new_id is not None and old_id != new_id:
+            return "earlier-helper", old_id
+        return "same", old_id
+    return "new", None
+
+
+def append_line(runs_path, line):
+    runs_path = Path(runs_path)
+    prefix = ""
+    if runs_path.is_file():
+        data = runs_path.read_bytes()
+        if data and not data.endswith(b"\n"):
+            prefix = "\n"
+    with runs_path.open("a", encoding="utf-8") as handle:
+        handle.write(prefix + line + "\n")
+
+
+def _heading_text(line):
+    """Return the text of a Markdown heading line, or None when the line is not a heading."""
+    text = line.strip()
+    if not text.startswith("#"):
+        return None
+    return text.strip("#").strip().strip("*_`:").strip()
+
+
+def plan_verdict_text(plan_text):
+    lines = plan_text.splitlines()
+    heading = None
+    for index, line in enumerate(lines):
+        name = _heading_text(line)
+        if name is not None and name.lower() == "verdict":
+            heading = index
+            break
+    if heading is None:
+        return None
+    for line in lines[heading + 1:]:
+        if not line.strip():
+            continue
+        match = VERDICT_LINE.match(line)
+        if not match:
+            return None
+        found = match.group(1)
+        if found.lower().startswith("go without "):
+            return "go without " + found[len("go without "):].strip()
+        return found.lower()
+    return None
+
+
+def _has_heading(lines, title):
+    """True when a Markdown heading is exactly the title (any level, any case)."""
+    return any(line.lstrip().startswith("#") and line.strip().lstrip("#").strip().lower() == title.lower()
+               for line in lines)
+
+
+def _second_opinion_in_plan(lines):
+    for index, line in enumerate(lines):
+        if line.lstrip().startswith("#") and "second opinion" in line.lower():
+            for below in lines[index + 1:]:
+                if below.lstrip().startswith("#"):
+                    break
+                if below.strip():
+                    return True
+    return False
+
+
+def plan_ready(plan_path, validate_report):
+    """Return (verdict_or_None, missing_list)."""
+    plan_path = Path(plan_path)
+    if not plan_path.is_file():
+        return None, ["no plan file at %s" % plan_path]
+    text = plan_path.read_text(encoding="utf-8")
+    lines = text.splitlines()
+    missing = []
+    verdict = plan_verdict_text(text)
+    if verdict is None:
+        missing.append('no verdict (add a "## Verdict" section whose first line starts with go, '
+                       'go without <item>, or no-go)')
+    if not any(line.startswith("Planned by:") for line in lines):
+        missing.append('no "Planned by:" line')
+    if not _has_heading(lines, "Decisions for David"):
+        missing.append('no section "Decisions for David"')
+    if not _has_heading(lines, "Limits left open"):
+        missing.append('no section "Limits left open"')
+    report_ok = False
+    if validate_report:
+        report = Path(validate_report)
+        report_ok = report.is_file() and report.stat().st_size > 0
+    if not report_ok and not _second_opinion_in_plan(lines):
+        missing.append('no second opinion (no validate report at %s, and no "Second opinion" '
+                       'section with text in the plan)' % (validate_report or "no path given"))
+    return verdict, missing
+
+
+def now_text(now=None):
+    now = now or datetime.now(timezone.utc)
+    return now.strftime(TIME_FORMAT)
+
+
+def missing_record(args, now):
+    record = {
+        "schema_version": 1,
+        "group": args.group,
+        "role": args.role,
+        "model": args.model,
+        "effort": args.effort,
+        "skills": [],
+    }
+    if args.role == "planner":
+        record["verdict"] = args.verdict or "unknown"
+        record["plan_path"] = args.plan_path
+        record["pr"] = args.pr
+    else:
+        record["pr"] = args.pr
+        record["head"] = None
+        record["items_closed"] = []
+        record["items_dropped"] = []
+    record.update({
+        "files": [],
+        "open_questions": [],
+        "parked_choices": list(args.parked_choice or []),
+        "review_findings": None,
+        "fix_rounds": None,
+        "outcome": args.outcome,
+        "partial": not args.complete,
+        "written_by": "orchestrator",
+        "ended_at": now_text(now),
+    })
+    return with_cost(record, args.context_tokens, args.tool_uses, args.duration_ms, args.helper_id)
+
+
+def run_folder(text):
+    """Return (path, message). message is set when the folder is not a run folder."""
+    path = Path(text).expanduser().resolve()
+    if not (path / "WORKLIST.md").is_file():
+        return path, "not a run folder: %s (no WORKLIST.md)" % path
+    return path, None
+
+
+def _errors_message(path, errors, next_step=None):
+    lines = ["%s: %s" % (path, error) for error in errors]
+    lines.append(next_step or "Fix %s and run the check again." % path)
+    return "\n".join(lines)
+
+
+USE_MISSING = "Do not send the helper back for this. Write the line with record-missing."
+
+
+def cmd_check(args):
+    path = Path(args.record).expanduser().resolve()
+    record, error = read_record(path)
+    if error:
+        return 1, error
+    role, errors = check_record(record)
+    if errors:
+        return 1, _errors_message(path, errors)
+    return 0, "ok: %s (%s)" % (path, role)
+
+
+def cmd_record(args):
+    folder, message = run_folder(args.run_folder)
+    if message:
+        return 2, message
+    path = Path(args.record).expanduser().resolve()
+    record, error = read_record(path)
+    if error:
+        return 1, error
+    record = with_cost(record, args.context_tokens, args.tool_uses, args.duration_ms, args.helper_id)
+    role, errors = check_record(record)
+    if errors:
+        return 1, _errors_message(path, errors, USE_MISSING)
+    wanted = "%s-%s.json" % (record["group"], record["role"])
+    if path.name != wanted:
+        return 1, ("%s: the record says group %s, role %s, so its file must be named %s. %s"
+                   % (path, record["group"], record["role"], wanted, USE_MISSING))
+    runs = folder / "runs.jsonl"
+    state, old_id = recorded_state(runs, record)
+    if state == "same":
+        return 0, "already recorded: %s %s %s" % (record["group"], record["role"], record["ended_at"])
+    if state == "earlier-helper":
+        return 1, ("%s is the record of an earlier helper (%s, ended %s). This helper left no record. "
+                   "Use record-missing." % (path, old_id or "no helper id", record["ended_at"]))
+    line = line_for(record, load_schema(role))
+    append_line(runs, line)
+    return 0, line
+
+
+def cmd_record_missing(args, now=None):
+    folder, message = run_folder(args.run_folder)
+    if message:
+        return 2, message
+    if args.role == "planner" and not args.plan_path:
+        return 2, "record-missing: a planner needs --plan-path (the plan file in the run folder)."
+    if args.role == "planner" and args.complete and not args.verdict:
+        return 2, "record-missing: --complete for a planner needs --verdict (the verdict line of the plan)."
+    record = missing_record(args, now)
+    role, errors = check_record(record)
+    if errors:
+        return 1, "\n".join("record-missing: %s" % error for error in errors)
+    runs = folder / "runs.jsonl"
+    if args.helper_id is not None:
+        # A resumed helper keeps its id but ends again with new numbers: that is a new line.
+        key = (args.group, args.role, args.helper_id, args.context_tokens, args.tool_uses, args.duration_ms)
+        for line in read_lines(runs):
+            if (line.get("group"), line.get("role"), line.get("helper_id"), line.get("context_tokens"),
+                    line.get("tool_uses"), line.get("duration_ms")) == key:
+                return 0, "already recorded: %s %s %s" % (args.group, args.role, args.helper_id)
+    line = line_for(record, load_schema(role))
+    append_line(runs, line)
+    return 0, line
+
+
+def cmd_plan_ready(args):
+    report = Path(args.validate_report).expanduser().resolve() if args.validate_report else None
+    verdict, missing = plan_ready(Path(args.plan).expanduser().resolve(), report)
+    if missing:
+        return 1, "\n".join("not ready: %s" % item for item in missing)
+    return 0, "ready: %s" % verdict
+
+
+def _count(text):
+    value = int(text)
+    if value < 0:
+        raise argparse.ArgumentTypeError("must be 0 or more")
+    return value
+
+
+def _add_cost(parser):
+    parser.add_argument("--context-tokens", type=_count)
+    parser.add_argument("--tool-uses", type=_count)
+    parser.add_argument("--duration-ms", type=_count)
+    parser.add_argument("--helper-id")
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(description="Check hand-back records and write runs.jsonl lines.")
+    sub = parser.add_subparsers(dest="command")
+    check = sub.add_parser("check")
+    check.add_argument("record")
+    record = sub.add_parser("record")
+    record.add_argument("run_folder")
+    record.add_argument("record")
+    _add_cost(record)
+    missing = sub.add_parser("record-missing")
+    missing.add_argument("run_folder")
+    missing.add_argument("--group", required=True)
+    missing.add_argument("--role", required=True, choices=ROLES)
+    missing.add_argument("--model", required=True)
+    missing.add_argument("--effort", required=True)
+    missing.add_argument("--outcome", required=True)
+    missing.add_argument("--verdict")
+    missing.add_argument("--plan-path")
+    missing.add_argument("--pr", type=int)
+    missing.add_argument("--parked-choice", action="append")
+    missing.add_argument("--complete", action="store_true")
+    _add_cost(missing)
+    ready = sub.add_parser("plan-ready")
+    ready.add_argument("plan")
+    ready.add_argument("--validate-report")
+    return parser
+
+
+COMMANDS = {
+    "check": cmd_check,
+    "record": cmd_record,
+    "record-missing": cmd_record_missing,
+    "plan-ready": cmd_plan_ready,
+}
+
+
+def main(argv=None):
+    parser = build_parser()
+    try:
+        args = parser.parse_args(argv)
+    except SystemExit as stop:
+        return 2 if stop.code else 0
+    if not args.command:
+        parser.print_usage(sys.stderr)
+        return 2
+    try:
+        code, message = COMMANDS[args.command](args)
+    except SchemaError as error:
+        print("error: %s. This is a fault of the tools, not of the record." % error, file=sys.stderr)
+        return 2
+    except Exception as error:  # a crash must never look like exit 1
+        print("error: unexpected failure in %s: %r" % (args.command, error), file=sys.stderr)
+        return 2
+    if message:
+        print(message, file=sys.stdout if code == 0 else sys.stderr)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

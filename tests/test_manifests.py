@@ -43,6 +43,13 @@ class MarketplaceTest(unittest.TestCase):
                 self.assertTrue((folder / "skills").is_dir())
 
 
+class ReadmeTest(unittest.TestCase):
+    def test_layout_names_every_script(self):
+        readme = (ROOT / "README.md").read_text()
+        for script in sorted((ROOT / "plugins" / "ba-orchestration" / "scripts").glob("*.py")):
+            self.assertIn("`%s`" % script.name, readme, script.name)
+
+
 class SkillTest(unittest.TestCase):
     def skill_files(self):
         return sorted(ROOT.glob("plugins/*/skills/*/SKILL.md"))

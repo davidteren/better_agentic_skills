@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "group": "A",
+  "role": "planner",
+  "model": "Fable 5.2",
+  "effort": "high",
+  "skills": [
+    "fit-plan-assist",
+    "fit-validate-plan"
+  ],
+  "verdict": "go",
+  "plan_path": "plans/A-plan.md",
+  "pr": null,
+  "files": [
+    "lib/billing.py",
+    "tests/test_billing.py"
+  ],
+  "open_questions": [],
+  "parked_choices": [],
+  "review_findings": 4,
+  "fix_rounds": 0,
+  "outcome": "go",
+  "partial": false,
+  "written_by": "planner",
+  "ended_at": "2026-01-15T10:30:00Z",
+  "pull_request": null
+}

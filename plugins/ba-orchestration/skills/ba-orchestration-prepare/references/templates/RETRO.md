@@ -1,0 +1,35 @@
+# <project> <run name>: retro
+
+Written <date> by the orchestrator (<model>, effort <effort>). Sources: `runs.jsonl`, `reports/`, and the cost report `tools/scripts/runs_cost.py`.
+
+## What worked
+
+- <one line per point>
+
+## What cost the most
+
+Cost per merged item:
+
+| Group | Items | Context tokens per item | Tool uses per item | Minutes per item |
+|---|---|---|---|---|
+
+The three most expensive helpers:
+
+| Group | Role | Model | Context tokens | Tool uses | Minutes | Partial |
+|---|---|---|---|---|---|---|
+
+Helpers that passed a cap in the "Budget" table: <list, or "none">.
+
+## Hand-backs
+
+`runs.jsonl` lines written by the orchestrator: <n> of <total>. For each one: the group, the role, and why the helper left no valid record.
+
+## Briefs
+
+Which brief was too vague? Quote it.
+
+- <the brief file, the quoted words, and what the helper did because of them; or "none">
+
+## What to change next run
+
+1. <one line per change>

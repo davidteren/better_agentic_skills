@@ -27,8 +27,8 @@ a session in a git worktree. Do not make it a link into a repository.
 If it does not exist, create it. Copy `references/orchestration-README.md` to its `README.md` and
 `references/QUEUE-template.md` to its `QUEUE.md`. Never overwrite a file that exists.
 
-When the run folder is written, copy the runs into version control: in the better_agentic checkout
-(`~/Projects/better_agentic`), run `python3 tools/sync_orchestration.py`.
+A copy of the run folders into version control is optional and is not part of this plugin. If the owner's
+`better_agentic` checkout and its sync tool exist, run that tool when the run folder is written. If not, go on.
 
 ## Steps
 
@@ -45,18 +45,31 @@ When the run folder is written, copy the runs into version control: in the bette
    states its cause and fix. Build one tier lower at `medium`, or the middle tier for a small fix. Never the
    strongest model at `high` for a build, unless the code is truly complex, and then say why.
 7. **Write the run folder** `~/Projects/orchestration/<project>/<YYYY-MM-DD>-<run-name>/` with `README.md`,
-   `WORKLIST.md`, `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/` and `reports/`. The date is today.
+   `WORKLIST.md`, `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `returns/` and `briefs/`. The date is
+   today.
    The run name is free text: a version, a goal or a stage.
    - Fill the templates in `references/templates/`: `README.md`, `WORKLIST.md`, `RULES.md`, `DECISIONS.md`, and
      `ORCHESTRATOR.main-branch.md` or `ORCHESTRATOR.integration-branch.md` (save it as `ORCHESTRATOR.md`). In
      integration-branch mode, add `RULES.integration-branch-additions.md` to `RULES.md`, and add the branch setup
      steps to `WORKLIST.md`.
-   - Replace every `<placeholder>`. Take the gate commands, the review steps, the labels and the bots from the
-     project's own rules. Leave no placeholder in the run folder.
+   - Write one brief for each helper from `references/templates/BRIEF.md`: `briefs/<group>-planner.md` for each
+     group that gets a planner, and `briefs/<group>-builder.md` for each group. Fill all five sections from the
+     worklist: the objective from the group row and its items, the output, the sources and the notes, the limits
+     (take the shared files from "Files that more than one group changes"), and the stop rule (take the cap from
+     the "Budget" table). A brief keeps no angle-bracket word.
+   - Take the gate commands, the review steps, the labels and the bots from the project's own rules.
+   - Fill every angle-bracket word that names a choice of this project or this run: the project, the run folder,
+     the branches, the labels, the gate commands, the review steps, the project rules.
+   - Leave every other angle-bracket word in `RULES.md` and `ORCHESTRATOR.md` as it is: it names a value that a
+     helper or the orchestrator fills during the run, for example `<group>`, `<role>`, `<moment>` or `<number>`.
+     `README.md`, `WORKLIST.md`, `DECISIONS.md` and the briefs keep none.
+   - Fill the "Budget" table in `WORKLIST.md`: 200,000 context tokens for a planner and 250,000 for a builder,
+     unless the project's rules give other values. Do not copy `RETRO.md`: it is the one template that the run
+     skill copies, because the orchestrator fills it at the end of the run.
    - Fixed rules to keep: the run never stops to ask; it takes the planner's recommendation and writes it under
-     "Decisions for David"; a helper writes details to a file and returns a few lines; each helper adds a line
-     to `runs.jsonl`; each plan and report records its model; the last phase writes `reports/RETRO.md`; the
-     hard stops (no merge into the main branch, no release, no force-push, no new labels); helpers start as the
+     "Decisions for David"; a helper writes details to a file and returns a few lines; each helper writes a
+     hand-back record and the orchestrator makes the `runs.jsonl` line from it; each plan and report records its
+     model; the last phase writes `reports/RETRO.md`; the hard stops (no merge into the main branch, no release, no force-push, no new labels); helpers start as the
      plugin's `ba-planner` and `ba-builder` agents, with the model and effort from `WORKLIST.md` on the call. Keep the Expectation
      Fit calls in the `RULES.md` template: `/fit-plan-assist` once before the plan file; `/fit-validate-plan
      mode:agent` after the plan (and after a second opinion if the run uses one); `/fit-review mode:agent` once
@@ -66,6 +79,17 @@ When the run folder is written, copy the runs into version control: in the bette
    - Put each open question in `DECISIONS.md` with a default, so the run does not need an answer.
 8. **Add the row** to `~/Projects/orchestration/QUEUE.md`, with the status `waiting`.
 9. **Do not start the run.**
+
+## How much effort a group gets
+
+Use this table in steps 4 to 6. The numbers come from the first runs (see the plugin's `docs/LEARNINGS.md`).
+
+| The group | Planner | Builder | Why |
+|---|---|---|---|
+| Each item states its cause and its fix, in one or two files | none | the middle tier, `medium` | A group built with no plan needed 8 fix rounds. Planned groups needed 2 or 3. Skip the plan only for a small fix. |
+| A design choice, a data or scoring risk, or a bug with an unknown cause | the strongest model, `high` | one tier lower, `medium` | A detailed plan let the cheaper model build with few fix rounds. |
+| The plan would name more than about 10 files | the strongest model, `high` | split the group in two | One builder lost its place at about 388,000 context tokens. A builder that started from a triage file finished at 262,000. |
+| Two planners at the same time | only for two groups that share no file. Never more than two. | | The strongest model's usage limit stopped four planners on one day. |
 
 ## Output
 

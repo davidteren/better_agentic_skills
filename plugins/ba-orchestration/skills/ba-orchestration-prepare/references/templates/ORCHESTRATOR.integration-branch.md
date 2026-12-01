@@ -18,7 +18,7 @@ Model for the orchestrator session: <one tier below the strongest>, effort `medi
 /ba-orchestration-run <project>/<run folder>
 ```
 
-The same command resumes a run. The orchestrator reads `WORKLIST.md` and continues from the status of each group.
+The same command resumes a run. Every start follows the order in the run skill ("Every start, in order"): the lock, the tools, the helper state files, then this file and `WORKLIST.md`. A helper that is done is not started again for the same work.
 
 ## The no-questions rule
 
@@ -43,7 +43,7 @@ Skip this phase if `origin/<integration branch>` exists.
 1. If open pull requests must move to the branch, start with one planner for the merge order: the order, the files where they conflict, and what each rebase must keep. Reorder the worklist to match.
 2. Start one planner for each other group whose "Plan" column names a model, also for a group with the status `waiting`. Every planner runs on **the strongest model, effort `high`**.
 3. Run at most three planners at the same time. A planner changes no code.
-4. Each planner's brief: the group row and its notes from `WORKLIST.md`, the path of `RULES.md` ("Rules for a planner"), and the plan path to write. A group that has a plan in `docs/plans/` gets a planner that checks that plan against the current code and updates it.
+4. Each planner's brief is the file `briefs/<group>-planner.md`. See "Briefs". A group that has a plan in `docs/plans/` gets a planner that checks that plan against the current code and updates it.
 5. Set each group to `plan-go` or `plan-no-go`. A `waiting` group keeps `waiting` and gets a note "plan ready".
 6. Do not wait for all plans. Start phase 2 when the merge order and the first group's plan are ready.
 
@@ -51,7 +51,7 @@ Skip this phase if `origin/<integration branch>` exists.
 
 1. **Merge `<main branch>` forward first** if `origin/<main branch>` has commits that `origin/<integration branch>` does not have (`RULES.md`, merge rule 5). Check this again before each group.
 2. Take the first `plan-go` group in the worklist order.
-3. Start one builder with the model and effort in the "Build" column. Its brief: the group row, the plan path, and the path of `RULES.md` ("Rules for a builder", "Merge rules" and "Hard stops").
+3. Start one builder with the model and effort in the "Build" column. Its brief is the file `briefs/<group>-builder.md`. See "Briefs".
 4. The builder does all of it: the code or the rebase, the local gate, the pre-PR gate, the pull request, the wait for CI and the review bots, a reply on every thread, and the fixes. It returns when the pull request is green with no open thread.
 5. **One builder at a time.** Each group starts from the branch as the last merge left it, so each rebase happens once.
 6. Check the builder's result yourself: the checks on the head commit, the open threads and the labels. Then merge it (`RULES.md`, "Merge rules"). Set the status to `merged`.
@@ -59,28 +59,54 @@ Skip this phase if `origin/<integration branch>` exists.
    - The condition is in the group's row in `WORKLIST.md`.
 8. When only `waiting` groups are left and no condition is true, go to phase 3. The summary says what each one waits for.
 
+## Briefs
+
+1. A helper's brief is a file in `briefs/`. The prepare step wrote one for each planner and each builder.
+2. Before you start a helper, add to its brief what changed since the run was prepared: a decision that was taken, a new base branch, the plan path. Then save the file.
+3. **Save the brief in `briefs/` before you send it.** Then send only this: "Read `~/Projects/orchestration/<project>/<run folder>/briefs/<group>-<role>.md` and do it."
+4. If you must tell the helper more, write it into the brief file first. Text that is not in the file is not sent.
+5. A helper that has no brief of its own, or that continues the work of an earlier helper (after a stop, on a fallback tier, a merge helper): copy the nearest brief, change sections 1 and 5 and the model line, and save it as `briefs/<group>-<role>-<n>.md`. Then send that file.
+
 ## How helpers run
 
 - Start each planner as the `ba-orchestration:ba-planner` agent and each builder as the `ba-orchestration:ba-builder` agent. Pass the model and effort from `WORKLIST.md` on the call. The call wins over the agent file. Say what you set. If the agents are not available (the skills are not installed as the plugin, or the helper is a side session), start a general helper with the same brief.
 - A builder makes its own worktree with `git worktree add`.
-- Do not put a token cap in a brief. The agent file limits a helper: `maxTurns` stops it with a partial result that you resume, and `autoCompactWindow` compacts its context. A general helper (the fallback above) has no agent file, so it has neither limit: watch its context and resume it from its report file when it stops.
+- A brief carries one cap: its "Your cap" line, the "Budget" row of `WORKLIST.md`. Add no other token cap. The agent file limits a helper: `maxTurns` stops it with a partial result that you resume, and `autoCompactWindow` compacts its context. A general helper (the fallback above) has no agent file, so it has neither limit: watch its context and resume it from its report file when it stops.
 - A helper that returns a partial result has reached its turn cap. Resume it with `SendMessage`, so its work does not start from zero. A return without the fields of the helper's "Return only" rule is partial. Resume one helper at most twice. After that, treat it as a helper that failed twice. The resume with `SendMessage` is not yet tested (davidteren/better_agentic#112). If it does not work, start a new helper with the same brief and the path of the old helper's report file, so it continues from the state written there.
 - A helper writes its details to a file in `plans/` or `reports/` and returns a few lines.
-- Each helper adds one line to `runs.jsonl` in this folder when it ends: group, role (planner or builder), model, effort, skills used, pull request, review findings, fix rounds, outcome.
+- Each helper writes a hand-back record to `returns/<group>-<role>.json`. You make the `runs.jsonl` line from it. See "When a helper hands back".
 - A helper that ran as its own session runs the session-end skill as its last step, if this computer has one.
 - Wait for helpers. Never end a turn while one is running.
 - If the usage limit stops a helper, write the state in `WORKLIST.md`, wait for the limit to reset, and continue the same group from its report. Do not skip the group.
 - If a helper fails twice on the same group, set the group to `blocked`, leave its pull request open, write the cause in the summary, and go to the next group that does not depend on it.
 - If a builder returns `blocked: review-loop`, set that status in `WORKLIST.md`. Do not send the builder back. Write the open threads in the summary, and go to the next group that does not depend on it.
-- If your own context passes about 200,000 tokens, write the state to `WORKLIST.md` and start one new orchestrator session with the start command above. Then end.
+- If your own context passes about 200,000 tokens, write the state to `WORKLIST.md`, release the lock, and start one new orchestrator session with the start command above. Then end.
+- One run has one orchestrator. The file `LOCK` says which session it is. If a heartbeat call says you do not hold the lock, change nothing more in `WORKLIST.md`, add one line to `STATE.md`, and end. Before you hand over to a new orchestrator session: write `WORKLIST.md` and the stop block, release the lock, and only then start the new session.
+- Each helper writes its own state file in `state/` at fixed moments (`RULES.md`, "Helper state"). You read them. You alone write `WORKLIST.md`.
+
+## When a helper hands back
+
+Do these steps in order for every helper, before any other step.
+
+1. Read the helper's record: `~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json`.
+2. Take the numbers from the `<usage>` part of the helper's notice: `subagent_tokens`, `tool_uses` and `duration_ms`. Take the task id from the same notice. A helper that ran as its own session has no notice: leave the number flags out, and give its session id as the helper id.
+3. Run: `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py record ~/Projects/orchestration/<project>/<run folder> ~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json --context-tokens <subagent_tokens> --tool-uses <tool_uses> --duration-ms <duration_ms> --helper-id <task id>`
+4. Exit 0: the line is in `runs.jsonl`. Continue. (If the output starts with "already recorded" and you did not record this hand-back before, the file is an old record: do step 5.)
+5. Exit 1, or no record file: do not send the helper back for this. Write the line yourself: `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py record-missing ~/Projects/orchestration/<project>/<run folder> --group <group> --role <role> --model "<model>" --effort <effort> --outcome "<what you know, and why the record was not valid>"`, with the same number flags and the helper id.
+   - For a planner, add `--plan-path <path>`. Run `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py plan-ready <plan path> --validate-report ~/Projects/orchestration/<project>/<run folder>/reports/<group>-fit-validate-plan.md`. If it exits 0, add `--verdict "<the text after `ready: `>"` and `--complete`.
+   - For a builder, add `--pr <number>` if a pull request is open. Add `--complete` if the pull request is open and its checks are green.
+6. Step 3 exits 2, or step 5 does not exit 0: read the message, correct the flag or the file it names, and run the same step once more. If it fails again, add one line to `STATE.md` with the command and its message, and continue. Name this helper under "Hand-backs" in the retro.
+7. **Make no change to `WORKLIST.md` for this helper before step 4, step 5 or step 6 is done.**
+8. `context_tokens` is the size of the helper's context at its last step. It is not the billed total. `turns` stays empty: the notice does not hold it.
+9. Compare the helper's `context_tokens` with its cap in the "Budget" table of `WORKLIST.md`. Then run `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/runs_cost.py ~/Projects/orchestration/<project>/<run folder>` and compare the `run total` line with the cap for the whole run. A helper over its cap is not resumed with a message: a new helper continues from its triage file and its state file. When the run cap is passed, start no new helper, write the state, and say so in the summary.
 
 ## Phase 3: close
 
 1. Run the project's full local gate once on the head of `<integration branch>`. Write the result in the summary.
-2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the merge commit and the CI state. Add "Decisions for David" (every choice the run took), the groups that still wait and for what, and the commits on `<main branch>` that are not merged forward.
+2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the merge commit and the CI state. Add "Decisions for David" (every choice the run took), the groups that still wait and for what, and the commits on `<main branch>` that are not merged forward. Order of the summary: first what needs David, then a passed run cap, then one line per group, then "Decisions for David".
 3. Add one row to "Run log" in `WORKLIST.md`.
 4. Update the three status lines at the top of `README.md`.
-5. Write `reports/RETRO.md` from `runs.jsonl` and the reports: what worked, what cost the most, and what to change in these files for the next run.
+5. Write `reports/RETRO.md` in the form of `tools/RETRO.md`. Take the cost tables from `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/runs_cost.py ~/Projects/orchestration/<project>/<run folder>`.
 6. Run the session-end skill, if this computer has one. Then stop. Do not leave a polling loop running.
 
 ## After the run (David)

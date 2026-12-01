@@ -42,7 +42,11 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_deps.py" --cwd <project folder>
 ```
 
 - **Exit 0:** say "Every required plugin and tool is found." Say each `warning:` line in one line too.
-- **Exit 1:** a required item is missing. Show the user each `missing:` line with its `install:` line, and stop.
+- **Exit 1 with a line that starts with `warning: cannot read a config file`:** show that line and stop. The
+  user fixes the file named there and prepares again. There is no way to go on past it: the run skill stops on
+  it too.
+- **Exit 1:** a required item is missing or turned off. Show the user each `missing:` line with its `install:`
+  or `enable:` line, and each `warning:` line, and stop.
   The user installs it, starts a new session, and prepares again. Only when the user says to go on without
   one: go on, and write a section "Skipped review lenses" in the run's `DECISIONS.md`, one line per item:
   the item, the reviews it gives (`ce-code-review`, `fit-review`, `cubic-loop`), and the user's reason. The
@@ -59,8 +63,7 @@ a session in a git worktree. Do not make it a link into a repository.
 If it does not exist, create it. Copy `references/orchestration-README.md` to its `README.md` and
 `references/QUEUE-template.md` to its `QUEUE.md`. Never overwrite a file that exists.
 
-A copy of the run folders into version control is optional and is not part of this plugin. If the owner's
-`better_agentic` checkout and its sync tool exist, run that tool when the run folder is written. If not, go on.
+A copy of the run folders into version control is optional and is not part of this plugin.
 
 ## Steps
 
@@ -101,14 +104,15 @@ A copy of the run folders into version control is optional and is not part of th
    - In "Start command", fill `<model alias>` with the family name of the orchestrator model in lower case (`opus`
      for Opus 5.5; also `sonnet`, `fable`, `haiku`). The alias starts the newest model of that family. To pin one
      version, write its full model name.
-   - Fill the "Budget" table in `WORKLIST.md`: 200,000 context tokens for a planner and 250,000 for a builder,
-     unless the project's rules give other values. Do not copy `RETRO.md`: it is the one template that the run
+   - Fill the "Budget" table in `WORKLIST.md`: 200,000 context tokens for a planner, 250,000 for a builder and
+     60,000 for a verifier, unless the project's rules give other values. The whole run gets
+     (planners x 200,000 + builders x 250,000) x 1.5. Do not copy `RETRO.md`: it is the one template that the run
      skill copies, because the orchestrator fills it at the end of the run.
    - Fixed rules to keep: the run never stops to ask; it takes the planner's recommendation and writes it under
      "Decisions for David"; a helper writes details to a file and returns a few lines; each helper writes a
      hand-back record and the orchestrator makes the `runs.jsonl` line from it; each plan and report records its
-     model; the last phase writes `reports/RETRO.md`; the hard stops (no merge into the main branch, no release, no force-push, no new labels); helpers start as the
-     plugin's `ba-planner` and `ba-builder` agents, with the model and effort from `WORKLIST.md` on the call. Keep the Expectation
+     model; the last phase writes `reports/RETRO.md`; the hard stops in the `RULES.md` template (no merge into or push to the main branch, no tag or release, no force-push, no new label, no commit of the run folder); helpers start as the
+     plugin's `ba-planner`, `ba-builder` and `ba-run-verifier` agents, with the model and effort from `WORKLIST.md` on the call. Keep the Expectation
      Fit calls in the `RULES.md` template: `/fit-plan-assist` once before the plan file; `/fit-validate-plan
      mode:agent` after the plan (and after a second opinion if the run uses one); `/fit-review mode:agent` once
      per head after `/ce-code-review` and before `/cubic-loop`, with `plan:<path>` and with `prior:<last report>`
@@ -120,14 +124,14 @@ A copy of the run folders into version control is optional and is not part of th
 
 ## How much effort a group gets
 
-Use this table in steps 4 to 6. The numbers come from the first runs (see the plugin's `docs/LEARNINGS.md`).
+Use this table in steps 4 to 6. The numbers come from the author's first runs in November 2026.
 
 | The group | Planner | Builder | Why |
 |---|---|---|---|
 | Each item states its cause and its fix, in one or two files | none | the middle tier, `medium` | A group built with no plan needed 8 fix rounds. Planned groups needed 2 or 3. Skip the plan only for a small fix. |
 | A design choice, a data or scoring risk, or a bug with an unknown cause | the strongest model, `high` | one tier lower, `medium` | A detailed plan let the cheaper model build with few fix rounds. |
 | The plan would name more than about 10 files | the strongest model, `high` | split the group in two | One builder lost its place at about 388,000 context tokens. A builder that started from a triage file finished at 262,000. |
-| Two planners at the same time | only for two groups that share no file. Never more than two. | | The strongest model's usage limit stopped four planners on one day. |
+| Planners at the same time | at most three, as the `ORCHESTRATOR.md` templates say. Never more than three. | | The templates allow three for each run. The usage limit stopped four planners across two runs on one day. |
 
 ## Output
 

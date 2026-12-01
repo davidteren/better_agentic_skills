@@ -16,10 +16,10 @@ The sample project has one known defect for each item. A probe shows each defect
 |---|---|
 | `sample-repo/` | The sample project `myapp`: plain files, no git folder. Its gate is `python3 -m unittest discover tests`. |
 | `items/` | One text for each of the eight items, with What, Why and How. |
-| `expected.json` | The gate, the files that two groups share, and each item with its group, its files, the value before the fix and the value after it. |
+| `expected.json` | The gate, and the files that two groups share. For each item: its group, its files, and its value before and after the fix. |
 | `probe.py` | `probe.py <path to a copy of sample-repo>` prints the value of each item now, as JSON. It changes no file. |
 | `run-folders/` | One fixture run folder, `myapp/2026-02-01-sample`: group A has an open pull request. |
-| `seeded/` | Six saved diffs of group A's pull request: one clean, and five with a known fault. `expected.json` says what the file check and a verifier must find. `skipped-shared-unit.diff` shows what the file check cannot see: the files of a skipped unit changed for another unit. |
+| `seeded/` | Six saved diffs of group A's pull request: one clean, and five with a known fault. `seeded/expected.json` says what the file check and a verifier must find. `skipped-shared-unit.diff` shows what the file check cannot see: the files of a skipped unit changed for another unit. |
 
 ## Free checks
 
@@ -37,7 +37,7 @@ python3 evals/orchestration/probe.py evals/orchestration/sample-repo
 
 ## Paid run
 
-Not run yet. It needs the owner's yes. The plan with the cost cap is in davidteren/better_agentic#123.
+Not run yet. It runs a real model and costs usage, so the owner decides when. Its plan and cost cap are not published in this repository. The decision to run it is item 3 of [issue #5](https://github.com/davidteren/better_agentic_skills/issues/5).
 
 ## To use the sample as a repository
 

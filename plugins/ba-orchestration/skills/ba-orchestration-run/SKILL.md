@@ -5,7 +5,7 @@ description: Start an orchestrated run from its ORCHESTRATOR.md. Give it the pat
 
 # ba-orchestration-run
 
-One command starts or resumes an orchestrated run. Calling this skill is David's go-ahead for that run.
+One command starts or resumes an orchestrated run. Calling this skill is the user's go-ahead for that run.
 
 ## Requires
 
@@ -37,6 +37,7 @@ and ask which one. This is the only question the skill may ask.
 
 ## Checks before the run (stop if one fails)
 
+0. **The plugin variables are filled.** Do step 1 of "The lock" first, before any script runs.
 1. **The file exists.** If not, stop and show the folders that do exist.
 2. **The session is new.** This skill call must be the first request in the session. If the conversation already
    holds other work, stop. Reason: an orchestrator must start with a small context, because it runs for hours.
@@ -57,6 +58,10 @@ and ask which one. This is the only question the skill may ask.
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_deps.py" --cwd <repository>`. A missing prerequisite is not a
    question: the run never asks about it.
    - Exit 0: continue. Say each `warning:` line in one line. Without Augment, helpers use exact search.
+   - Exit 1 with a line that starts with `warning: cannot read a config file`, whatever else it prints: a
+     settings file cannot be read. Stop: set this run's
+     `QUEUE.md` row to `needs David (dependency check: config file unreadable)`, and show the `warning:` line. Then say:
+     "Fix the file named above, start a new session, and run `/ba-orchestration-run <path>` again."
    - Exit 1: read the section "Skipped review lenses" in `DECISIONS.md`. If it names every missing item with a
      reason, say one line per item and continue. Add to every planner and builder brief: "Record `<lens>` in
      `tools_skipped` with the reason: <reason>." `<lens>` is the review the item gives, not the plugin name:
@@ -100,7 +105,7 @@ claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/
 
 While the run marker exists, the plugin's hook blocks a merge, a push to the main branch, a force-push, a tag, a
 release and a new label, in every session in this repository and its worktrees where the hook runs. That it runs
-inside a helper is not yet checked (davidteren/better_agentic#111). A block is a hard stop, not a
+inside a helper is not yet checked (davidteren/better_agentic_skills#5, item 2). A block is a hard stop, not a
 question: note it and continue. Never remove the marker to get past a block.
 
 Write the marker at every start, new or resumed. Take the main branch from "Hard stops" in `RULES.md`. Run
@@ -180,7 +185,7 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/R
    for example `myapp A1: build`.
 2. Do the steps of "Every start, in order": the lock, the run marker, the tools, the state, then read
    `ORCHESTRATOR.md` and the files it names. The order is written there once.
-3. Run it to the end. Treat this as David's words: "This is my go-ahead. Do not stop to ask me anything."
+3. Run it to the end. Treat this as the user's words: "This is my go-ahead. Do not stop to ask me anything."
 4. Follow the file's own rules for helpers: planners and builders get the model and effort in `WORKLIST.md`.
    The orchestrator session plans nothing and builds nothing itself.
 5. The file's hard stops win over this skill. A hard stop is never a question: skip that action, note it, continue.
@@ -220,20 +225,18 @@ the lock.
 
 ## Ending the session
 
-End this session with the session-end skill, run in this session, as the last step. Do not archive it from
-another session or from the sidebar: a plain archive skips the close-out, the memory save, the stats record and
-the worktree removal. Before the end, stop each helper only after its work is committed and pushed, and write the
+If this computer has a session-end skill, run it in this session as the last step. This plugin ships none. Do not
+archive the session from another session or from the sidebar: a plain archive skips the close-out. Before the end, stop each helper only after its work is committed and pushed, and write the
 state as "Keep the state fresh" says. Remove the run marker ("The run guard") after the helpers are stopped and
-before the session-end skill runs. Release the lock as the last write ("The lock").
+before any session-end skill runs. Release the lock as the last write ("The lock").
 
 ## Version control
 
 The run folders are plain folders outside every repository. This plugin does not copy them anywhere.
 
-A copy into version control is optional. The owner's `better_agentic` repository has its own sync tool for that,
-and owns it. If that checkout and its sync tool exist on this computer, run it after the planning phase, after
-each group reaches a pull request, and when the run ends or stops. If they do not exist, or the sync fails, note
-it in the summary and continue. Never edit a copy.
+A copy into version control is optional. If the user's own rules or the project's rules name a sync step for the
+run folders, run it after the planning phase, after each group reaches a pull request, and when the run ends or
+stops. If the step does not exist or fails, note it in the summary and continue. Never edit a copy.
 
 ## Every start, in order
 

@@ -20,4 +20,4 @@ You plan one group of an orchestrated run.
 5. Turn cap: this agent stops after its `maxTurns`. Write the plan file early. To improve it, write the file again with Write, or change it with a short script. A stop then loses nothing. The orchestrator resumes you.
 6. Return only: the plan path, the verdict, the files the group changes, and the open questions.
 
-The `maxTurns` value is a starting guess, to be set from recorded turns (davidteren/better_agentic#113).
+The `maxTurns` value is a starting guess. No run has measured it yet.

@@ -2,19 +2,21 @@
 
 A Claude Code plugin marketplace. It holds the skills from the better_agentic project that are ready to share.
 
+Website: [davidteren.github.io/better_agentic_skills](https://davidteren.github.io/better_agentic_skills/)
+
 ## What
 
-The first plugin is `ba-orchestration`. It runs a batch of work (a release, a set of issues, a stage) with one orchestrator session. The orchestrator plans on the strongest model, builds on a cheaper one, and opens the pull requests.
+The first plugin is `ba-orchestration`. It runs a batch of work (a release, a set of issues, a stage) with one orchestrator session. The orchestrator starts planner helpers on the strongest model and builder helpers on a cheaper one. The builders open the pull requests. You review and merge them.
 
 | Skill | What it does |
 |---|---|
 | `ba-orchestration-prepare` | Groups the work, sets the order, picks a model and effort for each group, and writes the run folder. |
 | `ba-orchestration-run` | Starts or resumes a run from its `ORCHESTRATOR.md` and runs it to the end with no questions. |
-| `ba-orchestration-status` | Shows every run: healthy, problem, or needs the owner. |
+| `ba-orchestration-status` | Shows every run: healthy, problem, or needs you. |
 
 ## Why
 
-The skills started in the private `better_agentic` repo, mixed with personal session data. A separate public repo holds the skills without that data, and other plugins can join the same marketplace.
+The skills started in the author's private `better_agentic` repository, mixed with personal session data. This public repository holds the skills without that data. Other plugins can join the same marketplace.
 
 ## How
 
@@ -25,6 +27,51 @@ claude plugin marketplace add davidteren/better_agentic_skills
 claude plugin install ba-orchestration@better-agentic-skills
 ```
 
+## Before you start
+
+- **Claude Code** with plugin support.
+- **macOS or Linux.** The run lock uses a Unix file lock (`fcntl`), so Windows is not supported.
+- **Python 3.9 or later** as `python3` on your PATH. The scripts use the standard library only.
+- **git**, and the **GitHub CLI `gh`**, signed in (`gh auth login`) to the repository you run on. Builders push branches and open pull requests with `gh`.
+- **Access to the models a run uses.** The planner agent asks for `fable` (the strongest tier), the builder for `opus`, the verifier for `sonnet` and the status skill for `haiku`. The orchestrator session runs one tier below the strongest. `WORKLIST.md` can set other models for each group.
+- **Review plugins and tools.** compound-engineering, expectation-fit, cubic with `/cubic-loop`, and a context retrieval tool should be installed. See [Dependencies](#dependencies).
+
+**Cost warning.** A run uses many tokens. Planners run on your strongest model at `high`. Two runs at the same time reached a usage limit in a few hours. cubic is a paid service with its own account, and its reviews count against a paid quota.
+
+## Your first run
+
+1. **Prepare.** Open a Claude Code session in your project folder, on your strongest model at `high`. Run `/ba-orchestration-prepare` with a goal, for example "the issues labelled release-1.2". It writes the run folder `~/Projects/orchestration/<project>/<date>-<run name>/` and prints the start command.
+2. **Read the run folder.** `WORKLIST.md` shows the groups, their order and their models. `DECISIONS.md` shows the open questions and the defaults the run will take. Change what you do not want now, before the run starts.
+3. **Start the run in a new session.** Open a new session in the project folder, one model tier below the strongest, at `medium`. Paste the start command: `/ba-orchestration-run <project>/<run folder>`. The run asks no questions. Check on it from any folder with `/ba-orchestration-status`.
+4. **Read the summary.** When the run ends, read `reports/SUMMARY.md` in the run folder, and its "Decisions for David" section. That section lists every choice the run took for you.
+5. **Merge.** Review the pull requests and merge them yourself, in the order the summary suggests. In a run with an integration branch where you allowed agent merges, the run merges a group into that branch only when its review gate, checks and threads are done. Groups that stop short stay open for you. You review and merge the integration branch into your main branch.
+
+For an example of a run folder in the middle of a run, see [`evals/orchestration/run-folders/myapp/2026-02-01-sample/`](evals/orchestration/run-folders/myapp/2026-02-01-sample/).
+
+## Update and uninstall
+
+To update:
+
+```sh
+claude plugin marketplace update better-agentic-skills
+claude plugin update ba-orchestration@better-agentic-skills
+```
+
+Restart Claude Code to load the new version.
+
+To uninstall:
+
+```sh
+claude plugin uninstall ba-orchestration@better-agentic-skills
+claude plugin marketplace remove better-agentic-skills
+```
+
+Your run folders in `~/Projects/orchestration/` stay. A run that did not end can leave a run marker at `<repository>/.git/ba-orchestration-run.json`. In a linked worktree `.git` is a file, and the marker is in the main repository's git folder: `git rev-parse --git-common-dir` prints that folder. Delete the marker by hand. The uninstall removed the guard, so nothing blocks the delete. A later install reads a left-over marker as a live run, and blocks merges, pushes to the main branch and tags in that repository.
+
+## What a run will not do
+
+A run never merges into your main branch and never pushes to it. It never force-pushes, tags, releases or creates a label. While a run is active, a hook blocks these git and gh commands. You merge. The full list of hard stops, and how the hook works, is in [the plugin README](plugins/ba-orchestration/README.md#hard-stops).
+
 ---
 
 ## Layout
@@ -33,21 +80,46 @@ claude plugin install ba-orchestration@better-agentic-skills
 |---|---|
 | `.claude-plugin/marketplace.json` | The marketplace and its list of plugins |
 | `plugins/ba-orchestration/skills/` | The three orchestration skills and their templates |
-| `plugins/ba-orchestration/docs/` | How runs work, the turns, the learnings and the open improvements |
+| `plugins/ba-orchestration/docs/` | How runs work, the files of a run folder, the turns, the learnings and the open improvements |
 | `plugins/ba-orchestration/hooks/` | The run guard: a PreToolUse hook that blocks the hard stops while a run marker exists |
-| `plugins/ba-orchestration/scripts/` | Standard-library scripts a run uses: `run_marker.py` (the run marker), `handback.py` (hand-back records), `runstate.py` (the run lock and the helper state files), `runs_cost.py` (the cost report), `plan_coverage.py` (the file check of the verify step), `check_deps.py` (the plugins and tools a run needs) |
+| `plugins/ba-orchestration/scripts/` | Standard-library scripts a run uses. See the list below. |
 | `plugins/ba-orchestration/schema/` | The hand-back schemas for planners, builders and verifiers |
 | `plugins/ba-orchestration/agents/` | The `ba-planner`, `ba-builder` and `ba-run-verifier` agent files for helpers |
 | `evals/orchestration/` | A sample project and a fixture run folder for checks with no model |
 | `tests/` | Checks for the manifests, the skills, the agents, the run guard and the rule text (standard library only) |
 
+The scripts in `plugins/ba-orchestration/scripts/`:
+
+- `run_marker.py`: writes and clears the run marker.
+- `handback.py`: checks and records the hand-back records of helpers.
+- `runstate.py`: the run lock and the helper state files.
+- `runs_cost.py`: the cost report.
+- `plan_coverage.py`: the file check of the verify step.
+- `check_deps.py`: checks the plugins and tools a run needs.
+
+[The plugin README](plugins/ba-orchestration/README.md#what-is-in-the-plugin) says more about each one.
+
 ## Dependencies
 
-- A run needs other plugins and tools: compound-engineering (`/ce-code-review`), expectation-fit (`/fit-plan-assist`, `/fit-validate-plan`, `/fit-review`), the `cubic` command with the `/cubic-loop` skill, and, optional, Augment context retrieval. The install commands and the check are in "Requires" in [the plugin README](plugins/ba-orchestration/README.md#requires).
-- Run folders live in `~/Projects/orchestration/` on each computer, outside every repository.
-- A copy of the run folders into version control is optional. The owner's `better_agentic` repository owns that sync tool. If its checkout is missing, the skills note it and continue.
-- `ba-orchestration-run` and `ba-orchestration-status` use Claude desktop session tools when they exist. Without them they still work: start a run in a terminal with `claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/<run folder>"`.
+- **Review plugins and tools.** These should be installed:
+  - [compound-engineering](https://github.com/EveryInc/compound-engineering-plugin) (`/ce-code-review`)
+  - [expectation-fit](https://github.com/davidteren/expectation-fit) (`/fit-plan-assist`, `/fit-validate-plan`, `/fit-review`)
+  - [cubic](https://cubic.dev), the `cubic` command with the `/cubic-loop` skill
+  - a context retrieval tool: [Augment](https://www.augmentcode.com), or another MCP server that searches code by meaning
+- **What happens without them.** `check_deps.py` marks every item but the context retrieval tool as required. A missing required item makes it exit 1, and the run stops at the start. To go on without one, list it under "Skipped review lenses" in the run's `DECISIONS.md`, with a reason. The run then records each missing review as skipped, with that reason. A run gives better results with all of them.
+- **Install commands and the check** are in "Requires" in [the plugin README](plugins/ba-orchestration/README.md#requires).
+- **Run folders** live in `~/Projects/orchestration/` on each computer, outside every repository. The path is fixed. The prepare skill creates the folder.
+- **No copy by default.** This plugin does not copy run folders anywhere. To keep a record in git, copy a folder yourself, or name a sync step in your own rules or the project's rules: the run skill then runs it after planning, after each pull request and when the run ends. Never copy it into the project's own repository.
+- **Desktop app or terminal.** `ba-orchestration-run` and `ba-orchestration-status` use Claude desktop session tools when they exist. Without them they still work: start a run in a terminal with `claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/<run folder>"`.
+
+## Changes
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## Origin
 
-The files came from `davidteren/better_agentic` at commit `6afab8c` (30 Nov 2026), with their history. The work plan is better_agentic issue #110 (evaluation against Anthropic's orchestration plugins).
+The files came from the author's private `better_agentic` repository on 30 Nov 2026 (its commit `6afab8c`). Their history was imported, with new commit ids. Open work is tracked in this repository's issues. Issue [#5](https://github.com/davidteren/better_agentic_skills/issues/5) lists the open decisions from the first run.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

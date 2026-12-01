@@ -1,8 +1,9 @@
 {
   "name": "ba-orchestration",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Orchestrated runs for Claude Code: ba-orchestration-prepare, ba-orchestration-run and ba-orchestration-status, the ba-planner, ba-builder and ba-run-verifier agents, the plan_coverage.py file check, the check_deps.py dependency check, and a run guard hook that blocks the hard stops during a run.",
   "author": {
     "name": "davidteren"
-  }
+  },
+  "license": "MIT"
 }

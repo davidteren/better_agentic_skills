@@ -27,16 +27,19 @@ There is no install step. Scripts and tests use the Python standard library only
 | `plugins/<plugin>/agents/` | Agent files for helpers: `ba-planner`, `ba-builder` and `ba-run-verifier` |
 | `evals/orchestration/` | A sample project and a fixture run folder for checks with no model |
 | `tests/` | Checks for the manifests, the skills, the agents, the run guard and the rule text |
+| `docs/` | The GitHub Pages website: one static `index.html` and a `.nojekyll` file |
+| `CHANGELOG.md` | One section per plugin version |
+| `LICENSE` | The MIT licence (a copy is in `plugins/ba-orchestration/`) |
 
 ## Repo rules
 
 - **Pull requests.** Work on a branch and open a pull request into `main`. Never push to `main` directly after the first import. The owner merges.
-- **PR gate.** Follow the global PR workflow (pre-open gate, then CI and review bots, then every thread answered).
+- **PR gate.** Before you open a pull request, run the test command above and fix every failure. After it opens, wait for CI and the review bots, then answer every review thread. The owner merges. The owner's own agents also follow his private global PR workflow.
 - **Public repo.** The repo is public. Never change its visibility without the owner's typed yes in chat.
 - **No personal data.** No prompt text, client names, private paths beyond `~/Projects/...`, or secrets. Session data stays in the private `better_agentic` repo.
 - **Skill names.** Every skill starts with `ba-`. Orchestration skills start with `ba-orchestration-`. An agent file in `plugins/<plugin>/agents/` starts with `ba-`, and its `name` equals the file name.
-- **Issues.** The orchestration work plan lives in better_agentic issue #110 and its sub-issues until they move here.
-- **Bump the plugin version** in `plugin.json` when a skill changes behaviour.
+- **Issues.** Track work in this repository's issues. Issue #5 lists the open decisions from the first run. Older history (better_agentic issue #110 and its sub-issues) is in the owner's private `better_agentic` repository, which a public reader cannot open.
+- **Bump the plugin version** in `plugin.json` when a skill changes behaviour, and add a line for it to `CHANGELOG.md`.
 
 <!-- shared-baseline:v1 -->
 ## Shared baseline

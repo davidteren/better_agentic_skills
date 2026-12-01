@@ -1,0 +1,61 @@
+# Changelog
+
+Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
+
+## 0.5.1 (1 Dec 2026)
+
+Docs, licence and website. No script changes.
+
+- The plugin and the repository have the MIT licence: a `LICENSE` file at the repository root and in the plugin, and `"license": "MIT"` in `plugin.json`.
+- The run skill stops when `check_deps.py` cannot read a settings file. It checks for unfilled plugin variables before any script runs. A session-end skill runs only if the computer has one. A sync of the run folders runs only if the user's or the project's rules name one.
+- The prepare skill allows at most three planners at the same time, as the `ORCHESTRATOR.md` templates do. It fills the verifier and whole-run rows of the budget table. When the dependency check exits 1, it shows each `enable:` and `warning:` line too. When a settings file cannot be read, it stops with no way to go on, because the run would stop there too.
+- The builder agent's review gate starts with the project's author self-check, if it has one, as builder rule 5 in the `RULES.md` template already says. A builder that runs as a subagent still runs that self-check.
+- The status skill reads the state files and the lock before the queue, as its own "Sources" section already says.
+- The docs are corrected for a public reader. The root README gets a website link, "Before you start", "Your first run", "Update and uninstall" and "What a run will not do". This changelog is new.
+- The templates no longer point to a private repository. The run folder README lists `STATE.md`.
+- A website for the plugin is in `docs/`, for GitHub Pages.
+
+## 0.5.0 (1 Dec 2026)
+
+Pull request #6: name and check the plugins and tools a run needs.
+
+- A "Requires" section in the plugin README and in each skill names the review plugins and tools a run needs.
+- `scripts/check_deps.py` checks them. The prepare and run skills call it at the start, and a run stops when a required item is missing. A section "Skipped review lenses" in `DECISIONS.md` lets a run go on without one.
+- A hand-back record lists the tools a helper used (`tools_used`). The check refuses a finished builder record that does not name `ce-code-review` and `fit-review`.
+- A builder that runs as a subagent leaves `/ce-code-review` and `/fit-review` to the orchestrator, because the two reviews hang inside a helper.
+- `handback.py plan-ready` asks for the "Units and files" table that the verify step reads.
+
+## 0.4.1 (1 Dec 2026)
+
+Part of pull request #3. Corrects the wording of the verifier and the status skill, and names the verifier agent in the layout.
+
+## 0.4.0 (1 Dec 2026)
+
+Pull request #3: verify step, terminal use and free checks.
+
+- A verify step: after a builder opens a pull request, a `ba-run-verifier` helper with a fresh context checks it against the plan. `scripts/plan_coverage.py` compares the files of the pull request with the plan.
+- The run and status skills work outside the Claude desktop app, for example in a terminal.
+- A sample project and a fixture run folder in `evals/orchestration/`, with checks that start no model.
+
+## 0.3.0 (1 Dec 2026)
+
+Pull request #2: hand-back records, cost report, brief files, run lock and helper state.
+
+- Each helper writes a hand-back record, checked against a schema. The orchestrator makes the `runs.jsonl` line from it with `scripts/handback.py`.
+- The cost of each helper is recorded. `scripts/runs_cost.py` prints a cost report. A budget table and a triage file for long builders are added to the templates.
+- Each helper gets its brief as a saved file in `briefs/`.
+- A run lock (`LOCK`) allows one orchestrator per run. Each helper writes its own state file in `state/`. `scripts/runstate.py` does both.
+
+## 0.2.0 (1 Dec 2026)
+
+Pull request #1: guard orchestrated runs.
+
+- A run guard hook blocks merges, pushes to the main branch, force-pushes, tags, releases and new labels while a run is active. `scripts/run_marker.py` writes and clears the marker that says a run is active.
+- The `ba-planner` and `ba-builder` agent files set the model, the effort and a turn cap for each helper.
+- At most 3 review fix rounds for a group, and a stop when two rounds in a row make no progress.
+
+## 0.1.0 (30 Nov 2026)
+
+The first version. The marketplace, the plugin manifest, the three skills `ba-orchestration-prepare`, `ba-orchestration-run` and `ba-orchestration-status`, their templates and docs, the tests and CI. The files came from the author's private `better_agentic` repository.
+
+Pull request #4 (1 Dec 2026) changed CI only: the test job runs on Ubuntu 22.04, so Python 3.9 is available.

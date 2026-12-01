@@ -10,6 +10,24 @@ effort: low
 Read-only. It changes no file, starts nothing and stops nothing. Run it on the fastest model at `low` effort.
 Optional argument: a project name, to show that project only.
 
+## Requires
+
+This skill only reads, so it needs none of these itself. The runs it reports on need them. A `runs.jsonl` line
+with a `tools_skipped` entry for `ce-code-review`, `fit-review`, `fit-plan-assist`, `fit-validate-plan` or
+`cubic-loop` means a helper skipped a required review. Show it as a problem of that run,
+unless the run's `DECISIONS.md` lists that lens under "Skipped review lenses": then it is a known gap, say it in
+one line.
+
+| Dependency | Kind | Used for |
+|---|---|---|
+| compound-engineering | plugin, required | `/ce-code-review` |
+| expectation-fit | plugin, required | `/fit-plan-assist`, `/fit-validate-plan`, `/fit-review` |
+| cubic | command, required | `cubic review` against the base branch |
+| cubic-loop | user skill, required | `/cubic-loop` in local mode |
+| Augment context retrieval | MCP server, optional | `codebase-retrieval`. Without it, use exact search (`grep`, `rg`). |
+
+The install commands are in "Requires" in the plugin's `README.md`.
+
 ## Model for this turn
 
 The header sets Haiku at `low` for this skill's turn only. The session's own model and effort do not change.

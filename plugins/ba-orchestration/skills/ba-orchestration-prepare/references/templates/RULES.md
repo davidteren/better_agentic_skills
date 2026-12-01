@@ -30,7 +30,7 @@ Run folder: `~/Projects/orchestration/<project>/<run folder>`. Every command bel
 
 <the project's gate commands, one per line>
 
-5. **Review gate on the head commit before the pull request, once per head.** In this order: the project's author self-check if it has one, then `/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>` set to this group's plan file, then `/cubic-loop` in local mode. Then any extra project steps: `<the project's review steps>`. Fix findings between steps. The builder owns every commit: never run `/fit-review` in default interactive mode (it may apply fixes and commit). Do not run `/fit-review` mid-build. Do not run `/fit-audit` for the group. Do not run `/fit-from-pr-learnings` in the run (it cannot run unattended yet). After a later commit, run the tests in full and review only the new commits. On a `/fit-review` fix round, pass `prior:<path to the last report>`.
+5. **Review gate on the head commit before the pull request, once per head.** In this order: the project's author self-check if it has one, then `/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>` set to this group's plan file, then `/cubic-loop` in local mode. A builder that runs as a subagent skips `/ce-code-review` and `/fit-review` (they hang inside a helper) and records them as the hand-back record section says; the orchestrator runs them. Then any extra project steps: `<the project's review steps>`. Fix findings between steps. The builder owns every commit: never run `/fit-review` in default interactive mode (it may apply fixes and commit). Do not run `/fit-review` mid-build. Do not run `/fit-audit` for the group. Do not run `/fit-from-pr-learnings` in the run (it cannot run unattended yet). After a later commit, run the tests in full and review only the new commits. On a `/fit-review` fix round, pass `prior:<path to the last report>`.
 6. **Open the pull request** against `<base branch>`. Body in What, Why, How form, then "Decisions for David": each choice taken, the other option, and what is uncertain. Add "Planned by" and "Built by" lines with the model and effort.
 7. **After it is open:** wait for CI and the review bots on the head commit. Reply on every review thread, and start each reply with your agent name in bold. Fixed: say what changed and the commit. Declined: say why. Deferred: name the tracking item.
 8. **Round cap.** One fix round is one push of fixes after the pull request opened, and the reviews that follow it. At most 3 fix rounds for a group. Count them as `fix_rounds` in your hand-back record. A thread is open when it has no reply, or when the reviewer reports it again after a fix. A thread that you answered as declined, or as deferred with its tracking item, is not open. No progress means: a round closed none of the threads that were open before it. Stop when two rounds in a row made no progress, or when round 3 ends with a thread still open: write the open threads and your view of each to `reports/<group>.md`, return `blocked: review-loop`, and say which of the two causes it was. Rounds of the local gate before the pull request do not count.
@@ -83,6 +83,9 @@ Only you write your state file. The orchestrator reads it and keeps `WORKLIST.md
 4. Do not write to `runs.jsonl`. The orchestrator makes that line from your record.
 5. If you stop early (a cap, the usage limit, the round cap), still write the record, with `partial` set to `true`.
 6. `model` is the model named in your brief. `ended_at` is UTC: `date -u +%Y-%m-%dT%H:%M:%SZ`.
+7. `tools_used` lists every review skill, command and MCP tool you used, for example `ce-code-review`, `fit-review`, `cubic-loop`, `cubic` and `codebase-retrieval`. `tools_skipped` lists each review you did not run, with the reason. The check refuses a finished builder record that names `ce-code-review` or `fit-review` in neither list.
+   - A builder that runs as a subagent cannot run `ce-code-review` and `fit-review`: they start their own agents and hang. Put each in `tools_skipped` with the reason "subagent: the orchestrator runs it". The orchestrator runs them and moves them to `tools_used`.
+   - A review that `DECISIONS.md` lists under "Skipped review lenses" goes in `tools_skipped` with the reason from there. This wins over the subagent reason, so the orchestrator does not try to run a review that is not installed.
 
 A planner's record:
 
@@ -93,7 +96,7 @@ A planner's record:
 A builder's record:
 
 ```json
-{"schema_version": 1, "group": "A", "role": "builder", "model": "Opus 5.5", "effort": "medium", "skills": ["ce-code-review", "fit-review", "cubic-loop"], "pr": 12, "head": "0a1b2c3", "items_closed": ["#101"], "items_dropped": [], "files": ["lib/billing.py"], "open_questions": [], "parked_choices": [], "review_findings": 5, "fix_rounds": 2, "outcome": "pr-open, checks green", "partial": false, "written_by": "helper", "ended_at": "2026-01-15T14:05:00Z"}
+{"schema_version": 1, "group": "A", "role": "builder", "model": "Opus 5.5", "effort": "medium", "skills": ["ce-code-review", "fit-review", "cubic-loop"], "tools_used": ["ce-code-review", "fit-review", "cubic-loop", "cubic", "codebase-retrieval"], "tools_skipped": [], "pr": 12, "head": "0a1b2c3", "items_closed": ["#101"], "items_dropped": [], "files": ["lib/billing.py"], "open_questions": [], "parked_choices": [], "review_findings": 5, "fix_rounds": 2, "outcome": "pr-open, checks green", "partial": false, "written_by": "helper", "ended_at": "2026-01-15T14:05:00Z"}
 ```
 
 A verifier's record:

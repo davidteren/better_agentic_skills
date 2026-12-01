@@ -35,7 +35,7 @@ claude plugin install ba-orchestration@better-agentic-skills
 | `plugins/ba-orchestration/skills/` | The three orchestration skills and their templates |
 | `plugins/ba-orchestration/docs/` | How runs work, the turns, the learnings and the open improvements |
 | `plugins/ba-orchestration/hooks/` | The run guard: a PreToolUse hook that blocks the hard stops while a run marker exists |
-| `plugins/ba-orchestration/scripts/` | Standard-library scripts a run uses: `run_marker.py` (the run marker), `handback.py` (hand-back records), `runstate.py` (the run lock and the helper state files), `runs_cost.py` (the cost report), `plan_coverage.py` (the file check of the verify step) |
+| `plugins/ba-orchestration/scripts/` | Standard-library scripts a run uses: `run_marker.py` (the run marker), `handback.py` (hand-back records), `runstate.py` (the run lock and the helper state files), `runs_cost.py` (the cost report), `plan_coverage.py` (the file check of the verify step), `check_deps.py` (the plugins and tools a run needs) |
 | `plugins/ba-orchestration/schema/` | The hand-back schemas for planners, builders and verifiers |
 | `plugins/ba-orchestration/agents/` | The `ba-planner`, `ba-builder` and `ba-run-verifier` agent files for helpers |
 | `evals/orchestration/` | A sample project and a fixture run folder for checks with no model |
@@ -43,6 +43,7 @@ claude plugin install ba-orchestration@better-agentic-skills
 
 ## Dependencies
 
+- A run needs other plugins and tools: compound-engineering (`/ce-code-review`), expectation-fit (`/fit-plan-assist`, `/fit-validate-plan`, `/fit-review`), the `cubic` command with the `/cubic-loop` skill, and, optional, Augment context retrieval. The install commands and the check are in "Requires" in [the plugin README](plugins/ba-orchestration/README.md#requires).
 - Run folders live in `~/Projects/orchestration/` on each computer, outside every repository.
 - A copy of the run folders into version control is optional. The owner's `better_agentic` repository owns that sync tool. If its checkout is missing, the skills note it and continue.
 - `ba-orchestration-run` and `ba-orchestration-status` use Claude desktop session tools when they exist. Without them they still work: start a run in a terminal with `claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/<run folder>"`.

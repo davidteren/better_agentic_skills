@@ -26,7 +26,7 @@ claude --model <model alias> --effort medium "/ba-orchestration-run <project>/<r
 
 If the session opens and the run does not start, type the `/ba-orchestration-run` line there.
 
-The same command resumes a run. Every start follows the order in the run skill ("Every start, in order"): the lock, the tools, the helper state files, then this file and `WORKLIST.md`. A helper that is done is not started again for the same work.
+The same command resumes a run. Every start follows the order in the run skill ("Every start, in order"): the checks, the lock, the run marker, the tools, the state (with the helper state files), then this file and `WORKLIST.md`. A helper that is done is not started again for the same work.
 
 ## The no-questions rule
 
@@ -80,7 +80,7 @@ The same command resumes a run. Every start follows the order in the run skill (
 - If the usage limit stops a helper, write the state in `WORKLIST.md`, wait for the limit to reset, and continue the same group from its report. Do not skip the group.
 - If a helper fails twice on the same group, set the group to `blocked`, write the cause in the summary, and go to the next group.
 - If a builder returns `blocked: review-loop`, set that status in `WORKLIST.md`. Do not send the builder back. Write the open threads in the summary, and go to the next group that does not depend on it.
-- If your own context passes about 200,000 tokens, write the state to `WORKLIST.md`, release the lock, and start one new orchestrator session with the start command above. Then end.
+- If your own context passes about 200,000 tokens, write the state to `WORKLIST.md`, remove the run marker, release the lock, and start one new orchestrator session with the start command above. Then end. Outside the desktop app you cannot start a session: follow the run skill ("Outside the desktop app", item 6) instead.
 - One run has one orchestrator. The file `LOCK` says which session it is. If a heartbeat call says you do not hold the lock, change nothing more in `WORKLIST.md`, add one line to `STATE.md`, and end. Before you hand over to a new orchestrator session: write `WORKLIST.md` and the stop block, release the lock, and only then start the new session.
 - Each helper writes its own state file in `state/` at fixed moments (`RULES.md`, "Helper state"). You read them. You alone write `WORKLIST.md`.
 
@@ -89,12 +89,13 @@ The same command resumes a run. Every start follows the order in the run skill (
 Do these steps in order for every helper, before any other step.
 
 1. Read the helper's record: `~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json`.
+   - A finished builder record (`partial` is `false`) with `ce-code-review` or `fit-review` in `tools_skipped` and the reason "subagent: the orchestrator runs it": run that review yourself now, at the top level, on the head commit. Send the findings to the builder to fix, or note them in the group's report. Then move the name from `tools_skipped` to `tools_used` in the record file. Keep a skip whose reason comes from "Skipped review lenses" in `DECISIONS.md`. Step 3 refuses the record while a "subagent:" skip is left.
 2. Take the numbers from the `<usage>` part of the helper's notice: `subagent_tokens`, `tool_uses` and `duration_ms`. Take the task id from the same notice. A helper that ran as its own session has no notice: leave the number flags out, and give its session id as the helper id.
 3. Run: `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py record ~/Projects/orchestration/<project>/<run folder> ~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json --context-tokens <subagent_tokens> --tool-uses <tool_uses> --duration-ms <duration_ms> --helper-id <task id>`. For a verifier, add `--plan ~/Projects/orchestration/<project>/<run folder>/plans/<group>-plan.md`: the script then refuses `verified` when the record leaves out a unit of the plan.
 4. Exit 0: the line is in `runs.jsonl`. Continue. (If the output starts with "already recorded" and you did not record this hand-back before, the file is an old record: do step 5.)
 5. Exit 1, or no record file: do not send the helper back for this. Write the line yourself: `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py record-missing ~/Projects/orchestration/<project>/<run folder> --group <group> --role <role> --model "<model>" --effort <effort> --outcome "<what you know, and why the record was not valid>"`, with the same number flags and the helper id.
    - For a planner, add `--plan-path <path>`. Run `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py plan-ready <plan path> --validate-report ~/Projects/orchestration/<project>/<run folder>/reports/<group>-fit-validate-plan.md`. If it exits 0, add `--verdict "<the text after `ready: `>"` and `--complete`.
-   - For a builder, add `--pr <number>` if a pull request is open. Add `--complete` if the pull request is open and its checks are green.
+   - For a builder, add `--pr <number>` if a pull request is open. Add `--complete` only if the pull request is open, its checks are green, and `/ce-code-review` and `/fit-review` ran on its head commit (run them yourself at the top level if you cannot tell). Then also add `--tool-used ce-code-review --tool-used fit-review`. The check refuses `--complete` without both.
    - For a verifier, add `--pr <number>`, and no `--complete`. The line gets the result `unknown`.
 6. Step 3 exits 2, or step 5 does not exit 0: read the message, correct the flag or the file it names, and run the same step once more. If it fails again, add one line to `STATE.md` with the command and its message, and continue. Name this helper under "Hand-backs" in the retro.
 7. **Make no change to `WORKLIST.md` for this helper before step 4, step 5 or step 6 is done.**

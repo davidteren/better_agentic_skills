@@ -189,6 +189,8 @@ One JSON object per line, one line per helper hand-back. `handback.py record` or
 | `role` | text | helper | `planner`, `builder` or `verifier`. |
 | `model`, `effort` | text | helper | The model and effort named in the brief. |
 | `skills` | list of text | helper | The skills the helper ran. |
+| `tools_used` | list of text | helper, or the orchestrator for a review it ran for the helper | The review skills, commands and MCP tools the helper used, for example `ce-code-review`, `fit-review`, `cubic-loop`, `cubic`, `codebase-retrieval`. Optional in older records. |
+| `tools_skipped` | list of `{tool, reason}` | helper | Each review the helper did not run, and why. A finished builder record must name `ce-code-review` and `fit-review` in `tools_used` or here, with a reason. |
 | `verdict` | text | planner only | `go`, `go without <item>`, `no-go`, or `unknown` when no verdict was reached. |
 | `plan_path` | text | planner only | The plan file. |
 | `pr` | integer or null | helper | The pull request number. |
@@ -211,7 +213,7 @@ One JSON object per line, one line per helper hand-back. `handback.py record` or
 | `turns` | null | nobody yet | The notice does not hold it. |
 
 ```json
-{"schema_version":1,"group":"A","role":"builder","model":"Opus 5.5","effort":"medium","skills":["ce-code-review","fit-review","cubic-loop"],"pr":12,"head":"0a1b2c3","items_closed":["#101","#102"],"items_dropped":[],"files":["lib/billing.py","tests/test_billing.py"],"open_questions":[],"parked_choices":[],"review_findings":5,"fix_rounds":2,"outcome":"pr-open, checks green","partial":false,"written_by":"helper","ended_at":"2026-01-15T14:05:00Z","helper_id":"a1b2c3d4e5f6a7b8c","context_tokens":262000,"tool_uses":140,"turns":null,"duration_ms":5400000}
+{"schema_version":1,"group":"A","role":"builder","model":"Opus 5.5","effort":"medium","skills":["ce-code-review","fit-review","cubic-loop"],"tools_used":["ce-code-review","fit-review","cubic-loop","cubic","codebase-retrieval"],"tools_skipped":[],"pr":12,"head":"0a1b2c3","items_closed":["#101","#102"],"items_dropped":[],"files":["lib/billing.py","tests/test_billing.py"],"open_questions":[],"parked_choices":[],"review_findings":5,"fix_rounds":2,"outcome":"pr-open, checks green","partial":false,"written_by":"helper","ended_at":"2026-01-15T14:05:00Z","helper_id":"a1b2c3d4e5f6a7b8c","context_tokens":262000,"tool_uses":140,"turns":null,"duration_ms":5400000}
 ```
 
 Lines written before plugin version 0.3.0 have fewer fields, and readers must accept them. `written_by` is `orchestrator` when the helper left no valid record.

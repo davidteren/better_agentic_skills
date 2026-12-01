@@ -99,6 +99,89 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
             for line in wanted:
                 self.assertTrue(any(e.startswith(line) for e in errors), "%s: %s not in %s" % (name, line, errors))
 
+    def test_builder_needs_both_review_lenses(self):
+        record = dict(load("builder-valid-1"), skills=["cubic-loop"], tools_used=["cubic-loop"])
+        errors = handback.check_record(record)[1]
+        self.assertEqual(len(errors), 2)
+        self.assertTrue(errors[0].startswith('record.tools_used: must name "ce-code-review", or record.tools_skipped'))
+        self.assertTrue(errors[1].startswith('record.tools_used: must name "fit-review"'))
+        self.assertIn('"reason": "subagent: the orchestrator runs it"', errors[0])
+        no_field = {k: v for k, v in record.items() if k != "tools_used"}
+        self.assertEqual(len(handback.check_record(no_field)[1]), 2)
+
+    def test_a_lens_in_skills_counts(self):
+        record = dict(load("builder-valid-1"), tools_used=[])
+        self.assertEqual(record["skills"], ["ce-code-review", "fit-review", "cubic-loop"])
+        self.assertEqual(handback.check_record(record)[1], [])
+
+    def test_builder_lens_names_are_normalised(self):
+        record = dict(load("builder-valid-1"), skills=[],
+                      tools_used=["/compound-engineering:ce-code-review", "FIT-REVIEW"])
+        self.assertEqual(handback.check_record(record)[1], [])
+
+    def test_builder_skipped_lens_needs_a_reason(self):
+        skipped = [{"tool": "ce-code-review", "reason": "subagent: the orchestrator runs it"},
+                   {"tool": "fit-review", "reason": "  "}]
+        record = dict(load("builder-valid-1"), skills=[], tools_used=[], tools_skipped=skipped)
+        errors = handback.check_record(record)[1]
+        self.assertEqual(len(errors), 1)
+        self.assertTrue(errors[0].startswith('record.tools_used: must name "fit-review"'))
+        skipped[1]["reason"] = "expectation-fit is not installed (DECISIONS.md)"
+        self.assertEqual(handback.check_record(record)[1], [])
+        bad = dict(record, tools_skipped=[{"tool": "fit-review"}])
+        self.assertIn("record.tools_skipped[0].reason: is required", handback.check_record(bad)[1])
+
+    def test_record_refuses_a_lens_left_for_the_orchestrator(self):
+        folder = self.make_run()
+        (folder / "returns").mkdir()
+        path = folder / "returns" / "A-builder.json"
+        skipped = [{"tool": "ce-code-review", "reason": "subagent: the orchestrator runs it"},
+                   {"tool": "fit-review", "reason": "subagent: the orchestrator runs it"}]
+        record = dict(load("builder-valid-1"), skills=["cubic-loop"], tools_used=["cubic-loop"],
+                      tools_skipped=skipped)
+        path.write_text(json.dumps(record))
+        self.assertEqual(run("check", path).returncode, 0)
+        result = run("record", folder, path)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Run ce-code-review and fit-review yourself at the top level", result.stderr)
+        self.assertNotIn("record-missing", result.stderr)
+        self.assertFalse((folder / "runs.jsonl").exists())
+        record.update(tools_used=["cubic-loop", "ce-code-review", "fit-review"], tools_skipped=[])
+        path.write_text(json.dumps(record))
+        self.assertEqual(run("record", folder, path).returncode, 0)
+        decided = dict(record, tools_used=["cubic-loop"],
+                       tools_skipped=[{"tool": "ce-code-review", "reason": "owner skip (DECISIONS.md)"},
+                                      {"tool": "fit-review", "reason": "owner skip (DECISIONS.md)"}])
+        self.assertEqual(handback.lenses_left_to_run(decided), [])
+
+    def test_lens_rule_skips_partial_and_orchestrator_records(self):
+        partial = dict(load("builder-valid-1"), tools_used=[], partial=True)
+        self.assertEqual(handback.check_record(partial)[1], [])
+        written = dict(load("builder-valid-1"), tools_used=[], written_by="orchestrator")
+        self.assertEqual(handback.check_record(written)[1], [])
+        planner = dict(load("planner-valid-1"), tools_used=[])
+        self.assertEqual(handback.check_record(planner)[1], [])
+
+    def test_record_refuses_a_builder_without_the_lenses(self):
+        folder = self.make_run()
+        (folder / "returns").mkdir()
+        path = folder / "returns" / "A-builder.json"
+        path.write_text(json.dumps(dict(load("builder-valid-1"), skills=["cubic-loop"], tools_used=["cubic-loop"])))
+        result = run("record", folder, path)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('must name "ce-code-review"', result.stderr)
+        self.assertFalse((folder / "runs.jsonl").exists())
+
+    def test_record_keeps_tools_used_in_the_line(self):
+        folder = self.make_run()
+        (folder / "returns").mkdir()
+        path = folder / "returns" / "A-builder.json"
+        path.write_text(json.dumps(load("builder-valid-1")))
+        self.assertEqual(run("record", folder, path).returncode, 0)
+        line = json.loads((folder / "runs.jsonl").read_text().splitlines()[0])
+        self.assertEqual(list(line)[5:8], ["skills", "tools_used", "pr"])
+        self.assertIn("fit-review", line["tools_used"])
+
     def test_true_is_not_an_integer(self):
         self.assertEqual(len(handback.check_value(True, {"type": ["integer", "null"]})), 1)
         record = dict(load("planner-valid-1"), schema_version=True)
@@ -207,6 +290,18 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertEqual(complete.returncode, 2)
         self.assertIn("Leave out --complete", complete.stderr)
         self.assertEqual(len(self.lines(folder)), 1)
+
+    def test_record_missing_complete_builder_needs_the_reviews(self):
+        folder = self.make_run()
+        base = ["record-missing", folder, "--group", "A", "--role", "builder", "--model", "Opus 5.5",
+                "--effort", "medium", "--outcome", "no record", "--pr", "12", "--complete"]
+        refused = run(*base)
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("--tool-used", refused.stderr)
+        self.assertFalse((folder / "runs.jsonl").exists())
+        result = run(*(base + ["--tool-used", "ce-code-review", "--tool-used", "fit-review"]))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.lines(folder)[0]["tools_used"], ["ce-code-review", "fit-review"])
 
     def test_record_a_verifier_hand_back(self):
         folder = self.make_run()
@@ -394,6 +489,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertIsNone(line["head"])
         self.assertEqual(line["items_closed"], [])
         self.assertEqual(line["parked_choices"], [])
+        self.assertEqual((line["tools_used"], line["tools_skipped"]), ([], []))
 
     def test_plan_ready(self):
         report = PLANS / "finished-validate-report.md"
@@ -416,6 +512,32 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         worklist = (T / "WORKLIST.md").read_text()
         self.assertIn("Passes means the plan is complete, not that it is a go: a `no-go` verdict still sets "
                       "`plan-no-go`.", worklist)
+
+    def test_plan_ready_needs_the_units_and_files_table(self):
+        report = PLANS / "finished-validate-report.md"
+        folder = self.make_run()
+        text = (PLANS / "finished-plan.md").read_text()
+        table_start = text.index("## Units and files")
+        table_end = text.index("## Decisions for David")
+        no_table = folder / "no-table.md"
+        no_table.write_text(text[:table_start] + text[table_end:])
+        one = run("plan-ready", no_table, "--validate-report", report)
+        self.assertEqual(one.returncode, 1)
+        self.assertIn('not ready: no section "Units and files"', one.stderr)
+        empty_unit = folder / "empty-unit.md"
+        empty_unit.write_text(text.replace("| U1 | #101 | `lib/billing.py`, `tests/test_billing.py` |",
+                                           "| U1 | #101 | |\n| U2 | #102 | `lib/tax.py` |"))
+        two = run("plan-ready", empty_unit, "--validate-report", report)
+        self.assertEqual(two.returncode, 1)
+        self.assertIn('the "Units and files" table names no file for U1', two.stderr)
+        no_rows = folder / "no-rows.md"
+        no_rows.write_text(text.replace("| U1 | #101 | `lib/billing.py`, `tests/test_billing.py` |\n", ""))
+        three = run("plan-ready", no_rows, "--validate-report", report)
+        self.assertIn('the "Units and files" table has no unit', three.stderr)
+        sample = ROOT / "evals" / "orchestration" / "run-folders" / "myapp" / "2026-02-01-sample"
+        four = run("plan-ready", sample / "plans" / "A-plan.md", "--validate-report",
+                   sample / "reports" / "A-fit-validate-plan.md")
+        self.assertEqual(four.returncode, 0, four.stderr)
 
     def test_verdict_first_lines(self):
         cases = [

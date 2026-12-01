@@ -35,6 +35,15 @@ GIT_SETTINGS_ENV = re.compile(r"^(GIT_CONFIG\w*|GIT_DIR|GIT_COMMON_DIR|HOME|XDG_
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 SHELL_TEXT_FLAG = re.compile(r"-[a-z]*c[a-z]*")
 WRAPPERS = {"sudo", "env", "command", "exec", "nice", "nohup", "time"}
+# The options of each wrapper that take the next word as their value.
+WRAPPER_VALUE_OPTIONS = {
+    "sudo": {"-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-U", "-T", "--user", "--group", "--chdir",
+             "--host", "--prompt", "--role", "--type", "--other-user", "--close-from", "--command-timeout"},
+    "env": {"-u", "-C", "-S", "--unset", "--chdir", "--split-string"},
+    "nice": {"-n", "--adjustment"},
+    "exec": {"-a"},
+    "time": {"-f", "-o", "--format", "--output"},
+}
 FORCE_FLAG_CLUSTER = re.compile(r"-[A-Za-z]*f[A-Za-z]*")
 GIT_VALUE_OPTIONS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"}
 PUSH_VALUE_OPTIONS = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
@@ -62,6 +71,7 @@ PUSH_RISKY_OPTIONS = (("--force", "force-push"), ("--force-with-lease", "force-p
                       ("--follow-tags", "tag"), ("--all", "push-main"), ("--branches", "push-main"))
 IN_PLACE_EDITORS = {"sed", "perl", "gsed"}
 INTERPRETERS = {"python", "python3", "perl", "ruby", "node", "osascript"} | SHELLS
+WRAPPED_WRITERS = MARKER_WRITERS | MARKER_COPIERS | IN_PLACE_EDITORS | INTERPRETERS | {"find"}
 GH_VALUE_OPTIONS = {"-R", "--repo", "-b", "--body", "-F", "--body-file", "-t", "--subject",
                     "--match-head-commit", "-A", "--author-email"}
 PLAIN = "Write each git or gh call as a plain command, in its own Bash call if needed."
@@ -357,10 +367,15 @@ def join_folder(folder, target):
 
 def command_word(words):
     """Return the index of the word that names the program, after wrappers such as env or sudo."""
-    index = 0
+    index, wrapper = 0, None
     while index < len(words) and (base_name(words[index]) in WRAPPERS or words[index].startswith("-")
                                   or ASSIGNMENT.match(words[index])):
-        index += 1
+        word = words[index]
+        if base_name(word) in WRAPPERS:
+            wrapper = base_name(word)
+        # A wrapper option such as `sudo -u alice` or `nice -n 5` takes the next word as its value.
+        takes_value = word.startswith("-") and "=" not in word and word in WRAPPER_VALUE_OPTIONS.get(wrapper, ())
+        index += 2 if takes_value else 1
     return index
 
 
@@ -671,6 +686,23 @@ def writes_marker(words):
     """Return the words that name the marker in a command that may change or delete it."""
     name = run_marker.MARKER_NAME
     index = command_word(words)
+    if words and base_name(words[0]) in WRAPPERS:
+        # After a wrapper, an option table can be wrong: fail closed. A string that a wrapper splits into a
+        # command (env -S) and names the marker counts as a write, and every writer word is judged with its
+        # own arguments.
+        if any(name in word and any(c in word for c in " \t") for word in words[1:]):
+            return [word for word in words[1:] if name in word]
+        for position in range(1, len(words)):
+            if base_name(words[position]) in WRAPPED_WRITERS:
+                named = _writes_marker_at(words, position)
+                if named:
+                    return named
+    return _writes_marker_at(words, index)
+
+
+def _writes_marker_at(words, index):
+    """Judge the program at words[index] with the words after it."""
+    name = run_marker.MARKER_NAME
     if index >= len(words):
         return []
     program, later = base_name(words[index]), words[index + 1:]

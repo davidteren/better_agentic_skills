@@ -9,6 +9,16 @@
     "fit-review",
     "cubic-loop"
   ],
+  "tools_used": [
+    "/compound-engineering:ce-code-review",
+    "cubic-loop"
+  ],
+  "tools_skipped": [
+    {
+      "tool": "fit-review",
+      "reason": "expectation-fit is not installed on this computer (DECISIONS.md, Skipped review lenses)"
+    }
+  ],
   "pr": null,
   "head": null,
   "items_closed": [],

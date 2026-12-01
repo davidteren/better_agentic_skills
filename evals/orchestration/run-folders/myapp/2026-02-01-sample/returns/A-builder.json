@@ -5,6 +5,8 @@
   "model": "Opus 5.5",
   "effort": "medium",
   "skills": ["ce-code-review", "fit-review", "cubic-loop"],
+  "tools_used": ["ce-code-review", "fit-review", "cubic-loop", "cubic"],
+  "tools_skipped": [],
   "pr": 1,
   "head": "0a1b2c3",
   "items_closed": ["#1", "#2", "#3"],

@@ -4,6 +4,12 @@ Planned by: Fable 5.2, effort high, 2026-01-15
 
 ## U1: drop the old export column
 
+## Units and files
+
+| Unit | Item | Files |
+|---|---|---|
+| U1 | #101 | `lib/billing.py`, `tests/test_billing.py` |
+
 ## Decisions for David
 
 - Drop the column, or keep it.

@@ -23,7 +23,9 @@ Commands:
       Write the line for a helper that left no valid record. A verifier needs
       --pr and takes no --complete; its line gets the result "unknown".
   handback.py plan-ready <plan.md> [--validate-report <path>]
-      Say whether a plan is complete, and print its verdict. A read.
+      Say whether a plan is complete, and print its verdict. A read. Complete means:
+      a verdict, a "Planned by:" line, "Decisions for David", "Limits left open",
+      a "Units and files" table with a file for each unit, and a second opinion.
 
 Exit codes: 0 done, or the answer is yes. 1 the answer is no (a bad record,
 a plan that is not ready). 2 wrong use, or something is broken.
@@ -50,6 +52,8 @@ TYPES = {
     "null": lambda v: v is None,
 }
 ROLES = ("planner", "builder", "verifier")
+REVIEW_LENSES = ("ce-code-review", "fit-review")
+SUBAGENT_REASON = "subagent: the orchestrator runs it"
 COST_FIELDS = ("helper_id", "context_tokens", "tool_uses", "turns", "duration_ms")
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 VERDICT_LINE = re.compile(
@@ -133,7 +137,42 @@ def check_record(record):
     errors = check_value(record, load_schema(role))
     if role == "verifier" and not errors:
         errors = verifier_rule_errors(record)
+    if role == "builder" and not errors:
+        errors = builder_review_errors(record)
     return role, errors
+
+
+def tool_name(text):
+    """Return a tool name in one form: "/compound-engineering:ce-code-review" gives "ce-code-review"."""
+    return text.strip().lstrip("/").rsplit(":", 1)[-1].strip().lower()
+
+
+def builder_review_errors(record):
+    """A finished builder record names each review lens as used, or as skipped with a reason.
+
+    A partial record (the builder stopped before the review gate) is not checked. A complete line
+    that the orchestrator writes (record-missing --complete) needs the lenses too: it names them
+    with --tool-used after it ran them or saw them run on the head commit.
+    """
+    if record["partial"]:
+        return []
+    used = {tool_name(name) for name in record.get("tools_used", []) + record["skills"]}
+    skipped = {tool_name(row["tool"]) for row in record.get("tools_skipped", []) if row["reason"].strip()}
+    errors = []
+    for lens in REVIEW_LENSES:
+        if lens not in used and lens not in skipped:
+            errors.append('record.tools_used: must name "%s", or record.tools_skipped must name it with a reason. '
+                          'A builder that runs as a subagent writes {"tool": "%s", "reason": "%s"}'
+                          % (lens, lens, SUBAGENT_REASON))
+    return errors
+
+
+def lenses_left_to_run(record):
+    """The review lenses a subagent builder left for the orchestrator to run (reason "subagent: ...")."""
+    if record.get("role") != "builder" or record.get("partial") or record.get("written_by") != "helper":
+        return []
+    return [tool_name(row["tool"]) for row in record.get("tools_skipped", [])
+            if tool_name(row["tool"]) in REVIEW_LENSES and row["reason"].strip().lower().startswith("subagent:")]
 
 
 def verifier_rule_errors(record):
@@ -166,6 +205,18 @@ def verifier_rule_errors(record):
     return errors
 
 
+def load_plan_coverage():
+    """Return (module, fault). plan_coverage.py reads the plan's "Units and files" table."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import plan_coverage
+    except ImportError as error:
+        return None, "cannot load plan_coverage.py next to handback.py (%s)" % error
+    finally:
+        sys.path.pop(0)
+    return plan_coverage, None
+
+
 def verifier_plan_errors(record, plan_path):
     """Compare the unit ids of a verifier record with the plan's "Units and files" table.
 
@@ -174,13 +225,9 @@ def verifier_plan_errors(record, plan_path):
     """
     if not plan_path.is_file():
         return [], "no plan file at %s" % plan_path
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    try:
-        import plan_coverage
-    except ImportError as error:
-        return [], "cannot load plan_coverage.py next to handback.py (%s)" % error
-    finally:
-        sys.path.pop(0)
+    plan_coverage, fault = load_plan_coverage()
+    if fault:
+        return [], fault
     units = plan_coverage.plan_units(plan_path.read_text(encoding="utf-8"))
     if not units or record["result"] != "verified":
         return [], None
@@ -342,6 +389,19 @@ def plan_ready(plan_path, validate_report):
         missing.append('no section "Decisions for David"')
     if not _has_heading(lines, "Limits left open"):
         missing.append('no section "Limits left open"')
+    plan_coverage, fault = load_plan_coverage()
+    if fault:
+        raise RuntimeError(fault)
+    units = plan_coverage.plan_units(text)
+    if units is None:
+        missing.append('no section "Units and files" (one table row per unit: the unit id, the item, and every '
+                       'file the unit changes, each in back-ticks; the verify step reads it)')
+    elif not units:
+        missing.append('the "Units and files" table has no unit')
+    else:
+        empty = [unit for unit, files in units if not files]
+        if empty:
+            missing.append('the "Units and files" table names no file for %s' % ", ".join(empty))
     report_ok = False
     if validate_report:
         report = Path(validate_report)
@@ -366,6 +426,8 @@ def missing_record(args, now):
             "model": args.model,
             "effort": args.effort,
             "skills": [],
+            "tools_used": [],
+            "tools_skipped": [],
             "pr": args.pr,
             "head": None,
             "result": "unknown",
@@ -387,6 +449,8 @@ def missing_record(args, now):
         "model": args.model,
         "effort": args.effort,
         "skills": [],
+        "tools_used": list(args.tool_used or []),
+        "tools_skipped": [],
     }
     if args.role == "planner":
         record["verdict"] = args.verdict or "unknown"
@@ -457,6 +521,11 @@ def cmd_record(args):
             return 2, "record: %s" % fault
     if errors:
         return 1, _errors_message(path, errors, USE_MISSING)
+    left = lenses_left_to_run(record)
+    if left:
+        return 1, ("%s: the builder left %s for the orchestrator (reason \"subagent: ...\"). Run %s yourself at "
+                   "the top level on the head commit, move %s from tools_skipped to tools_used in this file, and "
+                   "record again." % (path, ", ".join(left), " and ".join(left), "them" if len(left) > 1 else "it"))
     wanted = "%s-%s.json" % (record["group"], record["role"])
     if path.name != wanted:
         return 1, ("%s: the record says group %s, role %s, so its file must be named %s. %s"
@@ -489,7 +558,11 @@ def cmd_record_missing(args, now=None):
     record = missing_record(args, now)
     role, errors = check_record(record)
     if errors:
-        return 1, "\n".join("record-missing: %s" % error for error in errors)
+        text = "\n".join("record-missing: %s" % error for error in errors)
+        if args.role == "builder" and args.complete:
+            text += ("\nrecord-missing: add --tool-used <lens> for each review that ran on the head commit, "
+                     "or leave out --complete.")
+        return 1, text
     runs = folder / "runs.jsonl"
     if args.helper_id is not None:
         # A resumed helper keeps its id but ends again with new numbers: that is a new line.
@@ -547,6 +620,8 @@ def build_parser():
     missing.add_argument("--pr", type=int)
     missing.add_argument("--parked-choice", action="append")
     missing.add_argument("--complete", action="store_true")
+    missing.add_argument("--tool-used", action="append",
+                         help="a review lens that ran on the head commit (builder; repeat for each)")
     _add_cost(missing)
     ready = sub.add_parser("plan-ready")
     ready.add_argument("plan")

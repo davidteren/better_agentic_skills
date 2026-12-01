@@ -7,6 +7,26 @@ description: Start an orchestrated run from its ORCHESTRATOR.md. Give it the pat
 
 One command starts or resumes an orchestrated run. Calling this skill is David's go-ahead for that run.
 
+## Requires
+
+The helpers of a run call these. Check 4 of "Checks before the run" checks them at every start.
+
+| Dependency | Kind | Used for |
+|---|---|---|
+| compound-engineering | plugin, required | `/ce-code-review` |
+| expectation-fit | plugin, required | `/fit-plan-assist`, `/fit-validate-plan`, `/fit-review` |
+| cubic | command, required | `cubic review` against the base branch |
+| cubic-loop | user skill, required | `/cubic-loop` in local mode |
+| Augment context retrieval | MCP server, optional | `codebase-retrieval`. Without it, use exact search (`grep`, `rg`). |
+
+The install commands are in "Requires" in the plugin's `README.md`.
+
+**Known limit.** `/ce-code-review` and `/fit-review` start their own reviewer agents, so they hang inside a
+helper subagent. Run these two reviews yourself, at the top level, on the builder's head commit, after the
+builder returns. The builder lists them in `tools_skipped` with the reason "subagent: the orchestrator runs
+it". Move both names to `tools_used` in `returns/<group>-builder.json` before you record the hand-back. A builder that runs as its own side session runs them itself. The fix is item 5 of
+davidteren/better_agentic_skills#5.
+
 ## Input
 
 A path to a run folder or to its `ORCHESTRATOR.md`. A short name also works: `myapp/2026-01-15-billing-fixes` means
@@ -33,7 +53,25 @@ and ask which one. This is the only question the skill may ask.
    - **The tool is not there** (a terminal, an editor, any place outside the desktop app). This check does not
      stop the run. Follow "Outside the desktop app".
 
-When a check fails, stop with this shape and do nothing else:
+4. **The plugins and tools are there.** Run
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_deps.py" --cwd <repository>`. A missing prerequisite is not a
+   question: the run never asks about it.
+   - Exit 0: continue. Say each `warning:` line in one line. Without Augment, helpers use exact search.
+   - Exit 1: read the section "Skipped review lenses" in `DECISIONS.md`. If it names every missing item with a
+     reason, say one line per item and continue. Add to every planner and builder brief: "Record `<lens>` in
+     `tools_skipped` with the reason: <reason>." `<lens>` is the review the item gives, not the plugin name:
+     `ce-code-review` for compound-engineering, `fit-review` for expectation-fit, `cubic-loop` for cubic and
+     cubic-loop. The hand-back check knows only these names. Else stop: set this run's `QUEUE.md` row to
+     `needs David (missing: <items>)` (the one write this stop makes), and show each `missing:` line with its
+     `install:` or `enable:` line. Line 2 of the stop names both ways on: install or enable each item, start a
+     new session and run `/ba-orchestration-run <path>` again; or add a section "Skipped review lenses" to
+     `DECISIONS.md` with one line per item: the item, the reviews it gives, and the reason.
+   - Any other exit: the check did not run, so the required reviews are not known. Go on only when
+     `DECISIONS.md` has a line "Dependency check did not run: <reason>" that the owner wrote; then say it in one
+     line and continue. Else stop with the shape below, like exit 1: set the `QUEUE.md` row to
+     `needs David (dependency check failed)`, and name the message on line 1.
+
+When a check fails, stop with this shape and do nothing else (check 4 also sets the queue row):
 
 - Line 1: what is wrong, in plain words.
 - Line 2: what to do. Example: "Open a new session in <project folder>, set one tier below the strongest model at `medium`, and run
@@ -56,7 +94,7 @@ claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/
    The model alias is the family name in lower case (`opus` for Opus 5.5; also `sonnet`, `fable`, `haiku`), or a full model name. The effort is `low`, `medium`, `high`, `xhigh` or `max`.
 4. **Record it.** In your first `STATE.md` line, write `orchestrator model: <model>, effort unknown`, or `orchestrator model unknown`.
 5. **Helpers:** start each helper as a subagent. There are no side sessions here.
-6. **A new orchestrator session** (your context is large): you cannot start one here. Write `WORKLIST.md` and the stop block. Set this run's `QUEUE.md` row to `waiting`, with the "Start after" cell "now: the orchestrator's context was full". Release the lock, print the terminal line, and end.
+6. **A new orchestrator session** (your context is large): you cannot start one here. Write `WORKLIST.md` and the stop block. Set this run's `QUEUE.md` row to `waiting`, with the "Start after" cell "now: the orchestrator's context was full". Remove the run marker ("The run guard"), release the lock, print the terminal line, and end.
 
 ## The run guard
 
@@ -71,10 +109,11 @@ and add `--merge-branch <integration branch>` only when "Merge rules" in `RULES.
 If the script refuses because another run holds the repository, stop with two lines: what holds it (the run folder
 and the marker file from the script's message), and that the owner clears it if that run is dead. Do not clear the
 marker after a refusal. An unfilled `${CLAUDE_PLUGIN_ROOT}` already stopped the
-start at the lock ("The lock"). On any other failure of the script, add `Run guard: off` with the script's message
-to `STATE.md`, and continue.
+start at the lock ("The lock"). On any other failure of the script, stop with two lines: the script's message, and that the run does not
+start without its guard. Set this run's `QUEUE.md` row to `needs David (run guard: <message>)`.
 
-Remove the marker before this session stops for any reason:
+Remove the marker before this session stops for any reason, except one: if a heartbeat or release says you do
+not hold the lock, another session took the run over and the marker is now its marker. Leave it in place. Else:
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run_marker.py" --cwd <repository> clear --run-folder <run folder>`. With
 `--run-folder` the script removes only this run's marker. `<repository>` is the run's repository (or any of its
 worktrees), the same in both calls: without `--cwd` the script looks in the session's folder, which may be another

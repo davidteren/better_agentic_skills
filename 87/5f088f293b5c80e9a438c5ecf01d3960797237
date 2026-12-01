@@ -1,0 +1,23 @@
+plugins/ba-orchestration/scripts/plan_coverage.py
+  s_11d49e72bf7dfa::t_8a9c8d8b691fb6 58-80,92,94-96,103,107
+tests/test_plan_coverage.py
+  s_11d49e72bf7dfa::t_faa2b4ba550f1e 66-67,108,110-111
+tests/test_verify_step.py
+  s_11d49e72bf7dfa::t_59fbf2e3eb1ab1 74-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "875f088f293b5c80e9a438c5ecf01d3960797237",
+  "prompts": {},
+  "sessions": {
+    "s_11d49e72bf7dfa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3c67d973-7a30-44a5-ac16-94862e2a63d7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

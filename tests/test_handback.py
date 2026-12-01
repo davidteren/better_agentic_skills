@@ -68,6 +68,14 @@ class TempRunMixin:
         (folder / "WORKLIST.md").write_text("")
         return folder
 
+    def returns_file(self, folder, name="builder-valid-1", **changes):
+        """Copy a fixture record to returns/<group>-<role>.json in the run folder, as a helper writes it."""
+        record = dict(load(name), **changes)
+        path = folder / "returns" / ("%s-%s.json" % (record["group"], record["role"]))
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps(record))
+        return path
+
     def lines(self, folder):
         path = folder / "runs.jsonl"
         if not path.exists():
@@ -173,13 +181,13 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         extra.write_text(json.dumps(dict(good, units=good["units"] + [dict(good["units"][0], unit="U9")])))
         self.assertIn("not in the plan: U9", run("record", folder, extra, "--plan", plan).stderr)
         self.assertEqual(self.lines(folder), [])
-        no_plan = run("record", folder, RETURNS / "verifier-valid-1.json", "--plan", folder / "none.md")
+        no_plan = run("record", folder, self.returns_file(folder, "verifier-valid-1"), "--plan", folder / "none.md")
         self.assertEqual(no_plan.returncode, 2)
         self.assertIn("no plan file", no_plan.stderr)
         builder = run("record", folder, RETURNS / "builder-valid-1.json", "--plan", plan)
         self.assertEqual(builder.returncode, 2)
         self.assertIn("--plan is for a verifier record only", builder.stderr)
-        result = run("record", folder, RETURNS / "verifier-valid-1.json", "--plan", plan)
+        result = run("record", folder, self.returns_file(folder, "verifier-valid-1"), "--plan", plan)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(len(self.lines(folder)), 1)
 
@@ -202,7 +210,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
 
     def test_record_a_verifier_hand_back(self):
         folder = self.make_run()
-        result = run("record", folder, RETURNS / "verifier-valid-1.json", "--context-tokens", "41000")
+        result = run("record", folder, self.returns_file(folder, "verifier-valid-1"), "--context-tokens", "41000")
         self.assertEqual(result.returncode, 0, result.stderr)
         lines = self.lines(folder)
         self.assertEqual(len(lines), 1)
@@ -224,7 +232,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertIn("no such file", gone.stderr)
 
     def record_valid(self, folder, helper_id="a1b2c3"):
-        args = ["record", folder, RETURNS / "builder-valid-1.json", "--context-tokens", "262000",
+        args = ["record", folder, self.returns_file(folder), "--context-tokens", "262000",
                 "--tool-uses", "140", "--duration-ms", "5400000"]
         if helper_id:
             args += ["--helper-id", helper_id]
@@ -269,8 +277,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
 
     def test_record_drops_a_helper_cost_guess(self):
         folder = self.make_run()
-        guess = folder / "guess.json"
-        guess.write_text(json.dumps(dict(load("builder-valid-1"), context_tokens=5)))
+        guess = self.returns_file(folder, context_tokens=5)
         result = run("record", folder, guess)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIsNone(self.lines(folder)[0]["context_tokens"])
@@ -280,6 +287,43 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         (folder / "runs.jsonl").write_text('{"group":"X"}')
         self.record_valid(folder)
         self.assertEqual(len((folder / "runs.jsonl").read_text().splitlines()), 2)
+
+    def test_record_refuses_a_file_named_for_another_group(self):
+        folder = self.make_run()
+        wrong = folder / "returns" / "Z-builder.json"
+        wrong.parent.mkdir()
+        wrong.write_text(json.dumps(load("builder-valid-1")))
+        result = run("record", folder, wrong, "--helper-id", "a1b2c3")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("must be named A-builder.json", result.stderr)
+        self.assertIn("record-missing", result.stderr)
+        self.assertFalse((folder / "runs.jsonl").exists())
+
+    def test_record_error_points_at_record_missing(self):
+        folder = self.make_run()
+        bad = self.returns_file(folder, pr="seven")
+        result = run("record", folder, bad)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("record.pr", result.stderr)
+        self.assertIn("Write the line with record-missing.", result.stderr)
+        self.assertNotIn("run the check again", result.stderr)
+
+    def test_record_without_a_stored_helper_id_is_an_earlier_helper(self):
+        folder = self.make_run()
+        self.record_valid(folder, helper_id=None)
+        result = self.record_valid(folder, helper_id="n3w1d")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("record of an earlier helper (no helper id", result.stderr)
+        self.assertEqual(len(self.lines(folder)), 1)
+
+    def test_recorded_state_returns_the_old_helper_id(self):
+        folder = self.make_run()
+        self.record_valid(folder)
+        record = dict(load("builder-valid-1"), helper_id="z9y8x7")
+        self.assertEqual(handback.recorded_state(folder / "runs.jsonl", record), ("earlier-helper", "a1b2c3"))
+        record["helper_id"] = "a1b2c3"
+        self.assertEqual(handback.recorded_state(folder / "runs.jsonl", record), ("same", "a1b2c3"))
+        self.assertEqual(handback.recorded_state(folder / "nothing.jsonl", record), ("new", None))
 
     def missing(self, folder, *extra):
         return run("record-missing", folder, "--group", "C", "--role", "planner", "--model", "Fable 5.2",
@@ -306,6 +350,14 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         again = self.missing(folder, "--plan-path", "plans/C-plan.md", "--helper-id", "a1b2c3")
         self.assertIn("already recorded", again.stdout)
         self.assertEqual(len(self.lines(folder)), 1)
+        resumed = self.missing(folder, "--plan-path", "plans/C-plan.md", "--helper-id", "a1b2c3",
+                               "--context-tokens", "90000")
+        self.assertNotIn("already recorded", resumed.stdout)
+        self.assertEqual(len(self.lines(folder)), 2)
+        again = self.missing(folder, "--plan-path", "plans/C-plan.md", "--helper-id", "a1b2c3",
+                             "--context-tokens", "90000")
+        self.assertIn("already recorded", again.stdout)
+        self.assertEqual(len(self.lines(folder)), 2)
         other = self.make_run()
         self.missing(other, "--plan-path", "plans/C-plan.md")
         self.missing(other, "--plan-path", "plans/C-plan.md")
@@ -340,6 +392,9 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertIn(str(absent), five.stderr)
         six = run("plan-ready", PLANS / "no-second-opinion-plan.md", "--validate-report", report)
         self.assertEqual((six.returncode, six.stdout.strip()), (0, "ready: no-go"))
+        worklist = (T / "WORKLIST.md").read_text()
+        self.assertIn("Passes means the plan is complete, not that it is a go: a `no-go` verdict still sets "
+                      "`plan-no-go`.", worklist)
 
     def test_verdict_first_lines(self):
         cases = [
@@ -350,6 +405,12 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
             ("go without the export_column item. Reason.", "go without the export_column item"),
             ("**Verdict:** go. All units are small.", "go"),
             ("`no-go`. Too risky.", "no-go"),
+            ("go because the units are small.", "go"),
+            ("No-go because the data is missing.", "no-go"),
+            ("go without #104: it is too large.", "go without #104"),
+            ("go without #104 because it is too large.", "go without #104"),
+            ("go, all units are small.", "go"),
+            ("go becausewhy", None),
             ("Go/no-go: no-go. The data is missing.", None),
             ("go ahead only after the owner answers", None),
             ("The plan cannot go ahead yet.", None),
@@ -358,6 +419,9 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         for line, wanted in cases:
             self.assertEqual(handback.plan_verdict_text("# Plan\n\n## Verdict\n\n%s\n" % line), wanted, line)
         self.assertIsNone(handback.plan_verdict_text("# Plan\n\nVerdict: go\n"))
+        later = "# Plan\n\n## Verdict\n\ngo. Small.\n\n## Notes on the verdict\n\nThe owner asked why.\n"
+        self.assertEqual(handback.plan_verdict_text(later), "go")
+        self.assertIsNone(handback.plan_verdict_text("# Plan\n\n## Notes on the verdict\n\ngo.\n"))
 
     def test_not_a_run_folder(self):
         empty = Path(tempfile.mkdtemp()).resolve()
@@ -374,7 +438,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         folder = self.make_run()
         elsewhere = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, str(elsewhere), True)
-        result = run("record", folder, RETURNS / "builder-valid-1.json", cwd=elsewhere)
+        result = run("record", folder, self.returns_file(folder), cwd=elsewhere)
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_unexpected_error_is_exit_2(self):
@@ -387,7 +451,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         module.append_line = broken
         err = io.StringIO()
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
-            code = module.main(["record", str(folder), str(RETURNS / "builder-valid-1.json")])
+            code = module.main(["record", str(folder), str(self.returns_file(folder))])
         self.assertEqual(code, 2)
         self.assertIn("unexpected failure", err.getvalue())
 

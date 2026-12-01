@@ -54,9 +54,9 @@ COST_FIELDS = ("helper_id", "context_tokens", "tool_uses", "turns", "duration_ms
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 VERDICT_LINE = re.compile(
     r"^[\s>*`_-]*(?:verdict\s*[:.]?\s*)?[*`_]*\s*"
-    r"(no-go(?=[`*_]|[.,:;](?:\s|$)|\s*$)"
-    r"|go without [^`*\n]+?(?=[`*]|\.(?:\s|$)|\s*$)"
-    r"|go(?=[`*_]|[.,:;](?:\s|$)|\s*$))",
+    r"(no-go(?=[`*_]|[.,:;](?:\s|$)|\s+because\b|\s*$)"
+    r"|go without [^`*\n]+?(?=[`*]|[.:;](?:\s|$)|\s+because\b|\s*$)"
+    r"|go(?=[`*_]|[.,:;](?:\s|$)|\s+because\b|\s*$))",
     re.IGNORECASE,
 )
 
@@ -244,16 +244,22 @@ def read_lines(runs_path):
 
 
 def recorded_state(runs_path, record):
+    """Return (state, old_helper_id). state is "new", "same" or "earlier-helper".
+
+    A line with the same group, role and ended_at is the same hand-back record. It is the record of an
+    earlier helper when this call names a helper id and the line holds another id or none.
+    When this call names no helper id, the two cannot be told apart, and the line counts as the same.
+    """
     for line in read_lines(runs_path):
         if (line.get("group"), line.get("role"), line.get("ended_at")) != (
                 record.get("group"), record.get("role"), record.get("ended_at")):
             continue
         old_id = line.get("helper_id")
         new_id = record.get("helper_id")
-        if old_id is not None and new_id is not None and old_id != new_id:
-            return "earlier-helper"
-        return "same"
-    return "new"
+        if new_id is not None and old_id != new_id:
+            return "earlier-helper", old_id
+        return "same", old_id
+    return "new", None
 
 
 def append_line(runs_path, line):
@@ -267,12 +273,22 @@ def append_line(runs_path, line):
         handle.write(prefix + line + "\n")
 
 
+def _heading_text(line):
+    """Return the text of a Markdown heading line, or None when the line is not a heading."""
+    text = line.strip()
+    if not text.startswith("#"):
+        return None
+    return text.strip("#").strip().strip("*_`:").strip()
+
+
 def plan_verdict_text(plan_text):
     lines = plan_text.splitlines()
     heading = None
     for index, line in enumerate(lines):
-        if line.lstrip().startswith("#") and "verdict" in line.lower():
+        name = _heading_text(line)
+        if name is not None and name.lower() == "verdict":
             heading = index
+            break
     if heading is None:
         return None
     for line in lines[heading + 1:]:
@@ -398,10 +414,13 @@ def run_folder(text):
     return path, None
 
 
-def _errors_message(path, errors):
+def _errors_message(path, errors, next_step=None):
     lines = ["%s: %s" % (path, error) for error in errors]
-    lines.append("Fix %s and run the check again." % path)
+    lines.append(next_step or "Fix %s and run the check again." % path)
     return "\n".join(lines)
+
+
+USE_MISSING = "Do not send the helper back for this. Write the line with record-missing."
 
 
 def cmd_check(args):
@@ -432,17 +451,18 @@ def cmd_record(args):
         if fault:
             return 2, "record: %s" % fault
     if errors:
-        return 1, _errors_message(path, errors)
+        return 1, _errors_message(path, errors, USE_MISSING)
+    wanted = "%s-%s.json" % (record["group"], record["role"])
+    if path.name != wanted:
+        return 1, ("%s: the record says group %s, role %s, so its file must be named %s. %s"
+                   % (path, record["group"], record["role"], wanted, USE_MISSING))
     runs = folder / "runs.jsonl"
-    state = recorded_state(runs, record)
+    state, old_id = recorded_state(runs, record)
     if state == "same":
         return 0, "already recorded: %s %s %s" % (record["group"], record["role"], record["ended_at"])
     if state == "earlier-helper":
-        old_id = next(line.get("helper_id") for line in read_lines(runs)
-                      if (line.get("group"), line.get("role"), line.get("ended_at"))
-                      == (record["group"], record["role"], record["ended_at"]))
         return 1, ("%s is the record of an earlier helper (%s, ended %s). This helper left no record. "
-                   "Use record-missing." % (path, old_id, record["ended_at"]))
+                   "Use record-missing." % (path, old_id or "no helper id", record["ended_at"]))
     line = line_for(record, load_schema(role))
     append_line(runs, line)
     return 0, line
@@ -465,9 +485,11 @@ def cmd_record_missing(args, now=None):
         return 1, "\n".join("record-missing: %s" % error for error in errors)
     runs = folder / "runs.jsonl"
     if args.helper_id is not None:
+        # A resumed helper keeps its id but ends again with new numbers: that is a new line.
+        key = (args.group, args.role, args.helper_id, args.context_tokens, args.tool_uses, args.duration_ms)
         for line in read_lines(runs):
-            if (line.get("group"), line.get("role"), line.get("helper_id")) == (
-                    args.group, args.role, args.helper_id):
+            if (line.get("group"), line.get("role"), line.get("helper_id"), line.get("context_tokens"),
+                    line.get("tool_uses"), line.get("duration_ms")) == key:
                 return 0, "already recorded: %s %s %s" % (args.group, args.role, args.helper_id)
     line = line_for(record, load_schema(role))
     append_line(runs, line)

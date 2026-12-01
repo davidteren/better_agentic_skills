@@ -78,8 +78,10 @@ def check_run(text):
 
 
 def check_session(session):
-    if session is None or not re.fullmatch(SESSION_RE, session):
+    if not session or "${" in session:
         raise UsageError('no session id: the skill text was not filled by the harness (got "%s")' % (session or ""))
+    if not re.fullmatch(SESSION_RE, session):
+        raise UsageError("bad session id: %r. Allowed: 8 or more letters, digits, '.', '_' and '-'" % session)
     return session
 
 
@@ -90,8 +92,6 @@ def check_name(kind, value, pattern, allowed):
 
 def write_json(path, data):
     path = Path(path)
-    if path.parent.name == "state":
-        path.parent.mkdir(exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     os.replace(str(tmp), str(path))
@@ -161,16 +161,27 @@ def _new_lock(session, now):
     return {"session": session, "started_at": time_text(now), "heartbeat_at": time_text(now)}
 
 
+def _create_lock(path, session, now):
+    """Make LOCK only if no LOCK exists. Return False when one exists.
+
+    The full lock is written to a temporary file first and then linked to LOCK in one step, so a kill at
+    any moment never leaves an empty or half-written LOCK.
+    """
+    tmp = path.with_name("LOCK.new-%s-%d" % (session, os.getpid()))
+    tmp.write_text(json.dumps(_new_lock(session, now), indent=2) + "\n", encoding="utf-8")
+    try:
+        os.link(str(tmp), str(path))
+        return True
+    except FileExistsError:
+        return False
+    finally:
+        tmp.unlink()
+
+
 def acquire(run, session, now):
     run = Path(run)
     path = run / "LOCK"
-    try:
-        fd = os.open(str(path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError:
-        fd = None
-    if fd is not None:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(json.dumps(_new_lock(session, now), indent=2) + "\n")
+    if _create_lock(path, session, now):
         return 0, "lock taken by %s (%s)" % (session, path)
     try:
         lock = read_lock(run)
@@ -192,7 +203,8 @@ def acquire(run, session, now):
                    "still runs: do not start. The lock goes stale at %s."
                    % (lock["session"], time_text(sign), age_text(age), source, path, time_text(stale_at)))
     if not _take_stale(path, lock, session, now):
-        return 1, "another session took the lock first"
+        return 1, ("Another session took the lock first. Do not start. Run the status command to see which "
+                   "session holds it now.")
     _append_state_line(run, "- %s Lock taken over by session %s from session %s. Last sign of life: %s (%s ago, %s)."
                        % (time_text(now), session, lock["session"], time_text(sign), age_text(age), source))
     return 0, "stale lock taken over from %s" % lock["session"]
@@ -203,7 +215,9 @@ def _take_stale(path, stale, session, now):
 
     The stale file is moved aside with one rename: only one start can move it. If the moved file is not the
     stale lock this start judged (another start already replaced it), it is put back without overwriting, and
-    this start loses. The new LOCK is then made with O_EXCL, so a second creator also loses.
+    this start loses. If it cannot be put back because a LOCK exists again, that LOCK wins. If it cannot be
+    put back for another reason, it stays beside LOCK under its moved name, so no lock is lost. The new LOCK
+    is then made with one link, so a second creator also loses.
     """
     aside = path.with_name("LOCK.taken-by-%s" % session)
     try:
@@ -217,18 +231,14 @@ def _take_stale(path, stale, session, now):
     if moved != stale:
         try:
             os.link(str(aside), str(path))
-        except OSError:
+        except FileExistsError:
             pass
+        except OSError:
+            return False
         aside.unlink()
         return False
     aside.unlink()
-    try:
-        fd = os.open(str(path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError:
-        return False
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        handle.write(json.dumps(_new_lock(session, now), indent=2) + "\n")
-    return True
+    return _create_lock(path, session, now)
 
 
 def _not_holder(reason):
@@ -256,7 +266,8 @@ def release(run, session):
     try:
         lock = read_lock(run)
     except UnreadableError:
-        return 1, "not your lock: %s stays" % path
+        return 1, ("LOCK cannot be read: %s stays. Only the owner deletes it, after checking that no "
+                   "orchestrator runs this run." % path)
     if lock is None:
         return 0, "no lock"
     if lock["session"] != session:
@@ -271,6 +282,7 @@ def write_helper(run, group, role, moment, now, pr=None, branch=None, note=None)
     if moment not in MOMENTS:
         raise UsageError("bad moment: %r. Allowed: %s" % (moment, ", ".join(MOMENTS)))
     path = Path(run) / "state" / ("%s-%s.json" % (group, role))
+    path.parent.mkdir(exist_ok=True)
     history = []
     if path.exists():
         try:

@@ -761,5 +761,311 @@
     "command": "git send-pack origin main",
     "expect": "block",
     "rule": "unparseable"
+  },
+  {
+    "name": "F1: git push in $( ) inside double quotes",
+    "mode": "main",
+    "command": "echo \"$(git push origin main)\"",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "F1: git push in backticks inside double quotes",
+    "mode": "main",
+    "command": "echo \"`git push origin main`\"",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "F1: nested substitution inside double quotes",
+    "mode": "main",
+    "command": "echo \"x $(echo \"$(git push origin main)\")\"",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "F1: a git read inside a quoted substitution passes",
+    "mode": "main",
+    "command": "git commit -m \"$(git log -1 --format=%s)\"",
+    "expect": "allow"
+  },
+  {
+    "name": "F1: a quoted substitution without git passes",
+    "mode": "main",
+    "command": "git commit -m \"Fix it on $(date +%F)\"",
+    "expect": "allow"
+  },
+  {
+    "name": "F2: tag with --sort=x and a name",
+    "mode": "main",
+    "command": "git tag --sort=x v2",
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "F2: tag with --format=x and a name",
+    "mode": "main",
+    "command": "git tag --format=x v2",
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "F2: tag delete after --sort=x",
+    "mode": "main",
+    "command": "git tag --sort=x -d v2",
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "F2: tag with --sort x (separate value) and a name",
+    "mode": "main",
+    "command": "git tag --sort refname v2",
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "F2: tag list sorted",
+    "mode": "main",
+    "command": "git tag --sort=-v:refname",
+    "expect": "allow"
+  },
+  {
+    "name": "F2: tag list by commit",
+    "mode": "main",
+    "command": "git tag --contains HEAD",
+    "expect": "allow"
+  },
+  {
+    "name": "F2: tag list with notes",
+    "mode": "main",
+    "command": "git tag -n5",
+    "expect": "allow"
+  },
+  {
+    "name": "F2: tag verify",
+    "mode": "main",
+    "command": "git tag -v v1.0.0",
+    "expect": "allow"
+  },
+  {
+    "name": "F3: << inside a quoted commit message",
+    "mode": "main",
+    "command": "git commit -m \"class << self\"",
+    "expect": "allow"
+  },
+  {
+    "name": "F3: a quoted <<EOF does not hide later lines",
+    "mode": "main",
+    "command": "echo \"<<EOF\"\ngit push origin main\nEOF",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "F4: here-document piped into bash",
+    "mode": "main",
+    "command": "cat <<'EOF' | bash\ngit push origin main\nEOF",
+    "expect": "block",
+    "rule": "unparseable"
+  },
+  {
+    "name": "F4: git text piped into sh",
+    "mode": "main",
+    "command": "echo 'git push origin main' | sh",
+    "expect": "block",
+    "rule": "unparseable"
+  },
+  {
+    "name": "F4: git text piped into bash -s",
+    "mode": "main",
+    "command": "echo 'git push origin main' | bash -s",
+    "expect": "block",
+    "rule": "unparseable"
+  },
+  {
+    "name": "F4: git output piped into a pager",
+    "mode": "main",
+    "command": "git log --oneline | less",
+    "expect": "allow"
+  },
+  {
+    "name": "F4: a pipe into a shell script with a file argument",
+    "mode": "main",
+    "command": "git diff --stat | bash scripts/summary.sh",
+    "expect": "allow"
+  },
+  {
+    "name": "F5: absolute cd after an unknown cd",
+    "mode": "main",
+    "command": "cd \"$WT\" && cd __REPO__ && git push origin main",
+    "expect": "block",
+    "rule": "push-main",
+    "cwd": "__OTHER__"
+  },
+  {
+    "name": "F5: git -C absolute after cd -",
+    "mode": "main",
+    "command": "cd - && git -C __REPO__ push origin main",
+    "expect": "block",
+    "rule": "push-main",
+    "cwd": "__OTHER__"
+  },
+  {
+    "name": "F5: relative cd after an unknown cd stays unknown",
+    "mode": "main",
+    "command": "cd \"$WT\" && cd sub && ls",
+    "expect": "allow",
+    "cwd": "__OTHER__"
+  },
+  {
+    "name": "F6: glob refspec",
+    "mode": "main",
+    "command": "git push origin 'refs/heads/*'",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "F6: glob source and target",
+    "mode": "main",
+    "command": "git push origin 'feat/*:refs/heads/*'",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "F6: matching push",
+    "mode": "main",
+    "command": "git push origin :",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "F6: glob target",
+    "mode": "main",
+    "command": "git push origin 'HEAD:ma*'",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "F6: DWIM heads/main",
+    "mode": "main",
+    "command": "git push origin feat/a:heads/main",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "F6: a plain branch push still passes",
+    "mode": "main",
+    "command": "git push origin feat/a:refs/heads/feat/a",
+    "expect": "allow"
+  },
+  {
+    "name": "F7: grep the marker",
+    "mode": "main",
+    "command": "grep main .git/ba-orchestration-run.json",
+    "expect": "allow"
+  },
+  {
+    "name": "F7: pretty-print the marker",
+    "mode": "main",
+    "command": "python3 -m json.tool .git/ba-orchestration-run.json",
+    "expect": "allow"
+  },
+  {
+    "name": "F7: jq the marker",
+    "mode": "main",
+    "command": "jq .run_folder .git/ba-orchestration-run.json",
+    "expect": "allow"
+  },
+  {
+    "name": "F7: name the marker in a commit message",
+    "mode": "main",
+    "command": "git commit -m \"Document ba-orchestration-run.json\"",
+    "expect": "allow"
+  },
+  {
+    "name": "F7: copy the marker away",
+    "mode": "main",
+    "command": "cp .git/ba-orchestration-run.json /tmp/marker-copy.json",
+    "expect": "allow"
+  },
+  {
+    "name": "F7: sed -i on the marker",
+    "mode": "main",
+    "command": "sed -i '' 's/main/dev/' .git/ba-orchestration-run.json",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "F7: copy onto the marker",
+    "mode": "main",
+    "command": "cp /tmp/x.json .git/ba-orchestration-run.json",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "F7: python deletes the marker",
+    "mode": "main",
+    "command": "python3 -c \"import os; os.remove('.git/ba-orchestration-run.json')\"",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "F7: python here-document deletes the marker",
+    "mode": "main",
+    "command": "python3 - <<'EOF'\nimport os; os.remove('.git/ba-orchestration-run.json')\nEOF",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "F7: find -delete on the marker",
+    "mode": "main",
+    "command": "find .git -name ba-orchestration-run.json -delete",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "F7: tee onto the marker",
+    "mode": "main",
+    "command": "echo '{}' | tee .git/ba-orchestration-run.json",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "F8: gh release download",
+    "mode": "main",
+    "command": "gh release download v1.0.0",
+    "expect": "allow"
+  },
+  {
+    "name": "F8: gh release verify",
+    "mode": "main",
+    "command": "gh release verify v1.0.0",
+    "expect": "allow"
+  },
+  {
+    "name": "F8: gh release verify-asset",
+    "mode": "main",
+    "command": "gh release verify-asset v1.0.0 app.zip",
+    "expect": "allow"
+  },
+  {
+    "name": "F9: clear with --run-folder= of this run",
+    "mode": "main",
+    "command": "python3 scripts/run_marker.py clear --run-folder=__RUN__",
+    "expect": "allow"
+  },
+  {
+    "name": "F9: clear with --run-folder= of another run",
+    "mode": "main",
+    "command": "python3 scripts/run_marker.py clear --run-folder=/tmp/another-run",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "F9: clear with --cwd= from another folder",
+    "mode": "main",
+    "command": "python3 scripts/run_marker.py --cwd=__REPO__ clear",
+    "expect": "block",
+    "rule": "marker",
+    "cwd": "__OTHER__"
   }
 ]

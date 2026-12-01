@@ -17,6 +17,7 @@ from pathlib import Path
 
 MARKER_NAME = "ba-orchestration-run.json"
 REQUIRED = ("run_folder", "main_branch")
+GIT_TIMEOUT = 5  # seconds for one git call; hooks/hooks.json allows for it
 
 
 class MarkerError(Exception):
@@ -28,7 +29,7 @@ def git_common_dir(cwd):
     try:
         result = subprocess.run(
             ["git", "-C", str(cwd), "rev-parse", "--git-common-dir"],
-            capture_output=True, text=True, timeout=5,
+            capture_output=True, text=True, timeout=GIT_TIMEOUT,
         )
     except (OSError, subprocess.SubprocessError):
         return None
@@ -77,13 +78,13 @@ def write_marker(cwd, run_folder, main_branch, merge_branch=None):
     if merge_branch and merge_branch == main_branch:
         raise MarkerError("the merge branch must not be the main branch (%s)" % main_branch)
     run_folder = str(Path(run_folder).expanduser().resolve())
-    held_by_this_run = path.exists()
-    if held_by_this_run:
-        held_by = holder(path)
-        if held_by != run_folder:
+    marker_exists = path.exists()
+    if marker_exists:
+        held = read_existing(path)
+        if held["run_folder"] != run_folder:
             raise MarkerError("another run holds this repository: %s (%s). If that run is dead, the owner "
-                              "clears the marker (plugin README). Do not clear it yourself." % (held_by, path))
-        held = read_marker(path)
+                              "clears the marker (plugin README). Do not clear it yourself."
+                              % (held["run_folder"], path))
         if held["main_branch"] != main_branch or held.get("merge_branch") != (merge_branch or None):
             raise MarkerError("the marker of this run names main branch %s and merge branch %s. A resumed "
                               "session must not change them. The owner clears the marker to change them (%s)."
@@ -94,7 +95,7 @@ def write_marker(cwd, run_folder, main_branch, merge_branch=None):
         "merge_branch": merge_branch or None,
         "started": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
-    _write_atomic(path, json.dumps(data, indent=2) + "\n", replace=held_by_this_run)
+    _write_atomic(path, json.dumps(data, indent=2) + "\n", replace=marker_exists)
     return path
 
 
@@ -121,12 +122,13 @@ def _write_atomic(path, text, replace):
             os.unlink(temporary)
 
 
-def holder(path):
-    """Return the run folder that holds the marker, or a note when the marker cannot be read."""
+def read_existing(path):
+    """Read a marker that is in place. Name the file when it cannot be read."""
     try:
-        return read_marker(path)["run_folder"]
-    except MarkerError:
-        return "an unreadable marker"
+        return read_marker(path)
+    except MarkerError as error:
+        raise MarkerError("the run marker cannot be read: %s (%s). It was left in place. The owner checks it "
+                          "and clears it (plugin README). Do not clear it yourself." % (path, error))
 
 
 def clear_marker(cwd, run_folder=None):
@@ -142,7 +144,7 @@ def clear_marker(cwd, run_folder=None):
         return None
     if run_folder is not None:
         run_folder = str(Path(run_folder).expanduser().resolve())
-        held_by = holder(path)
+        held_by = read_existing(path)["run_folder"]
         if held_by != run_folder:
             raise MarkerError("the marker belongs to another run: %s (%s). It was left in place."
                               % (held_by, path))

@@ -1,0 +1,19 @@
+docs/index.html
+  s_a6366f444695e7::t_be107ac76da73a 490
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "23a8d82b02512490861cfdba7355c46613968db4",
+  "prompts": {},
+  "sessions": {
+    "s_a6366f444695e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eaf1628e-daba-4120-8c58-cf95333c5ccc",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

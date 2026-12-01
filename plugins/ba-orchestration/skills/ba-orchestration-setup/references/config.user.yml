@@ -1,0 +1,14 @@
+# ba-orchestration: user settings for this computer.
+# The setup skill (/ba-orchestration-setup) wrote this file. Edit it by hand at any time.
+#
+# This file uses a small part of YAML: one "key: value" per line, and comments that start
+# with "#". No nesting and no lists. A wrong line stops the plugin's scripts with a message
+# that names the file and the line.
+#
+# A project can override these settings in .ba-orchestration.yml in its own root.
+
+# Where run folders live. Every project gets a folder in it, and QUEUE.md at the top
+# lists every run. Sessions in many git worktrees read and write these files, so the folder
+# is outside every repository. Use an absolute path or a path that starts with ~/.
+# Default: ~/Projects/orchestration
+orchestration_folder: <orchestration folder>

@@ -1,0 +1,351 @@
+#!/usr/bin/env python3
+"""Read and write the ba-orchestration config files.
+
+Two files, both optional:
+
+- The user file: $XDG_CONFIG_HOME/ba-orchestration/config.yml, or
+  ~/.config/ba-orchestration/config.yml. It holds the default orchestration folder.
+- The project file: .ba-orchestration.yml in the root of the project's main checkout
+  (the folder that holds the .git folder). It holds overrides for that project and the
+  run guard switches. It is in .gitignore, so linked worktrees do not have it: every
+  worktree reads the main checkout's file.
+
+The project file wins over the user file, and the user file wins over the built-in
+defaults. With no file, the folder is ~/Projects/orchestration and every guard is on.
+
+The files use a small part of YAML: one `key: value` per line, comments with `#`,
+`true` or `false`, and strings with or without quotes. No nesting and no lists.
+
+  ba_config.py folder [--cwd DIR]          print the orchestration folder
+  ba_config.py show [--cwd DIR]            print each setting, its value and its source
+  ba_config.py write-user --folder PATH    write the user file (never overwrites)
+  ba_config.py write-project [--cwd DIR] [--allow KEY ...]
+                                           write the project file (never overwrites) and
+                                           add it to the project's .gitignore
+  ba_config.py init-folder [--cwd DIR]     create the orchestration folder with README.md
+                                           and QUEUE.md (never overwrites)
+
+Exit codes: 0 done. 1 a config file is not valid, or a file to write exists already.
+2 wrong use.
+
+Python 3.9 or later, standard library only.
+"""
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+USER_FILE = Path("ba-orchestration") / "config.yml"
+PROJECT_FILE = ".ba-orchestration.yml"
+IGNORE_LINE = "/" + PROJECT_FILE
+DEFAULT_FOLDER = "~/Projects/orchestration"
+GIT_TIMEOUT = 5  # seconds for one git call
+
+# Each guard switch, the run guard rule it opens, and what it allows. All are off by default.
+GUARD_SWITCHES = {
+    "allow_push_main": ("push-main", "a push that updates the main branch"),
+    "allow_merge_main": ("merge", "gh pr merge of a pull request into the main branch"),
+    "allow_force_push": ("force-push", "a force-push (--force, --force-with-lease, -f, a + refspec)"),
+    "allow_tags": ("tag", "creating, changing or deleting a tag, and pushing tags"),
+    "allow_releases": ("release", "gh release create, edit, delete and upload"),
+    "allow_new_labels": ("label", "gh label create and gh label clone"),
+}
+FOLDER_KEY = "orchestration_folder"
+USER_KEYS = {FOLDER_KEY}
+PROJECT_KEYS = {FOLDER_KEY} | set(GUARD_SWITCHES)
+
+REFERENCES = Path(__file__).resolve().parent.parent / "skills"
+SETUP_REFERENCES = REFERENCES / "ba-orchestration-setup" / "references"
+FOLDER_REFERENCES = REFERENCES / "ba-orchestration-prepare" / "references"
+
+
+class ConfigError(Exception):
+    """A config file cannot be read or is not valid. The message names the file and the line."""
+
+    def __init__(self, path, line, message):
+        where = "%s:%d" % (path, line) if line else str(path)
+        super().__init__("%s: %s" % (where, message))
+        self.path, self.line, self.message = path, line, message
+
+
+def parse(text, path, allowed):
+    """Return the settings in text as a dict. Raise ConfigError on the first problem."""
+    values, first = {}, True
+    for number, raw in enumerate(text.splitlines(), start=1):
+        if "\t" in raw:
+            raise ConfigError(path, number, "a tab; use spaces only")
+        line = raw.rstrip()
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if stripped == "---" and first and line == stripped:
+            first = False
+            continue
+        first = False
+        if line != line.lstrip():
+            raise ConfigError(path, number, "an indented line; this file takes one `key: value` per line, "
+                                            "with no nesting")
+        if stripped.startswith("- ") or stripped == "-":
+            raise ConfigError(path, number, "a list item; this file takes one `key: value` per line, with no lists")
+        key, colon, rest = line.partition(":")
+        key = key.strip()
+        if not colon or not key or not all(c.isalnum() or c == "_" for c in key):
+            raise ConfigError(path, number, "not a `key: value` line")
+        if rest and not rest.startswith(" "):
+            raise ConfigError(path, number, "put a space after the colon")
+        if key not in allowed:
+            if key in GUARD_SWITCHES:
+                raise ConfigError(path, number, "the guard switch '%s' belongs in the project file (%s), "
+                                                "not in this file" % (key, PROJECT_FILE))
+            raise ConfigError(path, number, "unknown key '%s'. Known keys: %s" % (key, ", ".join(sorted(allowed))))
+        if key in values:
+            raise ConfigError(path, number, "the key '%s' is set twice" % key)
+        values[key] = _value(rest.strip(), key, path, number)
+    return values
+
+
+def _value(text, key, path, number):
+    """Read one value: a quoted string, or a bare word up to a ` #` comment."""
+    if text[:1] in ("'", '"'):
+        end = text.find(text[0], 1)
+        if end < 0:
+            raise ConfigError(path, number, "the quote does not close")
+        tail = text[end + 1:].strip()
+        if tail and not tail.startswith("#"):
+            raise ConfigError(path, number, "text after the closing quote")
+        value, quoted = text[1:end], True
+    else:
+        value, quoted = text.split(" #", 1)[0].strip(), False
+    if not value:
+        raise ConfigError(path, number, "the key '%s' has no value" % key)
+    if key in GUARD_SWITCHES:
+        if quoted or value not in ("true", "false"):
+            raise ConfigError(path, number, "'%s' takes true or false, not '%s'" % (key, value))
+        return value == "true"
+    if not quoted and value in ("true", "false"):
+        raise ConfigError(path, number, "'%s' takes a folder path, not %s" % (key, value))
+    if not (value.startswith("/") or value == "~" or value.startswith("~/")):
+        raise ConfigError(path, number, "'%s' must be an absolute path or start with ~/ ('%s')" % (key, value))
+    return value
+
+
+def read_file(path, allowed):
+    """Return the settings of one file, or {} when the file does not exist."""
+    path = Path(path)
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError:
+        return {}
+    except OSError as error:
+        raise ConfigError(path, 0, "cannot read the file (%s)" % error.strerror)
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise ConfigError(path, 0, "the file is not UTF-8 text")
+    return parse(text, path, allowed)
+
+
+def user_path():
+    """Return where the user file lives. It honours XDG_CONFIG_HOME when it is an absolute path."""
+    base = os.environ.get("XDG_CONFIG_HOME", "")
+    if not os.path.isabs(base):
+        base = os.path.join(os.path.expanduser("~"), ".config")
+    return Path(base) / USER_FILE
+
+
+def project_root(cwd):
+    """Return the main checkout of the repository that holds cwd, or None.
+
+    The main checkout is the folder that holds the common .git folder, so a linked worktree
+    finds the same root. A bare repository, or a folder outside git, has none.
+    """
+    try:
+        result = subprocess.run(["git", "-C", str(cwd), "rev-parse", "--git-common-dir"],
+                                capture_output=True, text=True, timeout=GIT_TIMEOUT)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if result.returncode != 0 or not result.stdout.strip():
+        return None
+    common = Path(result.stdout.strip())
+    if not common.is_absolute():
+        common = Path(cwd) / common
+    common = common.resolve()
+    return common.parent if common.name == ".git" else None
+
+
+def project_path(cwd):
+    """Return the project file of the repository that holds cwd, or None outside a repository."""
+    root = project_root(cwd)
+    return root / PROJECT_FILE if root else None
+
+
+def load(cwd):
+    """Return {key: (value, source)} for every key. Raise ConfigError when a file is not valid.
+
+    Source is "project", "user" or "default".
+    """
+    settings = {FOLDER_KEY: (DEFAULT_FOLDER, "default")}
+    settings.update({key: (False, "default") for key in GUARD_SWITCHES})
+    for key, value in read_file(user_path(), USER_KEYS).items():
+        settings[key] = (value, "user")
+    project = project_path(cwd)
+    if project is not None:
+        for key, value in read_file(project, PROJECT_KEYS).items():
+            settings[key] = (value, "project")
+    return settings
+
+
+def resolve_folder(cwd):
+    """Return the orchestration folder for cwd as an absolute path. Raise ConfigError on a bad file."""
+    return Path(os.path.expanduser(load(cwd)[FOLDER_KEY][0])).resolve()
+
+
+def guard_settings(cwd):
+    """Return (switches, path, error) for the run marker.
+
+    switches maps each guard switch to a bool. path is the project file (or None). When a
+    file is not valid, every switch is False and error is the message: the guard fails closed.
+    """
+    path = project_path(cwd)
+    try:
+        settings = load(cwd)
+    except ConfigError as error:
+        return {key: False for key in GUARD_SWITCHES}, path, str(error)
+    return {key: settings[key][0] for key in GUARD_SWITCHES}, path, None
+
+
+def _template(name):
+    return (SETUP_REFERENCES / name).read_text(encoding="utf-8")
+
+
+def _write_new(path, text):
+    """Write text to a new file. Raise FileExistsError when the file exists."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(str(path), "x", encoding="utf-8") as stream:
+        stream.write(text)
+
+
+def write_user(folder):
+    """Write the user file with the folder. Return its path. Raise FileExistsError when it exists."""
+    parse("%s: %s" % (FOLDER_KEY, _quote(folder)), "--folder", USER_KEYS)  # same rules as the file
+    path = user_path()
+    _write_new(path, _template("config.user.yml").replace("<orchestration folder>", _quote(folder)))
+    return path
+
+
+def write_project(cwd, allow=()):
+    """Write the project file and add it to .gitignore. Return (path, wrote, ignored).
+
+    wrote is False when the file exists (it is left as it is). ignored is True when this call
+    added the .gitignore line.
+    """
+    root = project_root(cwd)
+    if root is None:
+        raise ConfigError(cwd, 0, "not in a main checkout of a git repository, or a worktree of one (a bare "
+                                  "repository or a submodule has no project file)")
+    unknown = [key for key in allow if key not in GUARD_SWITCHES]
+    if unknown:
+        raise ConfigError("--allow", 0, "unknown guard switch '%s'. Known: %s"
+                          % (unknown[0], ", ".join(GUARD_SWITCHES)))
+    ignored = _add_ignore_line(root / ".gitignore")
+    path = root / PROJECT_FILE
+    text = _template("config.project.yml")
+    for key in allow:
+        text = text.replace("%s: false" % key, "%s: true" % key)
+    try:
+        _write_new(path, text)
+    except FileExistsError:
+        return path, False, ignored
+    return path, True, ignored
+
+
+def _add_ignore_line(path):
+    """Add the project file to .gitignore once. Return True when the line was added."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        text = ""
+    lines = [line.strip() for line in text.splitlines()]
+    if IGNORE_LINE in lines or PROJECT_FILE in lines:
+        return False
+    if text and not text.endswith("\n"):
+        text += "\n"
+    path.write_text(text + IGNORE_LINE + "\n", encoding="utf-8")
+    return True
+
+
+def init_folder(cwd):
+    """Create the orchestration folder with README.md and QUEUE.md. Return (folder, files written)."""
+    folder = resolve_folder(cwd)
+    folder.mkdir(parents=True, exist_ok=True)
+    written = []
+    for name, source in (("README.md", "orchestration-README.md"), ("QUEUE.md", "QUEUE-template.md")):
+        try:
+            _write_new(folder / name, (FOLDER_REFERENCES / source).read_text(encoding="utf-8"))
+            written.append(name)
+        except FileExistsError:
+            pass
+    return folder, written
+
+
+def _quote(value):
+    return '"%s"' % value if " #" in value or value[:1] in "'\"" else value
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name, text in (("folder", "print the orchestration folder"),
+                       ("show", "print each setting, its value and its source"),
+                       ("init-folder", "create the orchestration folder with README.md and QUEUE.md")):
+        command = commands.add_parser(name, help=text)
+        command.add_argument("--cwd", default=os.getcwd(), help="a folder in the project (default: here)")
+    user = commands.add_parser("write-user", help="write the user file; never overwrites")
+    user.add_argument("--folder", required=True, help="the orchestration folder: an absolute path or ~/...")
+    project = commands.add_parser("write-project", help="write the project file and its .gitignore line")
+    project.add_argument("--cwd", default=os.getcwd(), help="a folder in the project (default: here)")
+    project.add_argument("--allow", action="append", default=[], metavar="KEY",
+                         help="a guard switch to set to true; repeat for more")
+    args = parser.parse_args(argv)
+    try:
+        if args.command == "folder":
+            print(resolve_folder(args.cwd))
+        elif args.command == "show":
+            show(args.cwd)
+        elif args.command == "init-folder":
+            folder, written = init_folder(args.cwd)
+            print("Orchestration folder: %s" % folder)
+            print("Wrote: %s" % (", ".join(written) if written else "nothing (README.md and QUEUE.md exist)"))
+        elif args.command == "write-user":
+            path = write_user(args.folder)
+            print("Wrote the user file: %s" % path)
+        else:
+            path, wrote, ignored = write_project(args.cwd, args.allow)
+            print(("Wrote the project file: %s" if wrote else "The project file exists, left as it is: %s") % path)
+            print("Added %s to .gitignore." % IGNORE_LINE if ignored else ".gitignore already lists it.")
+    except ConfigError as error:
+        print("ba_config: %s" % error, file=sys.stderr)
+        return 1
+    except FileExistsError as error:
+        print("ba_config: the file exists, left as it is: %s" % error.filename, file=sys.stderr)
+        return 1
+    return 0
+
+
+def show(cwd):
+    settings = load(cwd)
+    print("User file: %s%s" % (user_path(), "" if user_path().is_file() else " (none)"))
+    project = project_path(cwd)
+    print("Project file: %s" % (("%s%s" % (project, "" if project.is_file() else " (none)")) if project
+                                else "(not in a main checkout)"))
+    for key in [FOLDER_KEY] + list(GUARD_SWITCHES):
+        value, source = settings[key]
+        shown = str(value).lower() if isinstance(value, bool) else value
+        print("%s: %s (%s)" % (key, shown, source))
+    print("A run copies the guard switches when it starts. A change applies to the next run.")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

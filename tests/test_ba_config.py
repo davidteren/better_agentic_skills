@@ -207,6 +207,13 @@ class LoadTest(ConfigTestCase):
         self.assertFalse(switches["allow_push_main"])
         self.assertIn("belongs in the project file", error)
 
+    def test_a_tracked_project_file_fails_closed(self):
+        self.project_file("allow_push_main: true\n")
+        git("-C", str(self.repo), "add", "-f", ".ba-orchestration.yml")
+        switches, _path, error = ba_config.guard_settings(self.repo)
+        self.assertFalse(switches["allow_push_main"])
+        self.assertIn("git tracks this file", error)
+
     def test_guard_settings_read_the_switches(self):
         self.project_file("allow_push_main: true\n")
         switches, _path, error = ba_config.guard_settings(self.repo)

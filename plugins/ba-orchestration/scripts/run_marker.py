@@ -4,6 +4,11 @@ The marker is one JSON file in the repository's common git folder:
 <git common dir>/ba-orchestration-run.json. Every worktree of the
 repository shares that folder, so every helper of the run sees the marker.
 The run guard (hooks/run_guard.py) acts only while the marker exists.
+
+When the marker is written, it copies the guard switches of the project's config file
+(.ba-orchestration.yml, see ba_config.py) into the marker. The guard reads the switches
+from the marker only, so a change to the config file applies to the next run. A config
+file that is not valid gives every switch off (every guard on) and a warning.
 """
 
 import argparse
@@ -14,6 +19,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+import ba_config
 
 MARKER_NAME = "ba-orchestration-run.json"
 REQUIRED = ("run_folder", "main_branch")
@@ -63,7 +70,23 @@ def read_marker(path):
         raise MarkerError("the field 'merge_branch' must be a branch name or null")
     if merge_branch == data["main_branch"]:
         raise MarkerError("the field 'merge_branch' equals 'main_branch'")
+    guards = data.get("guards", {})
+    if not isinstance(guards, dict):
+        raise MarkerError("the field 'guards' must be an object of guard switches")
+    for key, value in guards.items():
+        if key not in ba_config.GUARD_SWITCHES:
+            raise MarkerError("the field 'guards' holds an unknown switch '%s'" % key)
+        if not isinstance(value, bool):
+            raise MarkerError("the guard switch '%s' must be true or false" % key)
+    for key in ("config", "config_error"):
+        if data.get(key) is not None and not isinstance(data[key], str):
+            raise MarkerError("the field '%s' must be text or null" % key)
     return data
+
+
+def allows(marker, key):
+    """True when the marker's guard switch `key` is on. A marker with no switches allows nothing."""
+    return marker.get("guards", {}).get(key) is True
 
 
 def write_marker(cwd, run_folder, main_branch, merge_branch=None):
@@ -96,14 +119,37 @@ def write_marker(cwd, run_folder, main_branch, merge_branch=None):
                               "session must not change them. The owner clears the marker to change them (%s)."
                               % (held["main_branch"], held.get("merge_branch"), path))
         return path
+    switches, config, error = ba_config.guard_settings(cwd)
     data = {
         "run_folder": run_folder,
         "main_branch": main_branch,
         "merge_branch": merge_branch or None,
         "started": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "guards": switches,
+        "config": str(config) if config else None,
+        "config_error": error,
     }
     _write_atomic(path, json.dumps(data, indent=2) + "\n")
     return path
+
+
+def config_notes(cwd, marker):
+    """Return warning lines about the guard switches of a written marker.
+
+    One line when the config file was not valid at the start, and one line for each switch
+    that the config file now sets to another value than the marker holds (a resumed run).
+    """
+    if marker.get("config_error"):
+        return ["the config file is not valid: %s. Every guard stays on for this run. Fix the file before "
+                "the next run." % marker["config_error"]]
+    switches, config, error = ba_config.guard_settings(cwd)
+    if error:
+        return ["the config file is not valid now: %s. This run keeps the guard switches from its start."
+                % error]
+    held = marker.get("guards", {})
+    return ["%s is %s in %s, but this run keeps %s from its start. The change applies to the next run."
+            % (key, str(value).lower(), config, str(held.get(key) is True).lower())
+            for key, value in switches.items() if value != (held.get(key) is True)]
 
 
 def _write_atomic(path, text):
@@ -172,7 +218,12 @@ def main(argv=None):
     try:
         if args.command == "write":
             path = write_marker(args.cwd, args.run_folder, args.main_branch, args.merge_branch)
+            marker = read_marker(path)
             print("Run marker written: %s" % path)
+            allowed = [key for key in ba_config.GUARD_SWITCHES if allows(marker, key)]
+            print("Guard switches on: %s" % (", ".join(allowed) if allowed else "none (every guard is on)"))
+            for note in config_notes(args.cwd, marker):
+                print("warning: %s" % note, file=sys.stderr)
         else:
             path = clear_marker(args.cwd, args.run_folder)
             print("Run marker removed: %s" % path if path else "No run marker to remove.")

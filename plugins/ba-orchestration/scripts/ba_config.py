@@ -8,7 +8,8 @@ Two files, both optional:
 - The project file: .ba-orchestration.yml in the root of the project's main checkout
   (the folder that holds the .git folder). It holds overrides for that project and the
   run guard switches. It is in .gitignore, so linked worktrees do not have it: every
-  worktree reads the main checkout's file.
+  worktree reads the main checkout's file. A project file that git tracks is an error:
+  a commit must not be able to turn a guard off.
 
 The project file wins over the user file, and the user file wins over the built-in
 defaults. With no file, the folder is ~/Projects/orchestration and every guard is on.
@@ -175,6 +176,16 @@ def project_root(cwd):
     return common.parent if common.name == ".git" else None
 
 
+def is_tracked(path):
+    """True when git tracks the file, or when git cannot tell (fail closed)."""
+    try:
+        result = subprocess.run(["git", "-C", str(path.parent), "ls-files", "--error-unmatch", "--", path.name],
+                                capture_output=True, text=True, timeout=GIT_TIMEOUT)
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return result.returncode == 0 or "did not match" not in result.stderr
+
+
 def project_path(cwd):
     """Return the project file of the repository that holds cwd, or None outside a repository."""
     root = project_root(cwd)
@@ -191,7 +202,11 @@ def load(cwd):
     for key, value in read_file(user_path(), USER_KEYS).items():
         settings[key] = (value, "user")
     project = project_path(cwd)
-    if project is not None:
+    if project is not None and project.exists():
+        if is_tracked(project):
+            raise ConfigError(project, 0, "git tracks this file, so a commit could turn guards off. Keep the file "
+                                          "on this computer only: git rm --cached %s, and keep %s in .gitignore"
+                              % (PROJECT_FILE, IGNORE_LINE))
         for key, value in read_file(project, PROJECT_KEYS).items():
             settings[key] = (value, "project")
     return settings

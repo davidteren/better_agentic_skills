@@ -216,6 +216,14 @@ class CheckDepsTest(unittest.TestCase):
         fake.write_json(fake.claude_json, {"mcpServers": {"not-augment": {}}})
         self.assertIn("warning: missing: Augment", fake.run().stdout)
 
+    def test_user_install_with_a_project_path_applies_everywhere(self):
+        fake = self.fake()
+        fake.everything()
+        key = "compound-engineering@compound-engineering-plugin"
+        fake.plugins[key][0]["projectPath"] = str(fake.root / "elsewhere")
+        fake.write_json(fake.claude_dir / "plugins" / "installed_plugins.json", {"version": 2, "plugins": fake.plugins})
+        self.assertEqual(fake.run().returncode, 0)
+
     def test_missing_augment_only_warns(self):
         fake = self.fake()
         fake.everything()

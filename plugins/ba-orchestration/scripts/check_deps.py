@@ -97,7 +97,10 @@ def read_json(path):
 def applies_here(entry, cwd):
     """A user install applies everywhere. A project or local install applies only in its own folder."""
     project = entry.get("projectPath")
-    if entry.get("scope") in ("project", "local") or project:
+    scope = entry.get("scope")
+    if scope == "user":
+        return True  # a user install applies everywhere, even when it carries a projectPath
+    if scope in ("project", "local") or project:
         if not project:
             return False
         root = Path(project).expanduser().resolve()

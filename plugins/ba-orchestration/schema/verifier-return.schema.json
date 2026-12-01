@@ -71,10 +71,7 @@
     },
     "pr": {
       "description": "The pull request number that was checked. The verifier fills it.",
-      "type": [
-        "integer",
-        "null"
-      ],
+      "type": "integer",
       "minimum": 1
     },
     "head": {

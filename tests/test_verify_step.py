@@ -71,6 +71,28 @@ class VerifyStepTest(unittest.TestCase):
             for status in ("verified #N", "needs-fix #N"):
                 self.assertIn(status, text, "%s: %s" % (skill, status))
 
+    def test_a_verified_last_line_is_counted_first(self):
+        for name in ORCHESTRATORS:
+            section = read(T / name).split("## Verify step", 1)[1]
+            verified = section.index("The last line has the result `verified`, and the same head")
+            self.assertLess(verified, section.index("- No line:"), name)
+            self.assertLess(verified, section.index("- Two lines:"), name)
+
+    def test_verifier_record_is_checked_against_the_plan(self):
+        for name in ORCHESTRATORS:
+            text = read(T / name)
+            self.assertIn("For a verifier, add `--plan ~/Projects/orchestration/<project>/<run folder>/plans/"
+                          "<group>-plan.md`", text, name)
+            self.assertIn("For a verifier, add `--pr <number>`, and no `--complete`.", text, name)
+
+    def test_hand_back_section_is_the_same_in_both_templates(self):
+        sections = []
+        for name in ORCHESTRATORS:
+            text = read(T / name)
+            start = text.index("## When a helper hands back\n")
+            sections.append(text[start:text.index("\n## ", start + 1)])
+        self.assertEqual(sections[0], sections[1])
+
     def test_verify_step_is_the_same_in_both_templates(self):
         sections = []
         for name in ORCHESTRATORS:

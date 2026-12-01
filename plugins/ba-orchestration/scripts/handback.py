@@ -11,14 +11,17 @@ Commands:
       Check one record against its schema. A read: it writes nothing.
   handback.py record <run-folder> <record.json> [--context-tokens N]
                      [--tool-uses N] [--duration-ms N] [--helper-id TEXT]
-      Check the record, add the cost fields, and append the line.
+                     [--plan <plan.md>]
+      Check the record, add the cost fields, and append the line. --plan is
+      for a verifier record only: "verified" is refused unless the record has
+      one row for each unit of the plan's "Units and files" table.
   handback.py record-missing <run-folder> --group G --role planner|builder|verifier
                      --model M --effort E --outcome TEXT [--verdict V]
                      [--plan-path P] [--pr N] [--parked-choice TEXT]...
                      [--complete] [--context-tokens N] [--tool-uses N]
                      [--duration-ms N] [--helper-id TEXT]
       Write the line for a helper that left no valid record. A verifier needs
-      --pr; its line gets the result "unknown".
+      --pr and takes no --complete; its line gets the result "unknown".
   handback.py plan-ready <plan.md> [--validate-report <path>]
       Say whether a plan is complete, and print its verdict. A read.
 
@@ -135,14 +138,16 @@ def check_record(record):
 
 def verifier_rule_errors(record):
     errors = []
-    if record["pr"] is None:
-        errors.append("record.pr: must be a number for a verifier")
     if not record["partial"] and record["head"] is None:
         errors.append("record.head: must name the commit that was checked")
     for index, row in enumerate(record["units"]):
         if row["status"] in ("done", "partly") and not (row["evidence"] or "").strip():
             errors.append('record.units[%d].evidence: must quote a line of the diff when the status is "%s"'
                           % (index, row["status"]))
+    for index, row in enumerate(record["out_of_scope"]):
+        if row["noted"] and not (row["evidence"] or "").strip():
+            errors.append("record.out_of_scope[%d].evidence: must quote the reason from the report when noted "
+                          "is true" % index)
     causes = ['unit %s is "%s"' % (row["unit"], row["status"]) for row in record["units"] if row["status"] != "done"]
     causes += ["%s is outside the plan with no reason" % row["file"] for row in record["out_of_scope"] if not row["noted"]]
     causes += ["hard stop: %s" % text for text in record["hard_stops"]]
@@ -159,6 +164,38 @@ def verifier_rule_errors(record):
     elif result == "needs-fix" and not causes:
         errors.append('record.result: must be "verified" (every unit is done and nothing else was found)')
     return errors
+
+
+def verifier_plan_errors(record, plan_path):
+    """Compare the unit ids of a verifier record with the plan's "Units and files" table.
+
+    Return (errors, fault). fault is set when the plan cannot be read. A plan with no
+    table gives no errors: the verifier found its units by reading the plan.
+    """
+    if not plan_path.is_file():
+        return [], "no plan file at %s" % plan_path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import plan_coverage
+    except ImportError as error:
+        return [], "cannot load plan_coverage.py next to handback.py (%s)" % error
+    finally:
+        sys.path.pop(0)
+    units = plan_coverage.plan_units(plan_path.read_text(encoding="utf-8"))
+    if not units or record["result"] != "verified":
+        return [], None
+    planned = [unit for unit, _ in units]
+    checked = [row["unit"] for row in record["units"]]
+    missing = [unit for unit in planned if unit not in checked]
+    extra = [unit for unit in checked if unit not in planned]
+    if not missing and not extra:
+        return [], None
+    parts = []
+    if missing:
+        parts.append("no row for " + ", ".join(missing))
+    if extra:
+        parts.append("not in the plan: " + ", ".join(extra))
+    return ['record.result: must not be "verified" when the units differ from the plan (%s)' % "; ".join(parts)], None
 
 
 def read_record(path):
@@ -388,6 +425,12 @@ def cmd_record(args):
         return 1, error
     record = with_cost(record, args.context_tokens, args.tool_uses, args.duration_ms, args.helper_id)
     role, errors = check_record(record)
+    if args.plan and role != "verifier":
+        return 2, "record: --plan is for a verifier record only (this record is a %s)." % role
+    if args.plan and not errors:
+        errors, fault = verifier_plan_errors(record, Path(args.plan).expanduser().resolve())
+        if fault:
+            return 2, "record: %s" % fault
     if errors:
         return 1, _errors_message(path, errors)
     runs = folder / "runs.jsonl"
@@ -413,6 +456,9 @@ def cmd_record_missing(args, now=None):
         return 2, "record-missing: a planner needs --plan-path (the plan file in the run folder)."
     if args.role == "verifier" and args.pr is None:
         return 2, "record-missing: a verifier needs --pr (the pull request it checked)."
+    if args.role == "verifier" and args.complete:
+        return 2, ("record-missing: a verifier line written here is never complete. Leave out --complete: "
+                   "the line gets the result \"unknown\".")
     record = missing_record(args, now)
     role, errors = check_record(record)
     if errors:
@@ -459,6 +505,7 @@ def build_parser():
     record.add_argument("run_folder")
     record.add_argument("record")
     _add_cost(record)
+    record.add_argument("--plan")
     missing = sub.add_parser("record-missing")
     missing.add_argument("run_folder")
     missing.add_argument("--group", required=True)

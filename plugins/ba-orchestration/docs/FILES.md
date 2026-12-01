@@ -171,7 +171,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 
 - `returns/<group>-<role>.json`: the hand-back record of one helper. The helper writes it before it returns, also when it stops early (`partial` is then `true`).
 - The helper checks it with `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py check <record>`. Exit 0: good. Exit 1: the record is wrong; fix it and check again. Exit 2: the tools are at fault; the helper notes it and returns.
-- The orchestrator makes the `runs.jsonl` line with `handback.py record`, and adds the cost numbers from the helper's notice. It changes no worklist row for that helper before the line is recorded.
+- The orchestrator makes the `runs.jsonl` line with `handback.py record`, and adds the cost numbers from the helper's notice. For a verifier it adds `--plan <the group's plan>`, so a `verified` record that leaves out a plan unit is refused. It changes no worklist row for that helper before the line is recorded.
 - A missing or bad record, or the record of an earlier helper of the same group and role: the orchestrator writes the line itself with `handback.py record-missing`, marked `written_by: orchestrator`. It does not send the helper back.
 
 ## `tools/`
@@ -199,7 +199,7 @@ One JSON object per line, one line per helper hand-back. `handback.py record` or
 | `parked_choices` | list of text | helper | Choices that cannot be undone or that touch money, data or a public contract. |
 | `review_findings`, `fix_rounds` | integer or null | helper | Review findings, and fix rounds after the pull request opened. |
 | `result` | text | verifier only | `verified`, `needs-fix`, or `unknown` when the verifier stopped early. |
-| `units`, `out_of_scope` | list | verifier only | Each plan unit with `done`, `partly` or `not done` and a quoted line; each changed file outside the plan, with `noted` when the builder's report gives a reason. |
+| `units`, `out_of_scope` | list | verifier only | Each plan unit with `done`, `partly` or `not done` and a quoted line; each changed file outside the plan, with `noted` and the quoted reason when the builder's report gives one. |
 | `hard_stops`, `unchecked_claims` | list of text | verifier only | Broken hard stops, and claims of the report that the diff cannot show. |
 | `outcome` | text | helper | One short line on how the work ended. |
 | `partial` | true or false | helper | `true` when the helper stopped before its work was complete. |

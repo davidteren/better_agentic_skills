@@ -98,12 +98,12 @@ Do these steps in order for every helper, before any other step.
 
 1. Read the helper's record: `~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json`.
 2. Take the numbers from the `<usage>` part of the helper's notice: `subagent_tokens`, `tool_uses` and `duration_ms`. Take the task id from the same notice. A helper that ran as its own session has no notice: leave the number flags out, and give its session id as the helper id.
-3. Run: `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py record ~/Projects/orchestration/<project>/<run folder> ~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json --context-tokens <subagent_tokens> --tool-uses <tool_uses> --duration-ms <duration_ms> --helper-id <task id>`
+3. Run: `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py record ~/Projects/orchestration/<project>/<run folder> ~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json --context-tokens <subagent_tokens> --tool-uses <tool_uses> --duration-ms <duration_ms> --helper-id <task id>`. For a verifier, add `--plan ~/Projects/orchestration/<project>/<run folder>/plans/<group>-plan.md`: the script then refuses `verified` when the record leaves out a unit of the plan.
 4. Exit 0: the line is in `runs.jsonl`. Continue. (If the output starts with "already recorded" and you did not record this hand-back before, the file is an old record: do step 5.)
 5. Exit 1, or no record file: do not send the helper back for this. Write the line yourself: `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py record-missing ~/Projects/orchestration/<project>/<run folder> --group <group> --role <role> --model "<model>" --effort <effort> --outcome "<what you know, and why the record was not valid>"`, with the same number flags and the helper id.
    - For a planner, add `--plan-path <path>`. Run `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py plan-ready <plan path> --validate-report ~/Projects/orchestration/<project>/<run folder>/reports/<group>-fit-validate-plan.md`. If it exits 0, add `--verdict "<the text after `ready: `>"` and `--complete`.
    - For a builder, add `--pr <number>` if a pull request is open. Add `--complete` if the pull request is open and its checks are green.
-   - For a verifier, add `--pr <number>`. The line gets the result `unknown`.
+   - For a verifier, add `--pr <number>`, and no `--complete`. The line gets the result `unknown`.
 6. Step 3 exits 2, or step 5 does not exit 0: read the message, correct the flag or the file it names, and run the same step once more. If it fails again, add one line to `STATE.md` with the command and its message, and continue. Name this helper under "Hand-backs" in the retro.
 7. **Make no change to `WORKLIST.md` for this helper before step 4, step 5 or step 6 is done.**
 8. `context_tokens` is the size of the helper's context at its last step. It is not the billed total. `turns` stays empty: the notice does not hold it.
@@ -115,6 +115,7 @@ A builder's report is a claim. Before a group counts as done, a verifier with a 
 
 1. **When:** the builder handed back, its line is in `runs.jsonl`, the group is `pr-open #N`, and the checks on the head commit are green. Until the checks are green, the builder's rules apply, not this step. A group that got no planner has no plan to check. It gets no verifier. Write `pr-open #N (not verified: no plan)` in its row, and say the same in the summary. This is the planned end for such a group, so it does not change the `QUEUE.md` row.
 2. **Count first.** Count the verifier lines of this group in `runs.jsonl`, and compare the head commit of the pull request with the `head` of the last verifier line. (A line with no `head` counts as the same head.) The count and the head, not the status word, say what may start:
+   - The last line has the result `verified`, and the same head: set the group to `verified #N` if it is not. The verify step ends for this group. This case comes first: it holds also when there are two lines.
    - No line: start the first verifier (step 3).
    - One line, and the head commit is new since then: start the second verifier (step 3).
    - One line with the result `needs-fix`, and the same head: do the fix round (step 5).

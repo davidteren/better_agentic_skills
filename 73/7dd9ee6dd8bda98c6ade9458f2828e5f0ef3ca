@@ -1,0 +1,30 @@
+tests/fixtures/run_guard_cases.json
+  s_18b6c194276bab::t_6dd9008c458756 2074-2075,2077,2079-2082,2084-2131
+  s_18b6c194276bab::t_c168ad5c71fb2f 2076,2078,2083
+plugins/ba-orchestration/hooks/run_guard.py
+  s_18b6c194276bab::t_6dd9008c458756 78,630-633,922-923,944
+CHANGELOG.md
+  s_18b6c194276bab::t_fd0310cae145a8 16
+plugins/ba-orchestration/README.md
+  s_18b6c194276bab::t_0b5ffaaa7ccab2 158,174
+plugins/ba-orchestration/skills/ba-orchestration-setup/SKILL.md
+  s_18b6c194276bab::t_440741aef8da42 59
+plugins/ba-orchestration/skills/ba-orchestration-setup/references/config.project.yml
+  s_18b6c194276bab::t_8054fb2638c84c 26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "737dd9ee6dd8bda98c6ade9458f2828e5f0ef3ca",
+  "prompts": {},
+  "sessions": {
+    "s_18b6c194276bab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4dc25b25-ba56-4f40-a356-d0da105a8a54",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

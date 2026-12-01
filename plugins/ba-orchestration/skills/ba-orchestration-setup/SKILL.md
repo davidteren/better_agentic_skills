@@ -48,15 +48,17 @@ again.
 ## 4. Ask about this project's run guard
 
 Only when the current folder is in a git repository and it has no project file. While a run is active, the run
-guard blocks these actions for agents. Ask one multi-select question. Recommend none:
+guard blocks these actions for agents. Ask two multi-select questions of three switches each (a question takes
+at most four choices): first `allow_push_main`, `allow_merge_main` and `allow_force_push`, then `allow_tags`,
+`allow_releases` and `allow_new_labels`. Recommend none:
 
 | Switch | Allows | Typical use |
 |---|---|---|
 | `allow_push_main` | a push that updates the main branch | a new project where agents push straight to main |
 | `allow_merge_main` | `gh pr merge` into the main branch | a project where agents merge their own pull requests |
-| `allow_force_push` | `--force`, `--force-with-lease`, `-f`, a `+` refspec | rewriting a feature branch after a rebase |
+| `allow_force_push` | `--force`, `--force-with-lease`, `--force-if-includes`, `-f`, a `+` refspec. A force-push to main, or deleting main, also needs `allow_push_main`. `--mirror` needs `allow_push_main` and `allow_tags` too. | rewriting a feature branch after a rebase |
 | `allow_tags` | creating, changing and pushing tags | a project that tags builds |
-| `allow_releases` | `gh release create`, `edit`, `delete`, `upload` | a project where agents publish releases |
+| `allow_releases` | `gh release create`, `edit`, `delete`, `upload`. Without `allow_tags`, `create` needs `--verify-tag` (the tag must exist), and a release command that can create, move or delete a tag stays blocked. | a project where agents publish releases (usually with `allow_tags`) |
 | `allow_new_labels` | `gh label create`, `gh label clone` | a project where agents manage labels |
 
 Add one line: "Example: on a greenfield project, choose `allow_push_main` and `allow_merge_main`."
@@ -68,7 +70,8 @@ If the user wants no switch and no own folder, write no project file.
 ## 5. Confirm, then write
 
 Show a short summary first: each file that will be written, with its full path and its values, and the
-`.gitignore` line. Ask to go on. On no, write nothing and stop.
+`.gitignore` line. If a chosen switch needs a partner that was not chosen (see the table), say so in one line.
+Ask to go on. On no, write nothing and stop.
 
 On yes, in this order:
 

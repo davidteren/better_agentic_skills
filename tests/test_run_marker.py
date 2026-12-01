@@ -71,7 +71,7 @@ class MarkerTest(unittest.TestCase):
         code, out, err = self.main_output("--cwd", str(self.repo), "write", "--run-folder", str(self.run),
                                           "--main-branch", "main")
         self.assertEqual((code, err), (0, ""))
-        self.assertIn("Guard switches on: allow_push_main, allow_merge_main", out)
+        self.assertIn("Guard switches set to true: allow_push_main, allow_merge_main", out)
         data = run_marker.read_marker(run_marker.marker_path(self.repo))
         self.assertTrue(run_marker.allows(data, "allow_push_main"))
         self.assertFalse(run_marker.allows(data, "allow_tags"))
@@ -81,7 +81,7 @@ class MarkerTest(unittest.TestCase):
         code, out, err = self.main_output("--cwd", str(self.repo), "write", "--run-folder", str(self.run),
                                           "--main-branch", "main")
         self.assertEqual(code, 0)
-        self.assertIn("none (every guard is on)", out)
+        self.assertIn("none. Every guard blocks.", out)
         self.assertIn("warning: the config file is not valid", err)
         self.assertIn(".ba-orchestration.yml:2:", err)
         data = run_marker.read_marker(run_marker.marker_path(self.repo))

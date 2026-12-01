@@ -4,7 +4,7 @@
 #
 # This file uses a small part of YAML: one "key: value" per line, and comments that start
 # with "#". No nesting and no lists. A wrong line stops the plugin's scripts with a message
-# that names the file and the line. While a run starts with a wrong file, every guard is on.
+# that names the file and the line. While a run starts with a wrong file, every guard blocks.
 
 # Where this project's run folders live. Leave it commented out to use the folder from
 # your user file (~/.config/ba-orchestration/config.yml), or ~/Projects/orchestration.
@@ -23,15 +23,17 @@ allow_push_main: false
 # gh pr merge of a pull request into the main branch.
 allow_merge_main: false
 
-# A force-push: --force, --force-with-lease, -f, or a + refspec. A force-push to the main
-# branch also needs allow_push_main. Deleting the main branch needs both switches.
+# A force-push: --force, --force-with-lease, --force-if-includes, -f, or a + refspec. A force-push to the main
+# branch, or deleting it, also needs allow_push_main. --mirror needs allow_push_main and
+# allow_tags too.
 allow_force_push: false
 
 # Creating, changing or deleting a tag, and pushing tags.
 allow_tags: false
 
 # gh release create, edit, delete and upload. Without allow_tags, gh release create needs
-# --verify-tag (the tag must exist already), and gh release delete --cleanup-tag stays blocked.
+# --verify-tag (the tag must exist already), and a release command that can create, move or
+# delete a tag stays blocked (delete --cleanup-tag, edit --tag, --draft or --target).
 allow_releases: false
 
 # gh label create and gh label clone.

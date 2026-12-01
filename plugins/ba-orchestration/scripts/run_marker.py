@@ -207,7 +207,7 @@ def main(argv=None):
             marker = read_marker(path)
             print("Run marker written: %s" % path)
             allowed = [key for key in ba_config.GUARD_SWITCHES if allows(marker, key)]
-            print("Guard switches on: %s" % (", ".join(allowed) if allowed else "none (every guard is on)"))
+            print("Guard switches set to true: %s" % (", ".join(allowed) if allowed else "none. Every guard blocks."))
             for note in config_notes(args.cwd, marker):
                 print("warning: %s" % note, file=sys.stderr)
         else:

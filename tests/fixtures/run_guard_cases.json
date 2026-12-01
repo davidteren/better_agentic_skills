@@ -1988,5 +1988,88 @@
       "allow_releases"
     ],
     "expect": "allow"
+  },
+  {
+    "name": "switch: release delete cleanup with a value",
+    "mode": "main",
+    "command": "gh release delete v1.0 --cleanup-tag=true",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: release delete cleanup false",
+    "mode": "main",
+    "command": "gh release delete v1.0 --cleanup-tag=false",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: release create verify-tag as a notes value",
+    "mode": "main",
+    "command": "gh release create v1.0 --notes --verify-tag",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: release create verify-tag false",
+    "mode": "main",
+    "command": "gh release create v1.0 --verify-tag=false",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: release edit with --tag",
+    "mode": "main",
+    "command": "gh release edit v1.0 --tag v2.0",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: release edit with --draft=false",
+    "mode": "main",
+    "command": "gh release edit v1.0 --draft=false",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: release edit notes",
+    "mode": "main",
+    "command": "gh release edit v1.0 --notes x",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: release upload",
+    "mode": "main",
+    "command": "gh release upload v1.0 a.zip",
+    "guards": [
+      "allow_releases"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: ba_config write-user in a run",
+    "mode": "main",
+    "command": "python3 /x/scripts/ba_config.py write-user --folder ~/orch",
+    "expect": "allow"
   }
 ]

@@ -91,6 +91,7 @@ class ParseTest(unittest.TestCase):
             ("orchestration_folder: Projects/orch\n", 1, "absolute path"),
             ("orchestration_folder: $HOME/orch\n", 1, "absolute path"),
             ("orchestration_folder: true\n", 1, "folder path"),
+            ("orchestration_folder: ~\n", 1, "absolute path"),
             ('orchestration_folder: "/a\n', 1, "does not close"),
             ('orchestration_folder: "/a" b\n', 1, "after the closing quote"),
             ("# c\n---\nallow_tags: true\n---\n", 4, "not a `key: value` line"),
@@ -298,7 +299,7 @@ class CommandTest(ConfigTestCase):
     def test_write_user_refuses_a_relative_folder(self):
         code, _out, err = self.main("write-user", "--folder", "orch")
         self.assertEqual(code, 1)
-        self.assertIn("absolute path", err)
+        self.assertIn("ba_config: --folder: 'orch' must be an absolute path or start with ~/", err)
         self.assertFalse(ba_config.user_path().exists())
 
     def test_write_project(self):
@@ -326,6 +327,18 @@ class CommandTest(ConfigTestCase):
         self.assertIn("already lists it", out)
         self.assertEqual((self.repo / ".gitignore").read_text(encoding="utf-8").count("ba-orchestration"), 1)
 
+    def test_write_project_names_switches_it_did_not_apply(self):
+        self.project_file("allow_tags: false\n")
+        code, out, _err = self.main("write-project", "--cwd", str(self.repo), "--allow", "allow_push_main")
+        self.assertEqual(code, 0)
+        self.assertIn("Not applied: allow_push_main", out)
+
+    def test_a_failed_write_is_a_message_not_a_traceback(self):
+        with mock.patch.object(ba_config, "_write_new", side_effect=PermissionError(13, "Permission denied", "/x")):
+            code, _out, err = self.main("write-user", "--folder", "~/orch")
+        self.assertEqual(code, 1)
+        self.assertIn("ba_config: cannot write /x: Permission denied", err)
+
     def test_write_project_refuses_during_a_run(self):
         (self.repo / ".git" / "ba-orchestration-run.json").write_text("{}", encoding="utf-8")
         code, _out, err = self.main("write-project", "--cwd", str(self.repo))
@@ -345,7 +358,7 @@ class CommandTest(ConfigTestCase):
         plain.mkdir()
         code, _out, err = self.main("write-project", "--cwd", str(plain))
         self.assertEqual(code, 1)
-        self.assertIn("not in a main checkout", err)
+        self.assertIn("not inside a git repository with a main checkout", err)
 
     def test_templates_parse(self):
         user = (ba_config.SETUP_REFERENCES / "config.user.yml").read_text(encoding="utf-8")

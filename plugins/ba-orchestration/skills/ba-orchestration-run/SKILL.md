@@ -125,7 +125,9 @@ marker after a refusal. An unfilled `${CLAUDE_PLUGIN_ROOT}` already stopped the
 start at the lock ("The lock"). On any other failure of the script, stop with two lines: the script's message, and that the run does not
 start without its guard. Set this run's `QUEUE.md` row to `needs David (run guard: <message>)`.
 
-On success the script prints the guard switches that are on. Say that line. Say each `warning:` line in one line
+On success the script prints the guard switches set to true. Say that line. If they differ from "Hard stops" in
+`RULES.md` (the config changed after the run was prepared), change those lines of `RULES.md` to match the
+printed switches, and note it in `DECISIONS.md`: the guard enforces the printed switches. Say each `warning:` line in one line
 too, and continue: a config file that is not valid leaves every guard on, and a switch changed since the first
 start applies to the next run. Never change the config file during a run; the hook blocks it.
 

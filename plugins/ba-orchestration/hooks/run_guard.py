@@ -73,6 +73,10 @@ API_MUTATIONS = re.compile(r"\b(mergePullRequest|enablePullRequestAutoMerge|crea
 API_VALUE_OPTIONS = API_WRITE_FIELDS | {"-X", "--method", "-H", "--header", "-q", "--jq", "-t", "--template",
                                        "-p", "--preview", "--hostname", "--cache", "-R", "--repo"}
 RELEASE_READS = {None, "list", "view", "download", "verify", "verify-asset"}
+# The gh release options that take the next word as their value.
+RELEASE_VALUE_OPTIONS = {"-n", "--notes", "-F", "--notes-file", "-t", "--title", "--target", "--discussion-category",
+                         "--notes-start-tag", "-R", "--repo", "--tag", "-p", "--pattern", "-D", "--dir", "-A",
+                         "--archive", "-O", "--output", "-L", "--limit"}
 MARKER_WRITERS = {"rm", "mv", "tee", "truncate", "ln", "unlink", "shred", "dd", "install", "rsync", "touch",
                   "chmod", "chown"}
 MARKER_COPIERS = {"cp"}
@@ -497,7 +501,7 @@ def check_command(command, cwd, markers, resolvers, nested=False):
         for index, word in enumerate(words):
             if base_name(word) == "run_marker.py":
                 check_marker_script(words[index + 1:], folder, marker_for)
-            if base_name(word) == "ba_config.py" and any(item.startswith("write") for item in words[index + 1:]):
+            if base_name(word) == "ba_config.py" and "write-project" in words[index + 1:]:
                 block_in_run(marker_for, folder, "config", PROTECTED_REASON["config"])
         if first == "cd":
             targets = [word for word in words[1:] if not word.startswith("-")]
@@ -737,7 +741,7 @@ def check_implicit_push(marker, folder, resolvers):
             deny(marker, "tag", "A run never pushes tags ('%s' is a tag)." % target)
 
 
-def writes_protected(words, name=run_marker.MARKER_NAME):
+def writes_protected(words, name):
     """Return the words that name a protected file in a command that may change or delete it."""
     index = command_word(words)
     if words and base_name(words[0]) in WRAPPERS:
@@ -811,6 +815,8 @@ def folders_reached(simple, cwd):
     """Return the hook folder and every folder a `cd` in the command leads to, in order."""
     folders, folder = [cwd], cwd
     for words in simple:
+        if words and words[0] in ("builtin", "command") and words[1:2] == ["cd"]:
+            words = words[1:]
         if words and words[0] in ("cd", "pushd"):
             targets = [word for word in words[1:] if not word.startswith("-")]
             folder = join_folder(folder, targets[0]) if len(targets) == 1 else None
@@ -900,6 +906,40 @@ def check_gh_api(words, marker, path):
                                             "through gh api ('%s %s')." % (method or "POST", endpoint))
 
 
+def release_tag_change(action, arguments):
+    """Return why a `gh release` write may create, move or delete a tag, or None when it cannot.
+
+    Flags are read as gh reads them: the value of an option is skipped, the last occurrence of a
+    flag wins, and a value other than true or false counts as a tag change (fail closed).
+    """
+    flags, index = {}, arguments.index("release") + 1 if "release" in arguments else 0
+    while index < len(arguments):
+        word = arguments[index]
+        name, equals, value = word.partition("=")
+        if word.startswith("-") and not equals and name in RELEASE_VALUE_OPTIONS:
+            flags[name] = arguments[index + 1] if index + 1 < len(arguments) else ""
+            index += 2
+            continue
+        if word.startswith("--"):
+            # gh reads 1, t and true as true, and 0, f and false as false.
+            value = value.lower() if equals else "true"
+            flags[name] = {"1": "true", "t": "true", "0": "false", "f": "false"}.get(value, value)
+        index += 1
+    if action in ("create", "new"):
+        if flags.get("--verify-tag") != "true":
+            return ("'gh release %s' creates the tag when it does not exist. Add --verify-tag, so the tag must "
+                    "exist already." % action)
+    elif action == "delete":
+        if flags.get("--cleanup-tag", "false") != "false":
+            return "'gh release delete --cleanup-tag' also deletes the tag."
+    elif action == "edit":
+        if any(flag in flags for flag in ("--tag", "--draft", "--target")):
+            return "'gh release edit' with --tag, --draft or --target can create or move a tag."
+    elif action != "upload":
+        return "'gh release %s' may change a tag." % action
+    return None
+
+
 def check_gh(arguments, folder, marker_for, resolvers, alone=True):
     repo, positional, index = None, [], 0
     while index < len(arguments):
@@ -939,13 +979,11 @@ def check_gh(arguments, folder, marker_for, resolvers, alone=True):
         if not permits(marker, "release"):
             raise _blocked(marker, path, "release", "A run never makes or changes a release ('gh release %s')."
                            % action)
-        # A release can also create or delete its tag, which needs the tag switch.
+        # A release can also create, move or delete its tag, which needs the tag switch.
         if not permits(marker, "tag"):
-            if action in ("create", "new") and "--verify-tag" not in arguments:
-                raise _blocked(marker, path, "tag", "'gh release %s' creates the tag when it does not exist. Add "
-                                                    "--verify-tag, so the tag must exist already." % action)
-            if action == "delete" and "--cleanup-tag" in arguments:
-                raise _blocked(marker, path, "tag", "'gh release delete --cleanup-tag' also deletes the tag.")
+            reason = release_tag_change(action, arguments)
+            if reason:
+                raise _blocked(marker, path, "tag", reason)
     if group == "label" and action in ("create", "clone") and not permits(marker, "label"):
         raise _blocked(marker, path, "label", "A run never creates a label ('gh label %s')." % action)
     if group == "pr" and action == "merge":
@@ -1012,7 +1050,7 @@ def block_message(blocked):
 def switch_note(rule, marker):
     """Say which switch of the project's config file allows the rule, or why no switch applies now."""
     if marker.get("config_error"):
-        return ("The project's config file was not valid when this run started, so every guard is on: %s. "
+        return ("A config file was not valid when this run started, so every guard blocks: %s. "
                 "The owner fixes the file before the next run." % marker["config_error"])
     key = RULE_SWITCH.get(rule)
     if key is None or run_marker.allows(marker, key):

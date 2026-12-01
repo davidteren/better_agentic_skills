@@ -551,7 +551,7 @@
           <p class="label">Add a context retrieval tool. For Augment, install its <code>auggie</code> command first</p>
           <div class="cmd"><pre><code><span class="p">$ </span>claude mcp add-json auggie --scope user '{"type":"stdio","command":"auggie","args":["--mcp"]}'</code></pre></div>
 
-          <p class="label">Set up. <code>/ba-orchestration-setup</code> writes these two short files. Edit them by hand at any time</p>
+          <p class="label">Set up. <code>/ba-orchestration-setup</code> writes the user file, and a project file when you want one. Short examples; edit them by hand at any time</p>
           <div class="cmd"><pre><code><span class="p"># </span>~/.config/ba-orchestration/config.yml
 orchestration_folder: ~/Desktop/orchestration
 
@@ -564,7 +564,7 @@ allow_merge_main: true</code></pre></div>
           <h3>Your first run</h3>
           <ol class="first">
             <li><div><p>Start a new Claude Code session in your repository, so it loads the plugins.</p></div></li>
-            <li><div><p>Run <code>/ba-orchestration-setup</code>. Choose where run folders go and what this project allows during a run.</p><p class="dim">Runs use many sessions in many worktrees, so they share one folder outside every repository. Every guard stays on unless you switch it off.</p></div></li>
+            <li><div><p>Run <code>/ba-orchestration-setup</code>. Choose where run folders go and what this project allows during a run.</p><p class="dim">Runs use many sessions in many worktrees, so they share one folder outside every repository. Every guard stays on unless you allow its action in the project file.</p></div></li>
             <li><div><p>Run <code>/ba-orchestration-prepare</code> and name the goal: a label, a milestone or a list of issues.</p><p class="dim">It checks what is installed. A missing item comes with its install command.</p></div></li>
             <li><div><p>Read the run folder it wrote. Answer the open decisions in <code>DECISIONS.md</code>, or leave the defaults.</p></div></li>
             <li><div><p>Start a new session with the start command it printed.</p></div></li>

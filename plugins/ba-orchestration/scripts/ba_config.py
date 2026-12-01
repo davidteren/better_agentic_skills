@@ -12,7 +12,7 @@ Two files, both optional:
   a commit must not be able to turn a guard off.
 
 The project file wins over the user file, and the user file wins over the built-in
-defaults. With no file, the folder is ~/Projects/orchestration and every guard is on.
+defaults. With no file, the folder is ~/Projects/orchestration and every guard blocks.
 
 The files use a small part of YAML: one `key: value` per line, comments with `#`,
 `true` or `false`, and strings with or without quotes. No nesting and no lists.
@@ -26,8 +26,9 @@ The files use a small part of YAML: one `key: value` per line, comments with `#`
   ba_config.py init-folder [--cwd DIR]     create the orchestration folder with README.md
                                            and QUEUE.md (never overwrites)
 
-Exit codes: 0 done. 1 a config file is not valid, or a file to write exists already.
-2 wrong use.
+Exit codes: 0 done (write-project also exits 0 when it keeps an existing file and says so).
+1 a config file or a --folder or --allow value is not valid, a file to write exists already,
+a write failed, or write-project found an active run. 2 wrong use of the command line.
 
 Python 3.9 or later, standard library only.
 """
@@ -128,7 +129,7 @@ def _value(text, key, path, number):
         return value == "true"
     if not quoted and value in ("true", "false"):
         raise ConfigError(path, number, "'%s' takes a folder path, not %s" % (key, value))
-    if not (value.startswith("/") or value == "~" or value.startswith("~/")):
+    if not (value.startswith("/") or value.startswith("~/")):
         raise ConfigError(path, number, "'%s' must be an absolute path or start with ~/ ('%s')" % (key, value))
     return value
 
@@ -258,7 +259,10 @@ def _write_new(path, text):
 
 def write_user(folder):
     """Write the user file with the folder. Return its path. Raise FileExistsError when it exists."""
-    parse("%s: %s" % (FOLDER_KEY, _quote(folder)), "--folder", USER_KEYS)  # same rules as the file
+    try:
+        parse("%s: %s" % (FOLDER_KEY, _quote(folder)), "--folder", USER_KEYS)  # same rules as the file
+    except ConfigError:
+        raise ConfigError("--folder", 0, "'%s' must be an absolute path or start with ~/" % folder)
     path = user_path()
     _write_new(path, _template("config.user.yml").replace("<orchestration folder>", _quote(folder)))
     return path
@@ -272,8 +276,8 @@ def write_project(cwd, allow=()):
     """
     root = project_root(cwd)
     if root is None:
-        raise ConfigError(cwd, 0, "not in a main checkout of a git repository, or a worktree of one (a bare "
-                                  "repository or a submodule has no project file)")
+        raise ConfigError(cwd, 0, "not inside a git repository with a main checkout (a bare repository or a "
+                                  "submodule has no project file)")
     unknown = [key for key in allow if key not in GUARD_SWITCHES]
     if unknown:
         raise ConfigError("--allow", 0, "unknown guard switch '%s'. Known: %s"
@@ -356,12 +360,18 @@ def main(argv=None):
         else:
             path, wrote, ignored = write_project(args.cwd, args.allow)
             print(("Wrote the project file: %s" if wrote else "The project file exists, left as it is: %s") % path)
+            if args.allow and not wrote:
+                print("Not applied: %s. Edit those lines in the file." % ", ".join(args.allow))
             print("Added %s to .gitignore." % IGNORE_LINE if ignored else ".gitignore already lists it.")
     except ConfigError as error:
         print("ba_config: %s" % error, file=sys.stderr)
         return 1
     except FileExistsError as error:
         print("ba_config: the file exists, left as it is: %s" % error.filename, file=sys.stderr)
+        return 1
+    except OSError as error:
+        print("ba_config: cannot write %s: %s" % (error.filename or "a file", error.strerror or error),
+              file=sys.stderr)
         return 1
     return 0
 

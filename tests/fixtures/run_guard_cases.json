@@ -2178,5 +2178,15 @@
     ],
     "expect": "block",
     "rule": "push-main"
+  },
+  {
+    "name": "switch: tag glob with a variable",
+    "mode": "main",
+    "command": "git push origin 'refs/tags/*:refs/tags/$X'",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "block",
+    "rule": "push-unknown-branch"
   }
 ]

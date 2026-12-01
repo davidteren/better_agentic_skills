@@ -710,6 +710,9 @@ def check_push(rest, marker, folder, resolvers, alone=True):
 
 def check_glob_refspec(refspec, marker, main, deletes):
     """A `*` refspec: judge it by the namespaces its source and its target can match."""
+    if "$" in refspec:
+        raise Blocked("push-unknown-branch", "The guard cannot tell which refs this push updates ('%s'). Name the "
+                                             "refs in plain text." % refspec)
     source, _, target = refspec.partition(":")
     destination = target or source
     if deletes or not source:

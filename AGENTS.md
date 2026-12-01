@@ -32,7 +32,7 @@ There is no install step. Scripts and tests use the Python standard library only
 
 - **Pull requests.** Work on a branch and open a pull request into `main`. Never push to `main` directly after the first import. The owner merges.
 - **PR gate.** Follow the global PR workflow (pre-open gate, then CI and review bots, then every thread answered).
-- **Private until ready.** The repo stays private. Never change its visibility without the owner's typed yes in chat.
+- **Public repo.** The repo is public. Never change its visibility without the owner's typed yes in chat.
 - **No personal data.** No prompt text, client names, private paths beyond `~/Projects/...`, or secrets. Session data stays in the private `better_agentic` repo.
 - **Skill names.** Every skill starts with `ba-`. Orchestration skills start with `ba-orchestration-`. An agent file in `plugins/<plugin>/agents/` starts with `ba-`, and its `name` equals the file name.
 - **Issues.** The orchestration work plan lives in better_agentic issue #110 and its sub-issues until they move here.

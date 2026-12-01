@@ -400,7 +400,7 @@
 
       <div class="sub-head">
         <h3>A run lives in a folder, not in a chat</h3>
-        <p>The run folder is outside your repository, so nothing from a run lands in your code. A run that stops can resume from these files alone.</p>
+        <p>The run folder is outside your repository, so nothing from a run lands in your code. A run that stops can resume from these files alone. The default place is <code>~/Projects/orchestration</code>. The setup skill can put it anywhere, such as on your desktop.</p>
       </div>
       <ul class="tree">
         <li><code>~/Projects/orchestration/myapp/2026-02-01-sample/</code></li>
@@ -480,7 +480,8 @@
       </div>
       <div class="note">
         <p><strong>It is a guardrail, not a sandbox.</strong> It stops an honest agent's mistakes during a run. It does not stop an agent that tries to get around it. Keep deny rules in your Claude Code settings as the second layer.</p>
-        <p>The full rule list and the known gaps are in the <a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/README.md#the-run-guard">plugin README</a>.</p>
+        <p><strong>A project can allow some stops.</strong> On a greenfield project you may want agents to push to main and merge their own pull requests. Set <code>allow_push_main</code> and <code>allow_merge_main</code> in the project's <code>.ba-orchestration.yml</code>. A run reads the switches once, when it starts, and the hook blocks changes to the file during the run.</p>
+        <p>The full rule list, every switch and the known gaps are in the <a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/README.md#the-run-guard">plugin README</a>.</p>
       </div>
     </div>
   </section>
@@ -549,12 +550,21 @@
 
           <p class="label">Add a context retrieval tool. For Augment, install its <code>auggie</code> command first</p>
           <div class="cmd"><pre><code><span class="p">$ </span>claude mcp add-json auggie --scope user '{"type":"stdio","command":"auggie","args":["--mcp"]}'</code></pre></div>
+
+          <p class="label">Set up. <code>/ba-orchestration-setup</code> writes these two short files. Edit them by hand at any time</p>
+          <div class="cmd"><pre><code><span class="p"># </span>~/.config/ba-orchestration/config.yml
+orchestration_folder: ~/Desktop/orchestration
+
+<span class="p"># </span>.ba-orchestration.yml in your project, kept out of git
+allow_push_main: true
+allow_merge_main: true</code></pre></div>
         </div>
 
         <div>
           <h3>Your first run</h3>
           <ol class="first">
             <li><div><p>Start a new Claude Code session in your repository, so it loads the plugins.</p></div></li>
+            <li><div><p>Run <code>/ba-orchestration-setup</code>. Choose where run folders go and what this project allows during a run.</p><p class="dim">Runs use many sessions in many worktrees, so they share one folder outside every repository. Every guard stays on unless you switch it off.</p></div></li>
             <li><div><p>Run <code>/ba-orchestration-prepare</code> and name the goal: a label, a milestone or a list of issues.</p><p class="dim">It checks what is installed. A missing item comes with its install command.</p></div></li>
             <li><div><p>Read the run folder it wrote. Answer the open decisions in <code>DECISIONS.md</code>, or leave the defaults.</p></div></li>
             <li><div><p>Start a new session with the start command it printed.</p></div></li>

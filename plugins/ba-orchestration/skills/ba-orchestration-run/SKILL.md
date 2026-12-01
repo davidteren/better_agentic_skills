@@ -34,8 +34,10 @@ A path to a run folder or to its `ORCHESTRATOR.md`. A short name also works: `my
 
 The orchestration folder is the path that
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" folder --cwd <this session's folder>` prints (default
-`~/Projects/orchestration`). Exit 1 means a config file is not valid: stop with its message on line 1, and "Fix
-that line and run `/ba-orchestration-run <path>` again" on line 2. A full path needs no lookup.
+`~/Projects/orchestration`). A full path needs no lookup. Exit 1 means a config file is not valid: stop with its
+message on line 1, and on line 2: "Fix that file (the line the message names, if any) and run
+`/ba-orchestration-run <path>` again, or start with the full path of the run folder. A run that starts with a
+config file that is not valid has every guard on."
 
 With no path: list the run folders under the orchestration folder (newest first for each project),
 and ask which one. This is the only question the skill may ask.

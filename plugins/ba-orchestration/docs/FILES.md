@@ -14,7 +14,7 @@ Some names are fixed text that the scripts and skills look for: the heading "Dec
 | `<orchestration folder>/QUEUE.md` | The one list of every run and brief, on this computer. |
 | `<orchestration folder>/README.md` | The layout of the orchestration folder. |
 | `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` | One run folder. |
-| `~/.config/ba-orchestration/config.yml` | The user config file (`$XDG_CONFIG_HOME` when set). It names the orchestration folder. Written by the setup skill. |
+| `~/.config/ba-orchestration/config.yml` | The user config file (`$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is an absolute path). It names the orchestration folder. Written by the setup skill. |
 | `<main checkout>/.ba-orchestration.yml` | The project config file, in `.gitignore`. Its own orchestration folder and the run guard switches. Written by the setup skill. |
 | A copy in a record repository | Optional. A copy you make yourself, never in the project's own repository. This plugin makes no copy. |
 | `<repository>/.git/ba-orchestration-run.json` | The run marker. Written by the run skill at the start of an orchestrator session, removed at its end. It holds the project's guard switches from that start. The run guard reads it. |

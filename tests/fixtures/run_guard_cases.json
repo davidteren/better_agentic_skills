@@ -2129,5 +2129,54 @@
       "allow_releases"
     ],
     "expect": "allow"
+  },
+  {
+    "name": "switch: tag glob with tags only",
+    "mode": "main",
+    "command": "git push origin 'refs/tags/v*'",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: tag glob with push to main only",
+    "mode": "main",
+    "command": "git push origin 'refs/tags/v*'",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: branch glob onto tags",
+    "mode": "main",
+    "command": "git push origin 'refs/heads/*:refs/tags/*'",
+    "guards": [
+      "allow_tags"
+    ],
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "switch: glob deletion",
+    "mode": "main",
+    "command": "git push --delete origin 'refs/heads/*'",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "switch: prune with force-push only",
+    "mode": "main",
+    "command": "git push --prune origin",
+    "guards": [
+      "allow_force_push"
+    ],
+    "expect": "block",
+    "rule": "push-main"
   }
 ]

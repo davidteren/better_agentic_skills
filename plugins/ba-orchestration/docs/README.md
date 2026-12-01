@@ -22,7 +22,7 @@ Some names are fixed text that the scripts and skills look for: the plan heading
 
 ## How it works
 
-- **Where a run lives:** `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/`. The orchestration folder is set by the setup skill; the default is `~/Projects/orchestration`. This is a plain folder outside every repository, so every session can write to it. A project's repository holds none of it.
+- **Where a run lives:** `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/`. The orchestration folder is `orchestration_folder` in the project file (`.ba-orchestration.yml`), else in the user file, else the default `~/Projects/orchestration`. The setup skill writes these files. This is a plain folder outside every repository, so every session can write to it. A project's repository holds none of it.
 - **Files in a run folder:** see the table below. [FILES.md](FILES.md) gives each file in detail.
 - **`QUEUE.md`** at the top of the orchestration folder lists every run and brief, its status and its start command.
 - **Models:** plan on the strongest model at `high`. Run the orchestrator and the builders one tier lower at `medium`. Use the middle tier for a small fix. Do not build on the strongest model at `high`, unless the code is truly complex. Verifiers run on the middle tier at `medium`, or on the strongest model when a group's notes say so.

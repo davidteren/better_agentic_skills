@@ -104,7 +104,8 @@ A copy of the run folders into version control is optional and is not part of th
    - Write `briefs/<group>-verifier.md` from `references/templates/BRIEF.verifier.md` for each group that gets a
      planner. Fill every angle-bracket word.
    - Take the gate commands, the review steps, the labels and the bots from the project's own rules.
-   - Replace every `<orchestration folder>` with the orchestration folder, as a full path.
+   - Replace every `<orchestration folder>` with the orchestration folder, as a full path. The path holds no
+     space or quote (the config files refuse one), so the commands work without quotes.
    - Fill every angle-bracket word that names a choice of this project or this run: the project, the run folder,
      the branches, the labels, the gate commands, the review steps, the project rules.
    - Leave every other angle-bracket word in `RULES.md` and `ORCHESTRATOR.md` as it is: it names a value that a
@@ -127,10 +128,12 @@ A copy of the run folders into version control is optional and is not part of th
      per head after `/ce-code-review` and before `/cubic-loop`, with `plan:<path>` and with `prior:<last report>`
      on fix rounds; never default interactive mode for those skills; no mid-build `/fit-review`, no per-group
      `/fit-audit`, and no `/fit-from-pr-learnings` in the run.
-   - Guard switches: if `ba_config.py show` printed a switch as `true (project)`, change the matching line in
-     "Hard stops" of `RULES.md` to say what this project allows (for example "Pushes to the main branch are
-     allowed in this project"), and add one line per switch to `DECISIONS.md`. The run copies the switches when
-     it starts. Keep every other hard stop.
+   - Guard switches: if `ba_config.py show` printed a switch as `true (project)`, change only the clause of the
+     matching line in "Hard stops" of `RULES.md` that names it, to say what this project allows (for example
+     "Pushes to the main branch are allowed in this project"). Keep the clauses of switches that print `false`,
+     and keep every other hard stop. Add one line per switch to `DECISIONS.md`. The run copies the switches
+     when it starts. `allow_merge_main` lets the guard pass a merge, but the main-branch workflow still leaves
+     merges to the owner (davidteren/better_agentic_skills#11): say so in `DECISIONS.md`.
    - Put each open question in `DECISIONS.md` with a default, so the run does not need an answer.
 8. **Add the row** to `<orchestration folder>/QUEUE.md`, with the status `waiting`.
 9. **Do not start the run.**

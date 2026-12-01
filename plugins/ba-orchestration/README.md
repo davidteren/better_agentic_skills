@@ -25,7 +25,7 @@ Run `/ba-orchestration-setup` once on each computer, and again in a project that
 
 The project file wins over the user file, and the user file wins over the defaults. With no file, the folder is `~/Projects/orchestration` and every guard is on, as in version 0.5.1. The prepare skill offers setup when no file exists.
 
-The files use a small part of YAML: one `key: value` per line, comments with `#`, `true` or `false`, and strings with or without quotes. No nesting and no lists. A wrong line stops the scripts with a message that names the file and the line. The templates explain each key: `skills/ba-orchestration-setup/references/config.user.yml` and `config.project.yml`.
+The files use a small part of YAML: one `key: value` per line, comments with `#`, `true` or `false`, and strings with or without quotes. No nesting and no lists. A wrong line stops the scripts with a message that names the file and the line. One script goes on: `run_marker.py write` starts the run with every guard on and prints a warning, so a run is never left without its guard. A folder path may not hold a space or a quote, because run commands use it without quotes. The templates explain each key: `skills/ba-orchestration-setup/references/config.user.yml` and `config.project.yml`.
 
 To see the settings and where each comes from:
 

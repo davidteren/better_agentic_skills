@@ -52,12 +52,12 @@ Other coding agents do not offer all of these. The portable part is the scripts 
 
 ## Set up
 
-Run `/ba-orchestration-setup` once, in a Claude Code session in your project folder. It explains and asks:
+Run `/ba-orchestration-setup` once on each computer, and again in each project that needs its own settings, in a Claude Code session in that project folder. It explains and asks:
 
 1. **Where run folders go.** A run uses many sessions in many git worktrees. They all read and write one shared folder outside every repository. Default: `~/Projects/orchestration`. If you have no `~/Projects`, choose another place, such as `~/Desktop/orchestration`.
 2. **What this project allows.** While a run is active, a hook blocks merges, pushes to the main branch, force-pushes, tags, releases and new labels. A project can allow some of them. Example: on a greenfield project, allow pushes to main and merges into main.
 
-Then it shows a summary, and on your yes it writes the folder with `QUEUE.md`, the user file `~/.config/ba-orchestration/config.yml`, and (only when you want one) the project file `.ba-orchestration.yml`, which it adds to `.gitignore`. The files are short YAML with a comment on each key. Edit them by hand at any time; a change to the guard switches applies to the next run. Details: [Set up](plugins/ba-orchestration/README.md#set-up) and [Guard switches](plugins/ba-orchestration/README.md#guard-switches) in the plugin README.
+Then it shows a summary, and on your yes it creates what is missing: the folder with `QUEUE.md`, the user file `~/.config/ba-orchestration/config.yml`, and (only when you want one) the project file `.ba-orchestration.yml`, which it adds to `.gitignore`. It keeps files that exist and tells you which line to edit. The files are short YAML with a comment on each key. Edit them by hand at any time; a change to the guard switches applies to the next run. Details: [Set up](plugins/ba-orchestration/README.md#set-up) and [Guard switches](plugins/ba-orchestration/README.md#guard-switches) in the plugin README.
 
 ## Your first run
 

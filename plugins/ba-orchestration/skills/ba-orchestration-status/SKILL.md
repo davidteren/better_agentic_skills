@@ -51,8 +51,9 @@ first answer. Those come only when they ask for detail on one run.
 
 The orchestration folder is the path that `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" folder` prints
 (default `~/Projects/orchestration`). A project can set its own folder in its config file; then run the command
-with `--cwd <that project>` too. Name the folder you read in the first line of the output. Exit 1 means a config
-file is not valid: say its message in one line and read the default folder.
+with `--cwd <that project>` too. Name the folder you read on the first line after the model line. Exit 1 means a
+config file is not valid: say its message in one line, then run the command again with `--cwd ~` (it then reads
+the user file only) and read that folder. If that fails too, read the default folder.
 
 Order: the state files and the lock first, then the queue, the run folders, then the pull requests.
 Sessions are an extra: use them only when the session tool exists.

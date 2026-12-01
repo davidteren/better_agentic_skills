@@ -631,6 +631,7 @@ def check_push(rest, marker, folder, resolvers, alone=True):
                 # --prune deletes every remote branch with no local copy, the main branch among them.
                 deny(marker, "force-push", "'%s' deletes remote branches, maybe `%s`. Deleting a branch of the "
                                            "remote counts as a force-push." % (word, main))
+                deny(marker, "push-main", "'%s' can delete `%s`." % (word, main))
             rule = risky_push_option(word)
             if rule == "force-push" or FORCE_FLAG_CLUSTER.fullmatch(word):
                 deny(marker, "force-push", "A run never force-pushes ('%s')." % word)
@@ -673,14 +674,13 @@ def check_push(rest, marker, folder, resolvers, alone=True):
         if refspec.startswith("+"):
             deny(marker, "force-push", "A run never force-pushes ('%s' forces the update)." % refspec)
             refspec = refspec[1:]
-        if refspec == ":" or "*" in refspec:
-            deny(marker, "push-main", "'%s' can push several branches, `%s` among them. Name one branch: "
-                                      "git push origin <branch>." % (refspec, main))
-            if refspec == ":":
-                continue
-            source, _, target = refspec.partition(":")
-            if not (source.startswith("refs/heads/") and (not target or target.startswith("refs/heads/"))):
-                deny(marker, "tag", "'%s' can also match tags. Name one branch: git push origin <branch>." % refspec)
+        if refspec == ":":
+            deny(marker, "push-main", "':' pushes every matching branch, `%s` among them. Name one branch: "
+                                      "git push origin <branch>." % main)
+            continue
+        if "*" in refspec:
+            check_glob_refspec(refspec, marker, main, deletes)
+            continue
         source, _, target = refspec.partition(":")
         target = target or source
         if source.startswith("refs/tags/") or target.startswith("refs/tags/"):
@@ -706,6 +706,22 @@ def check_push(rest, marker, folder, resolvers, alone=True):
                      % (refspec, main))
         if ":" not in refspec and folder is not None and resolvers.ref_is_tag(source, folder):
             deny(marker, "tag", "A run never pushes tags ('%s' is a tag)." % source)
+
+
+def check_glob_refspec(refspec, marker, main, deletes):
+    """A `*` refspec: judge it by the namespaces its source and its target can match."""
+    source, _, target = refspec.partition(":")
+    destination = target or source
+    if deletes or not source:
+        deny(marker, "force-push", "'%s' can delete several branches. Deleting a branch of the remote counts as "
+                                   "a force-push." % refspec)
+    if source.startswith("refs/tags/") and destination.startswith("refs/tags/"):
+        deny(marker, "tag", "A run never pushes tags ('%s')." % refspec)
+        return
+    deny(marker, "push-main", "'%s' can push several branches, `%s` among them. Name one branch: "
+                              "git push origin <branch>." % (refspec, main))
+    if not (source.startswith("refs/heads/") and destination.startswith("refs/heads/")):
+        deny(marker, "tag", "'%s' can also match tags. Name one branch: git push origin <branch>." % refspec)
 
 
 def risky_push_option(word):

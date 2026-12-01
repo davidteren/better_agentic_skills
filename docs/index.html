@@ -552,10 +552,11 @@
           <div class="cmd"><pre><code><span class="p">$ </span>claude mcp add-json auggie --scope user '{"type":"stdio","command":"auggie","args":["--mcp"]}'</code></pre></div>
 
           <p class="label">Set up. <code>/ba-orchestration-setup</code> writes the user file, and a project file when you want one. Short examples; edit them by hand at any time</p>
-          <div class="cmd"><pre><code><span class="p"># </span>~/.config/ba-orchestration/config.yml
+          <div class="cmd"><pre><code># ~/.config/ba-orchestration/config.yml
 orchestration_folder: ~/Desktop/orchestration
 
-<span class="p"># </span>.ba-orchestration.yml in your project, kept out of git
+# .ba-orchestration.yml in your project, kept out of git
+# Only for a greenfield project: agents may push to main and merge into it
 allow_push_main: true
 allow_merge_main: true</code></pre></div>
         </div>

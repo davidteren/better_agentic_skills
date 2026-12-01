@@ -5,7 +5,7 @@ description: Set up ba-orchestration on this computer and for one project. It ex
 
 # ba-orchestration-setup
 
-Before step 1 of 3. Run it once on a computer, and once in each project that needs its own settings. It is safe to run
+Before the three run skills (prepare, run, status). Run it once on a computer, and once in each project that needs its own settings. It is safe to run
 again: it never overwrites a file.
 
 Model and effort: any model at `medium`. This skill asks questions. A run never does.
@@ -39,6 +39,7 @@ Only when no user file exists. Ask one question with these choices:
 
 - `~/Projects/orchestration` (the default; recommended when `~/Projects` exists)
 - `~/Desktop/orchestration`
+- (The path may not hold a space or a quote: run commands use it as it is.)
 - `~/orchestration`
 - Another place (the user types an absolute path or a path that starts with `~/`)
 
@@ -64,8 +65,9 @@ at most four choices): first `allow_push_main`, `allow_merge_main` and `allow_fo
 Add one line: "Example: on a greenfield project, choose `allow_push_main` and `allow_merge_main`."
 
 Also ask whether this project needs its own orchestration folder. Default: no (it uses the folder from step 3).
-Say what an own folder means: it gets its own `QUEUE.md`, and the status skill and `runs_cost.py` see its runs
-only when they run in this project (or with `--cwd` set to it).
+Say what an own folder means: it gets its own `QUEUE.md`. The status skill sees its runs only when it runs in
+this project (or with `--cwd` set to it). `runs_cost.py` sees them only when it runs in this project, or when
+it gets that folder as its argument.
 
 If the user wants no switch and no own folder, write no project file.
 
@@ -85,8 +87,9 @@ On yes, in this order:
 3. The folder: `ba_config.py init-folder --cwd <project folder>`. It creates the folder with `README.md` and
    `QUEUE.md`, and never overwrites them.
 
-Each command prints one line per file. Exit 1 means a file exists or a value is wrong: show the message.
-`write-project` refuses while a run is active in the repository.
+Each command prints one line per file. A file that exists already is kept and reported, and that is not an
+error: `write-project` and `init-folder` exit 0 then. Exit 1 means a value is wrong, `write-user` found an
+existing user file, a write failed, or `write-project` found an active run: show the message.
 
 ## 6. Check the dependencies
 
@@ -105,6 +108,7 @@ its `install:` or `enable:` line, and each `warning:` line. A missing item does 
 - The project file must stay out of git. A project file that git tracks is an error, and every guard stays on:
   a commit must not be able to turn a guard off.
 - Every git worktree of the repository reads the one project file in the main checkout.
-- A folder change leaves old run folders where they are. Move them by hand if you want them in the new folder.
+- A folder change leaves existing runs where they are. Do not move a prepared run: its files hold full paths to
+  its own folder. Finish it in place, or prepare it again in the new folder.
 - The file format and every key are in the templates: `references/config.user.yml` and
   `references/config.project.yml`.

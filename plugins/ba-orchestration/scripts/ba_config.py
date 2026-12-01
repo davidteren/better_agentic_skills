@@ -131,6 +131,9 @@ def _value(text, key, path, number):
         raise ConfigError(path, number, "'%s' takes a folder path, not %s" % (key, value))
     if not (value.startswith("/") or value.startswith("~/")):
         raise ConfigError(path, number, "'%s' must be an absolute path or start with ~/ ('%s')" % (key, value))
+    if any(char in value for char in " \t'\"\\$`"):
+        raise ConfigError(path, number, "'%s' must not hold a space, a quote, a backslash, $ or a backtick ('%s'). "
+                                        "Run commands use the path as it is, with no quotes." % (key, value))
     return value
 
 
@@ -260,11 +263,11 @@ def _write_new(path, text):
 def write_user(folder):
     """Write the user file with the folder. Return its path. Raise FileExistsError when it exists."""
     try:
-        parse("%s: %s" % (FOLDER_KEY, _quote(folder)), "--folder", USER_KEYS)  # same rules as the file
+        parse("%s: %s" % (FOLDER_KEY, folder), "--folder", USER_KEYS)  # same rules as the file
     except ConfigError:
         raise ConfigError("--folder", 0, "'%s' must be an absolute path or start with ~/" % folder)
     path = user_path()
-    _write_new(path, _template("config.user.yml").replace("<orchestration folder>", _quote(folder)))
+    _write_new(path, _template("config.user.yml").replace("<orchestration folder>", folder))
     return path
 
 
@@ -285,7 +288,7 @@ def write_project(cwd, allow=()):
     if (root / ".git" / MARKER_NAME).exists():
         raise ConfigError(root / PROJECT_FILE, 0, "a run is active in this repository (its run marker exists). "
                                                   "Change the project file after the run ends")
-    ignored = _add_ignore_line(root / ".gitignore")
+    ignored = _add_ignore_line(root)
     path = root / PROJECT_FILE
     text = _template("config.project.yml")
     for key in allow:
@@ -297,15 +300,26 @@ def write_project(cwd, allow=()):
     return path, True, ignored
 
 
-def _add_ignore_line(path):
-    """Add the project file to .gitignore once. Return True when the line was added."""
+def _add_ignore_line(root):
+    """Make git ignore the project file. Return True when this call added the .gitignore line.
+
+    It asks git whether the file is ignored, so a later rule that includes it again counts. It
+    refuses a .gitignore that is a symbolic link, which could point outside the project.
+    """
+    path = root / ".gitignore"
+    if path.is_symlink():
+        raise ConfigError(path, 0, "the .gitignore file is a symbolic link. Add %s to it by hand" % IGNORE_LINE)
+    try:
+        check = subprocess.run(["git", "-C", str(root), "check-ignore", "-q", "--no-index", PROJECT_FILE],
+                               capture_output=True, text=True, timeout=GIT_TIMEOUT)
+        if check.returncode == 0:
+            return False
+    except (OSError, subprocess.SubprocessError):
+        pass  # git cannot tell: add the line, which does no harm
     try:
         text = path.read_text(encoding="utf-8")
     except FileNotFoundError:
         text = ""
-    lines = [line.strip() for line in text.splitlines()]
-    if IGNORE_LINE in lines or PROJECT_FILE in lines:
-        return False
     if text and not text.endswith("\n"):
         text += "\n"
     path.write_text(text + IGNORE_LINE + "\n", encoding="utf-8")
@@ -324,10 +338,6 @@ def init_folder(cwd):
         except FileExistsError:
             pass
     return folder, written
-
-
-def _quote(value):
-    return '"%s"' % value if " #" in value or value[:1] in "'\"" else value
 
 
 def main(argv=None):

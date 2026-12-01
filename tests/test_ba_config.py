@@ -69,7 +69,7 @@ class ParseTest(unittest.TestCase):
                                             "allow_merge_main": False})
 
     def test_quoted_strings(self):
-        self.assertEqual(self.parse('orchestration_folder: "/a b/#c"\n'), {"orchestration_folder": "/a b/#c"})
+        self.assertEqual(self.parse('orchestration_folder: "/a/#c"\n'), {"orchestration_folder": "/a/#c"})
         self.assertEqual(self.parse("orchestration_folder: '~/x' # c\n"), {"orchestration_folder": "~/x"})
 
     def test_empty_file(self):
@@ -219,8 +219,10 @@ class LoadTest(ConfigTestCase):
         other = self.repo / ".BA-Orchestration.yml"
         other.write_text("allow_push_main: true\n", encoding="utf-8")
         git("-C", str(self.repo), "add", "-f", other.name)
+        # The check matches without case on every file system.
+        self.assertTrue(ba_config.is_tracked(self.repo / ".ba-orchestration.yml"))
         if not (self.repo / ".ba-orchestration.yml").exists():
-            self.skipTest("this file system tells the two names apart, so the file is not read")
+            return  # this file system tells the two names apart, so the file is not read at all
         switches, _path, error = ba_config.guard_settings(self.repo)
         self.assertFalse(switches["allow_push_main"])
         self.assertIn("git tracks this file", error)
@@ -292,9 +294,14 @@ class CommandTest(ConfigTestCase):
         self.assertIn("exists", err)
         self.assertEqual(ba_config.resolve_folder(self.repo), self.home / "Desktop" / "orchestration")
 
-    def test_write_user_with_a_space_and_a_hash(self):
-        self.assertEqual(self.main("write-user", "--folder", "/a b #c")[0], 0)
-        self.assertEqual(ba_config.resolve_folder(self.repo), Path("/a b #c"))
+    def test_write_user_refuses_a_folder_with_a_space_or_a_quote(self):
+        # Run commands use the folder without quotes, so a space or a quote would split or break them.
+        for folder in ("/a b/orch", '/a"b', "/a'b", "~/$X/orch"):
+            with self.subTest(folder=folder):
+                code, _out, err = self.main("write-user", "--folder", folder)
+                self.assertEqual(code, 1)
+                self.assertIn("--folder", err)
+        self.assertFalse(ba_config.user_path().exists())
 
     def test_write_user_refuses_a_relative_folder(self):
         code, _out, err = self.main("write-user", "--folder", "orch")
@@ -326,6 +333,24 @@ class CommandTest(ConfigTestCase):
         code, out, _err = self.main("write-project", "--cwd", str(self.repo))
         self.assertIn("already lists it", out)
         self.assertEqual((self.repo / ".gitignore").read_text(encoding="utf-8").count("ba-orchestration"), 1)
+
+    def test_write_project_adds_the_line_after_a_rule_that_includes_the_file_again(self):
+        (self.repo / ".gitignore").write_text("/.ba-orchestration.yml\n!/.ba-orchestration.yml\n", encoding="utf-8")
+        code, out, _err = self.main("write-project", "--cwd", str(self.repo))
+        self.assertEqual(code, 0)
+        self.assertIn("Added /.ba-orchestration.yml", out)
+        ignored = subprocess.run(["git", "-C", str(self.repo), "check-ignore", "-q", ".ba-orchestration.yml"])
+        self.assertEqual(ignored.returncode, 0)
+
+    def test_write_project_refuses_a_gitignore_that_is_a_link(self):
+        outside = self.base / "outside.txt"
+        outside.write_text("keep\n", encoding="utf-8")
+        (self.repo / ".gitignore").symlink_to(outside)
+        code, _out, err = self.main("write-project", "--cwd", str(self.repo))
+        self.assertEqual(code, 1)
+        self.assertIn("symbolic link", err)
+        self.assertEqual(outside.read_text(encoding="utf-8"), "keep\n")
+        self.assertFalse((self.repo / ".ba-orchestration.yml").exists())
 
     def test_write_project_names_switches_it_did_not_apply(self):
         self.project_file("allow_tags: false\n")

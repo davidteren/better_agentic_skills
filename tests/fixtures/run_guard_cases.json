@@ -1833,5 +1833,31 @@
     ],
     "expect": "block",
     "rule": "release"
+  },
+  {
+    "name": "switch: wide glob refspec can match tags",
+    "mode": "main",
+    "command": "git push origin '*:*'",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "switch: branch glob refspec",
+    "mode": "main",
+    "command": "git push origin 'refs/heads/*'",
+    "guards": [
+      "allow_push_main"
+    ],
+    "expect": "allow"
+  },
+  {
+    "name": "switch: ba_config write-project in a run",
+    "mode": "main",
+    "command": "python3 /x/scripts/ba_config.py write-project --allow allow_push_main",
+    "expect": "block",
+    "rule": "config"
   }
 ]

@@ -96,6 +96,7 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - `runs_cost.py`: the cost report.
 - `plan_coverage.py`: the file check of the verify step.
 - `check_deps.py`: checks the plugins and tools a run needs.
+- `ba_config.py`: reads the user and project config files, prints the orchestration folder, and writes the config templates.
 
 [The plugin README](plugins/ba-orchestration/README.md#what-is-in-the-plugin) says more about each one.
 

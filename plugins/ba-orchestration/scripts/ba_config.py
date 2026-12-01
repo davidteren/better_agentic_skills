@@ -271,6 +271,9 @@ def write_project(cwd, allow=()):
     if unknown:
         raise ConfigError("--allow", 0, "unknown guard switch '%s'. Known: %s"
                           % (unknown[0], ", ".join(GUARD_SWITCHES)))
+    if (root / ".git" / "ba-orchestration-run.json").exists():
+        raise ConfigError(root / PROJECT_FILE, 0, "a run is active in this repository (its run marker exists). "
+                                                  "Change the project file after the run ends")
     ignored = _add_ignore_line(root / ".gitignore")
     path = root / PROJECT_FILE
     text = _template("config.project.yml")

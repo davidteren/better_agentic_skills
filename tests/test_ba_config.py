@@ -306,6 +306,14 @@ class CommandTest(ConfigTestCase):
         self.assertIn("already lists it", out)
         self.assertEqual((self.repo / ".gitignore").read_text(encoding="utf-8").count("ba-orchestration"), 1)
 
+    def test_write_project_refuses_during_a_run(self):
+        (self.repo / ".git" / "ba-orchestration-run.json").write_text("{}", encoding="utf-8")
+        code, _out, err = self.main("write-project", "--cwd", str(self.repo))
+        self.assertEqual(code, 1)
+        self.assertIn("a run is active", err)
+        self.assertFalse((self.repo / ".ba-orchestration.yml").exists())
+        self.assertFalse((self.repo / ".gitignore").exists())
+
     def test_write_project_refuses_an_unknown_switch(self):
         code, _out, err = self.main("write-project", "--cwd", str(self.repo), "--allow", "allow_everything")
         self.assertEqual(code, 1)

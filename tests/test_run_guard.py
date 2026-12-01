@@ -288,6 +288,16 @@ class ConfigFileTest(GuardTestCase):
         self.assertEqual(self.file_tool("Write", self.plain / ".ba-orchestration.yml")[0], 0)
         self.assertEqual(self.file_tool("Edit", self.repo / "README.md")[0], 0)
 
+    def test_file_tool_through_a_symbolic_link(self):
+        self.write_marker()
+        config = self.repo / ".ba-orchestration.yml"
+        config.write_text("allow_tags: false\n", encoding="utf-8")
+        link = self.repo / "notes.yml"
+        link.symlink_to(config)
+        code, message = self.file_tool("Write", link)
+        self.assertEqual(code, 2, message)
+        self.assertIn("(config)", message)
+
     def test_file_tool_with_no_path_blocks_in_a_run(self):
         self.write_marker()
         code, message = run_guard.decide({"tool_name": "Edit", "cwd": str(self.repo), "tool_input": {}})

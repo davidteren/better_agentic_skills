@@ -6,8 +6,9 @@ Usage:
   runs_cost.py [<folder> ...]
 
 Each folder can be one run folder, a project folder, or a whole orchestration
-folder. The script finds every runs.jsonl below it. With no folder it reads
-~/Projects/orchestration. It writes nothing and has no flags.
+folder. The script finds every runs.jsonl below it. With no folder it reads the
+orchestration folder of the config files (ba_config.py; default
+~/Projects/orchestration). It writes nothing and has no flags.
 
 For each run it prints the helper rows, the run total, the three largest
 helpers by context tokens, and the cost per merged item (from WORKLIST.md).
@@ -16,8 +17,9 @@ context_tokens is the helper's context size at its last step, as the harness
 reports it. It is not the billed total.
 
 Exit codes: 0 the report is printed. 1 no runs.jsonl was found.
-2 wrong use (an argument that is not a folder), a runs.jsonl that cannot be
-read (the other runs are still reported), or an unexpected failure.
+2 wrong use (an argument that is not a folder), a config file that is not valid,
+a runs.jsonl that cannot be read (the other runs are still reported), or an
+unexpected failure.
 
 Python 3.9 or later, standard library only.
 """
@@ -28,7 +30,8 @@ import re
 import sys
 from pathlib import Path
 
-DEFAULT_FOLDER = "~/Projects/orchestration"
+import ba_config
+
 NOTE = "context_tokens is the helper's context size at its last step. It is not the billed total."
 
 
@@ -244,7 +247,14 @@ def main(argv=None):
         if any(arg.startswith("-") for arg in argv):
             print("error: runs_cost.py has no flags. Usage: runs_cost.py [<folder> ...]", file=sys.stderr)
             return 2
-        folders = [Path(arg).expanduser().resolve() for arg in (argv or [DEFAULT_FOLDER])]
+        if argv:
+            folders = [Path(arg).expanduser().resolve() for arg in argv]
+        else:
+            try:
+                folders = [ba_config.resolve_folder(os.getcwd())]
+            except ba_config.ConfigError as error:
+                print("error: %s" % error, file=sys.stderr)
+                return 2
         for folder in folders:
             if not folder.is_dir():
                 print("%s: not a folder" % folder, file=sys.stderr)

@@ -495,6 +495,8 @@ def check_command(command, cwd, markers, resolvers, nested=False):
         for index, word in enumerate(words):
             if base_name(word) == "run_marker.py":
                 check_marker_script(words[index + 1:], folder, marker_for)
+            if base_name(word) == "ba_config.py" and any(item.startswith("write") for item in words[index + 1:]):
+                block_in_run(marker_for, folder, "config", PROTECTED_REASON["config"])
         if first == "cd":
             targets = [word for word in words[1:] if not word.startswith("-")]
             folder = join_folder(folder, targets[0]) if len(targets) == 1 else None
@@ -655,6 +657,9 @@ def check_push(rest, marker, folder, resolvers, alone=True):
                                       "git push origin <branch>." % (refspec, main))
             if refspec == ":":
                 continue
+            source, _, target = refspec.partition(":")
+            if not (source.startswith("refs/heads/") and (not target or target.startswith("refs/heads/"))):
+                deny(marker, "tag", "'%s' can also match tags. Name one branch: git push origin <branch>." % refspec)
         source, _, target = refspec.partition(":")
         target = target or source
         if source.startswith("refs/tags/") or target.startswith("refs/tags/"):
@@ -795,15 +800,17 @@ def check_file_tool(tool_input, cwd, markers):
     if not isinstance(target, str) or not target:
         raise ValueError("the tool input names no file")
     target = os.path.normpath(os.path.join(cwd, os.path.expanduser(target)))
-    rule = PROTECTED.get(os.path.basename(target).lower())
-    if rule is None:
-        return
-    folder = os.path.dirname(target)
-    while folder and not os.path.isdir(folder) and os.path.dirname(folder) != folder:
-        folder = os.path.dirname(folder)
-    marker, path = markers.find(folder)
-    if marker is not None:
-        raise _blocked(marker, path, rule, PROTECTED_REASON[rule])
+    # A symbolic link can carry another name than the file it writes, so judge both paths.
+    for candidate in dict.fromkeys((target, os.path.realpath(target))):
+        rule = PROTECTED.get(os.path.basename(candidate).lower())
+        if rule is None:
+            continue
+        folder = os.path.dirname(candidate)
+        while folder and not os.path.isdir(folder) and os.path.dirname(folder) != folder:
+            folder = os.path.dirname(folder)
+        marker, path = markers.find(folder)
+        if marker is not None:
+            raise _blocked(marker, path, rule, PROTECTED_REASON[rule])
 
 
 def check_marker_script(arguments, folder, marker_for):
@@ -940,7 +947,7 @@ def decide(hook_input, resolvers=None, markers=None):
             return 0, ""
         command = (hook_input.get("tool_input") or {}).get("command") or ""
         loose = QUOTES_AND_ESCAPES.sub("", command)
-        if not (GIT_OR_GH.search(loose) or "run_marker" in loose
+        if not (GIT_OR_GH.search(loose) or "run_marker" in loose or "ba_config" in loose
                 or any(name in loose.lower() for name in PROTECTED)):
             return 0, ""
         check_command(command, cwd, markers, resolvers or Resolvers())

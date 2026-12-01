@@ -1,0 +1,25 @@
+LICENSE
+  s_a6366f444695e7::t_4775c25212e5a2 1-22
+docs/index.html
+  s_a6366f444695e7::t_4b96445bfa2f1f 317
+plugins/ba-orchestration/.claude-plugin/plugin.json
+  s_a6366f444695e7::t_23bb5961af46a0 7-8
+plugins/ba-orchestration/LICENSE
+  s_a6366f444695e7::t_cb5d13ebfa8fae 1-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "99cbdc59851ef2efe4d445964012699927500cd8",
+  "prompts": {},
+  "sessions": {
+    "s_a6366f444695e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eaf1628e-daba-4120-8c58-cf95333c5ccc",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

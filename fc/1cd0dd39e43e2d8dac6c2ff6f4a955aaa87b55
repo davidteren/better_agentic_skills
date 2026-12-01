@@ -1,0 +1,36 @@
+plugins/ba-orchestration/hooks/run_guard.py
+  s_18b6c194276bab::t_21e5d12cd80edd 498-499,660-662,803-813,950
+tests/fixtures/run_guard_cases.json
+  s_18b6c194276bab::t_118b843ca7d6e5 1836-1861
+tests/test_run_guard.py
+  s_18b6c194276bab::t_5de191b2acc346 291-300
+plugins/ba-orchestration/scripts/ba_config.py
+  s_18b6c194276bab::t_21e5d12cd80edd 274-276
+tests/test_runs_cost.py
+  s_18b6c194276bab::t_cad64b72b75569 3,24,26,45-59
+  s_18b6c194276bab::t_392427771d8f31 60
+tests/script_loader.py
+  s_18b6c194276bab::t_cad64b72b75569 4,12-14
+tests/test_ba_config.py
+  s_18b6c194276bab::t_3b33b6be2d0720 309-316
+README.md
+  s_18b6c194276bab::t_9a38be26174e8b 99
+plugins/ba-orchestration/scripts/runs_cost.py
+  s_18b6c194276bab::t_c8c77e7a8b2b51 9-11,20-22,33-34,250-257
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fc1cd0dd39e43e2d8dac6c2ff6f4a955aaa87b55",
+  "prompts": {},
+  "sessions": {
+    "s_18b6c194276bab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4dc25b25-ba56-4f40-a356-d0da105a8a54",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

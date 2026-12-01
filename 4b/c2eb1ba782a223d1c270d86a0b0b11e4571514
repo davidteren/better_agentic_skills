@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_18b6c194276bab::t_47b6cfd23aa7a2 15
+README.md
+  s_18b6c194276bab::t_5719284f1668ed 31-41
+docs/index.html
+  s_18b6c194276bab::t_25cddb144b8ba3 585-588
+plugins/ba-orchestration/README.md
+  s_18b6c194276bab::t_030b374014684b 14-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4bc2eb1ba782a223d1c270d86a0b0b11e4571514",
+  "prompts": {},
+  "sessions": {
+    "s_18b6c194276bab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4dc25b25-ba56-4f40-a356-d0da105a8a54",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

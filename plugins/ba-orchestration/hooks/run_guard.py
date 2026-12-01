@@ -29,7 +29,8 @@ GIT_OR_GH = re.compile(r"(?<![\w-])(git|gh)(?![\w-])")
 HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 QUOTES_AND_ESCAPES = re.compile(r"[\"'\\]")
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
-GIT_CONFIG_ENV = re.compile(r"^(GIT_CONFIG\w*|GIT_DIR|GIT_WORK_TREE|HOME|XDG_CONFIG_HOME)=")
+UNESCAPED_SUBSTITUTION = re.compile(r"(?<!\\)(?:\\\\)*(?:\$\(|`)")
+GIT_CONFIG_ENV = re.compile(r"^(GIT_\w*|HOME|XDG_CONFIG_HOME)=")  # any of these can change where a push goes
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 SHELL_TEXT_FLAG = re.compile(r"-[a-z]*c[a-z]*")
 WRAPPERS = {"sudo", "env", "command", "exec", "nice", "nohup", "time"}
@@ -251,7 +252,7 @@ def read_shell(command):
             if index >= len(lines):
                 raise ValueError("the here-document '%s' does not close" % delimiter)
             text = "\n".join(lines[body:index])
-            if expands and ("$(" in text or "`" in text):
+            if expands and UNESCAPED_SUBSTITUTION.search(text):
                 # An unquoted delimiter runs the $( ) and backticks of the body.
                 raise ExpandingHereDocument(delimiter)
             if capture_depth is not None:
@@ -403,7 +404,9 @@ def check_command(command, cwd, markers, resolvers, nested=False):
     for substitution in hidden:
         check_command(substitution, cwd, markers, resolvers, nested=True)
     simple = [words for words in segments(tokens) if words not in ("(", ")", "|")]
-    alone = len(simple) == 1 and not nested
+    # A substitution or a second git call can change state before the checked call runs.
+    alone = len(simple) == 1 and not nested and not hidden and not UNESCAPED_SUBSTITUTION.search(command) \
+        and sum(base_name(word) in ("git", "gh") for word in simple[0]) <= 1 if simple else False
     check_marker_mentions(command, tokens, simple, cwd, markers)
     folder, held_in_variable, saved, piped, here_document = cwd, False, [], False, False
     for words in segments(tokens):
@@ -471,13 +474,14 @@ def _blocked(marker, path, rule, reason):
 
 
 def check_git(arguments, folder, marker_for, resolvers, config_env=False, alone=True):
-    index, alias, push_config = 0, False, config_env
+    index, alias, push_config = 0, False, False
+    alone = alone and not config_env  # a GIT_* or HOME setting can change where a push with no branch goes
     while index < len(arguments) and arguments[index].startswith("-"):
         option = arguments[index]
         value = arguments[index + 1] if option in ("-c", "--config-env") and index + 1 < len(arguments) else \
             option.split("=", 1)[1] if option.startswith("--config-env=") else ""
         push_config = push_config or value.lower().startswith(("push.", "remote.", "branch.", "include")) \
-            or option.split("=", 1)[0] in ("--git-dir", "--work-tree", "--namespace")
+            or option.split("=", 1)[0] in ("--git-dir", "--work-tree", "--namespace", "--bare")
         if option in ("-c", "--config-env") and index + 1 < len(arguments) and \
                 arguments[index + 1].lower().startswith("alias."):
             alias = True
@@ -498,8 +502,8 @@ def check_git(arguments, folder, marker_for, resolvers, config_env=False, alone=
         raise _blocked(marker, path, "unparseable", "The guard cannot follow a git alias set with -c, or "
                                                     "send-pack. " + PLAIN)
     if subcommand == "push" and push_config:
-        raise _blocked(marker, path, "push-unknown-branch", "A -c, --config-env or GIT_CONFIG setting changes "
-                                                            "where this push goes. Push without it: "
+        raise _blocked(marker, path, "push-unknown-branch", "A -c, --config-env, --git-dir or similar option "
+                                                            "changes where this push goes. Push without it: "
                                                             "git push origin <branch>.")
     try:
         if subcommand == "push":
@@ -571,7 +575,8 @@ def check_push(rest, marker, folder, resolvers, alone=True):
         if not alone:
             # Another command in the same call could change the git settings the guard reads.
             raise Blocked("push-unknown-branch", "A push with no branch must be the only command in its Bash "
-                                                 "call. Name the branch: git push origin <branch>.")
+                                                 "call, with no variable settings. Name the branch: "
+                                                 "git push origin <branch>.")
         check_implicit_push(marker, folder, resolvers)
         return
     for refspec in refspecs:

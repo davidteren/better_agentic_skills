@@ -55,6 +55,11 @@ class MarkerTest(unittest.TestCase):
         # A resumed run keeps its marker: it never replaces a file that another run may have written meanwhile.
         self.assertEqual(path.read_text(encoding="utf-8"), before)
 
+    def test_branch_names_are_stored_stripped(self):
+        path = run_marker.write_marker(self.repo, self.run, " main ", " integration/v2.0 ")
+        data = run_marker.read_marker(path)
+        self.assertEqual((data["main_branch"], data["merge_branch"]), ("main", "integration/v2.0"))
+
     def test_blank_branch_names_are_refused(self):
         for main_branch, merge_branch in (("", None), ("  ", None), ("main", ""), ("main", " ")):
             with self.subTest(main=main_branch, merge=merge_branch):

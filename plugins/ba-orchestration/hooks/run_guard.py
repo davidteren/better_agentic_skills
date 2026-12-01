@@ -671,6 +671,10 @@ def check_push(rest, marker, folder, resolvers, alone=True):
         check_implicit_push(marker, folder, resolvers)
         return
     for refspec in refspecs:
+        # The shell can expand these into other refs ({main,x}, ?, [..], ~), and git refuses them in a ref name.
+        if any(char in refspec for char in "{}?[]~") or "$" in refspec:
+            raise Blocked("push-unknown-branch", "The guard cannot tell which refs this push updates ('%s'). Name "
+                                                 "the branch in plain text: git push origin <branch>." % refspec)
         if refspec.startswith("+"):
             deny(marker, "force-push", "A run never force-pushes ('%s' forces the update)." % refspec)
             refspec = refspec[1:]

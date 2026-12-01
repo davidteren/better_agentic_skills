@@ -2188,5 +2188,36 @@
     ],
     "expect": "block",
     "rule": "push-unknown-branch"
+  },
+  {
+    "name": "expansion: brace expansion to main",
+    "mode": "main",
+    "command": "git push origin feat/{a,main}",
+    "expect": "block",
+    "rule": "push-unknown-branch"
+  },
+  {
+    "name": "expansion: brace expansion with tags",
+    "mode": "main",
+    "command": "git push origin refs/tags/v1:{main,x}",
+    "expect": "block",
+    "rule": "push-unknown-branch",
+    "guards": [
+      "allow_tags"
+    ]
+  },
+  {
+    "name": "expansion: question mark",
+    "mode": "main",
+    "command": "git push origin mai?",
+    "expect": "block",
+    "rule": "push-unknown-branch"
+  },
+  {
+    "name": "expansion: bracket",
+    "mode": "main",
+    "command": "git push origin ma[i]n",
+    "expect": "block",
+    "rule": "push-unknown-branch"
   }
 ]

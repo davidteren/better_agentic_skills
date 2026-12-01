@@ -177,9 +177,14 @@ def project_root(cwd):
 
 
 def is_tracked(path):
-    """True when git tracks the file, or when git cannot tell (fail closed)."""
+    """True when git tracks the file under any spelling of its name, or when git cannot tell (fail closed).
+
+    The name is matched without case, because macOS and Windows file systems open
+    `.BA-Orchestration.yml` for `.ba-orchestration.yml`.
+    """
     try:
-        result = subprocess.run(["git", "-C", str(path.parent), "ls-files", "--error-unmatch", "--", path.name],
+        result = subprocess.run(["git", "-C", str(path.parent), "ls-files", "--error-unmatch", "--",
+                                 ":(icase,literal)" + path.name],
                                 capture_output=True, text=True, timeout=GIT_TIMEOUT)
     except (OSError, subprocess.SubprocessError):
         return True
@@ -202,7 +207,9 @@ def load(cwd):
     for key, value in read_file(user_path(), USER_KEYS).items():
         settings[key] = (value, "user")
     project = project_path(cwd)
-    if project is not None and project.exists():
+    if project is not None and (project.exists() or project.is_symlink()):
+        if project.is_symlink():
+            raise ConfigError(project, 0, "the project file is a symbolic link. Make it a plain file")
         if is_tracked(project):
             raise ConfigError(project, 0, "git tracks this file, so a commit could turn guards off. Keep the file "
                                           "on this computer only: git rm --cached %s, and keep %s in .gitignore"

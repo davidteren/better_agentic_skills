@@ -214,6 +214,24 @@ class LoadTest(ConfigTestCase):
         self.assertFalse(switches["allow_push_main"])
         self.assertIn("git tracks this file", error)
 
+    def test_a_tracked_file_in_another_case_fails_closed(self):
+        other = self.repo / ".BA-Orchestration.yml"
+        other.write_text("allow_push_main: true\n", encoding="utf-8")
+        git("-C", str(self.repo), "add", "-f", other.name)
+        if not (self.repo / ".ba-orchestration.yml").exists():
+            self.skipTest("this file system tells the two names apart, so the file is not read")
+        switches, _path, error = ba_config.guard_settings(self.repo)
+        self.assertFalse(switches["allow_push_main"])
+        self.assertIn("git tracks this file", error)
+
+    def test_a_symbolic_link_fails_closed(self):
+        target = self.base / "elsewhere.yml"
+        target.write_text("allow_push_main: true\n", encoding="utf-8")
+        (self.repo / ".ba-orchestration.yml").symlink_to(target)
+        switches, _path, error = ba_config.guard_settings(self.repo)
+        self.assertFalse(switches["allow_push_main"])
+        self.assertIn("symbolic link", error)
+
     def test_guard_settings_read_the_switches(self):
         self.project_file("allow_push_main: true\n")
         switches, _path, error = ba_config.guard_settings(self.repo)

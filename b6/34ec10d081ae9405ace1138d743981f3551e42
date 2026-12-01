@@ -1,0 +1,53 @@
+plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md
+  s_18b6c194276bab::t_bd20c0b3552600 54-56
+plugins/ba-orchestration/README.md
+  s_18b6c194276bab::t_bd20c0b3552600 28
+tests/fixtures/run_guard_cases.json
+  s_18b6c194276bab::t_1b15f8d2253397 2132-2180
+plugins/ba-orchestration/scripts/ba_config.py
+  s_18b6c194276bab::t_a337d0445cd7f6 134-136,266,270,291,303-318
+tests/test_ba_config.py
+  s_18b6c194276bab::t_1b15f8d2253397 72,222-223,225,297-304,337-353
+  s_18b6c194276bab::t_a59b3f1af7ce7e 354
+plugins/ba-orchestration/docs/FILES.md
+  s_18b6c194276bab::t_bd20c0b3552600 17
+CHANGELOG.md
+  s_18b6c194276bab::t_bd20c0b3552600 10
+docs/index.html
+  s_18b6c194276bab::t_bd20c0b3552600 555,558-559
+plugins/ba-orchestration/skills/ba-orchestration-setup/references/config.user.yml
+  s_18b6c194276bab::t_bd20c0b3552600 12-13
+README.md
+  s_18b6c194276bab::t_bd20c0b3552600 55,60
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_18b6c194276bab::t_bd20c0b3552600 107-108,131-136
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/orchestration-README.md
+  s_18b6c194276bab::t_bd20c0b3552600 13
+plugins/ba-orchestration/skills/ba-orchestration-setup/references/config.project.yml
+  s_18b6c194276bab::t_bd20c0b3552600 26-27
+plugins/ba-orchestration/docs/README.md
+  s_18b6c194276bab::t_bd20c0b3552600 25
+plugins/ba-orchestration/skills/ba-orchestration-setup/SKILL.md
+  s_18b6c194276bab::t_bd20c0b3552600 8,42,68-70,90-92,111-112
+plugins/ba-orchestration/hooks/run_guard.py
+  s_18b6c194276bab::t_a337d0445cd7f6 634,677-683,711-724
+  s_18b6c194276bab::t_5f9ebcf63cbc38 725-726
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_18b6c194276bab::t_bd20c0b3552600 37-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b634ec10d081ae9405ace1138d743981f3551e42",
+  "prompts": {},
+  "sessions": {
+    "s_18b6c194276bab": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4dc25b25-ba56-4f40-a356-d0da105a8a54",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

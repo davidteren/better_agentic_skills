@@ -44,8 +44,8 @@ step 2, and skip step 3. The last line then comes from "With no session tool".
 
 Do not change the session's settings with a tool. The header does the switch, and it ends with the turn.
 
-The reader wants an overview he can take in at a glance. Do not list groups, issues or pull requests in the
-first answer. Those come only when he asks for detail on one run.
+The reader wants an overview they can take in at a glance. Do not list groups, issues or pull requests in the
+first answer. Those come only when they ask for detail on one run.
 
 ## Sources
 
@@ -62,7 +62,7 @@ It is read-only. It prints the lock with the age of the last sign of life, and o
 moment and its age. The helpers write these files themselves, so use these lines before the worklist. A run
 folder with no `LOCK` and no `state/` folder was made by an older version: use the sources below.
 
-Say it in the owner's words: a `fresh` lock means the run is running. A `stale` lock means it looks stopped.
+Say it in the user's words: a `fresh` lock means the run is running. A `stale` lock means it looks stopped.
 `-> skip` means that helper finished. `-> continue` means it has not finished.
 
 1. `~/Projects/orchestration/QUEUE.md`: every run and brief, its status and its start command.
@@ -130,7 +130,7 @@ One line for each run or brief that has started, in `QUEUE.md` order. No table, 
 
 `<mark> <project> <run name>: <state in a few words>`
 
-- Marks: `OK` running and healthy, `QUIET` quiet, `YOU` needs the user, `PROBLEM`, `DONE`.
+- Marks: `OK` running and healthy, `QUIET` quiet, `YOU` needs you, `PROBLEM`, `DONE`.
 - State examples: "running, 3 of 6 groups have a pull request, last activity 4 minutes ago",
   "needs your answer: build the plan?", "no activity for 3 hours", "running, 2 of 4 groups verified".
 - In the desktop app, make the run name a link to its orchestrator session: `[name](#<sessionId>)`.
@@ -164,10 +164,10 @@ if it has one.
 
 ### 5. Offer more detail
 
-End by asking which run he wants more detail on. Use the question tool when the session has one, with one option
+End by asking which run they want more detail on. Use the question tool when the session has one, with one option
 for each run, and put runs with a problem first. Otherwise ask in one line.
 
-## When he picks a run: the detail view
+## When they pick a run: the detail view
 
 Read that run's `WORKLIST.md`, `DECISIONS.md`, `reports/SUMMARY.md`, `runs.jsonl` and its open pull requests
 (`gh pr list` for the project's repository). Then show:

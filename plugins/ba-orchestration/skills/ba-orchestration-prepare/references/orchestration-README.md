@@ -36,5 +36,5 @@ Read `QUEUE.md` in this folder. It lists every run and brief, its status and its
 
 ## Rules
 
-- Write only here. If you keep a copy in version control, make it with a sync script. Do not edit a copy, and do not copy a run folder into a project's repository.
+- Write only here. A copy in version control is optional. If your rules ask for one, make it with the sync step those rules name. Do not edit a copy, and do not copy a run folder into a project's repository.
 - A run folder is kept after the run. It is the record for the retrospective.

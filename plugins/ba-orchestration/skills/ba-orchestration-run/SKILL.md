@@ -60,7 +60,8 @@ and ask which one. This is the only question the skill may ask.
    - Exit 0: continue. Say each `warning:` line in one line. Without Augment, helpers use exact search.
    - Exit 1 with a line that starts with `warning: cannot read a config file`, whatever else it prints: a
      settings file cannot be read. Stop: set this run's
-     `QUEUE.md` row to `needs David (dependency check: config file unreadable)`, and show the `warning:` line.
+     `QUEUE.md` row to `needs David (dependency check: config file unreadable)`, and show the `warning:` line. Then say:
+     "Fix the file named above, start a new session, and run `/ba-orchestration-run <path>` again."
    - Exit 1: read the section "Skipped review lenses" in `DECISIONS.md`. If it names every missing item with a
      reason, say one line per item and continue. Add to every planner and builder brief: "Record `<lens>` in
      `tools_skipped` with the reason: <reason>." `<lens>` is the review the item gives, not the plugin name:

@@ -392,7 +392,7 @@
           <tbody>
             <tr><td>Orchestrator</td><td class="m">one tier below strongest, medium</td><td class="m">none</td><td>Starts the helpers, tracks the state, and records each decision. It is the session you start.</td></tr>
             <tr><td>Planner</td><td class="m">strongest, high</td><td class="m">60</td><td>Finds the code, reproduces each defect, and writes a plan a cheaper model can build from. It gives one recommendation for every choice.</td></tr>
-            <tr><td>Builder</td><td class="m">one tier below strongest, medium</td><td class="m">150</td><td>Builds from the plan, one commit per item. Runs the tests and the reviews, then opens the pull request.</td></tr>
+            <tr><td>Builder</td><td class="m">one tier below strongest, medium</td><td class="m">150</td><td>Builds from the plan, one commit per item. Runs the tests and the reviews, then opens the pull request. As a subagent it leaves <code>/ce-code-review</code> and <code>/fit-review</code> to the orchestrator.</td></tr>
             <tr><td>Verifier</td><td class="m">middle tier, medium</td><td class="m">40</td><td>Reads the pull request with a fresh context and checks it against the plan, file by file.</td></tr>
           </tbody>
         </table>
@@ -469,10 +469,10 @@
         <table class="table">
           <thead><tr><th>Hard stop</th><th>Rule</th><th>What the hook blocks</th></tr></thead>
           <tbody>
-            <tr><td>No merge</td><td class="m">merge</td><td>Every <code>gh pr merge</code>. A run with an integration branch can merge into that branch only.</td></tr>
+            <tr><td>No merge</td><td class="m">merge</td><td><code>gh pr merge</code>. Only a run with an integration branch can merge, and only into that branch.</td></tr>
             <tr><td>No push to main</td><td class="m">push-main</td><td>A push to the main branch, and a push of all branches.</td></tr>
             <tr><td>No force-push</td><td class="m">force-push</td><td><code>--force</code>, <code>--force-with-lease</code>, <code>--mirror</code> and a <code>+</code> refspec.</td></tr>
-            <tr><td>No tag</td><td class="m">tag</td><td>Creating, changing, deleting or pushing a tag. Listing tags passes.</td></tr>
+            <tr><td>No tag</td><td class="m">tag</td><td>Creating, changing, deleting or pushing a tag. Listing tags passes. With <code>push.followTags</code> set, every push needs <code>--no-follow-tags</code>.</td></tr>
             <tr><td>No release</td><td class="m">release</td><td>Creating, changing or deleting a release with <code>gh release</code>. Reading one passes.</td></tr>
             <tr><td>No new labels</td><td class="m">label</td><td><code>gh label create</code> and <code>gh label clone</code>.</td></tr>
           </tbody>
@@ -516,7 +516,7 @@
         <div>
           <dt>A context retrieval tool<small>For example <a href="https://www.augmentcode.com">Augment</a>, as an MCP server</small></dt>
           <dd>
-            <p>A planner must find the code that an issue is about. A tool that searches code by meaning finds it in fewer steps than exact search, and finds code that uses other words than the issue. The plugin's check looks for Augment's <code>codebase-retrieval</code>. Another MCP server that does the same job works too.</p>
+            <p>A planner must find the code that an issue is about. A tool that searches code by meaning finds it in fewer steps than exact search, and finds code that uses other words than the issue. The plugin's check looks for an MCP server named <code>auggie</code>, <code>augment</code> or <code>auggie-mcp</code>. Another MCP server that does the same job works too, and the check only warns about it.</p>
             <p class="dim">Without it: helpers use exact search (<code>grep</code>, <code>rg</code>). Plans take longer and can miss code.</p>
           </dd>
         </div>

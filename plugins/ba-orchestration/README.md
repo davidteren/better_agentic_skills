@@ -54,7 +54,7 @@ A missing required item stops the run at the start. To run without it on purpose
 - cubic and cubic-loop: gives cubic-loop. Reason: no cubic account for this project.
 ```
 
-The run then tells each helper to record that review in `tools_skipped`, with your reason. The review names are `ce-code-review` (from compound-engineering), `fit-review` (from expectation-fit) and `cubic-loop` (from cubic and cubic-loop). The hand-back check knows only these names. It refuses a finished builder record that names `ce-code-review` or `fit-review` in neither `skills`, `tools_used` nor `tools_skipped` with a reason.
+The run then tells each helper to record that review in `tools_skipped`, with your reason. The review names are `ce-code-review` (from compound-engineering), `fit-review` (from expectation-fit) and `cubic-loop` (from cubic and cubic-loop). The hand-back check enforces only `ce-code-review` and `fit-review`: it does not check `cubic-loop`. It refuses a finished builder record that names `ce-code-review` or `fit-review` in neither `skills`, `tools_used` nor `tools_skipped` with a reason.
 
 ### Known limit: two review skills hang inside a helper
 

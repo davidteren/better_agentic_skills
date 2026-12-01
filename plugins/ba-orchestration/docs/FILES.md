@@ -125,7 +125,7 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 **Rules for a builder:**
 
 - Work in your own worktree. Make one commit per issue. Run the local gate before every push.
-- Run the review gate once per head: the project's author self-check if it has one, then `/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>`, then `/cubic-loop`. Pass `prior:<last report>` on fix rounds. Never use default interactive mode. A builder that runs as a subagent leaves the first two reviews to the orchestrator.
+- Run the review gate once per head: the project's author self-check if it has one, then `/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>`, then `/cubic-loop`. Pass `prior:<last report>` on fix rounds. Never use default interactive mode. A builder that runs as a subagent leaves `/ce-code-review` and `/fit-review` to the orchestrator.
 - Write the pull request body: What/Why/How, "Decisions for David", and the "Planned by" and "Built by" lines.
 - Wait for CI and the bots. Reply on every thread with the agent name in bold. Fix, or file a tracking item.
 - Write a report, the triage file at the end of review round 1, and the hand-back record.
@@ -217,7 +217,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - The orchestrator makes the `runs.jsonl` line with `handback.py record`, and adds the cost numbers from the helper's notice. It changes no worklist row for that helper before the line is recorded.
 - For a verifier, the orchestrator adds `--plan <the group's plan>`. A `verified` record that leaves out a plan unit is then refused.
 - A missing or bad record, or the record of an earlier helper of the same group and role: the orchestrator writes the line itself with `handback.py record-missing`. The line is marked `written_by: orchestrator`. The orchestrator does not send the helper back.
-- `record-missing` flags: a planner line needs `--plan-path`. A complete builder line needs `--tool-used` for both `ce-code-review` and `fit-review`. A verifier line needs `--pr`, is never complete, and gets the result `unknown`.
+- `record-missing` flags: a planner line needs `--plan-path`, and a complete planner line also needs `--verdict`. A complete builder line needs `--tool-used` for both `ce-code-review` and `fit-review`. A verifier line needs `--pr`, is never complete, and gets the result `unknown`.
 
 ## `tools/`
 

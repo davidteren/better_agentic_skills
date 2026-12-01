@@ -2,7 +2,7 @@
 
 **This is a case study of one run, not the current rules.** The run was the author's mutineer `2026-11-24-v2.0` run in November 2026. Part 1 shows that run as it happened, with the newer Expectation Fit calls added. The current rules are the templates in `skills/ba-orchestration-prepare/references/templates/` and "Every start, in order" in the run skill.
 
-This file describes the three turn types in that run, and where each step's rule came from. It was written on 2026-11-25. Part 1 gives the flow. Part 2 gives the inner steps, the reasoning and the source of each rule. Part 3 lists what is not yet known.
+This file describes the three turn types in that run, and where each step's rule came from. It was first written on 2026-11-25 and updated later. Part 1 gives the flow. Part 2 gives the inner steps, the reasoning and the source of each rule. Part 3 lists what is not yet known.
 
 David is the author of the plugin. Some sources below are his private setup, which this plugin does not ship. The Sources table marks them.
 

@@ -5,6 +5,8 @@ Changes to the `ba-orchestration` plugin, newest first. The version is the one i
 ## Next version (not released yet)
 
 - The plugin and the repository have the MIT licence: a `LICENSE` file at the repository root and in the plugin, and `"license": "MIT"` in `plugin.json`.
+- The run skill stops when `check_deps.py` cannot read a settings file. It checks for unfilled plugin variables before any script runs. A session-end skill runs only if the computer has one.
+- The prepare skill allows at most three planners at the same time, as the `ORCHESTRATOR.md` templates do. It fills the verifier and whole-run rows of the budget table.
 - The docs are corrected for a public reader. The root README gets a website link, "Before you start", "Your first run", "Update and uninstall" and "What a run will not do". This changelog is new.
 
 ## 0.5.0 (1 Dec 2026)

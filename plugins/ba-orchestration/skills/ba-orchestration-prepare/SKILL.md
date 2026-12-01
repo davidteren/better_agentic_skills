@@ -144,7 +144,7 @@ Use this table in steps 4 to 6. The numbers come from the author's first runs in
 | Each item states its cause and its fix, in one or two files | none | the middle tier, `medium` | A group built with no plan needed 8 fix rounds. Planned groups needed 2 or 3. Skip the plan only for a small fix. |
 | A design choice, a data or scoring risk, or a bug with an unknown cause | the strongest model, `high` | one tier lower, `medium` | A detailed plan let the cheaper model build with few fix rounds. |
 | The plan would name more than about 10 files | the strongest model, `high` | split the group in two | One builder lost its place at about 388,000 context tokens. A builder that started from a triage file finished at 262,000. |
-| Planners at the same time | at most three, as the `ORCHESTRATOR.md` templates say. Never more than three. | | The templates allow three. The usage limit stopped four planners across two runs on one day, so plan one run at a time. |
+| Planners at the same time | at most three, as the `ORCHESTRATOR.md` templates say. Never more than three. | | The templates allow three for each run. The usage limit stopped four planners across two runs on one day. |
 
 ## Output
 

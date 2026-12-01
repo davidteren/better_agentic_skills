@@ -37,7 +37,7 @@ python3 evals/orchestration/probe.py evals/orchestration/sample-repo
 
 ## Paid run
 
-Not run yet. It runs a real model and costs usage, so the owner decides when. Its plan and cost cap are in the author's private repository. Stage 0 of that plan is item 3 of [issue #5](https://github.com/davidteren/better_agentic_skills/issues/5).
+Not run yet. It runs a real model and costs usage, so the owner decides when. Its plan and cost cap are not published in this repository. The decision to run it is item 3 of [issue #5](https://github.com/davidteren/better_agentic_skills/issues/5).
 
 ## To use the sample as a repository
 

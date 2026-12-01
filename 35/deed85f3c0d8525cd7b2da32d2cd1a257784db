@@ -1,0 +1,35 @@
+README.md
+  s_11d49e72bf7dfa::t_0a23ae245a161e 48
+plugins/ba-orchestration/docs/FILES.md
+  s_11d49e72bf7dfa::t_a4a8c6c70d0b30 49
+plugins/ba-orchestration/docs/TURNS.md
+  s_11d49e72bf7dfa::t_31de9317965a2e 13
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_11d49e72bf7dfa::t_4d4f7955c9d98e 69-71
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_11d49e72bf7dfa::t_774cdae71c4d5e 21-28
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_11d49e72bf7dfa::t_8ed1eb5a120dec 21-28
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_11d49e72bf7dfa::t_b9641bfa106b75 3,24-34,44-60
+plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md
+  s_11d49e72bf7dfa::t_0b2e28ef67c5a6 24-26,34-36,55-56,99-106,144-145,157
+tests/test_terminal_use.py
+  s_11d49e72bf7dfa::t_9440ab321e53e3 1-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "35deed85f3c0d8525cd7b2da32d2cd1a257784db",
+  "prompts": {},
+  "sessions": {
+    "s_11d49e72bf7dfa": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3c67d973-7a30-44a5-ac16-94862e2a63d7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

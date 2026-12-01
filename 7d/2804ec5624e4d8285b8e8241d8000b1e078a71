@@ -1,0 +1,21 @@
+plugins/ba-orchestration/scripts/run_marker.py
+  s_019926456a77a5::t_bc4a8bc2d21828 73-74,79-82,86,96,103,107,110-111
+tests/test_run_marker.py
+  s_019926456a77a5::t_bc4a8bc2d21828 52-63,73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7d2804ec5624e4d8285b8e8241d8000b1e078a71",
+  "prompts": {},
+  "sessions": {
+    "s_019926456a77a5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cd40eb87-c982-4a71-87d2-6df661b00189",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

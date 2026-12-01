@@ -32,6 +32,9 @@ class FakeResolvers:
     def ref_is_tag(self, name, folder):
         return name in self.case.get("tags", [])
 
+    def push_settings(self, folder):
+        return self.case.get("push_settings", {})
+
     def pr_base(self, pull_request, repo, folder):
         return self.case.get("pr_bases", {}).get(pull_request or "")
 
@@ -236,6 +239,16 @@ class FaultTest(GuardTestCase):
         code, message = run_guard.guard_fault(ValueError("x"), str(self.repo), FailingMarkers())
         self.assertEqual(code, 2, message)
 
+    def test_out_of_time_blocks_in_a_run(self):
+        # Many lookups in one command must not outlast the hook timeout, or the hook lets the command through.
+        self.write_marker()
+        budget = run_guard.GUARD_BUDGET
+        run_guard.GUARD_BUDGET = 0
+        self.addCleanup(setattr, run_guard, "GUARD_BUDGET", budget)
+        code, message = run_guard.decide(hook_input("git push origin feat/a", self.repo))
+        self.assertEqual(code, 2, message)
+        self.assertIn("OutOfTime", message)
+
     def test_stale_note_names_the_owner_command(self):
         path = self.write_marker()
         code, message = self.decide("gh pr merge 12")
@@ -247,11 +260,13 @@ class FaultTest(GuardTestCase):
 
 class WiringTest(unittest.TestCase):
     def test_hook_timeout_covers_the_guard_calls(self):
-        # A hook that times out does not block. Worst case: two marker lookups, the current branch and a tag
-        # lookup (git), then a gh alias and a gh pr view.
+        # A hook that times out does not block. The guard stops its lookups at GUARD_BUDGET, and a guard fault
+        # can add one more marker lookup. A typical command (two marker lookups, the current branch, a tag
+        # lookup, a gh alias and a gh pr view) fits the budget.
         hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))
         timeout = hooks["hooks"]["PreToolUse"][0]["hooks"][0]["timeout"]
-        self.assertGreater(timeout, 4 * run_marker.GIT_TIMEOUT + 2 * run_guard.GH_TIMEOUT)
+        self.assertGreater(timeout, run_guard.GUARD_BUDGET + run_marker.GIT_TIMEOUT)
+        self.assertGreaterEqual(run_guard.GUARD_BUDGET, 4 * run_marker.GIT_TIMEOUT + 2 * run_guard.GH_TIMEOUT)
 
     def test_hooks_file_runs_the_guard(self):
         hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))

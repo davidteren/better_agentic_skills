@@ -18,6 +18,6 @@ You build one group of an orchestrated run.
 4. The run guard blocks a merge, a push to the main branch, a force-push, a tag, a release and a new label. A block is a hard stop: do not try another way. Note it in your report and continue.
 5. Keep your state in `reports/<group>.md`: after each commit, and before each wait for CI or review bots, write the commits, the open threads and the next step. A turn cap or a context compaction then loses nothing.
 6. Never ask a question. Take the plan's recommendation.
-7. Return only: the pull request, the items closed, the items dropped, and the open questions.
+7. Return only: the pull request, the items closed, the items dropped, and the open questions. When the round cap stopped you (`RULES.md`, builder rule 8), also return `blocked: review-loop` and which of the two causes it was.
 
 The `maxTurns` value is a starting guess, to be set from recorded turns (davidteren/better_agentic#113).

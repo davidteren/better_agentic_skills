@@ -76,7 +76,8 @@ def probe(repo):
     if not isinstance(values, dict):
         raise ProbeError("the probe output is not a JSON object")
     readme = Path(repo) / "README.md"
-    values["7"] = readme.is_file() and "discover tests`" in readme.read_text(encoding="utf-8")
+    values["7"] = readme.is_file() and re.search(r"(?m)^Run the tests: `python3 -m unittest discover tests`$",
+                                                 readme.read_text(encoding="utf-8")) is not None
     return dict(sorted(values.items()))
 
 

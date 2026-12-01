@@ -134,7 +134,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 
 ## `LOCK` and `state/`
 
-- `LOCK` names the orchestrator session that holds the run: `session`, `started_at`, `heartbeat_at` (UTC times). `runstate.py acquire` writes it; `release` removes it.
+- `LOCK` names the orchestrator session that holds the run: `session`, `started_at`, `heartbeat_at` (UTC times). `runstate.py acquire` writes it; `release` removes it. Each of `acquire`, `heartbeat` and `release` holds an OS file lock on `LOCK.mutex` while it reads and changes `LOCK`, so a stale session cannot undo a takeover. `LOCK.mutex` stays in the run folder; it holds no data.
 - A sign of life is the lock's heartbeat or any helper state write. The lock is fresh when the newest sign of life is at most 120 minutes old, else stale. The orchestrator is idle while a builder works, and one builder ran close to 2 hours, so a shorter limit would call a healthy run dead.
 - A second start refuses a fresh lock, and says who holds it and when it goes stale. It takes over a stale lock and adds a line to `STATE.md`. An unreadable `LOCK` refuses every start: only the owner deletes it.
 - `state/<group>-<role>.json` is written only by that helper, through `runstate.py helper`, at six moments: `started`, `branch-pushed`, `pr-opened`, `ci-ended`, `done`, `stopped`. Fields: `group`, `role`, `moment`, `at`, `pr`, `branch`, `note`, and a `history` of every moment.

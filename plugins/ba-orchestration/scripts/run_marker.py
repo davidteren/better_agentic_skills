@@ -70,16 +70,22 @@ def write_marker(cwd, run_folder, main_branch, merge_branch=None):
     """Write the marker and return its path. Refuse to take over another run's marker.
 
     The same run folder may write again (a resumed orchestrator session), but only
-    with the same main branch and merge branch.
+    with the same main branch and merge branch. That write keeps the marker as it is,
+    so it never replaces a marker that another run wrote after the check.
     """
     path = marker_path(cwd)
     if path is None:
         raise MarkerError("%s is not inside a git repository" % cwd)
+    if not isinstance(main_branch, str) or not main_branch.strip():
+        raise MarkerError("the main branch must be a branch name")
+    if merge_branch is not None and not merge_branch.strip():
+        raise MarkerError("the merge branch must be a branch name, or left out")
+    main_branch = main_branch.strip()
+    merge_branch = merge_branch.strip() if merge_branch is not None else None
     if merge_branch and merge_branch == main_branch:
         raise MarkerError("the merge branch must not be the main branch (%s)" % main_branch)
     run_folder = str(Path(run_folder).expanduser().resolve())
-    marker_exists = path.exists()
-    if marker_exists:
+    if path.exists():
         held = read_existing(path)
         if held["run_folder"] != run_folder:
             raise MarkerError("another run holds this repository: %s (%s). If that run is dead, the owner "
@@ -89,29 +95,27 @@ def write_marker(cwd, run_folder, main_branch, merge_branch=None):
             raise MarkerError("the marker of this run names main branch %s and merge branch %s. A resumed "
                               "session must not change them. The owner clears the marker to change them (%s)."
                               % (held["main_branch"], held.get("merge_branch"), path))
+        return path
     data = {
         "run_folder": run_folder,
         "main_branch": main_branch,
         "merge_branch": merge_branch or None,
         "started": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
-    _write_atomic(path, json.dumps(data, indent=2) + "\n", replace=marker_exists)
+    _write_atomic(path, json.dumps(data, indent=2) + "\n")
     return path
 
 
-def _write_atomic(path, text, replace):
+def _write_atomic(path, text):
     """Write text to path through a temporary file, so a reader never sees half a marker.
 
-    A first write uses a hard link, which fails when another session made the marker
-    in the meantime. A resumed run replaces its own marker.
+    The write uses a hard link, which fails when another session made the marker
+    in the meantime.
     """
     handle, temporary = tempfile.mkstemp(prefix=".ba-orchestration-run.", dir=str(path.parent))
     try:
         with os.fdopen(handle, "w", encoding="utf-8") as stream:
             stream.write(text)
-        if replace:
-            os.replace(temporary, str(path))
-            return
         try:
             os.link(temporary, str(path))
         except FileExistsError:

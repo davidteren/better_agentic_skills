@@ -45,6 +45,7 @@ python3 ~/.claude/plugins/cache/better-agentic-skills/ba-orchestration/<version>
 | Script | `scripts/run_marker.py` | Writes and clears the run marker. The run skill calls it. |
 | Agent | `agents/ba-planner.md` | A planner helper: model, effort and a turn cap. It has no Edit tool. |
 | Agent | `agents/ba-builder.md` | A builder helper: model, effort and a turn cap. |
+| Agent | `agents/ba-run-verifier.md` | A verifier helper: checks a pull request against its plan. |
 
 ## The run guard
 
@@ -55,7 +56,8 @@ While the marker exists, a PreToolUse hook on Bash checks each `git` and `gh` ca
 | Rule | Blocked |
 |---|---|
 | `merge` | `gh pr merge`. In a run with an integration branch, only a merge into that branch passes. |
-| `push-main` | A push to the main branch, `--all` and `--branches`, a matching push (`:`) and a refspec with a `*` glob. |
+| `push-main` | A push to the main branch, `--all` and `--branches` (also abbreviated, such as `--al`), a matching push (`:`, or `push.default=matching`) and a refspec with a `*` glob. A push with no branch follows `push.default` and the branch's upstream. |
+| `push-unknown-branch` | A push whose target the guard cannot name: a computed refspec, a push with no branch that is not the only command in its call or that has a `GIT_*` setting in front, a `remote.<name>.push` or mirror setting, or `-c`, `--git-dir` and similar options. Name the branch instead. |
 | `force-push` | `--force`, `-f`, `--force-with-lease`, `--mirror` and a `+` refspec. |
 | `tag` | Creating, changing, deleting or pushing a tag. Listing tags passes. |
 | `release` | `gh release` other than `list`, `view`, `download`, `verify` and `verify-asset`. |
@@ -63,7 +65,7 @@ While the marker exists, a PreToolUse hook on Bash checks each `git` and `gh` ca
 | `api` | `gh api` calls that write to a merge, ref, release or label endpoint, and GraphQL mutations that do the same. Reads pass. |
 | `merge-not-alone` | In a run with an integration branch: `gh pr merge` in the same Bash call as other commands, so the base branch cannot change after the check. |
 | `marker` | Deleting or writing the marker file by hand (`rm`, `mv`, `cp` or a redirection onto it, `sed -i`, `find -delete`, or python or a shell that names it), and `run_marker.py clear` without the marker's own `--run-folder`. Reading it (`cat`, `grep`, `jq`, `python3 -m json.tool`) or naming it in text, such as a commit message, passes. |
-| `unparseable` | A command the guard cannot read: quotes or a here-document that do not close, `git` or `gh` inside `eval` or shell text, commands piped into a shell (`... | bash`) when they hold `git` or `gh` or come from a here-document, a command name held in a variable, a git alias set with `-c alias.*`, `git send-pack`, or a gh alias that runs a shell command. |
+| `unparseable` | A command the guard cannot read: quotes or a here-document that do not close, a here-document with an unquoted delimiter whose body holds `$( )` or backticks, `git` or `gh` inside `eval` or shell text, commands piped into a shell (`... | bash`) when they hold `git` or `gh` or come from a here-document, a command name held in a variable, a git alias set with `-c alias.*`, `git send-pack`, or a gh alias that runs a shell command. |
 | `marker-unreadable` | Every call above, when the marker file cannot be read. |
 
 Other commands pass. With no marker, every command passes. A `$( )` or backtick command inside double quotes is checked like any other command. A gh alias is expanded with `gh alias list` and checked like the command it stands for.
@@ -80,7 +82,7 @@ python3 ~/.claude/plugins/cache/better-agentic-skills/ba-orchestration/<version>
 
 `<version>` is the installed plugin version (see `/plugin`).
 
-Or delete the file `<repository>/.git/ba-orchestration-run.json`. An agent never clears another run's marker: the run skill uses `clear --run-folder <run folder>`, which refuses a marker of another run.
+Or delete the marker file at the path that the block message names. In a linked worktree `.git` is a file, and the marker lives in the main repository's git folder. An agent never clears another run's marker: the run skill uses `clear --run-folder <run folder>`, which refuses a marker of another run.
 
 ## Two hooks, two jobs
 

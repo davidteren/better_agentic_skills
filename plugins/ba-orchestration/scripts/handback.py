@@ -250,9 +250,12 @@ def read_record(path):
     if not path.is_file():
         return None, "%s: no such file" % path
     try:
-        return json.loads(path.read_text(encoding="utf-8")), None
+        record = json.loads(path.read_text(encoding="utf-8"))
     except ValueError as error:
         return None, "%s: not valid JSON (%s)" % (path, error)
+    if not isinstance(record, dict):
+        return None, "%s: not a JSON object" % path
+    return record, None
 
 
 def with_cost(record, context_tokens, tool_uses, duration_ms, helper_id):
@@ -350,8 +353,10 @@ def plan_verdict_text(plan_text):
     return None
 
 
-def _has_heading(lines, words):
-    return any(line.lstrip().startswith("#") and words.lower() in line.lower() for line in lines)
+def _has_heading(lines, title):
+    """True when a Markdown heading is exactly the title (any level, any case)."""
+    return any(line.lstrip().startswith("#") and line.strip().lstrip("#").strip().lower() == title.lower()
+               for line in lines)
 
 
 def _second_opinion_in_plan(lines):
@@ -379,7 +384,7 @@ def plan_ready(plan_path, validate_report):
                        'go without <item>, or no-go)')
     if not any(line.startswith("Planned by:") for line in lines):
         missing.append('no "Planned by:" line')
-    if not _has_heading(lines, "Decisions for"):
+    if not _has_heading(lines, "Decisions for David"):
         missing.append('no section "Decisions for David"')
     if not _has_heading(lines, "Limits left open"):
         missing.append('no section "Limits left open"')
@@ -547,6 +552,8 @@ def cmd_record_missing(args, now=None):
     if args.role == "verifier" and args.complete:
         return 2, ("record-missing: a verifier line written here is never complete. Leave out --complete: "
                    "the line gets the result \"unknown\".")
+    if args.role == "planner" and args.complete and not args.verdict:
+        return 2, "record-missing: --complete for a planner needs --verdict (the verdict line of the plan)."
     record = missing_record(args, now)
     role, errors = check_record(record)
     if errors:

@@ -23,7 +23,7 @@ def whole_number_problem(fields, key):
     value = fields.get(key)
     if value is None:
         return "%s is missing" % key
-    if not value.isdigit() or int(value) <= 0:
+    if not value.isdecimal() or int(value) <= 0:
         return "%s must be a whole number above 0, not %r" % (key, value)
     return None
 
@@ -158,7 +158,7 @@ class TemplatesNameTheAgentsTest(unittest.TestCase):
         for name in ["ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"]:
             with self.subTest(file=name):
                 text = " ".join((TEMPLATES / name).read_text(encoding="utf-8").split())
-                self.assertIn("Do not put a token cap in a brief", text)
+                self.assertIn("Add no other token cap", text)
 
 
 if __name__ == "__main__":

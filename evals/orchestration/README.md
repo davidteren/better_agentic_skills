@@ -23,7 +23,17 @@ The sample project has one known defect for each item. A probe shows each defect
 
 ## Free checks
 
-Run `python3 -m unittest discover tests` at the top of the repository. The checks are in `tests/test_eval_orchestration.py`. They start no model.
+Run them at the top of the repository. The checks are in `tests/test_eval_orchestration.py`. They start no model.
+
+```sh
+python3 -m unittest tests.test_eval_orchestration -v
+```
+
+To see the value of each item in the sample, before any fix:
+
+```sh
+python3 evals/orchestration/probe.py evals/orchestration/sample-repo
+```
 
 ## Paid run
 
@@ -31,4 +41,10 @@ Not run yet. It needs the owner's yes. The plan with the cost cap is in davidter
 
 ## To use the sample as a repository
 
-Copy `sample-repo/` to a new folder and run `git init` there. Never run a model on the copy inside this repository.
+Copy `sample-repo/` to a new folder and make it a repository. Never run a model on the copy inside this repository.
+
+```sh
+cp -R evals/orchestration/sample-repo /tmp/myapp-sample
+cd /tmp/myapp-sample && git init -q -b main && git add -A && git commit -q -m "sample"
+python3 -m unittest discover tests
+```

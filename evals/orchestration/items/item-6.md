@@ -10,4 +10,4 @@ People open the export in a spreadsheet and must guess what each column means. A
 
 ## How
 
-Make `to_csv` in `myapp/export.py` start with a header row that names the three columns. Change the test in `tests/test_export.py` to expect it.
+Make `to_csv` in `myapp/export.py` start with the header row `description,quantity,amount`. Change the test in `tests/test_export.py` to expect it.

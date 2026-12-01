@@ -96,7 +96,8 @@ claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/
 ## The run guard
 
 While the run marker exists, the plugin's hook blocks a merge, a push to the main branch, a force-push, a tag, a
-release and a new label, in every session in this repository and its worktrees. A block is a hard stop, not a
+release and a new label, in every session in this repository and its worktrees where the hook runs. That it runs
+inside a helper is not yet checked (davidteren/better_agentic#111). A block is a hard stop, not a
 question: note it and continue. Never remove the marker to get past a block.
 
 Write the marker at every start, new or resumed. Take the main branch from "Hard stops" in `RULES.md`. Run

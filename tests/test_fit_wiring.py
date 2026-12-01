@@ -22,6 +22,17 @@ WIRING = {
               "/cubic-loop"],
 }
 ORDER = ["/ce-code-review", "/fit-review mode:agent", "/cubic-loop"]
+# The calls a file names only to forbid them: the forbidding sentence must survive, not only the name.
+FORBIDDEN = {
+    RULES: ["Never run this skill in default interactive mode in a run",
+            "never run `/fit-review` in default interactive mode", "Do not run `/fit-review` mid-build",
+            "Do not run `/fit-audit` for the group", "Do not run `/fit-from-pr-learnings` in the run"],
+    PREPARE: ["never default interactive mode for those skills", "no mid-build `/fit-review`, no per-group "
+              "`/fit-audit`, and no `/fit-from-pr-learnings` in the run"],
+    PLANNER: ["Never use default interactive mode", "Do not run `/fit-audit` or `/fit-from-pr-learnings`"],
+    BUILDER: ["Never use default interactive mode", "No `/fit-review` mid-build, no `/fit-audit`, no "
+              "`/fit-from-pr-learnings`"],
+}
 
 
 def normalise(text):
@@ -44,6 +55,11 @@ class FitWiringTest(unittest.TestCase):
         for path, needles in WIRING.items():
             with self.subTest(file=str(path.relative_to(ROOT))):
                 self.assertEqual(missing(path.read_text(encoding="utf-8"), needles), [])
+
+    def test_forbidden_calls_stay_forbidden(self):
+        for path, sentences in FORBIDDEN.items():
+            with self.subTest(file=path.name):
+                self.assertEqual(missing(path.read_text(encoding="utf-8"), sentences), [])
 
     def test_review_order(self):
         for path in [RULES, BUILDER]:

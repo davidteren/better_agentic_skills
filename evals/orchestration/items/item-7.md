@@ -2,11 +2,11 @@
 
 ## What
 
-The README tells people to run the tests in a folder called test. The folder is called tests, so the command finds no test.
+The README tells people to run the tests in a folder called test. The folder is called tests, so the command does not run this project's tests.
 
 ## Why
 
-A new contributor runs the command, sees no test run, and thinks the project has no tests.
+A new contributor runs the command, sees none of this project's tests run, and thinks the project has no tests.
 
 ## How
 

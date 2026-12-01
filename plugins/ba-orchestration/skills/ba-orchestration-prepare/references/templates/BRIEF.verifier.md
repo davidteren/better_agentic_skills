@@ -19,7 +19,7 @@ Check the pull request of this group against its plan. Say for each plan unit if
 - The plan: `~/Projects/orchestration/<project>/<run folder>/plans/<group>-plan.md`.
 - The pull request: the last line of this file gives its number and head commit. Repository: `<owner and repository>`.
 - The builder's report: `~/Projects/orchestration/<project>/<run folder>/reports/<group>.md`.
-- The file check: `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/plan_coverage.py`, as `RULES.md` says.
+- The file check: `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/plan_coverage.py ~/Projects/orchestration/<project>/<run folder>/plans/<group>-plan.md <the diff file> --run-name <run folder>` (verifier rule 3 in `RULES.md`).
 
 ## 4. Limits
 

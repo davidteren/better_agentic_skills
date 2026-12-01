@@ -98,6 +98,18 @@ class MarkerTest(unittest.TestCase):
             run_marker.clear_marker(self.repo, self.run)
         self.assertTrue(path.exists())
 
+    def test_unreadable_marker_is_named_as_unreadable(self):
+        path = run_marker.marker_path(self.repo)
+        path.write_text("{not json", encoding="utf-8")
+        for call in (lambda: run_marker.write_marker(self.repo, self.run, "main"),
+                     lambda: run_marker.clear_marker(self.repo, self.run)):
+            with self.assertRaises(run_marker.MarkerError) as caught:
+                call()
+            self.assertIn("cannot be read", str(caught.exception))
+            self.assertIn(str(path), str(caught.exception))
+            self.assertNotIn("another run", str(caught.exception))
+        self.assertTrue(path.exists())
+
     def test_main_branch_as_merge_branch(self):
         with self.assertRaises(run_marker.MarkerError):
             run_marker.write_marker(self.repo, self.run, "main", "main")

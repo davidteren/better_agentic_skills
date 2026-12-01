@@ -227,7 +227,32 @@ class RealRepositoryTest(GuardTestCase):
         self.assertIn("(tag)", message)
 
 
+class FaultTest(GuardTestCase):
+    def test_a_marker_lookup_that_fails_counts_as_a_run(self):
+        class FailingMarkers:
+            def find(self, folder):
+                raise PermissionError("cannot read the git folder")
+
+        code, message = run_guard.guard_fault(ValueError("x"), str(self.repo), FailingMarkers())
+        self.assertEqual(code, 2, message)
+
+    def test_stale_note_names_the_owner_command(self):
+        path = self.write_marker()
+        code, message = self.decide("gh pr merge 12")
+        self.assertEqual(code, 2)
+        self.assertIn('python3 "%s" --cwd "%s" clear' % (run_guard.MARKER_SCRIPT, self.repo), message)
+        self.assertTrue(run_guard.MARKER_SCRIPT.is_file())
+        self.assertEqual(path.parent.parent, self.repo)
+
+
 class WiringTest(unittest.TestCase):
+    def test_hook_timeout_covers_the_guard_calls(self):
+        # A hook that times out does not block. Worst case: two marker lookups, the current branch and a tag
+        # lookup (git), then a gh alias and a gh pr view.
+        hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+        timeout = hooks["hooks"]["PreToolUse"][0]["hooks"][0]["timeout"]
+        self.assertGreater(timeout, 4 * run_marker.GIT_TIMEOUT + 2 * run_guard.GH_TIMEOUT)
+
     def test_hooks_file_runs_the_guard(self):
         hooks = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(encoding="utf-8"))
         entry = hooks["hooks"]["PreToolUse"][0]
@@ -238,8 +263,9 @@ class WiringTest(unittest.TestCase):
     def test_run_skill_names_the_marker_script(self):
         text = (PLUGIN / "skills" / "ba-orchestration-run" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("scripts/run_marker.py", text)
-        self.assertIn("run_marker.py\" write", text)
-        self.assertIn("run_marker.py\" clear", text)
+        # Both calls name the run's repository, so a session in another folder writes and clears the right marker.
+        self.assertIn("run_marker.py\" --cwd <repository> write", text)
+        self.assertIn("run_marker.py\" --cwd <repository> clear --run-folder", text)
         self.assertTrue((PLUGIN / "scripts" / "run_marker.py").is_file())
 
 

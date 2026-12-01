@@ -1,0 +1,32 @@
+plugins/ba-orchestration/scripts/run_marker.py
+  s_019926456a77a5::t_9a21c7abb9c4b5 83-84
+plugins/ba-orchestration/docs/TURNS.md
+  s_019926456a77a5::t_9a21c7abb9c4b5 28
+plugins/ba-orchestration/hooks/run_guard.py
+  s_019926456a77a5::t_993bee7da8bb55 33,407-409,484
+  s_019926456a77a5::t_9a21c7abb9c4b5 32,255
+  s_019926456a77a5::t_66b6b2f7aedcc4 477-478,505-506,578-579
+tests/fixtures/run_guard_cases.json
+  s_019926456a77a5::t_993bee7da8bb55 1285-1298
+  s_019926456a77a5::t_9a21c7abb9c4b5 1279-1284
+tests/test_fit_wiring.py
+  s_019926456a77a5::t_9a21c7abb9c4b5 27-28,30-31
+tests/test_run_marker.py
+  s_019926456a77a5::t_9a21c7abb9c4b5 58-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f0dae3ddf41e7fc2bb767d09a4c5e673aac60ca8",
+  "prompts": {},
+  "sessions": {
+    "s_019926456a77a5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cd40eb87-c982-4a71-87d2-6df661b00189",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -111,7 +111,7 @@ class LockTest(RunMixin, unittest.TestCase):
 
     def test_stale_lock_is_taken_over_and_noted(self):
         folder = self.copy_fixture()
-        code, message = runstate.acquire(folder, "new-session", runstate.utc_now())
+        code, message = runstate.acquire(folder, "new-session", minutes(200))
         self.assertEqual(code, 0, message)
         self.assertIn("stale lock taken over from old-session", message)
         self.assertEqual(self.lock(folder)["session"], "new-session")
@@ -160,7 +160,7 @@ class LockTest(RunMixin, unittest.TestCase):
         folder = self.copy_fixture()
         module = load_script("runstate")
         module._take_stale = lambda *_args: False
-        code, message = module.acquire(folder, "new-session", runstate.utc_now())
+        code, message = module.acquire(folder, "new-session", minutes(200))
         self.assertEqual(code, 1)
         self.assertIn("Do not start. Run the status command", message)
 
@@ -202,8 +202,10 @@ class LockTest(RunMixin, unittest.TestCase):
 
     def test_kill_and_restart_repeats_no_helper(self):
         folder = self.copy_fixture()
-        runstate.acquire(folder, "new-session", runstate.utc_now())
-        lines = runstate.status_lines(folder, runstate.utc_now())
+        code, message = runstate.acquire(folder, "new-session", minutes(200))
+        self.assertEqual(code, 0, message)
+        self.assertEqual(self.lock(folder)["session"], "new-session")
+        lines = runstate.status_lines(folder, minutes(200))
         helpers = {" ".join(line.split()[1:3]): line for line in lines if line.startswith("helper:")}
         for name in ("A planner", "A builder", "B planner"):
             self.assertTrue(helpers[name].endswith("-> skip"), helpers[name])

@@ -158,7 +158,7 @@ class TemplatesNameTheAgentsTest(unittest.TestCase):
         for name in ["ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"]:
             with self.subTest(file=name):
                 text = " ".join((TEMPLATES / name).read_text(encoding="utf-8").split())
-                self.assertIn("Do not put a token cap in a brief", text)
+                self.assertIn("Add no other token cap", text)
 
 
 if __name__ == "__main__":

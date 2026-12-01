@@ -9,7 +9,7 @@
     "fit-validate-plan"
   ],
   "verdict": "go without #104",
-  "plan_path": "plans/A-plan.md",
+  "plan_path": "plans/11-B-plan.md",
   "pr": null,
   "files": [
     "lib/billing.py",

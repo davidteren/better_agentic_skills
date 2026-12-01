@@ -34,13 +34,16 @@ class FakeComputer:
     def write_json(path, value):
         path.write_text(json.dumps(value), encoding="utf-8")
 
-    def add_plugin(self, key, skills=()):
+    def add_plugin(self, key, skills=(), scope="user", project=None):
         install = self.root / "cache" / key.replace("@", "_")
         for skill in skills:
-            (install / "skills" / skill).mkdir(parents=True)
+            (install / "skills" / skill).mkdir(parents=True, exist_ok=True)
             (install / "skills" / skill / "SKILL.md").write_text("---\nname: %s\n---\n" % skill)
         install.mkdir(parents=True, exist_ok=True)
-        self.plugins[key] = [{"scope": "user", "installPath": str(install)}]
+        entry = {"scope": scope, "installPath": str(install)}
+        if project:
+            entry["projectPath"] = str(project)
+        self.plugins[key] = [entry]
         self.write_json(self.claude_dir / "plugins" / "installed_plugins.json",
                         {"version": 2, "plugins": self.plugins})
 
@@ -156,6 +159,39 @@ class CheckDepsTest(unittest.TestCase):
         result = fake.run()
         self.assertEqual(result.returncode, 1)
         self.assertIn("cannot read", result.stdout)
+
+    def test_project_install_counts_only_in_its_project(self):
+        fake = self.fake()
+        fake.everything()
+        other = fake.root / "other-project"
+        other.mkdir()
+        fake.add_plugin("expectation-fit@expectation-fit-marketplace", ["fit-review"], "project", other)
+        result = fake.run()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("missing: expectation-fit", result.stdout)
+        fake.add_plugin("expectation-fit@expectation-fit-marketplace", ["fit-review"], "local", fake.cwd)
+        self.assertEqual(fake.run().returncode, 0)
+
+    def test_project_skill_folder_counts(self):
+        fake = self.fake()
+        fake.everything()
+        shutil.rmtree(str(fake.claude_dir / "skills" / "cubic-loop"))
+        folder = fake.cwd / ".claude" / "skills" / "cubic-loop"
+        folder.mkdir(parents=True)
+        (folder / "SKILL.md").write_text("---\nname: cubic-loop\n---\n")
+        self.assertIn("found: cubic-loop", fake.run().stdout)
+
+    def test_claude_config_dir_moves_both_defaults(self):
+        fake = self.fake()
+        fake.everything()
+        config = fake.root / "config"
+        shutil.copytree(str(fake.claude_dir), str(config))
+        shutil.copy(str(fake.claude_json), str(config / ".claude.json"))
+        env = dict(os.environ, CLAUDE_CONFIG_DIR=str(config), PATH=str(fake.bin))
+        result = subprocess.run([sys.executable, str(SCRIPT), "--cwd", str(fake.cwd)],
+                                capture_output=True, text=True, env=env)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("found: Augment", result.stdout)
 
     def test_wrong_use_exits_2(self):
         result = subprocess.run([sys.executable, str(SCRIPT), "--no-such-flag"], capture_output=True, text=True)

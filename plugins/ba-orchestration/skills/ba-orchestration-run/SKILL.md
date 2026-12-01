@@ -58,8 +58,10 @@ and ask which one. This is the only question the skill may ask.
    question: the run never asks about it.
    - Exit 0: continue. Say each `warning:` line in one line. Without Augment, helpers use exact search.
    - Exit 1: read the section "Skipped review lenses" in `DECISIONS.md`. If it names every missing item with a
-     reason, say one line per item and continue. Add to every builder brief: "Record `<item>` in
-     `tools_skipped` with the reason: <reason>." Else stop: set this run's `QUEUE.md` row to
+     reason, say one line per item and continue. Add to every builder brief: "Record `<lens>` in
+     `tools_skipped` with the reason: <reason>." `<lens>` is the review the item gives, not the plugin name:
+     `ce-code-review` for compound-engineering, `fit-review` for expectation-fit, `cubic-loop` for cubic and
+     cubic-loop. The hand-back check knows only these names. Else stop: set this run's `QUEUE.md` row to
      `needs David (missing: <items>)`, and show each `missing:` line with its `install:` line.
    - Any other exit: say the message in one line, write it to `STATE.md` after the lock, and continue.
 

@@ -85,7 +85,7 @@ Only you write your state file. The orchestrator reads it and keeps `WORKLIST.md
 6. `model` is the model named in your brief. `ended_at` is UTC: `date -u +%Y-%m-%dT%H:%M:%SZ`.
 7. `tools_used` lists every review skill, command and MCP tool you used, for example `ce-code-review`, `fit-review`, `cubic-loop`, `cubic` and `codebase-retrieval`. `tools_skipped` lists each review you did not run, with the reason. The check refuses a finished builder record that names `ce-code-review` or `fit-review` in neither list.
    - A builder that runs as a subagent cannot run `ce-code-review` and `fit-review`: they start their own agents and hang. Put each in `tools_skipped` with the reason "subagent: the orchestrator runs it". The orchestrator runs them and moves them to `tools_used`.
-   - A review that `DECISIONS.md` lists under "Skipped review lenses" goes in `tools_skipped` with the reason from there.
+   - A review that `DECISIONS.md` lists under "Skipped review lenses" goes in `tools_skipped` with the reason from there. This wins over the subagent reason, so the orchestrator does not try to run a review that is not installed.
 
 A planner's record:
 

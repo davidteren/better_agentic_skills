@@ -70,7 +70,7 @@
       }
     },
     "tools_used": {
-      "description": "The review skills, commands and MCP tools the helper used, for example ce-code-review, fit-review, cubic-loop, cubic and codebase-retrieval. A finished builder record must name ce-code-review and fit-review here, or in tools_skipped with a reason. The helper fills it; the orchestrator adds a review it ran itself for the helper.",
+      "description": "The review skills, commands and MCP tools the helper used, for example fit-plan-assist, fit-validate-plan and codebase-retrieval. The helper fills it.",
       "type": "array",
       "items": {
         "type": "string",

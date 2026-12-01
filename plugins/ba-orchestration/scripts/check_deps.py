@@ -8,9 +8,11 @@ a review lens and nobody is told. This script names each one as found or missing
 
 It reads, and writes nothing:
 
-- <claude-dir>/plugins/installed_plugins.json: the installed plugins.
+- <claude-dir>/plugins/installed_plugins.json: the installed plugins. A project or local
+  install counts only inside its own project folder.
 - <claude-dir>/settings.json: "enabledPlugins", to see a plugin that is turned off.
-- <claude-dir>/skills/<skill>/SKILL.md and each plugin's skills/ folder: the skills.
+- <claude-dir>/skills/<skill>/SKILL.md, <cwd>/.claude/skills/ and each plugin's skills/ folder:
+  the skills.
 - <claude-json> ("mcpServers", and "projects"/<cwd>/"mcpServers") and <cwd>/.mcp.json:
   the MCP servers.
 - PATH: the cubic command.
@@ -89,17 +91,30 @@ def read_json(path):
         return None, "cannot read %s (%s)" % (path, error)
 
 
-def installed_plugins(claude_dir):
-    """Return ({plugin name: [install paths]}, {plugin key: False}, error)."""
+def applies_here(entry, cwd):
+    """A user install applies everywhere. A project or local install applies only in its own folder."""
+    project = entry.get("projectPath")
+    if entry.get("scope") in ("project", "local") or project:
+        if not project:
+            return False
+        root = Path(project).expanduser().resolve()
+        return cwd == root or root in cwd.parents
+    return True
+
+
+def installed_plugins(claude_dir, cwd):
+    """Return ({plugin name: [install paths]}, {plugin name turned off}, error).
+
+    Only installs that apply in cwd count.
+    """
     data, error = read_json(Path(claude_dir) / "plugins" / "installed_plugins.json")
     plugins = {}
     if isinstance(data, dict) and isinstance(data.get("plugins"), dict):
         for key, entries in data["plugins"].items():
             name = key.split("@", 1)[0]
-            paths = plugins.setdefault(name, [])
             for entry in entries if isinstance(entries, list) else []:
-                if isinstance(entry, dict) and entry.get("installPath"):
-                    paths.append(entry["installPath"])
+                if isinstance(entry, dict) and entry.get("installPath") and applies_here(entry, cwd):
+                    plugins.setdefault(name, []).append(entry["installPath"])
     settings, settings_error = read_json(Path(claude_dir) / "settings.json")
     turned_off = set()
     if isinstance(settings, dict) and isinstance(settings.get("enabledPlugins"), dict):
@@ -123,15 +138,15 @@ def mcp_servers(claude_json, cwd):
     return names, error or local_error
 
 
-def has_skill(skill, claude_dir, plugin_paths):
-    places = [Path(claude_dir) / "skills"]
+def has_skill(skill, claude_dir, cwd, plugin_paths):
+    places = [Path(claude_dir) / "skills", cwd / ".claude" / "skills"]
     places += [Path(path) / "skills" for paths in plugin_paths.values() for path in paths]
     return any((place / skill / "SKILL.md").is_file() for place in places)
 
 
 def check(claude_dir, claude_json, cwd, path):
     """Return a list of (dependency, found, note)."""
-    plugins, turned_off, plugin_error = installed_plugins(claude_dir)
+    plugins, turned_off, plugin_error = installed_plugins(claude_dir, Path(cwd))
     servers, mcp_error = mcp_servers(claude_json, cwd)
     results = []
     for dep in DEPENDENCIES:
@@ -145,7 +160,7 @@ def check(claude_dir, claude_json, cwd, path):
         elif "command" in dep:
             found = shutil.which(dep["command"], path=path) is not None
         elif "skill" in dep:
-            found = has_skill(dep["skill"], claude_dir, plugins)
+            found = has_skill(dep["skill"], claude_dir, Path(cwd), plugins)
         else:
             found = any(any(word in name.lower() for word in dep["mcp"]) for name in servers)
             if mcp_error and not found:

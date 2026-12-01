@@ -1329,5 +1329,12 @@
     "mode": "main",
     "command": "GIT_SSH_COMMAND='ssh -v' git push origin feat/a",
     "expect": "allow"
+  },
+  {
+    "name": "named push after an export of git settings",
+    "mode": "main",
+    "command": "export GIT_CONFIG_PARAMETERS=\"'push.followtags'='true'\"; git push origin feat/a",
+    "expect": "block",
+    "rule": "push-unknown-branch"
   }
 ]

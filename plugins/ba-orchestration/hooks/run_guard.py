@@ -413,6 +413,11 @@ def check_command(command, cwd, markers, resolvers, nested=False):
         and sum(base_name(word) in ("git", "gh") for word in simple[0]) <= 1 if simple else False
     check_marker_mentions(command, tokens, simple, cwd, markers)
     folder, held_in_variable, saved, piped, here_document = cwd, False, [], False, False
+    # An export earlier in the same call reaches every later command.
+    exported = [word for words in simple if words and words[0] in ("export", "declare", "typeset", "local", "readonly")
+                for word in words[1:]]
+    exported_config = any(GIT_CONFIG_ENV.match(word) for word in exported)
+    exported_settings = any(GIT_SETTINGS_ENV.match(word) for word in exported)
     for words in segments(tokens):
         if words == "|":
             piped = True
@@ -429,7 +434,7 @@ def check_command(command, cwd, markers, resolvers, nested=False):
             block_in_run(marker_for, folder, "unparseable", "The guard cannot follow commands that are piped "
                                                             "into a shell. " + PLAIN)
         here_document = here_document or any(word.startswith("<<") for word in words)
-        config_env_held = settings_env_held = False
+        config_env_held, settings_env_held = exported_config, exported_settings
         while words and ASSIGNMENT.match(words[0]):
             config_env_held = config_env_held or bool(GIT_CONFIG_ENV.match(words[0]))
             settings_env_held = settings_env_held or bool(GIT_SETTINGS_ENV.match(words[0]))

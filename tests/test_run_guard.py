@@ -263,8 +263,9 @@ class WiringTest(unittest.TestCase):
     def test_run_skill_names_the_marker_script(self):
         text = (PLUGIN / "skills" / "ba-orchestration-run" / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("scripts/run_marker.py", text)
-        self.assertIn("run_marker.py\" write", text)
-        self.assertIn("run_marker.py\" clear", text)
+        # Both calls name the run's repository, so a session in another folder writes and clears the right marker.
+        self.assertIn("run_marker.py\" --cwd <repository> write", text)
+        self.assertIn("run_marker.py\" --cwd <repository> clear --run-folder", text)
         self.assertTrue((PLUGIN / "scripts" / "run_marker.py").is_file())
 
 

@@ -45,7 +45,7 @@ release and a new label, in every session in this repository and its worktrees. 
 question: note it and continue. Never remove the marker to get past a block.
 
 Write the marker at every start, new or resumed. Take the main branch from "Hard stops" in `RULES.md`. Run
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run_marker.py" write --run-folder <run folder> --main-branch <main branch>`,
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run_marker.py" --cwd <repository> write --run-folder <run folder> --main-branch <main branch>`,
 and add `--merge-branch <integration branch>` only when "Merge rules" in `RULES.md` allow agent merges in this run.
 If the script refuses because another run holds the repository, stop with two lines: what holds it (the run folder
 and the marker file from the script's message), and that the owner clears it if that run is dead. Do not clear the
@@ -55,8 +55,10 @@ continue. On any other failure of the script, add `Run guard: off` with the scri
 continue.
 
 Remove the marker before this session stops for any reason:
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run_marker.py" clear --run-folder <run folder>`. With `--run-folder` the
-script removes only this run's marker. The marker lives only as long as one orchestrator session of the run. At a
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run_marker.py" --cwd <repository> clear --run-folder <run folder>`. With
+`--run-folder` the script removes only this run's marker. `<repository>` is the run's repository (or any of its
+worktrees), the same in both calls: without `--cwd` the script looks in the session's folder, which may be another
+repository. The marker lives only as long as one orchestrator session of the run. At a
 hand-over to a new orchestrator session, remove the marker before you start that session.
 
 ## The run

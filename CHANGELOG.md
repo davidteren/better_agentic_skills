@@ -8,7 +8,9 @@ Docs, licence and website. No script changes.
 
 - The plugin and the repository have the MIT licence: a `LICENSE` file at the repository root and in the plugin, and `"license": "MIT"` in `plugin.json`.
 - The run skill stops when `check_deps.py` cannot read a settings file. It checks for unfilled plugin variables before any script runs. A session-end skill runs only if the computer has one. A sync of the run folders runs only if the user's or the project's rules name one.
-- The prepare skill allows at most three planners at the same time, as the `ORCHESTRATOR.md` templates do. It fills the verifier and whole-run rows of the budget table.
+- The prepare skill allows at most three planners at the same time, as the `ORCHESTRATOR.md` templates do. It fills the verifier and whole-run rows of the budget table. When the dependency check exits 1, it shows each `enable:` and `warning:` line too.
+- The builder agent's review gate starts with the project's author self-check, if it has one, as builder rule 5 in the `RULES.md` template already says.
+- The status skill reads the state files and the lock before the queue, as its own "Sources" section already says.
 - The docs are corrected for a public reader. The root README gets a website link, "Before you start", "Your first run", "Update and uninstall" and "What a run will not do". This changelog is new.
 - The templates no longer point to a private repository. The run folder README lists `STATE.md`.
 - A website for the plugin is in `docs/`, for GitHub Pages.

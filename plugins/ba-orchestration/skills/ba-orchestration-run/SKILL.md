@@ -7,6 +7,26 @@ description: Start an orchestrated run from its ORCHESTRATOR.md. Give it the pat
 
 One command starts or resumes an orchestrated run. Calling this skill is David's go-ahead for that run.
 
+## Requires
+
+The helpers of a run call these. "Check the dependencies" checks them at every start.
+
+| Dependency | Kind | Used for |
+|---|---|---|
+| compound-engineering | plugin, required | `/ce-code-review` |
+| expectation-fit | plugin, required | `/fit-plan-assist`, `/fit-validate-plan`, `/fit-review` |
+| cubic | command, required | `cubic review` against the base branch |
+| cubic-loop | user skill, required | `/cubic-loop` in local mode |
+| Augment context retrieval | MCP server, optional | `codebase-retrieval`. Without it, use exact search (`grep`, `rg`). |
+
+The install commands are in "Requires" in the plugin's `README.md`.
+
+**Known limit.** `/ce-code-review` and `/fit-review` start their own reviewer agents, so they hang inside a
+helper subagent. Run these two reviews yourself, at the top level, on the builder's head commit, after the
+builder returns. Then add both names to `tools_used` in `returns/<group>-builder.json` before you record the
+hand-back. A builder that runs as its own side session runs them itself. The fix is item 5 of
+davidteren/better_agentic_skills#5.
+
 ## Input
 
 A path to a run folder or to its `ORCHESTRATOR.md`. A short name also works: `myapp/2026-01-15-billing-fixes` means

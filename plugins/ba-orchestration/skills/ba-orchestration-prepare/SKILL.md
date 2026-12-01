@@ -11,6 +11,20 @@ Step 1 of 3. `ba-orchestration-prepare` writes the run folder. `ba-orchestration
 Model and effort: the strongest model at `high`. The grouping and the order are design choices, and a wrong
 group costs a whole run. Say the model in one line when you start.
 
+## Requires
+
+The run that this skill prepares calls these. Step "First: check the dependencies" checks them.
+
+| Dependency | Kind | Used for |
+|---|---|---|
+| compound-engineering | plugin, required | `/ce-code-review` |
+| expectation-fit | plugin, required | `/fit-plan-assist`, `/fit-validate-plan`, `/fit-review` |
+| cubic | command, required | `cubic review` against the base branch |
+| cubic-loop | user skill, required | `/cubic-loop` in local mode |
+| Augment context retrieval | MCP server, optional | `codebase-retrieval`. Without it, use exact search (`grep`, `rg`). |
+
+The install commands are in "Requires" in the plugin's `README.md`.
+
 ## Input
 
 - A project folder (default: the current one).

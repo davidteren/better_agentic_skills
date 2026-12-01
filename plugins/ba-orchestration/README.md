@@ -9,6 +9,30 @@ claude plugin marketplace add davidteren/better_agentic_skills
 claude plugin install ba-orchestration@better-agentic-skills
 ```
 
+## Requires
+
+A run calls review skills and tools from other plugins. Install them before the first run. `scripts/check_deps.py` checks them, and the prepare and run skills call it at the start.
+
+| Dependency | Kind | What the run uses | Install |
+|---|---|---|---|
+| compound-engineering | plugin, required | `/ce-code-review` | `claude plugin marketplace add EveryInc/compound-engineering-plugin`, then `claude plugin install compound-engineering@compound-engineering-plugin` |
+| expectation-fit | plugin, required | `/fit-plan-assist`, `/fit-validate-plan`, `/fit-review` | `claude plugin marketplace add davidteren/expectation-fit`, then `claude plugin install expectation-fit@expectation-fit-marketplace` |
+| cubic | command, required | `cubic review` against the base branch | `curl -fsSL https://cubic.dev/install \| bash` |
+| cubic-loop | user skill, required | `/cubic-loop` in local mode | `cubic setup`, or copy the skill to `~/.claude/skills/cubic-loop/` |
+| Augment context retrieval | MCP server, optional | `codebase-retrieval`, to find code by meaning | `claude mcp add-json auggie --scope user '{"type":"stdio","command":"auggie","args":["--mcp"]}'`. Without it, helpers use exact search (`grep`, `rg`). |
+
+Check them by hand:
+
+```sh
+python3 ~/.claude/plugins/cache/better-agentic-skills/ba-orchestration/<version>/scripts/check_deps.py
+```
+
+- A missing required item exits 1, with the install command. Install it and start a new session, so the session loads it.
+- A missing optional item gives a warning only.
+- A run that goes on without a required review lens records it as skipped, with a reason, in each builder's hand-back record (`tools_skipped`). The hand-back check refuses a finished builder record that lists neither `ce-code-review` and `fit-review` in `tools_used` nor a reason for each one.
+
+**Known limit: two review skills hang inside a helper.** `/ce-code-review` and `/fit-review` start their own reviewer agents, and a helper subagent cannot start agents. So the orchestrator runs these two reviews itself, at the top level, on the builder's head commit. It then adds both names to `tools_used` in the builder's record before it records the hand-back. A builder that runs as its own side session can run them itself. The fix is item 5 of davidteren/better_agentic_skills#5.
+
 ## What is in the plugin
 
 | Part | Path | What it does |

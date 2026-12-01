@@ -25,7 +25,7 @@ Run `/ba-orchestration-setup` once on each computer, and again in a project that
 
 The project file wins over the user file, and the user file wins over the defaults. With no file, the folder is `~/Projects/orchestration` and every guard is on, as in version 0.5.1. The prepare skill offers setup when no file exists.
 
-The files use a small part of YAML: one `key: value` per line, comments with `#`, `true` or `false`, and strings with or without quotes. No nesting and no lists. A wrong line stops the scripts with a message that names the file and the line. One script goes on: `run_marker.py write` starts the run with every guard on and prints a warning, so a run is never left without its guard. A folder path may not hold a space or a quote, because run commands use it without quotes. The templates explain each key: `skills/ba-orchestration-setup/references/config.user.yml` and `config.project.yml`.
+The files use a small part of YAML: one `key: value` per line, comments with `#`, `true` or `false`, and strings with or without quotes. No nesting and no lists. A wrong line stops the scripts with a message that names the file and the line. One script goes on: `run_marker.py write` starts the run with every guard on and prints a warning, so a run is never left without its guard. A folder path may not hold a space, a tab, a quote, a backslash, `$` or a backtick, because run commands use it without quotes. The templates explain each key: `skills/ba-orchestration-setup/references/config.user.yml` and `config.project.yml`.
 
 To see the settings and where each comes from:
 
@@ -169,7 +169,7 @@ Each switch in the project file `.ba-orchestration.yml` allows one rule. All are
 
 | Switch | Allows rule | What passes |
 |---|---|---|
-| `allow_push_main` | `push-main` | A push that updates the main branch: a named main branch, `--all`, `--branches`, a matching push, a `*` refspec of branches. Deleting the main branch also needs `allow_force_push`. |
+| `allow_push_main` | `push-main` | A push that updates the main branch: a named main branch, `--all`, `--branches`, a matching push, a `*` refspec of branches. Deleting the main branch and `--prune` also need `allow_force_push`. |
 | `allow_merge_main` | `merge` | `gh pr merge` of a pull request into the main branch. The checks of `merge-not-alone` and `merge-base-unknown` still apply. |
 | `allow_force_push` | `force-push` | `--force`, `--force-with-lease`, `--force-if-includes`, `-f`, a `+` refspec, `--prune`. A force-push to the main branch also needs `allow_push_main`. `--mirror` needs `allow_push_main` and `allow_tags` too. |
 | `allow_tags` | `tag` | Creating, changing, deleting and pushing tags. |

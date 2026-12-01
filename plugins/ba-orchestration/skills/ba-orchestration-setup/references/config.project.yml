@@ -24,9 +24,8 @@ allow_push_main: false
 allow_merge_main: false
 
 # A force-push: --force, --force-with-lease, --force-if-includes, --mirror, -f, --prune, or a +
-# refspec. A force-push to the main
-# branch, or deleting it, also needs allow_push_main. --mirror needs allow_push_main and
-# allow_tags too.
+# refspec. A force-push to the main branch, deleting it, and --prune also need allow_push_main.
+# --mirror needs allow_push_main and allow_tags too.
 allow_force_push: false
 
 # Creating, changing or deleting a tag, and pushing tags.

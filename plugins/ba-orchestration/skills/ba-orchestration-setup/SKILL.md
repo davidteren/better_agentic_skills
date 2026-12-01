@@ -39,7 +39,7 @@ Only when no user file exists. Ask one question with these choices:
 
 - `~/Projects/orchestration` (the default; recommended when `~/Projects` exists)
 - `~/Desktop/orchestration`
-- (The path may not hold a space or a quote: run commands use it as it is.)
+- (The path may not hold a space, a tab, a quote, a backslash, `$` or a backtick: run commands use it as it is.)
 - `~/orchestration`
 - Another place (the user types an absolute path or a path that starts with `~/`)
 

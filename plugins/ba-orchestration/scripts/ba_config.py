@@ -44,6 +44,7 @@ PROJECT_FILE = ".ba-orchestration.yml"
 IGNORE_LINE = "/" + PROJECT_FILE
 DEFAULT_FOLDER = "~/Projects/orchestration"
 GIT_TIMEOUT = 5  # seconds for one git call; hooks/hooks.json allows for it
+UNSAFE_PATH_CHARS = " \t'\"\\$`"  # run commands use the folder without quotes
 MARKER_NAME = "ba-orchestration-run.json"  # the run marker, in the common git folder (see run_marker.py)
 
 # Each guard switch, the run guard rule it opens, and what it allows. All are off by default.
@@ -131,7 +132,7 @@ def _value(text, key, path, number):
         raise ConfigError(path, number, "'%s' takes a folder path, not %s" % (key, value))
     if not (value.startswith("/") or value.startswith("~/")):
         raise ConfigError(path, number, "'%s' must be an absolute path or start with ~/ ('%s')" % (key, value))
-    if any(char in value for char in " \t'\"\\$`"):
+    if any(char in value for char in UNSAFE_PATH_CHARS):
         raise ConfigError(path, number, "'%s' must not hold a space, a quote, a backslash, $ or a backtick ('%s'). "
                                         "Run commands use the path as it is, with no quotes." % (key, value))
     return value
@@ -231,8 +232,18 @@ def load(cwd):
 
 
 def resolve_folder(cwd):
-    """Return the orchestration folder for cwd as an absolute path. Raise ConfigError on a bad file."""
-    return Path(os.path.expanduser(load(cwd)[FOLDER_KEY][0])).resolve()
+    """Return the orchestration folder for cwd as an absolute path. Raise ConfigError on a bad file.
+
+    It also refuses a resolved path (the default one too, through the home folder) that holds a
+    character the unquoted run commands cannot take.
+    """
+    value, source = load(cwd)[FOLDER_KEY]
+    folder = Path(os.path.expanduser(value)).resolve()
+    if any(char in str(folder) for char in UNSAFE_PATH_CHARS):
+        raise ConfigError(source, 0, "the orchestration folder %s holds a space, a tab, a quote, a backslash, $ or "
+                                     "a backtick. Run commands use it without quotes: set orchestration_folder to "
+                                     "another folder in the user file" % folder)
+    return folder
 
 
 def guard_settings(cwd):

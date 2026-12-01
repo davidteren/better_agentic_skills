@@ -184,6 +184,14 @@ class LoadTest(ConfigTestCase):
             self.assertEqual(settings[key], (False, "default"))
         self.assertEqual(ba_config.resolve_folder(self.repo), self.home / "Projects" / "orchestration")
 
+    def test_a_default_folder_with_a_space_is_refused(self):
+        home = self.base / "my home"
+        home.mkdir()
+        with mock.patch.dict(os.environ, {"HOME": str(home)}):
+            with self.assertRaises(ba_config.ConfigError) as caught:
+                ba_config.resolve_folder(self.repo)
+        self.assertIn("without quotes", str(caught.exception))
+
     def test_project_wins_over_user_and_user_over_default(self):
         self.user_file("orchestration_folder: ~/Desktop/orch\n")
         self.assertEqual(ba_config.resolve_folder(self.repo), self.home / "Desktop" / "orch")

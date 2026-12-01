@@ -104,8 +104,9 @@ A copy of the run folders into version control is optional and is not part of th
    - Write `briefs/<group>-verifier.md` from `references/templates/BRIEF.verifier.md` for each group that gets a
      planner. Fill every angle-bracket word.
    - Take the gate commands, the review steps, the labels and the bots from the project's own rules.
-   - Replace every `<orchestration folder>` with the orchestration folder, as a full path. The path holds no
-     space or quote (the config files refuse one), so the commands work without quotes.
+   - Replace every `<orchestration folder>` with the orchestration folder, as a full path. `ba_config.py` refuses
+     a folder with a space, a tab, a quote, a backslash, `$` or a backtick (also the default one), so the commands
+     work without quotes. If the path holds one anyway, stop and tell the user.
    - Fill every angle-bracket word that names a choice of this project or this run: the project, the run folder,
      the branches, the labels, the gate commands, the review steps, the project rules.
    - Leave every other angle-bracket word in `RULES.md` and `ORCHESTRATOR.md` as it is: it names a value that a

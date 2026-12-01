@@ -1,0 +1,20 @@
+docs/index.html
+  s_a6366f444695e7::t_dddf8be8b3b359 1-698
+  s_a6366f444695e7::t_b94d13451131ae 699-700
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9c45b21c2408f19e422c809589cd8485822c78b4",
+  "prompts": {},
+  "sessions": {
+    "s_a6366f444695e7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eaf1628e-daba-4120-8c58-cf95333c5ccc",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

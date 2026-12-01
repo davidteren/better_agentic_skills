@@ -1,33 +1,40 @@
 # Orchestrated runs: what happens in a turn
 
-This file describes the three turn types in an orchestrated run, and where each step's rule comes from.
-It was written on 2026-11-25 from the mutineer `2026-11-24-v2.0` run, which was the first pass of that run.
-Part 1 gives the flow. Part 2 gives the inner steps, the reasoning and the source of each rule.
-Part 3 lists what is not yet known. Diagrams come later; see the issue named in Part 3.
+**This is a case study of one run, not the current rules.** The run was the author's mutineer `2026-11-24-v2.0` run in November 2026. Part 1 shows that run as it happened, with the newer Expectation Fit calls added. The current rules are the templates in `skills/ba-orchestration-prepare/references/templates/` and "Every start, in order" in the run skill.
 
-On 30 Nov 2026 the Expectation Fit calls in the planner and builder turns were set in the run rules
-([#128](https://github.com/davidteren/better_agentic/issues/128)). Those calls are in Part 1 below.
-The v2.0 run used `/fit-validate-plan` and `/fit-review` without `mode:agent` or `plan:` / `prior:`,
-and did not run `/fit-plan-assist`.
+This file describes the three turn types in that run, and where each step's rule came from. It was written on 2026-11-25. Part 1 gives the flow. Part 2 gives the inner steps, the reasoning and the source of each rule. Part 3 lists what is not yet known.
 
-Later changes (davidteren/better_agentic#116, #113, #114, #120): a helper now writes a hand-back record and the orchestrator makes the `runs.jsonl` line; each helper gets a saved brief file; a run has a lock and one state file per helper. A verify step now follows each pull request (davidteren/better_agentic#117). The run and status skills work outside the desktop app (davidteren/better_agentic#121). Part 1 below still shows the v2.0 run as it happened.
+David is the author of the plugin. Some sources below are his private setup, which this plugin does not ship. The Sources table marks them.
+
+On 30 Nov 2026 the Expectation Fit calls in the planner and builder turns were set in the run rules. That change is tracked in the author's private repository. Those calls are in Part 1 below. The v2.0 run used `/fit-validate-plan` and `/fit-review` without `mode:agent` or `plan:` / `prior:`, and did not run `/fit-plan-assist`.
+
+Later changes, also tracked in the author's private repository:
+
+- A helper now writes a hand-back record, and the orchestrator makes the `runs.jsonl` line.
+- Each helper gets a saved brief file.
+- A run has a lock and one state file per helper.
+- A verify step now follows each pull request.
+- The run and status skills work outside the desktop app.
+- Each start runs a dependency check and writes the run marker that turns on the run guard hook.
+
+Part 1 below does not show these steps.
 
 ## Sources, with short names
 
 | Short name | File or thing |
 |---|---|
-| Global rules | `~/.claude/AGENTS.md` (loaded through `~/.claude/CLAUDE.md`) |
+| Global rules | the author's private agent rules in `~/.claude/AGENTS.md` (not published) |
 | Repo rules | the project's `AGENTS.md` (mutineer: "PR review gate", "Labels", "Score-model discipline") |
 | Run file | the run folder's `ORCHESTRATOR.md` |
 | Run rules | the run folder's `RULES.md` ("Rules for a planner", "Rules for a builder", "Merge rules", "Hard stops") |
 | Worklist | the run folder's `WORKLIST.md` (groups, models, notes) |
-| Start skill | `dt-run-orchestrator` (same job as `ba-orchestration-run`) |
+| Start skill | `dt-run-orchestrator`, the author's older private skill (same job as `ba-orchestration-run`) |
 | Harness | Claude Code and the desktop app: the `Agent` tool, `SendMessage`, `TaskStop`, task notifications, the system prompt |
-| Gate hook | a local PreToolUse hook that blocks `gh pr create` and pushes without a gate record for `HEAD` |
-| Nudge hook | `augment_first_nudge.sh`, which flags concept-like grep patterns |
+| Gate hook | the author's local PreToolUse hook that blocks `gh pr create` and pushes without a gate record for `HEAD` (not part of this plugin) |
+| Nudge hook | `augment_first_nudge.sh`, the author's local hook that flags concept-like grep patterns (not part of this plugin) |
 | Plugins | compound-engineering (`ce-code-review`), expectation-fit (`fit-plan-assist`, `fit-validate-plan`, `fit-review`), cubic (`cubic-loop`) |
-| Repo skill | mutineer `.claude/skills/author-self-check/` |
-| Run guard | the plugin's PreToolUse hook `hooks/run_guard.py`, which blocks selected Bash `git` and `gh` calls (a merge into any branch other than the run's integration branch, a push to the main branch, force-push, tag, release, new label) while a run marker exists |
+| Repo skill | `.claude/skills/author-self-check/` in the mutineer project |
+| Run guard | the plugin's PreToolUse hook `hooks/run_guard.py`. While a run marker exists, it blocks selected Bash `git` and `gh` calls. With no integration branch, it blocks every merge. With one, it blocks a merge into any other branch. It also blocks a push to the main branch, force-push, tag, release, new label, `gh api` writes to those endpoints, and edits of the marker. |
 
 ## Part 1: the flow of each turn
 
@@ -47,7 +54,7 @@ Later changes (davidteren/better_agentic#116, #113, #114, #120): a helper now wr
     - Else, start one builder (`Agent`, model `opus`, effort `medium`).
   - If a builder hands back with checks pending or threads open: send it back with `SendMessage`.
   - If a builder hands back green with no open thread: verify with `gh pr checks` and a GraphQL `reviewThreads` query. Squash-merge into the branch with `gh pr merge --squash`. Set `merged`.
-- When only `waiting` groups are left, or the run is told to end: stop the helpers with `TaskStop`. Write `STATE.md`, `WORKLIST.md` and the `QUEUE.md` rows. Push local-only commits. Run `ba-session-end`, which archives the session.
+- When only `waiting` groups are left, or the run is told to end: stop the helpers with `TaskStop`. Write `STATE.md`, `WORKLIST.md` and the `QUEUE.md` rows. Push local-only commits. Run the author's session-end skill (not part of this plugin), which archives the session.
 
 ### Planner turn (Fable 5.2, `high`, read-only)
 
@@ -58,7 +65,7 @@ Later changes (davidteren/better_agentic#116, #113, #114, #120): a helper now wr
 - Write `plans/<group>-plan.md` in the repo plan form: units in commit order, "Decisions for David", "Limits left open", and a verdict.
 - If `codex` is available: `codex exec` on its strongest model gives a second opinion. Apply its findings, and keep the declined ones as "other option". Else: say it was skipped.
 - Run `/fit-validate-plan mode:agent` on the plan path, fix its findings in the plan, and write `reports/<group>-fit-validate-plan.md`. Never use default interactive mode.
-- Append a line to `runs.jsonl`. Hand back the path, the verdict, the files and the open questions.
+- Append a line to `runs.jsonl`. Hand back the path, the verdict, the files and the open questions. (That was the v2.0 rule. Now the planner writes the hand-back record `returns/<group>-planner.json`, and the orchestrator makes the line.)
 
 ### Builder turn (Opus 5.5, `medium`)
 
@@ -75,9 +82,11 @@ Later changes (davidteren/better_agentic#116, #113, #114, #120): a helper now wr
 - Wait for CI, cubic and Qodo.
   - If no cubic review starts: post `@cubic-dev-ai incremental review` once.
 - For each thread: fix, commit, gate, push. On a `/fit-review` fix round, pass `prior:<path to the last report>`. Then reply inline with `**Claude:**` and the commit SHA. Or decline with a reason, or defer to an issue filed with `gh issue create` and four labels.
-- Write `reports/<group>.md` and a `runs.jsonl` line. Run `git worktree remove`. Hand back the PR, the head SHA, the checks and the open questions.
+- Write `reports/<group>.md` and a `runs.jsonl` line. Run `git worktree remove`. Hand back the PR, the head SHA, the checks and the open questions. (That was the v2.0 rule. Now the builder writes the hand-back record `returns/<group>-builder.json`, and the orchestrator makes the line.)
 
 ## Part 2: inner steps, reasoning and source
+
+Rule numbers refer to the `RULES.md` of the v2.0 run. The current template numbers its rules differently. "Global rules", the gate hook and the nudge hook are the author's private setup.
 
 ### Orchestrator
 
@@ -89,7 +98,7 @@ Later changes (davidteren/better_agentic#116, #113, #114, #120): a helper now wr
 | Helpers as background subagents | Keeps tool output out of the orchestrator's context. The harness wakes it on each finish. | Harness (`Agent` with `run_in_background`); Global rules, "Small main session" |
 | Set the model and effort per helper | The strongest model plans; cheaper ones build. | Worklist, "Why each model"; Global rules, "Model and effort" table |
 | At most three planners at a time | Limits load and usage. | Run file, phase 1 step 3 |
-| One builder at a time | Each group starts from the branch as the last merge left it, so each conflict is fixed once. | Run file, phase 2 step 5 |
+| One builder at a time (integration-branch mode) | Each group starts from the branch as the last merge left it, so each conflict is fixed once. | Run file, phase 2 step 5 |
 | Merge `main` forward first | Later conflicts stay small. A sync uses a merge commit, never a squash. | Run rules, merge rules 5 and 6 |
 | Verify the builder's result myself | A helper's report is a claim, not proof. | Run file, phase 2 step 6; Harness ("a note is that session's report, not proof") |
 | Verify each pull request against its plan with a fresh helper | A report is a claim, not proof. | Run file, "Verify step" |
@@ -139,4 +148,4 @@ Later changes (davidteren/better_agentic#116, #113, #114, #120): a helper now wr
 4. **Hooks.** The full list of hooks that fire in a turn (memory guard, nudges, gate, Stop-hook checkpoint), and where each is defined.
 5. **Harness rules.** Which steps come from the Claude Code system prompt, not from our files: task lists, wrap-up, session cards, auto-mode checks.
 6. **Rules not yet written.** Using a complete plan file after a limit stop, and budgeting Fable planners against the usage limit. Both are candidates for `IMPROVEMENTS.md`.
-7. **Diagrams.** A flow diagram for each turn and one for the whole run. Tracked in the issue that links to this file.
+7. **Diagrams.** A flow diagram for each turn and one for the whole run. Not tracked yet.

@@ -16,7 +16,8 @@ context_tokens is the helper's context size at its last step, as the harness
 reports it. It is not the billed total.
 
 Exit codes: 0 the report is printed. 1 no runs.jsonl was found.
-2 wrong use (an argument that is not a folder), or an unexpected failure.
+2 wrong use (an argument that is not a folder), a runs.jsonl that cannot be
+read (the other runs are still reported), or an unexpected failure.
 
 Python 3.9 or later, standard library only.
 """
@@ -126,7 +127,6 @@ def summarise(records, groups):
         "context_tokens": _sum(row["context_tokens"] for row in rows),
         "tool_uses": _sum(row["tool_uses"] for row in rows),
         "minutes": _minutes(_sum(number(r, "duration_ms") for r in records)),
-        "with_tokens": len(with_tokens),
     }
     largest = sorted(with_tokens, key=lambda row: row["context_tokens"], reverse=True)[:3]
     per_item, not_merged, unknown_items = [], [], []
@@ -198,7 +198,7 @@ def render(run_name, summary, bad_lines, skipped_rows):
         line += " | no written_by: %d" % counts["no_written_by"]
     out.append(line)
     out.append("run total: context_tokens %s (from %d of %d lines) | tool_uses %s | minutes %s" % (
-        _show(total["context_tokens"]), total["with_tokens"], counts["lines"],
+        _show(total["context_tokens"]), counts["with_tokens"], counts["lines"],
         _show(total["tool_uses"]), _show(total["minutes"])))
     if skipped_rows:
         out.append("worklist rows skipped: %d" % skipped_rows)
@@ -253,7 +253,18 @@ def main(argv=None):
         if not runs:
             print("no runs.jsonl under %s" % ", ".join(str(f) for f in folders), file=sys.stderr)
             return 1
-        print("\n\n".join(report(path) for path in runs))
+        texts, unreadable = [], 0
+        for path in runs:
+            try:
+                texts.append(report(path))
+            except (OSError, ValueError) as error:
+                unreadable += 1
+                texts.append("== %s\nunreadable: %s (%s). The other runs are still reported."
+                             % ("/".join(path.parent.parts[-2:]), path, error))
+        print("\n\n".join(texts))
+        if unreadable:
+            print("%d runs.jsonl could not be read; see the report." % unreadable, file=sys.stderr)
+            return 2
         return 0
     except Exception as error:  # a crash must never look like exit 1
         print("error: unexpected failure in runs_cost: %r" % (error,), file=sys.stderr)

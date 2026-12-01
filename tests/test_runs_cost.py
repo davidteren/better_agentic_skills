@@ -47,8 +47,8 @@ class RunsCostTest(unittest.TestCase):
         self.assertEqual((counts["lines"], counts["by_orchestrator"], counts["with_tokens"], counts["partial"]),
                          (4, 1, 3, 1))
         total = summary["total"]
-        self.assertEqual((total["context_tokens"], total["with_tokens"], total["tool_uses"], total["minutes"]),
-                         (560000, 3, 250, 165.0))
+        self.assertEqual((total["context_tokens"], total["tool_uses"], total["minutes"]), (560000, 250, 165.0))
+        self.assertNotIn("with_tokens", total)
         largest = [(r["group"], r["role"], r["context_tokens"]) for r in summary["largest"]]
         self.assertEqual(largest, [("A", "builder", 260000), ("A", "planner", 180000), ("B", "builder", 120000)])
         self.assertEqual(summary["per_item"], [
@@ -114,6 +114,18 @@ class RunsCostTest(unittest.TestCase):
         gone = run(ORCH / "no-such-folder")
         self.assertEqual(gone.returncode, 2)
         self.assertIn("not a folder", gone.stderr)
+
+    def test_an_unreadable_run_does_not_stop_the_report(self):
+        folder = self.temp()
+        (folder / "a-bad").mkdir()
+        (folder / "a-bad" / "runs.jsonl").write_bytes(b"\xff\xfe not text")
+        shutil.copytree(str(NEW), str(folder / "b-good"))
+        result = run(folder)
+        self.assertEqual(result.returncode, 2, result.stderr)
+        self.assertIn("unreadable: ", result.stdout)
+        self.assertIn("run total: context_tokens 560000", result.stdout)
+        self.assertIn("1 runs.jsonl could not be read", result.stderr)
+        self.assertNotIn("unexpected failure", result.stderr)
 
     def test_dot_as_the_folder(self):
         result = run(".", cwd=NEW)

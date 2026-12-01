@@ -232,7 +232,9 @@ before any session-end skill runs. Release the lock as the last write ("The lock
 
 The run folders are plain folders outside every repository. This plugin does not copy them anywhere.
 
-A copy into version control is optional. Never edit a copy.
+A copy into version control is optional. If the user's own rules or the project's rules name a sync step for the
+run folders, run it after the planning phase, after each group reaches a pull request, and when the run ends or
+stops. If the step does not exist or fails, note it in the summary and continue. Never edit a copy.
 
 ## Every start, in order
 

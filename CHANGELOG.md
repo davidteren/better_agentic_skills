@@ -2,12 +2,16 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
-## Next version (not released yet)
+## 0.5.1 (1 Dec 2026)
+
+Docs, licence and website. No script changes.
 
 - The plugin and the repository have the MIT licence: a `LICENSE` file at the repository root and in the plugin, and `"license": "MIT"` in `plugin.json`.
-- The run skill stops when `check_deps.py` cannot read a settings file. It checks for unfilled plugin variables before any script runs. A session-end skill runs only if the computer has one.
+- The run skill stops when `check_deps.py` cannot read a settings file. It checks for unfilled plugin variables before any script runs. A session-end skill runs only if the computer has one. A sync of the run folders runs only if the user's or the project's rules name one.
 - The prepare skill allows at most three planners at the same time, as the `ORCHESTRATOR.md` templates do. It fills the verifier and whole-run rows of the budget table.
 - The docs are corrected for a public reader. The root README gets a website link, "Before you start", "Your first run", "Update and uninstall" and "What a run will not do". This changelog is new.
+- The templates no longer point to a private repository. The run folder README lists `STATE.md`.
+- A website for the plugin is in `docs/`, for GitHub Pages.
 
 ## 0.5.0 (1 Dec 2026)
 

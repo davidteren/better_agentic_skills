@@ -14,7 +14,7 @@ Read `QUEUE.md` in this folder. It lists every run and brief, its status and its
 - The run name is free text: a version (`v1.11.0`), a goal (`ci-cost-and-gates`) or a stage name. A project needs no version numbers.
 - Two runs on one day sort by name. Add `-2` if the name repeats.
 
-- The project `global/` holds work that changes rules, skills or hooks for every project.
+- A project folder named `global/` can hold runs that change rules, skills or hooks for every project.
 
 ## Files in a run folder
 
@@ -31,9 +31,10 @@ Read `QUEUE.md` in this folder. It lists every run and brief, its status and its
 | `returns/` | One hand-back record per helper, checked by a script. |
 | `tools/` | The scripts and schemas this run uses. Copied by the run skill. |
 | `LOCK` | The session that runs this run now. |
+| `STATE.md` | A log of the run's state, and a stop block before a session stops. The next session resumes from it. |
 | `state/` | One state file per helper, written by the helper. |
 
 ## Rules
 
-- Write only here. The copy in the better_agentic repository is made by the sync script. Do not edit that copy, and do not copy a run folder into a project's repository.
+- Write only here. If you keep a copy in version control, make it with a sync script. Do not edit a copy, and do not copy a run folder into a project's repository.
 - A run folder is kept after the run. It is the record for the retrospective.

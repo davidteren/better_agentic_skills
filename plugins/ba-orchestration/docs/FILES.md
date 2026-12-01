@@ -1,7 +1,7 @@
 # Orchestrated runs: the files in detail
 
 This file describes each file in a run folder and in the orchestration root: what it holds, who writes it, and when.
-It was first written from one real run in November 2026. It describes plugin version 0.5.0. For the overview see [README.md](README.md). For the steps in each turn see [TURNS.md](TURNS.md).
+It was first written from one real run in November 2026. It describes plugin version 0.5.1. For the overview see [README.md](README.md). For the steps in each turn see [TURNS.md](TURNS.md).
 
 In this file, "you" is the person who owns the run: you prepare it, start it and merge its pull requests.
 

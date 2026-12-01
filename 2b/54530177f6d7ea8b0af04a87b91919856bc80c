@@ -1,0 +1,21 @@
+tests/fixtures/run_guard_cases.json
+  s_019926456a77a5::t_2d4bf71fda6b36 1359-1372
+plugins/ba-orchestration/hooks/run_guard.py
+  s_019926456a77a5::t_2d4bf71fda6b36 38-39,365-366
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2b54530177f6d7ea8b0af04a87b91919856bc80c",
+  "prompts": {},
+  "sessions": {
+    "s_019926456a77a5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cd40eb87-c982-4a71-87d2-6df661b00189",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

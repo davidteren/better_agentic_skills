@@ -1,0 +1,32 @@
+plugins/ba-orchestration/scripts/handback.py
+  s_69a20b29270c59::t_b3501932bcecdd 197-208,217-219,376-377,379-388
+  s_69a20b29270c59::t_86f4c32c1fcf0f 26-28,378
+plugins/ba-orchestration/docs/README.md
+  s_69a20b29270c59::t_040a3af9db5252 30,33,35
+tests/fixtures/plans/finished-plan.md
+  s_69a20b29270c59::t_b3501932bcecdd 9-14
+tests/fixtures/plans/finished-second-opinion-plan.md
+  s_69a20b29270c59::t_b3501932bcecdd 9-14
+tests/fixtures/plans/no-second-opinion-plan.md
+  s_69a20b29270c59::t_b3501932bcecdd 7-12
+tests/fixtures/plans/no-verdict-plan.md
+  s_69a20b29270c59::t_b3501932bcecdd 7-12
+tests/test_handback.py
+  s_69a20b29270c59::t_86f4c32c1fcf0f 452-477
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "053903734edb3f6a7ce42f5012790c01ae52e081",
+  "prompts": {},
+  "sessions": {
+    "s_69a20b29270c59": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "70bb03b4-1d4a-4e8b-9f65-cd9680cf1f57",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -44,7 +44,7 @@ claude plugin install ba-orchestration@better-agentic-skills
 2. **Read the run folder.** `WORKLIST.md` shows the groups, their order and their models. `DECISIONS.md` shows the open questions and the defaults the run will take. Change what you do not want now, before the run starts.
 3. **Start the run in a new session.** Open a new session in the project folder, one model tier below the strongest, at `medium`. Paste the start command: `/ba-orchestration-run <project>/<run folder>`. The run asks no questions. Check on it from any folder with `/ba-orchestration-status`.
 4. **Read the summary.** When the run ends, read `reports/SUMMARY.md` in the run folder, and its "Decisions for David" section. That section lists every choice the run took for you.
-5. **Merge.** Review the pull requests and merge them yourself, in the order the summary suggests. In a run with an integration branch, the run merges each group into that branch, and you review and merge the integration branch into your main branch.
+5. **Merge.** Review the pull requests and merge them yourself, in the order the summary suggests. In a run with an integration branch where you allowed agent merges, the run merges a group into that branch only when its review gate, checks and threads are done. Groups that stop short stay open for you. You review and merge the integration branch into your main branch.
 
 For an example of a run folder in the middle of a run, see [`evals/orchestration/run-folders/myapp/2026-02-01-sample/`](evals/orchestration/run-folders/myapp/2026-02-01-sample/).
 

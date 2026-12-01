@@ -1297,5 +1297,37 @@
     "command": "GIT_COMMON_DIR=/tmp/x git push",
     "expect": "block",
     "rule": "push-unknown-branch"
+  },
+  {
+    "name": "push with push.followTags set",
+    "mode": "main",
+    "command": "git push origin feat/a",
+    "push_settings": {
+      "follow_tags": true
+    },
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "allow: push with push.followTags set and --no-follow-tags",
+    "mode": "main",
+    "command": "git push --no-follow-tags origin feat/a",
+    "push_settings": {
+      "follow_tags": true
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "named push under GIT_CONFIG settings",
+    "mode": "main",
+    "command": "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=push.followTags GIT_CONFIG_VALUE_0=true git push origin feat/a",
+    "expect": "block",
+    "rule": "push-unknown-branch"
+  },
+  {
+    "name": "allow: named push with GIT_SSH_COMMAND",
+    "mode": "main",
+    "command": "GIT_SSH_COMMAND='ssh -v' git push origin feat/a",
+    "expect": "allow"
   }
 ]

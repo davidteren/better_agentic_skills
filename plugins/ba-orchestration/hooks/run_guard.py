@@ -30,6 +30,8 @@ HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 QUOTES_AND_ESCAPES = re.compile(r"[\"'\\]")
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 GIT_CONFIG_ENV = re.compile(r"^(GIT_\w*|HOME|XDG_CONFIG_HOME)=")  # any of these can change where a push goes
+# These also change the git settings of a push that names its branch (push.followTags, for example).
+GIT_SETTINGS_ENV = re.compile(r"^(GIT_CONFIG\w*|GIT_DIR|GIT_COMMON_DIR|HOME|XDG_CONFIG_HOME)=")
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 SHELL_TEXT_FLAG = re.compile(r"-[a-z]*c[a-z]*")
 WRAPPERS = {"sudo", "env", "command", "exec", "nice", "nohup", "time"}
@@ -145,12 +147,14 @@ class Resolvers:
         is set), and `merge` (the branch.<name>.merge of each branch, without refs/heads/).
         """
         text = _output(["git", "-C", str(folder), "config", "--get-regexp",
-                        r"^(push\.default|remote\..*\.(push|mirror)|branch\..*\.merge)$"]) or ""
-        settings = {"push.default": None, "remote_push": False, "merge": {}}
+                        r"^(push\.default|push\.followtags|remote\..*\.(push|mirror)|branch\..*\.merge)$"]) or ""
+        settings = {"push.default": None, "remote_push": False, "merge": {}, "follow_tags": False}
         for line in text.splitlines():
             key, _, value = line.partition(" ")
             if key == "push.default":
                 settings["push.default"] = value.strip().lower()
+            elif key == "push.followtags":
+                settings["follow_tags"] = value.strip().lower() not in ("false", "no", "off", "0")
             elif key.startswith("remote.") and key.endswith(".push"):
                 settings["remote_push"] = True
             elif key.startswith("remote.") and key.endswith(".mirror") \
@@ -425,9 +429,10 @@ def check_command(command, cwd, markers, resolvers, nested=False):
             block_in_run(marker_for, folder, "unparseable", "The guard cannot follow commands that are piped "
                                                             "into a shell. " + PLAIN)
         here_document = here_document or any(word.startswith("<<") for word in words)
-        config_env_held = False
+        config_env_held = settings_env_held = False
         while words and ASSIGNMENT.match(words[0]):
             config_env_held = config_env_held or bool(GIT_CONFIG_ENV.match(words[0]))
+            settings_env_held = settings_env_held or bool(GIT_SETTINGS_ENV.match(words[0]))
             held_in_variable = held_in_variable or bool(GIT_OR_GH.search(words[0].split("=", 1)[1]))
             words = words[1:]
         if not words:
@@ -462,7 +467,8 @@ def check_command(command, cwd, markers, resolvers, nested=False):
             arguments = words[start + 1:end]
             if base_name(words[start]) == "git":
                 config_env = config_env_held or any(GIT_CONFIG_ENV.match(word) for word in words[:start])
-                check_git(arguments, folder, marker_for, resolvers, config_env, alone)
+                settings_env = settings_env_held or any(GIT_SETTINGS_ENV.match(word) for word in words[:start])
+                check_git(arguments, folder, marker_for, resolvers, config_env, alone, settings_env)
             else:
                 check_gh(arguments, folder, marker_for, resolvers, alone)
 
@@ -473,8 +479,8 @@ def _blocked(marker, path, rule, reason):
     return blocked
 
 
-def check_git(arguments, folder, marker_for, resolvers, config_env=False, alone=True):
-    index, alias, push_config = 0, False, False
+def check_git(arguments, folder, marker_for, resolvers, config_env=False, alone=True, settings_env=False):
+    index, alias, push_config = 0, False, settings_env
     alone = alone and not config_env  # a GIT_* or HOME setting can change where a push with no branch goes
     while index < len(arguments) and arguments[index].startswith("-"):
         option = arguments[index]
@@ -502,8 +508,9 @@ def check_git(arguments, folder, marker_for, resolvers, config_env=False, alone=
         raise _blocked(marker, path, "unparseable", "The guard cannot follow a git alias set with -c, or "
                                                     "send-pack. " + PLAIN)
     if subcommand == "push" and push_config:
-        raise _blocked(marker, path, "push-unknown-branch", "A -c, --config-env, --git-dir or similar option "
-                                                            "changes where this push goes. Push without it: "
+        raise _blocked(marker, path, "push-unknown-branch", "A -c, --config-env, --git-dir, GIT_CONFIG_*, GIT_DIR "
+                                                            "or HOME setting changes what this push does. Push "
+                                                            "without it: "
                                                             "git push origin <branch>.")
     try:
         if subcommand == "push":
@@ -571,6 +578,9 @@ def check_push(rest, marker, folder, resolvers, alone=True):
     refspecs = positional[1:]
     if "tag" in refspecs:
         raise Blocked("tag", "A run never pushes tags.")
+    if folder is not None and "--no-follow-tags" not in rest and resolvers.push_settings(folder).get("follow_tags"):
+        raise Blocked("tag", "push.followTags is set, so this push also pushes tags. Add --no-follow-tags: "
+                             "git push --no-follow-tags origin <branch>.")
     if not refspecs:
         if not alone:
             # Another command in the same call could change the git settings the guard reads.

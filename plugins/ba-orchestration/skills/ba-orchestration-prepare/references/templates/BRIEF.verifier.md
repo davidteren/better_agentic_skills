@@ -1,6 +1,6 @@
 # Brief: <group id and name>, verifier
 
-Run folder: `~/Projects/orchestration/<project>/<run folder>`. Read `RULES.md` there first: "Rules for a verifier", "Helper state", "Hand-back record" and "Hard stops".
+Run folder: `<orchestration folder>/<project>/<run folder>`. Read `RULES.md` there first: "Rules for a verifier", "Helper state", "Hand-back record" and "Hard stops".
 Model and effort for this helper: <the middle tier>, `medium`. The orchestrator sets them when it starts you.
 Agent file: `ba-run-verifier`.
 
@@ -10,16 +10,16 @@ Check the pull request of this group against its plan. Say for each plan unit if
 
 ## 2. Output
 
-- The report `~/Projects/orchestration/<project>/<run folder>/reports/<group>-verify.md`.
-- The hand-back record `~/Projects/orchestration/<project>/<run folder>/returns/<group>-verifier.json`, in the form of `~/Projects/orchestration/<project>/<run folder>/tools/schema/verifier-return.schema.json`. Check it with `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py check ~/Projects/orchestration/<project>/<run folder>/returns/<group>-verifier.json`.
+- The report `<orchestration folder>/<project>/<run folder>/reports/<group>-verify.md`.
+- The hand-back record `<orchestration folder>/<project>/<run folder>/returns/<group>-verifier.json`, in the form of `<orchestration folder>/<project>/<run folder>/tools/schema/verifier-return.schema.json`. Check it with `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py check <orchestration folder>/<project>/<run folder>/returns/<group>-verifier.json`.
 - Return only these lines: the result, the count of units for each status, and the report path.
 
 ## 3. Tools and sources
 
-- The plan: `~/Projects/orchestration/<project>/<run folder>/plans/<group>-plan.md`.
+- The plan: `<orchestration folder>/<project>/<run folder>/plans/<group>-plan.md`.
 - The pull request: the last line of this file gives its number and head commit. Repository: `<owner and repository>`.
-- The builder's report: `~/Projects/orchestration/<project>/<run folder>/reports/<group>.md`.
-- The file check: `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/plan_coverage.py ~/Projects/orchestration/<project>/<run folder>/plans/<group>-plan.md <the diff file> --run-name <run folder>` (verifier rule 3 in `RULES.md`).
+- The builder's report: `<orchestration folder>/<project>/<run folder>/reports/<group>.md`.
+- The file check: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/plan_coverage.py <orchestration folder>/<project>/<run folder>/plans/<group>-plan.md <the diff file> --run-name <run folder>` (verifier rule 3 in `RULES.md`).
 
 ## 4. Limits
 

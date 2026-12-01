@@ -346,6 +346,24 @@ class CommandTest(ConfigTestCase):
         self.assertIn("nothing", out)
         self.assertEqual(queue.read_text(encoding="utf-8"), "mine")
 
+    def test_one_script_holds_the_default_folder(self):
+        plugin = SCRIPTS.parent
+        files = list((plugin / "scripts").glob("*.py")) + list((plugin / "hooks").glob("*.py")) \
+            + list((plugin / "skills").glob("*/references/templates/*.md")) \
+            + [plugin / "skills" / "ba-orchestration-prepare" / "references" / "orchestration-README.md"]
+        # Every line that names the folder must say it is the default.
+        lines = ["%s: %s" % (path.name, line.strip()) for path in files
+                 for line in path.read_text(encoding="utf-8").splitlines()
+                 if "Projects/orchestration" in line and "default" not in line.lower()]
+        self.assertEqual(lines, [])
+
+    def test_skills_resolve_the_folder_with_the_script(self):
+        for skill in ("ba-orchestration-prepare", "ba-orchestration-run", "ba-orchestration-status",
+                      "ba-orchestration-setup"):
+            with self.subTest(skill=skill):
+                text = (SCRIPTS.parent / "skills" / skill / "SKILL.md").read_text(encoding="utf-8")
+                self.assertIn('"${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py"', text)
+
     def test_script_runs(self):
         env = dict(os.environ)
         result = subprocess.run([sys.executable, str(SCRIPTS / "ba_config.py"), "folder", "--cwd", str(self.repo)],

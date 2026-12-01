@@ -4,7 +4,7 @@ Every planner, builder and verifier reads this file first. The project's own `AG
 
 Base branch: `<base branch>`. Labels for this run: `<labels>`.
 
-Run folder: `~/Projects/orchestration/<project>/<run folder>`. Every command below gives the full path, so it works from any folder.
+Run folder: `<orchestration folder>/<project>/<run folder>`. Every command below gives the full path, so it works from any folder.
 
 ## Rules for a planner
 
@@ -44,7 +44,7 @@ You start with a fresh context. You check one pull request against its plan. The
 
 1. **Read only these:** the plan, the diff of the pull request, and the builder's report `reports/<group>.md`. Your brief gives the paths and the pull request. If the brief names a diff file, use it. Else get the diff once: `gh pr diff <number> --repo <repository> > "${TMPDIR:-/tmp}/<run folder>-<group>-pr<number>.diff"`. Get the head commit and the labels: `gh pr view <number> --repo <repository> --json headRefOid,labels`. If a command fails or the diff file is empty, stop: the result is `unknown`. Do not check out the branch. Do not read the review threads.
 2. **Change nothing.** No code, no plan, no test, no comment, no label. In the run folder you write only your report `reports/<group>-verify.md`, your hand-back record, and your state file (through `runstate.py`). Outside it you write only the copy of the diff in the temp folder.
-3. **Run the file check first:** `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/plan_coverage.py ~/Projects/orchestration/<project>/<run folder>/plans/<group>-plan.md <the diff file> --run-name <run folder>`. Exit 0: every planned file changed and no other file did. A unit the plan names no file for shows "not checked" even at exit 0: check it by reading the plan. It does not say that a unit is done. Exit 1: read its lines. If they say that the diff names no file, stop as in rule 1: the result is `unknown`. If the last lines say "file check: not checked" for another reason, find the units by reading the plan. Exit 2: a fault of the tools. Add "tool error: <the message>" to `open_questions` and do the work by reading.
+3. **Run the file check first:** `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/plan_coverage.py <orchestration folder>/<project>/<run folder>/plans/<group>-plan.md <the diff file> --run-name <run folder>`. Exit 0: every planned file changed and no other file did. A unit the plan names no file for shows "not checked" even at exit 0: check it by reading the plan. It does not say that a unit is done. Exit 1: read its lines. If they say that the diff names no file, stop as in rule 1: the result is `unknown`. If the last lines say "file check: not checked" for another reason, find the units by reading the plan. Exit 2: a fault of the tools. Add "tool error: <the message>" to `open_questions` and do the work by reading.
 4. **Then read the diff, unit by unit.** For each unit in the plan's "Units and files" table (or each unit of the plan, if it has no table), give one status:
    - `done`: the diff holds the change the unit describes, and its test. Quote one added line of the diff as evidence.
    - `partly`: a part is missing. Quote one line that is there, and say what is missing.
@@ -59,7 +59,7 @@ You start with a fresh context. You check one pull request against its plan. The
 
 ## Helper state (every helper)
 
-At each of these moments, run: `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/runstate.py helper ~/Projects/orchestration/<project>/<run folder> <group> <role> <moment>`
+At each of these moments, run: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runstate.py helper <orchestration folder>/<project>/<run folder> <group> <role> <moment>`
 
 | Moment | When | Who |
 |---|---|---|
@@ -74,9 +74,9 @@ Only you write your state file. The orchestrator reads it and keeps `WORKLIST.md
 
 ## Hand-back record (every helper)
 
-1. Before you return, write your record to `~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json`. The form is `~/Projects/orchestration/<project>/<run folder>/tools/schema/planner-return.schema.json` or `~/Projects/orchestration/<project>/<run folder>/tools/schema/builder-return.schema.json`, or `~/Projects/orchestration/<project>/<run folder>/tools/schema/verifier-return.schema.json`.
+1. Before you return, write your record to `<orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`. The form is `<orchestration folder>/<project>/<run folder>/tools/schema/planner-return.schema.json` or `<orchestration folder>/<project>/<run folder>/tools/schema/builder-return.schema.json`, or `<orchestration folder>/<project>/<run folder>/tools/schema/verifier-return.schema.json`.
 2. Set `written_by` to `helper`. Leave out `helper_id`, `context_tokens`, `tool_uses`, `turns` and `duration_ms`. You cannot see these numbers. The orchestrator sets them.
-3. Check the record: `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py check ~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json`
+3. Check the record: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py check <orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`
    - Exit 0: the record is good.
    - Exit 1: the record is wrong. Fix it and run the check again.
    - Exit 2, or any other failure: the tools are at fault, not your record. Do not loop. Add "tool error: <the message>" to `open_questions`, and return.
@@ -107,7 +107,7 @@ A verifier's record:
 
 ## Triage file (builder)
 
-1. Write `~/Projects/orchestration/<project>/<run folder>/reports/<group>-triage.md` at the end of the first review round, before you reply to more threads. Write it earlier if you know that your context is near 150,000 tokens.
+1. Write `<orchestration folder>/<project>/<run folder>/reports/<group>-triage.md` at the end of the first review round, before you reply to more threads. Write it earlier if you know that your context is near 150,000 tokens.
 2. It holds three short lists: the open threads (with links), what is fixed (with commits), and what is next.
 3. You cannot read your own token count. So the end of round 1 is the fixed moment.
 4. Update the file at the end of each later round. A builder that continues your work starts from this file.

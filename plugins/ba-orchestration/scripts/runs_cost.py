@@ -7,8 +7,8 @@ Usage:
 
 Each folder can be one run folder, a project folder, or a whole orchestration
 folder. The script finds every runs.jsonl below it. With no folder it reads the
-orchestration folder of the config files (ba_config.py; default
-~/Projects/orchestration). It writes nothing and has no flags.
+orchestration folder of the config files (see ba_config.py; the default is
+~/Projects/orchestration, the default folder). It writes nothing and has no flags.
 
 For each run it prints the helper rows, the run total, the three largest
 helpers by context tokens, and the cost per merged item (from WORKLIST.md).

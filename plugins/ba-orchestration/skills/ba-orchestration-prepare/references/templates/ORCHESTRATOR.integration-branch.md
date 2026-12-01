@@ -1,6 +1,6 @@
 # <project> <run name>: orchestrator
 
-Folder: `~/Projects/orchestration/<project>/<run folder>/`
+Folder: `<orchestration folder>/<project>/<run folder>/`
 This folder is outside every repository, so any session can write to it, with or without a worktree. Always use the absolute path.
 
 ## Goal
@@ -71,7 +71,7 @@ Skip this phase if `origin/<integration branch>` exists.
 
 1. A helper's brief is a file in `briefs/`. The prepare step wrote one for each planner, each builder and each verifier.
 2. Before you start a helper, add to its brief what changed since the run was prepared: a decision that was taken, a new base branch, the plan path. Then save the file.
-3. **Save the brief in `briefs/` before you send it.** Then send only this: "Read `~/Projects/orchestration/<project>/<run folder>/briefs/<group>-<role>.md` and do it."
+3. **Save the brief in `briefs/` before you send it.** Then send only this: "Read `<orchestration folder>/<project>/<run folder>/briefs/<group>-<role>.md` and do it."
 4. If you must tell the helper more, write it into the brief file first. Text that is not in the file is not sent.
 5. A helper that has no brief of its own, or that continues the work of an earlier helper (after a stop, on a fallback tier, a merge helper): copy the nearest brief, change sections 1 and 5 and the model line, and save it as `briefs/<group>-<role>-<n>.md`. Then send that file.
 
@@ -96,19 +96,19 @@ Skip this phase if `origin/<integration branch>` exists.
 
 Do these steps in order for every helper, before any other step.
 
-1. Read the helper's record: `~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json`.
+1. Read the helper's record: `<orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`.
    - A finished builder record (`partial` is `false`) with `ce-code-review` or `fit-review` in `tools_skipped` and the reason "subagent: the orchestrator runs it": run that review yourself now, at the top level, on the head commit. Send the findings to the builder to fix, or note them in the group's report. Then move the name from `tools_skipped` to `tools_used` in the record file. Keep a skip whose reason comes from "Skipped review lenses" in `DECISIONS.md`. Step 3 refuses the record while a "subagent:" skip is left.
 2. Take the numbers from the `<usage>` part of the helper's notice: `subagent_tokens`, `tool_uses` and `duration_ms`. Take the task id from the same notice. A helper that ran as its own session has no notice: leave the number flags out, and give its session id as the helper id.
-3. Run: `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py record ~/Projects/orchestration/<project>/<run folder> ~/Projects/orchestration/<project>/<run folder>/returns/<group>-<role>.json --context-tokens <subagent_tokens> --tool-uses <tool_uses> --duration-ms <duration_ms> --helper-id <task id>`. For a verifier, add `--plan ~/Projects/orchestration/<project>/<run folder>/plans/<group>-plan.md`: the script then refuses `verified` when the record leaves out a unit of the plan.
+3. Run: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py record <orchestration folder>/<project>/<run folder> <orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json --context-tokens <subagent_tokens> --tool-uses <tool_uses> --duration-ms <duration_ms> --helper-id <task id>`. For a verifier, add `--plan <orchestration folder>/<project>/<run folder>/plans/<group>-plan.md`: the script then refuses `verified` when the record leaves out a unit of the plan.
 4. Exit 0: the line is in `runs.jsonl`. Continue. (If the output starts with "already recorded" and you did not record this hand-back before, the file is an old record: do step 5.)
-5. Exit 1, or no record file: do not send the helper back for this. Write the line yourself: `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py record-missing ~/Projects/orchestration/<project>/<run folder> --group <group> --role <role> --model "<model>" --effort <effort> --outcome "<what you know, and why the record was not valid>"`, with the same number flags and the helper id.
-   - For a planner, add `--plan-path <path>`. Run `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/handback.py plan-ready <plan path> --validate-report ~/Projects/orchestration/<project>/<run folder>/reports/<group>-fit-validate-plan.md`. If it exits 0, add `--verdict "<the text after `ready: `>"` and `--complete`.
+5. Exit 1, or no record file: do not send the helper back for this. Write the line yourself: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py record-missing <orchestration folder>/<project>/<run folder> --group <group> --role <role> --model "<model>" --effort <effort> --outcome "<what you know, and why the record was not valid>"`, with the same number flags and the helper id.
+   - For a planner, add `--plan-path <path>`. Run `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py plan-ready <plan path> --validate-report <orchestration folder>/<project>/<run folder>/reports/<group>-fit-validate-plan.md`. If it exits 0, add `--verdict "<the text after `ready: `>"` and `--complete`.
    - For a builder, add `--pr <number>` if a pull request is open. Add `--complete` only if the pull request is open, its checks are green, and `/ce-code-review` and `/fit-review` ran on its head commit (run them yourself at the top level if you cannot tell). Then also add `--tool-used ce-code-review --tool-used fit-review`. The check refuses `--complete` without both.
    - For a verifier, add `--pr <number>`, and no `--complete`. The line gets the result `unknown`.
 6. Step 3 exits 2, or step 5 does not exit 0: read the message, correct the flag or the file it names, and run the same step once more. If it fails again, add one line to `STATE.md` with the command and its message, and continue. Name this helper under "Hand-backs" in the retro.
 7. **Make no change to `WORKLIST.md` for this helper before step 4, step 5 or step 6 is done.**
 8. `context_tokens` is the size of the helper's context at its last step. It is not the billed total. `turns` stays empty: the notice does not hold it.
-9. Compare the helper's `context_tokens` with its cap in the "Budget" table of `WORKLIST.md`. Then run `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/runs_cost.py ~/Projects/orchestration/<project>/<run folder>` and compare the `run total` line with the cap for the whole run. A helper over its cap is not resumed with a message: a new helper continues from its triage file and its state file. When the run cap is passed, start no new helper, write the state, and say so in the summary.
+9. Compare the helper's `context_tokens` with its cap in the "Budget" table of `WORKLIST.md`. Then run `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py <orchestration folder>/<project>/<run folder>` and compare the `run total` line with the cap for the whole run. A helper over its cap is not resumed with a message: a new helper continues from its triage file and its state file. When the run cap is passed, start no new helper, write the state, and say so in the summary.
 
 ## Verify step
 
@@ -142,7 +142,7 @@ A builder's report is a claim. Before a group counts as done, a verifier with a 
    In the group lines, put the `needs a fix` groups first, then the `not verified` groups. If a group ends as `needs-fix #N`, or as `pr-open #N` with "final, not verified", set this run's `QUEUE.md` row to `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`.
 4. Add one row to "Run log" in `WORKLIST.md`.
 5. Update the three status lines at the top of `README.md`.
-6. Write `reports/RETRO.md` in the form of `tools/RETRO.md`. Take the cost tables from `python3 ~/Projects/orchestration/<project>/<run folder>/tools/scripts/runs_cost.py ~/Projects/orchestration/<project>/<run folder>`.
+6. Write `reports/RETRO.md` in the form of `tools/RETRO.md`. Take the cost tables from `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py <orchestration folder>/<project>/<run folder>`.
 7. Run the session-end skill, if this computer has one. Then stop. Do not leave a polling loop running.
 
 ## After the run (David)

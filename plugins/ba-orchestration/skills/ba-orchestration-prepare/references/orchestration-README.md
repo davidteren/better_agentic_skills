@@ -8,7 +8,9 @@ Read `QUEUE.md` in this folder. It lists every run and brief, its status and its
 
 ## Layout
 
-`~/Projects/orchestration/<project>/<YYYY-MM-DD>-<run-name>/`
+`<this folder>/<project>/<YYYY-MM-DD>-<run-name>/`
+
+The setup skill (`/ba-orchestration-setup`) chose this folder. The user config file (`~/.config/ba-orchestration/config.yml`) names it. The default is `~/Projects/orchestration`.
 
 - The date is the day the run was prepared. Folders sort by date, so the last one is the newest.
 - The run name is free text: a version (`v1.11.0`), a goal (`ci-cost-and-gates`) or a stage name. A project needs no version numbers.

@@ -88,7 +88,7 @@ class VerifyStepTest(unittest.TestCase):
     def test_verifier_record_is_checked_against_the_plan(self):
         for name in ORCHESTRATORS:
             text = read(T / name)
-            self.assertIn("For a verifier, add `--plan ~/Projects/orchestration/<project>/<run folder>/plans/"
+            self.assertIn("For a verifier, add `--plan <orchestration folder>/<project>/<run folder>/plans/"
                           "<group>-plan.md`", text, name)
             self.assertIn("For a verifier, add `--pr <number>`, and no `--complete`.", text, name)
 

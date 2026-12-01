@@ -1,6 +1,6 @@
 # Orchestration runs
 
-One folder for every project's planned runs on this computer. It is a plain folder outside every repository, so any agent session can write here, also a session in a git worktree. A copy into version control is optional; the owner's `better_agentic` repository has its own sync tool for it. How orchestrated runs work: `docs/README.md` in the `ba-orchestration` plugin.
+One folder for every project's planned runs on this computer. It is a plain folder outside every repository, so any agent session can write here, also a session in a git worktree. A copy into version control is optional and is not part of this plugin. How orchestrated runs work: `docs/README.md` in the `ba-orchestration` plugin.
 
 ## What is left
 

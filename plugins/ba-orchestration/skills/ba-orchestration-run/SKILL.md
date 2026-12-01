@@ -58,7 +58,7 @@ and ask which one. This is the only question the skill may ask.
    question: the run never asks about it.
    - Exit 0: continue. Say each `warning:` line in one line. Without Augment, helpers use exact search.
    - Exit 1: read the section "Skipped review lenses" in `DECISIONS.md`. If it names every missing item with a
-     reason, say one line per item and continue. Add to every builder brief: "Record `<lens>` in
+     reason, say one line per item and continue. Add to every planner and builder brief: "Record `<lens>` in
      `tools_skipped` with the reason: <reason>." `<lens>` is the review the item gives, not the plugin name:
      `ce-code-review` for compound-engineering, `fit-review` for expectation-fit, `cubic-loop` for cubic and
      cubic-loop. The hand-back check knows only these names. Else stop: set this run's `QUEUE.md` row to
@@ -94,7 +94,7 @@ claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/
    The model alias is the family name in lower case (`opus` for Opus 5.5; also `sonnet`, `fable`, `haiku`), or a full model name. The effort is `low`, `medium`, `high`, `xhigh` or `max`.
 4. **Record it.** In your first `STATE.md` line, write `orchestrator model: <model>, effort unknown`, or `orchestrator model unknown`.
 5. **Helpers:** start each helper as a subagent. There are no side sessions here.
-6. **A new orchestrator session** (your context is large): you cannot start one here. Write `WORKLIST.md` and the stop block. Set this run's `QUEUE.md` row to `waiting`, with the "Start after" cell "now: the orchestrator's context was full". Release the lock, print the terminal line, and end.
+6. **A new orchestrator session** (your context is large): you cannot start one here. Write `WORKLIST.md` and the stop block. Set this run's `QUEUE.md` row to `waiting`, with the "Start after" cell "now: the orchestrator's context was full". Remove the run marker ("The run guard"), release the lock, print the terminal line, and end.
 
 ## The run guard
 
@@ -109,10 +109,11 @@ and add `--merge-branch <integration branch>` only when "Merge rules" in `RULES.
 If the script refuses because another run holds the repository, stop with two lines: what holds it (the run folder
 and the marker file from the script's message), and that the owner clears it if that run is dead. Do not clear the
 marker after a refusal. An unfilled `${CLAUDE_PLUGIN_ROOT}` already stopped the
-start at the lock ("The lock"). On any other failure of the script, add `Run guard: off` with the script's message
-to `STATE.md`, and continue.
+start at the lock ("The lock"). On any other failure of the script, stop with two lines: the script's message, and that the run does not
+start without its guard. Set this run's `QUEUE.md` row to `needs David (run guard: <message>)`.
 
-Remove the marker before this session stops for any reason:
+Remove the marker before this session stops for any reason, except one: if a heartbeat or release says you do
+not hold the lock, another session took the run over and the marker is now its marker. Leave it in place. Else:
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run_marker.py" --cwd <repository> clear --run-folder <run folder>`. With
 `--run-folder` the script removes only this run's marker. `<repository>` is the run's repository (or any of its
 worktrees), the same in both calls: without `--cwd` the script looks in the session's folder, which may be another

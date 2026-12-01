@@ -1,0 +1,34 @@
+tests/fixtures/run_guard_cases.json
+  s_4c4c52015a90c8::t_fa4faadfcac032 764-1069
+plugins/ba-orchestration/hooks/hooks.json
+  s_4c4c52015a90c8::t_fa4faadfcac032 11
+tests/test_run_marker.py
+  s_4c4c52015a90c8::t_fa4faadfcac032 101-112
+plugins/ba-orchestration/hooks/run_guard.py
+  s_4c4c52015a90c8::t_fa4faadfcac032 6-9,20-21,25,32,36-40,51-56,60-61,119,128,131,140-151,153,155-195,197,202-204,206,209-211,228-229,257-258,269-311,316,318-319,321-322,324-329,331-333,341-345,354-356,358-359,366-367,373,401,418,423-453,481-483,496-499,506-537,539-540,542-546,550,557-559,567-571,573-574,656,708-715,722
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_4c4c52015a90c8::t_fa4faadfcac032 48,57-60
+tests/test_run_guard.py
+  s_4c4c52015a90c8::t_fa4faadfcac032 230-247,249-255,266-268
+plugins/ba-orchestration/README.md
+  s_4c4c52015a90c8::t_fa4faadfcac032 33,36,40-41,44,50,53,56
+  s_4c4c52015a90c8::t_c7ba37eaf71d8a 57
+plugins/ba-orchestration/scripts/run_marker.py
+  s_4c4c52015a90c8::t_fa4faadfcac032 20,32,81-84,86-87,98,125-126,128-131,147
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e4998236b39160746d239bced774cacfbfd36139",
+  "prompts": {},
+  "sessions": {
+    "s_4c4c52015a90c8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8777b0b7-b986-4537-be4b-fcc58c481d14",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

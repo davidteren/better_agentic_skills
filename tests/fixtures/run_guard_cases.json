@@ -1067,5 +1067,139 @@
     "expect": "block",
     "rule": "marker",
     "cwd": "__OTHER__"
+  },
+  {
+    "name": "tag with --color before the name",
+    "mode": "main",
+    "command": "git tag --color v1.0",
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "tag with --column before the name",
+    "mode": "main",
+    "command": "git tag --column v1.0",
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "tag with an abbreviated --annotate",
+    "mode": "main",
+    "command": "git tag --annot v1.0 -m x",
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "allow: tag list with an abbreviated --list",
+    "mode": "main",
+    "command": "git tag --li 'v*'",
+    "expect": "allow"
+  },
+  {
+    "name": "push with an abbreviated --all",
+    "mode": "main",
+    "command": "git push --al origin",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "push with an abbreviated --mirror",
+    "mode": "main",
+    "command": "git push --mirr origin",
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "push with an abbreviated --tags",
+    "mode": "main",
+    "command": "git push --tag origin",
+    "expect": "block",
+    "rule": "tag"
+  },
+  {
+    "name": "push with an abbreviated --force",
+    "mode": "main",
+    "command": "git push --forc origin feat/a",
+    "expect": "block",
+    "rule": "force-push"
+  },
+  {
+    "name": "bare push with push.default upstream to main",
+    "mode": "main",
+    "command": "git push",
+    "push_settings": {
+      "push.default": "upstream",
+      "merge": {
+        "feat/a": "main"
+      }
+    },
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "push to a remote with push.default matching",
+    "mode": "main",
+    "command": "git push origin",
+    "push_settings": {
+      "push.default": "matching"
+    },
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "bare push with a remote push refspec",
+    "mode": "main",
+    "command": "git push",
+    "push_settings": {
+      "remote_push": true
+    },
+    "expect": "block",
+    "rule": "push-unknown-branch"
+  },
+  {
+    "name": "allow: bare push with push.default upstream to its own branch",
+    "mode": "main",
+    "command": "git push",
+    "push_settings": {
+      "push.default": "upstream",
+      "merge": {
+        "feat/a": "feat/a"
+      }
+    },
+    "expect": "allow"
+  },
+  {
+    "name": "copy onto the marker with cp -t",
+    "mode": "main",
+    "command": "cp -t .git /tmp/ba-orchestration-run.json",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "copy onto the marker with --target-directory",
+    "mode": "main",
+    "command": "cp --target-directory=.git /tmp/ba-orchestration-run.json",
+    "expect": "block",
+    "rule": "marker"
+  },
+  {
+    "name": "git push after a comment that holds <<",
+    "mode": "main",
+    "command": "echo hi # see <<EOF\ngit push origin main\nEOF",
+    "expect": "block",
+    "rule": "push-main"
+  },
+  {
+    "name": "unquoted here-document that runs git",
+    "mode": "main",
+    "command": "cat <<EOF\n$(git push origin main)\nEOF",
+    "expect": "block",
+    "rule": "unparseable"
+  },
+  {
+    "name": "allow: quoted here-document that names git",
+    "mode": "main",
+    "command": "cat <<'EOF'\n$(git push origin main)\nEOF",
+    "expect": "allow"
   }
 ]

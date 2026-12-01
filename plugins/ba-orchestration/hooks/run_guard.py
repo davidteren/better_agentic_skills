@@ -15,6 +15,7 @@ import re
 import shlex
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 MARKER_SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "run_marker.py"
@@ -23,6 +24,7 @@ import run_marker  # noqa: E402
 
 PUNCTUATION = "();<>|&\n"
 GH_TIMEOUT = 10  # seconds for one gh call; hooks/hooks.json allows for it
+GUARD_BUDGET = 45  # seconds for all git and gh calls of one command; hooks/hooks.json allows 60
 GIT_OR_GH = re.compile(r"(?<![\w-])(git|gh)(?![\w-])")
 HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 QUOTES_AND_ESCAPES = re.compile(r"[\"'\\]")
@@ -37,7 +39,7 @@ TAG_LIST_OPTIONS = {"--list", "--contains", "--no-contains", "--points-at", "--m
 TAG_CHANGE_OPTIONS = {"--delete", "--annotate", "--sign", "--no-sign", "--local-user", "--force", "--message",
                       "--file", "--edit", "--create-reflog", "--cleanup", "--trailer"}
 TAG_CHANGE_LETTERS = "adsfmFeu"
-TAG_VALUE_OPTIONS = {"--sort", "--format", "--color", "--column"}
+TAG_VALUE_OPTIONS = {"--sort", "--format"}  # --color and --column take a value only after "="
 GH_COMMANDS = {"accessibility", "agent-task", "alias", "api", "attestation", "auth", "browse", "cache", "co",
                "codespace", "completion", "config", "copilot", "extension", "gist", "gpg-key", "help", "issue",
                "label", "org", "pr", "preview", "project", "release", "repo", "ruleset", "run", "search", "secret",
@@ -52,6 +54,9 @@ RELEASE_READS = {None, "list", "view", "download", "verify", "verify-asset"}
 MARKER_WRITERS = {"rm", "mv", "tee", "truncate", "ln", "unlink", "shred", "dd", "install", "rsync", "touch",
                   "chmod", "chown"}
 MARKER_COPIERS = {"cp"}
+PUSH_RISKY_OPTIONS = (("--force", "force-push"), ("--force-with-lease", "force-push"),
+                      ("--force-if-includes", "force-push"), ("--mirror", "force-push"), ("--tags", "tag"),
+                      ("--follow-tags", "tag"), ("--all", "push-main"), ("--branches", "push-main"))
 IN_PLACE_EDITORS = {"sed", "perl", "gsed"}
 INTERPRETERS = {"python", "python3", "perl", "ruby", "node", "osascript"} | SHELLS
 GH_VALUE_OPTIONS = {"-R", "--repo", "-b", "--body", "-F", "--body-file", "-t", "--subject",
@@ -79,6 +84,23 @@ class Blocked(Exception):
         self.path = None
 
 
+class OutOfTime(Exception):
+    """The guard used its time budget. Inside a run the command is blocked (guard_fault)."""
+
+
+_deadline = [None]
+
+
+def _time_left(timeout):
+    """Return the timeout for the next git or gh call. Raise OutOfTime when it no longer fits the budget.
+
+    A hook that times out does not block, so the guard stops early and fails closed instead.
+    """
+    if _deadline[0] is not None and _deadline[0] - time.monotonic() < timeout:
+        raise OutOfTime("the git and gh lookups of this command need more than %d seconds" % GUARD_BUDGET)
+    return timeout
+
+
 class MarkerUnreadable(Exception):
     def __init__(self, path, error):
         super().__init__(str(error))
@@ -94,6 +116,7 @@ class Markers:
     def find(self, folder):
         """Return (marker, path), or (None, None) when the folder's repository has no run."""
         if folder not in self.found:
+            _time_left(run_marker.GIT_TIMEOUT)
             path = run_marker.marker_path(folder)
             if path is None or not path.exists():
                 self.found[folder] = (None, None)
@@ -114,6 +137,27 @@ class Resolvers:
     def ref_is_tag(self, name, folder):
         return _output(["git", "-C", str(folder), "show-ref", "--verify", "refs/tags/" + name]) is not None
 
+    def push_settings(self, folder):
+        """Return the git settings that decide where a push with no refspec goes.
+
+        A dict with `push.default` (or None), `remote_push` (True when any remote.<name>.push
+        is set), and `merge` (the branch.<name>.merge of each branch, without refs/heads/).
+        """
+        text = _output(["git", "-C", str(folder), "config", "--get-regexp",
+                        r"^(push\.default|remote\..*\.push|branch\..*\.merge)$"]) or ""
+        settings = {"push.default": None, "remote_push": False, "merge": {}}
+        for line in text.splitlines():
+            key, _, value = line.partition(" ")
+            if key == "push.default":
+                settings["push.default"] = value.strip().lower()
+            elif key.startswith("remote.") and key.endswith(".push"):
+                settings["remote_push"] = True
+            elif key.startswith("branch.") and key.endswith(".merge"):
+                value = value.strip()
+                settings["merge"][key[len("branch."):-len(".merge")]] = \
+                    value[len("refs/heads/"):] if value.startswith("refs/heads/") else value
+        return settings
+
     def gh_alias(self, name, folder):
         """Return what a gh alias expands to, or None when there is no such alias."""
         for line in (_output(["gh", "alias", "list"], cwd=folder, timeout=GH_TIMEOUT) or "").splitlines():
@@ -129,6 +173,7 @@ class Resolvers:
 
 
 def _output(command, cwd=None, timeout=run_marker.GIT_TIMEOUT):
+    timeout = _time_left(timeout)
     try:
         result = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=timeout)
     except (OSError, subprocess.SubprocessError):
@@ -174,6 +219,8 @@ def read_shell(command):
                 stack.append(line[i:i + step])
             elif top == '"':
                 pass
+            elif char == "#" and (i == 0 or line[i - 1] in " \t;&|()"):
+                break  # a comment: a `<<` after it is not a here-document
             elif char in "'\"(":
                 stack.append(char)
             elif char == ")" and top in ("(", "$("):
@@ -181,7 +228,7 @@ def read_shell(command):
             elif line.startswith("<<", i) and not line.startswith("<<<", i) and line[i - 1:i] != "<":
                 match = HEREDOC.match(line, i)
                 if match:
-                    delimiters.append(match.group(2))
+                    delimiters.append((match.group(2), not match.group(1)))
                     step = match.end() - i
             if capture_depth is not None:
                 if len(stack) <= capture_depth:
@@ -192,18 +239,30 @@ def read_shell(command):
             i += step
         if capture_depth is not None:
             buffer.append("\n")
-        for delimiter in delimiters:
+        for delimiter, expands in delimiters:
             index += 1
             body = index
             while index < len(lines) and lines[index].strip() != delimiter:
                 index += 1
             if index >= len(lines):
                 raise ValueError("the here-document '%s' does not close" % delimiter)
+            text = "\n".join(lines[body:index])
+            if expands and ("$(" in text or "`" in text) and GIT_OR_GH.search(text):
+                # An unquoted delimiter runs the $( ) and backticks of the body.
+                raise ExpandingHereDocument(delimiter)
             if capture_depth is not None:
                 # A substitution checked on its own needs its here-document body, or it does not close.
                 buffer.append("\n".join(lines[body:index + 1]) + "\n")
         index += 1
     return "\n".join(kept), hidden
+
+
+class ExpandingHereDocument(ValueError):
+    """A here-document with an unquoted delimiter runs command substitutions that name git or gh."""
+
+    def __init__(self, delimiter):
+        super().__init__(delimiter)
+        self.delimiter = delimiter
 
 
 def tokenize(text):
@@ -317,6 +376,12 @@ def check_command(command, cwd, markers, resolvers, nested=False):
     try:
         text, hidden = read_shell(command)
         tokens = tokenize(text)
+    except ExpandingHereDocument as error:
+        block_in_run(marker_for, cwd, "unparseable", "The here-document '%s' has an unquoted delimiter, so the "
+                                                     "$( ) or backticks in its body run git or gh. Quote the "
+                                                     "delimiter (<<'%s') or run the command on its own. %s"
+                                                     % (error.delimiter, error.delimiter, PLAIN))
+        return
     except ValueError:
         block_in_run(marker_for, cwd, "unparseable", "The guard cannot read this command (the quotes or a "
                                                      "here-document do not close). " + PLAIN)
@@ -430,9 +495,11 @@ def check_tag(rest):
             names += rest[index + 1:]
             break
         if word.startswith("--"):
-            if option in TAG_CHANGE_OPTIONS:
+            # Git takes a unique start of a long option ('--annot' for '--annotate'), so match starts too.
+            if option not in TAG_LIST_OPTIONS | TAG_VALUE_OPTIONS and len(option) > 2 \
+                    and any(change.startswith(option) for change in TAG_CHANGE_OPTIONS):
                 raise Blocked("tag", "A run never creates, changes or deletes a tag ('%s')." % word)
-            lists = lists or option in TAG_LIST_OPTIONS
+            lists = lists or (len(option) > 2 and any(item.startswith(option) for item in TAG_LIST_OPTIONS))
             index += 2 if word in TAG_VALUE_OPTIONS else 1
             continue
         if word.startswith("-") and len(word) > 1:
@@ -460,12 +527,12 @@ def check_push(rest, marker, folder, resolvers):
             positional += rest[index + 1:]
             break
         if word.startswith("-"):
-            if word in ("--force", "--mirror") or word.startswith(("--force-with-lease", "--force-if-includes")) \
-                    or FORCE_FLAG_CLUSTER.fullmatch(word):
+            rule = risky_push_option(word)
+            if rule == "force-push" or FORCE_FLAG_CLUSTER.fullmatch(word):
                 raise Blocked("force-push", "A run never force-pushes ('%s')." % word)
-            if word in ("--tags", "--follow-tags"):
+            if rule == "tag":
                 raise Blocked("tag", "A run never pushes tags ('%s')." % word)
-            if word in ("--all", "--branches"):
+            if rule == "push-main":
                 raise Blocked("push-main", "'%s' also pushes `%s`. Name one branch: git push origin <branch>."
                               % (word, main))
             index += 2 if word in PUSH_VALUE_OPTIONS else 1
@@ -475,7 +542,10 @@ def check_push(rest, marker, folder, resolvers):
     refspecs = positional[1:]
     if "tag" in refspecs:
         raise Blocked("tag", "A run never pushes tags.")
-    for refspec in refspecs or ["HEAD"]:
+    if not refspecs:
+        check_implicit_push(marker, folder, resolvers)
+        return
+    for refspec in refspecs:
         if refspec.startswith("+"):
             raise Blocked("force-push", "A run never force-pushes ('%s' forces the update)." % refspec)
         if refspec == ":" or "*" in refspec:
@@ -503,6 +573,43 @@ def check_push(rest, marker, folder, resolvers):
             raise Blocked("tag", "A run never pushes tags ('%s' is a tag)." % source)
 
 
+def risky_push_option(word):
+    """Return the rule a push option breaks, or None. Git takes a unique start of a long option, so
+    '--al' counts as '--all'. A start that fits several options (git refuses it) counts as the strictest."""
+    name = word.split("=", 1)[0]
+    if not name.startswith("--") or len(name) < 3:
+        return None
+    for option, rule in PUSH_RISKY_OPTIONS:
+        if option.startswith(name):
+            return rule
+    return None
+
+
+def check_implicit_push(marker, folder, resolvers):
+    """A push with no refspec: git picks the target from push.default and the remote's push refspecs."""
+    main = marker["main_branch"]
+    current = resolvers.current_branch(folder) if folder is not None else None
+    if current is None:
+        raise Blocked("push-unknown-branch", "The guard cannot tell which branch this push updates. "
+                                             "Name it: git push origin <branch>.")
+    settings = resolvers.push_settings(folder)
+    mode = settings.get("push.default") or "simple"
+    if settings.get("remote_push"):
+        raise Blocked("push-unknown-branch", "A remote.<name>.push setting decides what this push updates. "
+                                             "Name the branch: git push origin <branch>.")
+    if mode == "matching":
+        raise Blocked("push-main", "push.default is 'matching', so this push also updates `%s`. Name one "
+                                   "branch: git push origin <branch>." % main)
+    targets = {current}
+    if mode in ("upstream", "tracking"):
+        targets.add(settings.get("merge", {}).get(current) or current)
+    if main in targets:
+        raise Blocked("push-main", "A run never pushes to `%s`. The owner merges into it." % main)
+    for target in targets:
+        if resolvers.ref_is_tag(target, folder):
+            raise Blocked("tag", "A run never pushes tags ('%s' is a tag)." % target)
+
+
 def writes_marker(words):
     """Return the words that name the marker in a command that may change or delete it."""
     name = run_marker.MARKER_NAME
@@ -515,7 +622,8 @@ def writes_marker(words):
         return []
     short = [word for word in later if word.startswith("-") and not word.startswith("--")]
     if program in MARKER_WRITERS \
-            or (program in MARKER_COPIERS and name in later[-1]) \
+            or (program in MARKER_COPIERS and (name in later[-1] or any(
+                word.startswith("--target-directory") or (word in short and "t" in word) for word in later))) \
             or (program in IN_PLACE_EDITORS and (any("i" in word for word in short)
                                                  or any(word.startswith("--in-place") for word in later))) \
             or (program == "find" and any(word in ("-delete", "-exec", "-execdir", "-ok") for word in later)) \
@@ -683,6 +791,7 @@ def decide(hook_input, resolvers=None, markers=None):
     if not isinstance(cwd, str) or not cwd:
         cwd = os.getcwd()
     markers = markers or Markers()
+    _deadline[0] = time.monotonic() + GUARD_BUDGET
     try:
         command = (hook_input.get("tool_input") or {}).get("command") or ""
         loose = QUOTES_AND_ESCAPES.sub("", command)

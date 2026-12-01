@@ -104,6 +104,71 @@ class LockTest(RunMixin, unittest.TestCase):
         self.assertEqual(self.lock(folder)["session"], "session-2")
         self.assertEqual(sorted(p.name for p in folder.iterdir()), ["LOCK", "STATE.md", "WORKLIST.md"])
 
+    def test_takeover_loses_when_the_lock_is_gone(self):
+        folder = self.make_run()
+        runstate.acquire(folder, "session-1", NOW)
+        stale = self.lock(folder)
+        (folder / "LOCK").unlink()
+        self.assertFalse(runstate._take_stale(folder / "LOCK", stale, "session-3", minutes(201)))
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["WORKLIST.md"])
+
+    def test_takeover_loses_when_the_lock_is_made_again_during_it(self):
+        folder = self.make_run()
+        runstate.acquire(folder, "session-1", NOW)
+        stale = self.lock(folder)
+        module = load_script("runstate")
+        real_link = module.os.link
+
+        def other_start_first(source, target):
+            if target.endswith("LOCK"):
+                Path(target).write_text(json.dumps(module._new_lock("session-2", minutes(201))))
+            real_link(source, target)
+
+        module.os.link = other_start_first
+        try:
+            won = module._take_stale(folder / "LOCK", stale, "session-3", minutes(201))
+        finally:
+            module.os.link = real_link
+        self.assertFalse(won)
+        self.assertEqual(self.lock(folder)["session"], "session-2")
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["LOCK", "WORKLIST.md"])
+
+    def test_lost_takeover_names_a_next_step(self):
+        folder = self.copy_fixture()
+        module = load_script("runstate")
+        module._take_stale = lambda *_args: False
+        code, message = module.acquire(folder, "new-session", runstate.utc_now())
+        self.assertEqual(code, 1)
+        self.assertIn("Do not start. Run the status command", message)
+
+    def test_a_kill_while_taking_the_lock_leaves_no_broken_lock(self):
+        folder = self.make_run()
+        module = load_script("runstate")
+        real_link = module.os.link
+
+        def killed(_source, _target):
+            raise KeyboardInterrupt("killed")
+
+        module.os.link = killed
+        try:
+            with self.assertRaises(KeyboardInterrupt):
+                module.acquire(folder, "session-1", NOW)
+        finally:
+            module.os.link = real_link
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["WORKLIST.md"])
+        self.assertEqual(runstate.acquire(folder, "session-1", NOW)[0], 0)
+        self.assertEqual(self.lock(folder)["session"], "session-1")
+
+    def test_release_of_an_unreadable_lock_says_so(self):
+        folder = self.make_run()
+        (folder / "LOCK").write_text("not json")
+        code, message = runstate.release(folder, "session-1")
+        self.assertEqual(code, 1)
+        self.assertIn("LOCK cannot be read", message)
+        self.assertIn("Only the owner deletes it", message)
+        self.assertNotIn("not your lock", message)
+        self.assertTrue((folder / "LOCK").exists())
+
     def test_unreadable_lock_refuses(self):
         folder = self.make_run()
         (folder / "LOCK").write_text("not json")
@@ -155,6 +220,13 @@ class LockTest(RunMixin, unittest.TestCase):
         line = [l for l in runstate.status_lines(folder, minutes(5)) if l.startswith("helper:")][0]
         self.assertTrue(line.endswith("-> continue"), line)
 
+    def test_helper_makes_the_state_folder_and_write_json_does_not(self):
+        folder = self.make_run()
+        runstate.write_helper(folder, "B", "builder", "started", NOW)
+        self.assertTrue((folder / "state" / "B-builder.json").is_file())
+        with self.assertRaises(OSError):
+            runstate.write_json(folder / "elsewhere" / "x.json", {})
+
     def test_bad_names_are_refused(self):
         folder = self.make_run()
         for group, role, moment in (("../x", "builder", "started"), ("A", "Builder", "started"),
@@ -162,10 +234,15 @@ class LockTest(RunMixin, unittest.TestCase):
             result = run("helper", folder, group, role, moment)
             self.assertEqual(result.returncode, 2, (group, role, moment))
         self.assertFalse((folder / "state").exists())
-        for session in ("", "s1", "${CLAUDE_SESSION_ID}"):
+        for session in ("", "${CLAUDE_SESSION_ID}"):
             result = run("acquire", folder, "--session", session)
             self.assertEqual(result.returncode, 2, session)
-            self.assertIn("no session id", result.stderr)
+            self.assertIn("not filled by the harness", result.stderr)
+        for session in ("s1", "bad id with spaces"):
+            result = run("acquire", folder, "--session", session)
+            self.assertEqual(result.returncode, 2, session)
+            self.assertIn("bad session id", result.stderr)
+            self.assertNotIn("harness", result.stderr)
         self.assertFalse((folder / "LOCK").exists())
 
     def test_not_a_run_folder(self):

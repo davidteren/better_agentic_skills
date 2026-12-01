@@ -1,0 +1,38 @@
+tests/test_agent_files.py
+  s_019926456a77a5::t_bf6795954dfa3f 26
+plugins/ba-orchestration/README.md
+  s_019926456a77a5::t_bf6795954dfa3f 23,34-35,43
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/BRIEF.verifier.md
+  s_019926456a77a5::t_bf6795954dfa3f 22
+tests/test_verify_step.py
+  s_019926456a77a5::t_c13d2e7c932644 114
+evals/orchestration/probe.py
+  s_019926456a77a5::t_bf6795954dfa3f 79-80
+evals/orchestration/items/item-7.md
+  s_019926456a77a5::t_bf6795954dfa3f 5,9
+evals/orchestration/items/item-6.md
+  s_019926456a77a5::t_bf6795954dfa3f 13
+plugins/ba-orchestration/scripts/plan_coverage.py
+  s_019926456a77a5::t_bf6795954dfa3f 44,62,64-66
+tests/test_terminal_use.py
+  s_019926456a77a5::t_ef60906966c287 37-38
+  s_019926456a77a5::t_c13d2e7c932644 36,39
+tests/test_plan_coverage.py
+  s_019926456a77a5::t_0b2235bc139f1d 105-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8b11ffcdd4c1cb1d3e5534155c6223bda4498d28",
+  "prompts": {},
+  "sessions": {
+    "s_019926456a77a5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cd40eb87-c982-4a71-87d2-6df661b00189",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

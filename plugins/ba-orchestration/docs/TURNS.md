@@ -25,6 +25,7 @@ and did not run `/fit-plan-assist`.
 | Nudge hook | `augment_first_nudge.sh`, which flags concept-like grep patterns |
 | Plugins | compound-engineering (`ce-code-review`), expectation-fit (`fit-plan-assist`, `fit-validate-plan`, `fit-review`), cubic (`cubic-loop`) |
 | Repo skill | mutineer `.claude/skills/author-self-check/` |
+| Run guard | the plugin's PreToolUse hook `hooks/run_guard.py`, which blocks selected Bash `git` and `gh` calls (a merge into any branch other than the run's integration branch, a push to the main branch, force-push, tag, release, new label) while a run marker exists |
 
 ## Part 1: the flow of each turn
 
@@ -89,7 +90,7 @@ and did not run `/fit-plan-assist`.
 | One builder at a time | Each group starts from the branch as the last merge left it, so each conflict is fixed once. | Run file, phase 2 step 5 |
 | Merge `main` forward first | Later conflicts stay small. A sync uses a merge commit, never a squash. | Run rules, merge rules 5 and 6 |
 | Verify the builder's result myself | A helper's report is a claim, not proof. | Run file, phase 2 step 6; Harness ("a note is that session's report, not proof") |
-| Squash-merge into the branch only | David allowed merges into `integration/v2.0`, never into `main`. | Run rules, merge rules 1 to 4, and "Hard stops" |
+| Squash-merge into the branch only | David allowed merges into `integration/v2.0`, never into `main`. | Run rules, merge rules 1 to 4, and "Hard stops"; Run guard |
 | Usage limit: note it and wait, do not skip | The group keeps its place. | Run file, "How helpers run" |
 | Treat a complete plan file as `go` after a limit stop | The plan held a verdict and a Codex review. Waiting 5 days would block the build. | My own judgment in this run. Not written in a rule yet. |
 | Send an unfinished builder back with `SendMessage` | It keeps the builder's context; a new agent would start cold. | Harness (`SendMessage` resumes a subagent) |

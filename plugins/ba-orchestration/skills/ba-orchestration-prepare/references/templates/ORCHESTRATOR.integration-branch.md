@@ -61,14 +61,17 @@ Skip this phase if `origin/<integration branch>` exists.
 
 ## How helpers run
 
-- Start each helper as a subagent or as a side session. Set its model and effort from `WORKLIST.md`. Say what you set.
+- Start each planner as the `ba-orchestration:ba-planner` agent and each builder as the `ba-orchestration:ba-builder` agent. Pass the model and effort from `WORKLIST.md` on the call. The call wins over the agent file. Say what you set. If the agents are not available (the skills are not installed as the plugin, or the helper is a side session), start a general helper with the same brief.
 - A builder makes its own worktree with `git worktree add`.
+- Do not put a token cap in a brief. The agent file limits a helper: `maxTurns` stops it with a partial result that you resume, and `autoCompactWindow` compacts its context. A general helper (the fallback above) has no agent file, so it has neither limit: watch its context and resume it from its report file when it stops.
+- A helper that returns a partial result has reached its turn cap. Resume it with `SendMessage`, so its work does not start from zero. A return without the fields of the helper's "Return only" rule is partial. Resume one helper at most twice. After that, treat it as a helper that failed twice. The resume with `SendMessage` is not yet tested (davidteren/better_agentic#112). If it does not work, start a new helper with the same brief and the path of the old helper's report file, so it continues from the state written there.
 - A helper writes its details to a file in `plans/` or `reports/` and returns a few lines.
 - Each helper adds one line to `runs.jsonl` in this folder when it ends: group, role (planner or builder), model, effort, skills used, pull request, review findings, fix rounds, outcome.
 - A helper that ran as its own session runs the session-end skill as its last step, if this computer has one.
 - Wait for helpers. Never end a turn while one is running.
 - If the usage limit stops a helper, write the state in `WORKLIST.md`, wait for the limit to reset, and continue the same group from its report. Do not skip the group.
 - If a helper fails twice on the same group, set the group to `blocked`, leave its pull request open, write the cause in the summary, and go to the next group that does not depend on it.
+- If a builder returns `blocked: review-loop`, set that status in `WORKLIST.md`. Do not send the builder back. Write the open threads in the summary, and go to the next group that does not depend on it.
 - If your own context passes about 200,000 tokens, write the state to `WORKLIST.md` and start one new orchestrator session with the start command above. Then end.
 
 ## Phase 3: close

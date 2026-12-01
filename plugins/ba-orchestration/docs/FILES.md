@@ -11,6 +11,7 @@ Written on 2026-11-25 from the mutineer `2026-11-24-v2.0` run. For the overview 
 | `~/Projects/orchestration/README.md` | The layout of the orchestration folder. |
 | `~/Projects/orchestration/<project>/<YYYY-MM-DD>-<run-name>/` | One run folder. |
 | `machines/<computer>/orchestration/` in this repo | A read-only copy, made by `tools/sync_orchestration.py`. |
+| `<repository>/.git/ba-orchestration-run.json` | The run marker. Written by the run skill at the start of an orchestrator session, removed at its end. The run guard reads it. |
 
 ## Who writes what
 
@@ -74,6 +75,7 @@ Status values:
 | `merged` | Merged into the run's base branch. | Nothing. |
 | `waiting` | It waits for a condition (named in the row). | Check the condition before each group. |
 | `blocked` | A helper failed twice. | David reads the cause in the summary. |
+| `blocked: review-loop` | Round 3 ended with a thread still open, or two rounds in a row closed none of the open threads. | David reads the open threads in the summary. He answers them, or sets the group back to `building` for one more round. |
 | `skipped` | Left out on purpose. | Nothing. |
 
 ### Other sections
@@ -88,9 +90,9 @@ Status values:
 The contract for every helper. The repository's `AGENTS.md` wins if the two differ.
 
 - **Rules for a planner:** read first, reproduce each defect, run `/fit-plan-assist` once before writing the plan, write the plan in the repo's form, recommend one option per choice, list the limits left open, validate with `/fit-validate-plan mode:agent` (after a second opinion if the run uses one), end with a verdict (`go`, `go without #N`, `no-go`), change no code.
-- **Rules for a builder:** own worktree, one commit per issue, the local gate, the pre-PR gate once per head (`/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>`, then `/cubic-loop`; `prior:<last report>` on fix rounds; never default interactive mode), the pull request body ("Decisions for David", What/Why/How, labels), wait for CI and bots, reply on every thread with the agent prefix, fix or file, write a report. No mid-build `/fit-review`, no per-group `/fit-audit`, and no `/fit-from-pr-learnings` in the run.
+- **Rules for a builder:** own worktree, one commit per issue, the local gate, the pre-PR gate once per head (`/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>`, then `/cubic-loop`; `prior:<last report>` on fix rounds; never default interactive mode), the pull request body ("Decisions for David", What/Why/How, labels), wait for CI and bots, reply on every thread with the agent prefix, fix or file, write a report; at most 3 fix rounds after the pull request opens, and a stop when two rounds make no progress. No mid-build `/fit-review`, no per-group `/fit-audit`, and no `/fit-from-pr-learnings` in the run.
 - **Merge rules:** when an agent may merge into the run's branch, squash for features, a merge commit for a sync from the main branch.
-- **Hard stops:** never merge to the main branch, never tag or release, never force-push, never create a label, never stop to ask.
+- **Hard stops:** never merge to the main branch, never tag or release, never force-push, never create a label, never stop to ask. The run guard enforces merge, push to the main branch, force-push, tag, release and new label.
 
 ## `DECISIONS.md`
 
@@ -140,7 +142,7 @@ One JSON object per line, one line per helper run:
 {"group":"20-A","role":"builder","model":"opus-5.5","effort":"medium","skills":["ce-code-review","fit-review"],"pr":314,"review_findings":5,"fix_rounds":2,"outcome":"pr-open, checks green"}
 ```
 
-`role` is `planner` or `builder`. A planner leaves `pr` as `null`.
+`role` is `planner` or `builder`. A planner leaves `pr` as `null`. `fix_rounds` counts the fix rounds after the pull request opened.
 
 ## `QUEUE.md` (orchestration root)
 
@@ -157,6 +159,6 @@ A session that ends lists every row that can start now. A session never starts a
 
 ## The helpers and the session files
 
-- The orchestrator starts helpers as subagents (`Agent` tool, with a model and an effort) or as side sessions.
+- The orchestrator starts helpers as subagents (the plugin's `ba-planner` and `ba-builder` agents, with the model and effort from `WORKLIST.md` on the call) or as side sessions.
 - A subagent is not visible to the status skill. Only sessions and file times are. So the orchestrator must write `WORKLIST.md` when a helper starts and when it reports.
 - Helpers write details to files and return a few lines, so the orchestrator's context stays small.

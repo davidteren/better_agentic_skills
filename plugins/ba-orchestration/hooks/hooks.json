@@ -1,0 +1,17 @@
+{
+  "description": "Run guard: while a run marker exists, block a merge, a push to the main branch, a force-push, a tag, a release and a new label.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/run_guard.py\"",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

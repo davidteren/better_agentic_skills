@@ -38,6 +38,30 @@ When a check fails, stop with this shape and do nothing else:
 
 Never fix checks 1 and 2 by yourself, and do not start another session.
 
+## The run guard
+
+While the run marker exists, the plugin's hook blocks a merge, a push to the main branch, a force-push, a tag, a
+release and a new label, in every session in this repository and its worktrees where the hook runs. That it runs
+inside a helper is not yet checked (davidteren/better_agentic#111). A block is a hard stop, not a
+question: note it and continue. Never remove the marker to get past a block.
+
+Write the marker at every start, new or resumed. Take the main branch from "Hard stops" in `RULES.md`. Run
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run_marker.py" --cwd <repository> write --run-folder <run folder> --main-branch <main branch>`,
+and add `--merge-branch <integration branch>` only when "Merge rules" in `RULES.md` allow agent merges in this run.
+If the script refuses because another run holds the repository, stop with two lines: what holds it (the run folder
+and the marker file from the script's message), and that the owner clears it if that run is dead. Do not clear the
+marker after a refusal. If the path still shows the text `${CLAUDE_PLUGIN_ROOT}`, or the script is missing, the
+guard is not installed: add the line `Run guard: off (plugin not loaded)` to `STATE.md`, say it in one line, and
+continue. On any other failure of the script, add `Run guard: off` with the script's message to `STATE.md`, and
+continue.
+
+Remove the marker before this session stops for any reason:
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run_marker.py" --cwd <repository> clear --run-folder <run folder>`. With
+`--run-folder` the script removes only this run's marker. `<repository>` is the run's repository (or any of its
+worktrees), the same in both calls: without `--cwd` the script looks in the session's folder, which may be another
+repository. The marker lives only as long as one orchestrator session of the run. At a
+hand-over to a new orchestrator session, remove the marker before you start that session.
+
 ## The run
 
 1. Say in one line: the run, the file, and the model and effort of this session.
@@ -47,10 +71,11 @@ Never fix checks 1 and 2 by yourself, and do not start another session.
    A session you start for a helper gets the name `<project> <group id>: plan` or `<project> <group id>: build`,
    for example `myapp A1: build`.
 2. Read the `ORCHESTRATOR.md` in full, then the files it names (`WORKLIST.md`, `RULES.md`, `DECISIONS.md`).
-3. Run it to the end. Treat this as David's words: "This is my go-ahead. Do not stop to ask me anything."
-4. Follow the file's own rules for helpers: planners and builders get the model and effort in `WORKLIST.md`.
+3. Write the run marker ("The run guard").
+4. Run it to the end. Treat this as David's words: "This is my go-ahead. Do not stop to ask me anything."
+5. Follow the file's own rules for helpers: planners and builders get the model and effort in `WORKLIST.md`.
    The orchestrator session plans nothing and builds nothing itself.
-5. The file's hard stops win over this skill. A hard stop is never a question: skip that action, note it, continue.
+6. The file's hard stops win over this skill. A hard stop is never a question: skip that action, note it, continue.
 
 ## Say and record the model
 
@@ -78,12 +103,15 @@ review threads are answered, a helper stops for a limit. Add the time to the row
 
 Before you stop for any reason, write the full state to `WORKLIST.md` and `STATE.md` first.
 
+Remove the run marker as the last step before any stop ("The run guard").
+
 ## Ending the session
 
 End this session with the session-end skill, run in this session, as the last step. Do not archive it from
 another session or from the sidebar: a plain archive skips the close-out, the memory save, the stats record and
 the worktree removal. Before the end, stop each helper only after its work is committed and pushed, and write the
-state as "Keep the state fresh" says.
+state as "Keep the state fresh" says. Remove the run marker ("The run guard") after the helpers are stopped and
+before the session-end skill runs.
 
 ## Version control
 
@@ -97,4 +125,4 @@ and pushes. If it fails, note it in the summary and continue. Never edit the cop
 ## Resume
 
 The same call resumes a run. A resumed run also needs a new session. The orchestrator reads `WORKLIST.md` and
-continues from the status of each group.
+continues from the status of each group. A resumed session writes the run marker again ("The run guard").

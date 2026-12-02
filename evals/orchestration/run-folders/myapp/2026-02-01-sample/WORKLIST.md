@@ -67,6 +67,19 @@ A helper cannot see its own count. A helper is stopped by the turn limit in its 
 
 Safe pairs to build at the same time: C with any group.
 
+## Readiness of each item
+
+| Item | Verdict | Gaps: the default taken, or the missing facts |
+|---|---|---|
+| #1 | ready | none |
+| #2 | ready | none |
+| #3 | ready | none |
+| #4 | ready | none |
+| #5 | ready | none |
+| #6 | ready | none |
+| #7 | ready | none |
+| #8 | ready | none |
+
 ## Not in this run
 
 - Nothing. All eight items are in a group.

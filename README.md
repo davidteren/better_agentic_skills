@@ -116,6 +116,7 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - `runs_cost.py`: the cost report.
 - `run_snapshot.py`: one JSON snapshot of every run, for the run pane.
 - `plan_coverage.py`: the file check of the verify step.
+- `readiness.py`: checks the form of the readiness table that the prepare step writes in `WORKLIST.md`. It never rates an item.
 - `check_deps.py`: checks the plugins and tools a run needs.
 - `ba_config.py`: reads the user and project config files, prints the orchestration folder, and writes the config templates.
 

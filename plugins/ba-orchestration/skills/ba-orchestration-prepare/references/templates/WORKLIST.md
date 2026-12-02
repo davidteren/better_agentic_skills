@@ -47,6 +47,15 @@ A helper cannot see its own count. A helper is stopped by the turn limit in its 
 
 Safe pairs to build at the same time: <pairs, or "none">.
 
+## Readiness of each item
+
+The prepare skill rates each item before it groups the work. Each item in a group has one row. Each item that is not ready has one row. The verdict is `ready`, `ready with defaults` or `not ready`. `readiness.py check` reads this table.
+
+| Item | Verdict | Gaps: the default taken, or the missing facts |
+|---|---|---|
+
+A row with `ready with defaults` names the id of each default in `DECISIONS.md`, for example D1. An item that is `not ready` is in no group, and "Not in this run" lists it. In the groups table, write the item ids in "Items" with a comma between them: `readiness.py` reads them.
+
 ## Not in this run
 
 - <item>: <why>

@@ -1,0 +1,9 @@
+{
+  "items": [
+    {"id": "#9", "file": "items/item-9.md", "verdict": "ready", "gaps": []},
+    {"id": "#10", "file": "items/item-10.md", "verdict": "ready with defaults",
+     "gaps": ["decisions: the text of the description cell of the total row"]},
+    {"id": "#11", "file": "items/item-11.md", "verdict": "not ready",
+     "gaps": ["goal and expected result", "acceptance"]}
+  ]
+}

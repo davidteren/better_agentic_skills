@@ -1,0 +1,23 @@
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_5c66750da768c6::t_2f44a0dd637c76 91
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_5c66750da768c6::t_b815a887182536 83
+tests/test_files_agree.py
+  s_5c66750da768c6::t_d00c2f637d384f 54-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cf2faaa16714031af701acd636c71d54d66ce6a4",
+  "prompts": {},
+  "sessions": {
+    "s_5c66750da768c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1131ae56-9088-48c0-818f-73611f6c42cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

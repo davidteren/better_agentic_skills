@@ -2,6 +2,15 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.0 (2 Dec 2026)
+
+Put the review gate in one place and record which model ran it.
+
+- Gate pause: a subagent builder pushes its branch after the local gate and returns one line, `gate-ready: <branch> <head commit>`. The orchestrator runs `/ce-code-review` and `/fit-review` at the top level on that head, writes `reports/<group>-gate.md`, and resumes the builder to fix the findings before it opens the pull request. The review no longer comes after the pull request opens.
+- The orchestrator session runs the review gate, so it stays on the strong tier: never lower its model below one tier under the strongest. The docs warn not to set `CLAUDE_CODE_SUBAGENT_MODEL` to a cheaper model.
+- Two new `runs.jsonl` fields, `gate_model` and `gate_effort`, hold the model and effort of the session that ran the review gate. The orchestrator sets them with `--gate-model` and `--gate-effort`. `record` and `record-missing` now refuse a finished builder line that names a review without them (exit 2).
+- One list of review names: `ce-code-review`, `fit-review` and `cubic-loop` (`REVIEW_NAMES` in `handback.py`). The run skill, the status skill, the planner agent and the README give the same list. `fit-plan-assist` and `fit-validate-plan` are plan checks, not review names.
+
 ## 0.7.0 (2 Dec 2026)
 
 Remove the run guard hook. The hard stops are soft rules now.

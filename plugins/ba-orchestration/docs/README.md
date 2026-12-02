@@ -6,6 +6,7 @@ One go-ahead from you, one summary to read. An orchestrator session starts helpe
 
 A way to do a batch of work (a release, a set of issues, a stage) with little of your attention.
 
+0. **Set up** (`/ba-orchestration-setup`), once per computer and per project: choose the orchestration folder and which hard stops the project allows. This writes the config files.
 1. **Prepare** (`/ba-orchestration-prepare`): group the work by the code it changes, set the order, and give each group a model and effort. This writes a run folder.
 2. **Run** (`/ba-orchestration-run`): one orchestrator session starts a planner for each group, then a builder for each one. It never stops to ask.
 3. **Watch** (`/ba-orchestration-status`): a short overview of every run, from any folder.
@@ -19,6 +20,8 @@ Some names are fixed text that the scripts and skills look for: the plan heading
 - Lower cost. The strongest model plans. A cheaper model builds from the plan.
 - The same quality. Every pull request into the main branch still passes the full review gate.
 - A record of each run, so the next one is better.
+- **Coming: a readiness check.** Before a run starts, the prepare step rates each issue: can a planner and a builder do it with high confidence, with no need to ask? An issue without enough context stays out of the run, with a list of the missing facts. A run never stops to ask, so everything must be known and decided up front. Tracked in [issue #23](https://github.com/davidteren/better_agentic_skills/issues/23).
+- **Coming: recursive self-improvement.** At the end of a run, the run reads its own pull request reviews. It finds the findings that repeat and proposes a lasting fix for each: a test, a lint rule, a project rule or a CI or branch-protection check. You accept or reject each proposal. Tracked in [issue #22](https://github.com/davidteren/better_agentic_skills/issues/22).
 
 ## How it works
 
@@ -27,7 +30,7 @@ Some names are fixed text that the scripts and skills look for: the plan heading
 - **`QUEUE.md`** at the top of the orchestration folder lists every run and brief, its status and its start command.
 - **Models:** plan on the strongest model at `high`. Run the orchestrator and the builders one tier lower at `medium`. Use the middle tier for a small fix. Do not build on the strongest model at `high`, unless the code is truly complex. Verifiers run on the middle tier at `medium`, or on the strongest model when a group's notes say so.
 - **No questions:** the run takes the planner's recommendation and writes each choice under "Decisions for David", in the pull request and in `reports/SUMMARY.md`. You change what you want before the merge.
-- **Records:** each plan and report names the model that made it. Each helper leaves a checked hand-back record. The orchestrator makes the `runs.jsonl` line from it and adds the cost numbers. The last phase writes `reports/RETRO.md`.
+- **Records:** each plan and report names the model that made it. Each helper leaves a checked hand-back record. The orchestrator makes the `runs.jsonl` line from it and adds the cost numbers. The last phase writes `reports/RETRO.md`. Coming: a "Proposed improvements" section learned from the review findings ([issue #22](https://github.com/davidteren/better_agentic_skills/issues/22)).
 - **Verify step:** before a group counts as done, a verifier with a fresh context checks its pull request against the plan. A group built with no plan has nothing to check against. It ends as `pr-open #N (not verified: no plan)`.
 - **One orchestrator:** the `LOCK` file stops a second orchestrator session on the same run. A lock with no sign of life for 120 minutes is stale, and a new start takes it over.
 - **Requires:** other plugins and tools (compound-engineering, expectation-fit, and the `cubic` command with `/cubic-loop`). A context retrieval tool such as Augment is optional: without it, helpers use exact search (`grep`, `rg`). See "Requires" in [the plugin README](../README.md#requires). The prepare and run skills check them at the start. A run stops when a required one is missing, unless `DECISIONS.md` lists it under "Skipped review lenses".

@@ -1,6 +1,6 @@
 ---
 name: ba-orchestration-status
-description: Give a short, high-level status of all orchestrated work, from any folder. One line per run (healthy, has a problem, needs you, done), then what is queued and what it waits for, then a few lines of detail per run. It offers more detail on one run at the end. Use when the user says "orchestration status", "what is running", "what is left", "where are we", "what do I still need to start", or "/ba-orchestration-status". Read-only.
+description: Give a short, high-level status of all orchestrated work, from any folder. One line per run (healthy, has a problem, needs you, done), then what is queued and what it waits for, then a few lines of detail per run. It ends by telling the user how to ask for one run's detail. Use when the user says "orchestration status", "what is running", "what is left", "where are we", "what do I still need to start", or "/ba-orchestration-status". Read-only.
 context: fork
 model: haiku
 effort: low
@@ -9,7 +9,7 @@ effort: low
 # ba-orchestration-status
 
 Read-only. It changes no file, starts nothing and stops nothing. Run it on the fastest model at `low` effort.
-Optional argument: a project name, to show that project only.
+Optional argument: a project name, to show that project only. A second word, a run name, shows the detail view of that run (see "The detail view").
 
 ## Requires
 
@@ -33,17 +33,11 @@ The install commands are in "Requires" in the plugin's `README.md`.
 
 The header sets Haiku at `low`. `context: fork` runs the skill in its own subagent, so the setting applies when the user types `/ba-orchestration-status` and when Claude starts the skill from plain words. The session's own model and effort do not change. The fork has no chat history, so the skill reads only files and tools.
 
-1. Before any other output, read the session's own settings (`mcp__ccd_session_mgmt__get_session` with
-   `"self"`, loaded with ToolSearch; skip this outside the desktop app).
-2. Say one line: "Using Haiku at `low` for this status check. Your session stays on <model> at <effort>."
-   If the model that runs this turn is not Haiku, say the true one instead: "Running on <model>. The skill's
-   Haiku setting did not apply here."
-3. End the answer with one line: "Back on <model> at <effort> for your next message."
-
-If you cannot read the session's settings (no session tool), say "Using Haiku at `low` for this status check." in
-step 2, and skip step 3. The last line then comes from "With no session tool".
-
-Do not change the session's settings with a tool. The header does the switch, and it ends with the turn.
+1. Before any other output, say one line: "Using Haiku at `low` in a subagent for this status check. Your session
+   keeps its own model." If the model that runs this turn is not Haiku, say the true one instead: "Running on
+   <model>. The skill's Haiku setting did not apply here."
+2. Do not read the session's own settings. In a fork `"self"` may point at the parent session, and the parent
+   relays your answer, so no "Back on" line is needed.
 
 The reader wants an overview they can take in at a glance. Do not list groups, issues or pull requests in the
 first answer. Those come only when they ask for detail on one run.
@@ -127,7 +121,7 @@ Outside the desktop app there is no session list. Use the rules above that need 
 
 - Skip the two rules that need a session ("waiting for the user", "session no longer exists").
 - Never say that a run has a problem because you cannot see its session.
-- End the answer with one line, in place of the "Back on" line: "Sessions are not visible here. This status comes from the run files, the lock and the pull requests."
+- End the answer with one line: "Sessions are not visible here. This status comes from the run files, the lock and the pull requests."
 
 ## Output
 
@@ -169,12 +163,14 @@ Only for rows that can start now: the folder to run it from, the model and effor
 fenced block. Outside the desktop app, give the terminal line from "Start command" in the run's `ORCHESTRATOR.md`,
 if it has one.
 
-### 5. Offer more detail
+### 5. More detail
 
-End by asking which run they want more detail on. Use the question tool when the session has one, with one option
-for each run, and put runs with a problem first. Otherwise ask in one line.
+A fork cannot ask a question and wait, so do not ask. End with one line: "For the detail of one run, ask for
+`orchestration status <project> <run>`." Name the run with a problem first.
 
-## When they pick a run: the detail view
+## The detail view
+
+Show this when the argument names a run.
 
 Read that run's `WORKLIST.md`, `DECISIONS.md`, `reports/SUMMARY.md`, `runs.jsonl` and its open pull requests
 (`gh pr list` for the project's repository). Then show:

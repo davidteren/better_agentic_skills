@@ -1,0 +1,40 @@
+tests/test_readiness.py
+  s_5c66750da768c6::t_30e69bbe218a13 1-206
+  s_5c66750da768c6::t_32c02090ac92cb 207
+README.md
+  s_5c66750da768c6::t_e314f114fbd8a5 119
+evals/orchestration/readiness/expected.json
+  s_5c66750da768c6::t_caacb183d27942 1-9
+evals/orchestration/readiness/items/item-10.md
+  s_5c66750da768c6::t_1d12a3c3a4ecd4 1-13
+evals/orchestration/readiness/items/item-11.md
+  s_5c66750da768c6::t_3ddd9890e28b43 1-3
+evals/orchestration/readiness/items/item-9.md
+  s_5c66750da768c6::t_77d07745ab319b 1-13
+evals/orchestration/readiness/run-folder/DECISIONS.md
+  s_5c66750da768c6::t_010ba24f6dbca0 1-12
+evals/orchestration/readiness/run-folder/WORKLIST.md
+  s_5c66750da768c6::t_1215a47781b441 1-21
+evals/orchestration/run-folders/myapp/2026-02-01-sample/WORKLIST.md
+  s_5c66750da768c6::t_659ee77511d554 70-82
+plugins/ba-orchestration/scripts/readiness.py
+  s_5c66750da768c6::t_9a0afa085c0121 1-179
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/WORKLIST.md
+  s_5c66750da768c6::t_a6ca93d0521c19 50-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "df8e6f0acd5f1acf914c7d9b38946ade03a72211",
+  "prompts": {},
+  "sessions": {
+    "s_5c66750da768c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1131ae56-9088-48c0-818f-73611f6c42cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

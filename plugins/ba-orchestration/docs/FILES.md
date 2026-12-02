@@ -107,6 +107,7 @@ Status values:
 - **Budget:** a cap in context tokens for one planner (200,000), one builder (250,000), one verifier (60,000) and the whole run. The default for the whole run is (planners x 200,000 + builders x 250,000) x 1.5. The table also says what the orchestrator does when a cap is passed.
 - **Notes for each group:** facts a planner needs that are not in the issues.
 - **Files that more than one group changes**, and the safe pairs that may build at the same time.
+- **Readiness of each item:** one row for each item, with the verdict of the prepare step (`ready`, `ready with defaults` or `not ready`) and the gaps. `readiness.py check <run folder>` checks its form.
 - **Not in this run:** the items left out, and why.
 - **Run log:** one row per session of the run: the date, the result.
 
@@ -158,6 +159,8 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 | (a line) Dependency check did not run: <reason> | Added by the prepare skill or by you. It lets the run start when `check_deps.py` could not run. |
 | Facts | Not in the template. A helper adds it when needed, for example "does CI run on pull requests into this branch". |
 
+The "#" column of "Open (David)" and "Made" holds an id of the form D1, D2: one sequence for the file. `readiness.py check` reads these ids.
+
 Read "Taken by the run" before the work goes to the main branch. A change you want becomes a new pull request.
 
 ## `STATE.md`
@@ -195,6 +198,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - It ends its file list with "Units and files", one table that the verify step reads.
 - A planner may leave side files here, for example a trial patch.
 - The run's rules do not ask the builder to copy the plan into the repository. If the project's own rules ask for plans in the repository (for example in `docs/plans/`), the builder copies it there.
+- A plan holds a section "Readiness gaps". Its first line is `Readiness gaps: <number>`: the gaps that the prepare step missed and the planner found. A design choice of the plan is not such a gap.
 
 ## `briefs/`
 
@@ -226,7 +230,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 
 The run skill copies the plugin's `scripts/` and `schema/` folders into `tools/` at each start, also on a resume. It also copies the retro form to `tools/RETRO.md`. Helpers read plain files, and a worktree or a side session cannot see the plugin folder.
 
-The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `ba_config.py`, `plan_coverage.py` (the file check of the verify step) and `check_deps.py`. The copy replaces older files, so a resumed run uses the installed version.
+The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `ba_config.py`, `plan_coverage.py` (the file check of the verify step), `readiness.py` (the form check of the readiness table) and `check_deps.py`. The copy replaces older files, so a resumed run uses the installed version.
 
 ## `runs.jsonl`
 

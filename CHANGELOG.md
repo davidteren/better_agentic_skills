@@ -2,6 +2,17 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.9.0 (2 Dec 2026)
+
+The prepare step rates each item for readiness before it groups the work.
+
+- The prepare skill rates each item on six criteria and gives one verdict: `ready`, `ready with defaults` or `not ready`. It asks the owner once for the missing facts of an item that is not ready. With no answer, the item stays out of every group, with its missing facts ([issue #23](https://github.com/davidteren/better_agentic_skills/issues/23)).
+- New section "Readiness of each item" in the `WORKLIST.md` template.
+- New script `readiness.py check <run folder>`. It checks the form of the readiness table. It never rates an item.
+- The planner repeats a short check on its group. It counts the gaps that the prepare step missed in the plan line `Readiness gaps: <number>`.
+- New fixture `evals/orchestration/readiness/` and new tests in `tests/test_readiness.py`.
+- The docs and the website no longer call the readiness check "coming".
+
 ## 0.8.0 (2 Dec 2026)
 
 Add a live, read-only run pane.

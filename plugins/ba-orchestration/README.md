@@ -93,7 +93,7 @@ The fix is item 5 of [issue #5](https://github.com/davidteren/better_agentic_ski
 | Part | Path | What it does |
 |---|---|---|
 | Skill | `skills/ba-orchestration-setup/` | Chooses the orchestration folder and the project's run rule switches, and writes the config files. Its templates are in `references/`. |
-| Skill | `skills/ba-orchestration-prepare/` | Groups the work and writes the run folder. Its templates are in `references/templates/`. |
+| Skill | `skills/ba-orchestration-prepare/` | Rates each issue for readiness, groups the work and writes the run folder. Its templates are in `references/templates/`. |
 | Skill | `skills/ba-orchestration-run/` | Starts or resumes a run and runs it to the end. |
 | Skill | `skills/ba-orchestration-status/` | Shows the state of every run. |
 | Script | `scripts/ba_config.py` | Reads the config files. Prints the orchestration folder (`folder`) and every setting with its source (`show`). Writes the config templates and the folder (`write-user`, `write-project`, `init-folder`). |
@@ -101,6 +101,7 @@ The fix is item 5 of [issue #5](https://github.com/davidteren/better_agentic_ski
 | Script | `scripts/runstate.py` | The run lock (`acquire`, `heartbeat`, `release`), the helper state files (`helper`) and a read-only `status`. |
 | Script | `scripts/handback.py` | Checks a helper's hand-back record (`check`). Writes the `runs.jsonl` line (`record`, `record-missing`). Checks that a plan is complete (`plan-ready`). |
 | Script | `scripts/plan_coverage.py` | The file check of the verify step. It compares the files of a pull request with the plan's "Units and files" table. |
+| Script | `scripts/readiness.py` | The form check of the readiness table. It reads "Readiness of each item" in `WORKLIST.md` and the decisions in `DECISIONS.md`. It never rates an item. |
 | Script | `scripts/runs_cost.py` | Prints the cost of one run or many, from their `runs.jsonl` files. It writes nothing. |
 | Script | `scripts/run_snapshot.py` | Prints one JSON snapshot of every run, for the run pane. It writes nothing. |
 | Mod | `hooks/register.tsx`, `types/index.d.ts` | The read-only run pane, its status line, band and notifications. See [Run pane](#run-pane). |
@@ -115,6 +116,7 @@ The fix is item 5 of [issue #5](https://github.com/davidteren/better_agentic_ski
 Some text in a run is fixed, because the scripts and skills look for it:
 
 - The heading "Decisions for David" in a plan. `handback.py plan-ready` refuses a plan without it.
+- In `WORKLIST.md`: the heading "Readiness of each item", the columns "Item" and "Verdict" of its table, the three verdicts `ready`, `ready with defaults` and `not ready`, the heading "Groups, in build order" with the columns "Group" and "Items", and the heading "Not in this run". In `DECISIONS.md`: the headings "Open (David)" and "Made", and a decision id of the form D1 in the first column. `readiness.py check` reads them.
 - The queue status `needs David`.
 
 David is the author of this plugin. In this version, the text stays the same on your own runs. Read "David" there as "the person who owns the run".

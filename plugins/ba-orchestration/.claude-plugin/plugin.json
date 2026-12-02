@@ -1,7 +1,7 @@
 {
   "name": "ba-orchestration",
-  "version": "0.8.0",
-  "description": "Orchestrated runs for Claude Code: ba-orchestration-setup, ba-orchestration-prepare, ba-orchestration-run and ba-orchestration-status, the ba-planner, ba-builder and ba-run-verifier agents, the ba_config.py config files, the plan_coverage.py file check, the check_deps.py dependency check, the read-only run pane mod (/orch, a status line, a band and notifications) with run_snapshot.py, and hard stops as rules in each run's RULES.md, with per-project switches.",
+  "version": "0.9.0",
+  "description": "Orchestrated runs for Claude Code: ba-orchestration-setup, ba-orchestration-prepare, ba-orchestration-run and ba-orchestration-status, the ba-planner, ba-builder and ba-run-verifier agents, the ba_config.py config files, the plan_coverage.py file check, the check_deps.py dependency check, the readiness.py form check of the readiness table, the read-only run pane mod (/orch, a status line, a band and notifications) with run_snapshot.py, and hard stops as rules in each run's RULES.md, with per-project switches.",
   "author": {
     "name": "davidteren"
   },

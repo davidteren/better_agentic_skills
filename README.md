@@ -11,7 +11,7 @@ The first plugin is `ba-orchestration`. It runs a batch of work (a release, a se
 | Skill | What it does |
 |---|---|
 | `ba-orchestration-setup` | Chooses where run folders live, writes the config files, and sets which hard stops a project relaxes. |
-| `ba-orchestration-prepare` | Groups the work, sets the order, picks a model and effort for each group, and writes the run folder. |
+| `ba-orchestration-prepare` | Rates each issue for readiness, groups the work, sets the order, picks a model and effort for each group, and writes the run folder. |
 | `ba-orchestration-run` | Starts or resumes a run from its `ORCHESTRATOR.md` and runs it to the end with no questions. |
 | `ba-orchestration-status` | Shows every run: healthy, problem, or needs you. |
 
@@ -135,9 +135,9 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - **No copy by default.** This plugin does not copy run folders anywhere. To keep a record in git, copy a folder yourself, or name a sync step in your own rules or the project's rules: the run skill then runs it after planning, after each pull request and when the run ends. Never copy it into the project's own repository.
 - **Desktop app or terminal.** `ba-orchestration-run` and `ba-orchestration-status` use Claude desktop session tools when they exist. Without them they still work: start a run in a terminal with `claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/<run folder>"`.
 
-## Coming: a readiness check for each issue
+## A readiness check for each issue
 
-A run never stops to ask, so everything must be known and decided up front. Before a run starts, the prepare step will rate each issue for enough context to do the work with high confidence. An issue that is not ready stays out of the run, with a list of the facts it needs. Tracked in [issue #23](https://github.com/davidteren/better_agentic_skills/issues/23).
+A run never stops to ask, so everything must be known and decided up front. Before it groups the work, the prepare step rates each issue for enough context to do the work with high confidence. The verdict is `ready`, `ready with defaults` or `not ready`. Each default goes into `DECISIONS.md`. The prepare step asks you once for the missing facts of an issue that is not ready. With no answer, the issue stays out of the run, with a list of the facts it needs. The planner repeats a short check on its group. `readiness.py` checks the form of the table that the prepare step writes.
 
 ## Coming: recursive self-improvement
 

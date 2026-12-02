@@ -366,7 +366,7 @@
       <ol class="steps">
         <li>
           <h3>Prepare</h3>
-          <p>The prepare skill reads the issues and groups them by the code they change. It sets the order, gives each group a model and an effort level, and writes a run folder.</p>
+          <p>The prepare skill reads the issues and rates each one for enough context. An issue that is not ready stays out, unless you give the missing facts when the skill asks. Then the skill groups the issues by the code they change. It sets the order, gives each group a model and an effort level, and writes a run folder.</p>
           <p class="who"><code>/ba-orchestration-prepare</code></p>
         </li>
         <li>
@@ -588,8 +588,8 @@ allow_merge_main: true</code></pre></div>
       </div>
       <dl class="lines">
         <div>
-          <dt>Coming: a readiness check for each issue</dt>
-          <dd><p>A run never stops to ask, so everything must be known up front. Before a run, the prepare step will rate each issue for enough context to do the work with high confidence. An issue that is not ready stays out, with a list of the facts it needs. <a href="https://github.com/davidteren/better_agentic_skills/issues/23">Issue #23</a> tracks it.</p></dd>
+          <dt>A readiness check for each issue</dt>
+          <dd><p>A run never stops to ask, so everything must be known up front. Before it groups the work, the prepare step rates each issue: ready, ready with defaults, or not ready. It asks you once for the missing facts of an issue that is not ready. With no answer, the issue stays out, with a list of the facts it needs. The planner repeats a short check on its group.</p></dd>
         </div>
         <div>
           <dt>Coming: each run learns from its reviews</dt>

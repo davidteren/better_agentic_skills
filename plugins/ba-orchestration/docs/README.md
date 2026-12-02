@@ -7,7 +7,7 @@ One go-ahead from you, one summary to read. An orchestrator session starts helpe
 A way to do a batch of work (a release, a set of issues, a stage) with little of your attention.
 
 0. **Set up** (`/ba-orchestration-setup`), once per computer and per project: choose the orchestration folder and which hard stops the project allows. This writes the config files.
-1. **Prepare** (`/ba-orchestration-prepare`): group the work by the code it changes, set the order, and give each group a model and effort. This writes a run folder.
+1. **Prepare** (`/ba-orchestration-prepare`): rate each issue for readiness, group the work by the code it changes, set the order, and give each group a model and effort. This writes a run folder.
 2. **Run** (`/ba-orchestration-run`): one orchestrator session starts a planner for each group, then a builder for each one. It never stops to ask.
 3. **Watch** (`/ba-orchestration-status`): a short overview of every run, from any folder.
 4. **Review:** you read one summary with "Decisions for David", then merge.
@@ -20,7 +20,7 @@ Some names are fixed text that the scripts and skills look for: the plan heading
 - Lower cost. The strongest model plans. A cheaper model builds from the plan.
 - The same quality. Every pull request into the main branch still passes the full review gate.
 - A record of each run, so the next one is better.
-- **Coming: a readiness check.** Before a run starts, the prepare step rates each issue: can a planner and a builder do it with high confidence, with no need to ask? An issue without enough context stays out of the run, with a list of the missing facts. A run never stops to ask, so everything must be known and decided up front. Tracked in [issue #23](https://github.com/davidteren/better_agentic_skills/issues/23).
+- **A readiness check.** Before it groups the work, the prepare step rates each issue: `ready`, `ready with defaults` or `not ready`. Each default goes into `DECISIONS.md`. The prepare step asks once for the missing facts of an issue that is not ready. With no answer, the issue stays out, with the facts it needs. The planner repeats a short check and counts the gaps that the prepare step missed. See "Readiness check" in the prepare skill.
 - **Coming: recursive self-improvement.** At the end of a run, the run reads its own pull request reviews. It finds the findings that repeat and proposes a lasting fix for each: a test, a lint rule, a project rule or a CI or branch-protection check. You accept or reject each proposal. Tracked in [issue #22](https://github.com/davidteren/better_agentic_skills/issues/22).
 
 ## How it works

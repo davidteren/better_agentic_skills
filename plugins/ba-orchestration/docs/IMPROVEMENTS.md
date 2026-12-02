@@ -4,13 +4,6 @@ Ideas that are not built. Move one to `LEARNINGS.md` when a run has tested it. E
 
 Open design choices from the first run are in [issue #5](https://github.com/davidteren/better_agentic_skills/issues/5).
 
-## Coming: a readiness check for each issue
-
-Tracked in [issue #23](https://github.com/davidteren/better_agentic_skills/issues/23).
-
-- What: before grouping, the prepare step rates each issue: ready, ready with defaults (each gap gets a default in `DECISIONS.md`), or not ready. It looks at the goal, the acceptance criteria, how to reproduce a defect, the area of code, the decisions needed and the links. A "not ready" issue stays out of the run, with the exact missing facts. The planner repeats a short check on its group.
-- Why: a run never stops to ask. A vague issue makes the run guess, and a wrong guess costs a full plan, build and review cycle.
-
 ## Coming: recursive self-improvement
 
 Tracked in [issue #22](https://github.com/davidteren/better_agentic_skills/issues/22). This is a core part of the flow, not an extra.

@@ -1,0 +1,30 @@
+plugins/ba-orchestration/.claude-plugin/plugin.json
+  s_fb0088e9c6f198::t_4cfb3f2e98443c 3-4
+CHANGELOG.md
+  s_fb0088e9c6f198::t_4cfb3f2e98443c 5-14
+plugins/ba-orchestration/docs/FILES.md
+  s_fb0088e9c6f198::t_4cfb3f2e98443c 307-310
+plugins/ba-orchestration/README.md
+  s_fb0088e9c6f198::t_4cfb3f2e98443c 105-106,122-135
+  s_fb0088e9c6f198::t_2f6397319c5925 136
+AGENTS.md
+  s_fb0088e9c6f198::t_4cfb3f2e98443c 12-15,30
+plans/2026-12-02-ba-orchestration-run-pane.md
+  s_fb0088e9c6f198::t_535b4e8fb91067 224-236
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "303676df2e2213f42c3ae2794b2c83230a190c94",
+  "prompts": {},
+  "sessions": {
+    "s_fb0088e9c6f198": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "de7f7670-d96f-4bfe-a270-295e36fff12c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

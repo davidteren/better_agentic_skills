@@ -157,6 +157,9 @@
   .phases { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--border); list-style: none; margin: 0; padding: 0; }
   .phases li { padding: 0.75rem 1.1rem; font-size: 0.86rem; color: var(--fg-dim); border-left: 1px solid var(--border); position: relative; transition: color 0.4s var(--ease), background 0.4s var(--ease); }
   .phases li:first-child { border-left: 0; }
+  .phases button { all: unset; display: block; margin: -0.75rem -1.1rem; padding: 0.75rem 1.1rem; cursor: pointer; }
+  .phases button:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+  .phases li:not([data-on="now"]):hover { color: var(--fg); }
   .phases li[data-on="past"] { color: var(--fg); }
   .phases li[data-on="now"] { color: var(--on-accent); background: var(--accent); font-weight: 700; }
   .rows { width: 100%; border-collapse: collapse; }
@@ -179,6 +182,7 @@
     .rows th, .rows td { padding-left: 0.6rem; padding-right: 0.6rem; }
     .rows td:first-child { width: 2rem; }
     .phases li { padding: 0.65rem 0.6rem; font-size: 0.78rem; }
+    .phases button { margin: -0.65rem -0.6rem; padding: 0.65rem 0.6rem; }
     .board-foot { grid-template-columns: 1fr; }
   }
 
@@ -322,7 +326,7 @@
       <figure class="board" aria-label="A sample run, from the start command to the summary">
         <div class="board-top"><span><b>WORKLIST.md</b> in a sample run</span><button class="replay" id="replay" type="button">Replay</button></div>
         <ol class="phases" id="phases">
-          <li>Plan</li><li>Build</li><li>Verify</li><li>Summary</li>
+          <li><button type="button">Plan</button></li><li><button type="button">Build</button></li><li><button type="button">Verify</button></li><li><button type="button">Summary</button></li>
         </ol>
         <table class="rows">
           <thead><tr><th>Group</th><th>Work</th><th>Status</th></tr></thead>
@@ -729,6 +733,14 @@ allow_merge_main: true</code></pre></div>
     btn.addEventListener('click', function () {
       document.getElementById('say').setAttribute('aria-live', 'polite');
       if (timer) { stop(); show(frames[frames.length - 1]); } else play();
+    });
+    // A click on a phase stops the replay and jumps to the last frame of that phase.
+    phases.forEach(function (li, p) {
+      li.querySelector('button').addEventListener('click', function () {
+        var last = 0;
+        frames.forEach(function (fr, i) { if (fr.p === p) last = i; });
+        stop(); show(frames[last]);
+      });
     });
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) show(frames[frames.length - 1]);
     else play();

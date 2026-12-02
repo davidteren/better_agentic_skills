@@ -98,7 +98,7 @@ The fix is item 5 of [issue #5](https://github.com/davidteren/better_agentic_ski
 | Skill | `skills/ba-orchestration-status/` | Shows the state of every run. |
 | Script | `scripts/ba_config.py` | Reads the config files. Prints the orchestration folder (`folder`) and every setting with its source (`show`). Writes the config templates and the folder (`write-user`, `write-project`, `init-folder`). |
 | Script | `scripts/check_deps.py` | Checks the plugins and tools a run needs. The prepare and run skills call it first. |
-| Script | `scripts/runstate.py` | The run lock (`acquire`, `heartbeat`, `release`), the helper state files (`helper`) and a read-only `status`. |
+| Script | `scripts/runstate.py` | The run lock (`acquire`, `heartbeat`, `release`), the helper state files (`helper`), the usage-limit stop (`limit`) and a read-only `status`. |
 | Script | `scripts/handback.py` | Checks a helper's hand-back record (`check`). Writes the `runs.jsonl` line (`record`, `record-missing`). Checks that a plan is complete (`plan-ready`). |
 | Script | `scripts/plan_coverage.py` | The file check of the verify step. It compares the files of a pull request with the plan's "Units and files" table. |
 | Script | `scripts/runs_cost.py` | Prints the cost of one run or many, from their `runs.jsonl` files. It writes nothing. |

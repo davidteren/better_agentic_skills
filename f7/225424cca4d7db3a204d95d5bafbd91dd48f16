@@ -1,0 +1,54 @@
+tests/test_helper_usage.py
+  s_5c66750da768c6::t_32fb0970bf3532 1-101
+  s_5c66750da768c6::t_c9eba744ebf240 102
+plugins/ba-orchestration/scripts/helper_usage.py
+  s_5c66750da768c6::t_f1b36c4660f306 1-148
+README.md
+  s_5c66750da768c6::t_b568b1905c3815 117
+tests/fixtures/transcripts/projects/myapp/sess-0001/subagents/agent-aaa111.jsonl
+  s_5c66750da768c6::t_dec8391e8581bb 1-8
+tests/fixtures/transcripts/projects/myapp/sess-0001/subagents/agent-aaa111.meta.json
+  s_5c66750da768c6::t_46b570190b779b 1
+tests/fixtures/transcripts/projects/myapp/sess-0001/subagents/agent-bbb222.jsonl
+  s_5c66750da768c6::t_cc1b4c41588bc7 1-2
+tests/fixtures/transcripts/projects/myapp/sess-0001/subagents/agent-bbb222.meta.json
+  s_5c66750da768c6::t_63f6064b730490 1
+tests/fixtures/transcripts/projects/myapp/sess-0001/subagents/agent-ccc333.jsonl
+  s_5c66750da768c6::t_6a2641ac844309 1
+tests/fixtures/transcripts/projects/myapp/sess-0001/subagents/agent-ccc333.meta.json
+  s_5c66750da768c6::t_c9a3aa7b734776 1
+tests/fixtures/transcripts/projects/myapp/sess-0001/subagents/agent-ddd444.jsonl
+  s_5c66750da768c6::t_bf8991d9978866 1
+tests/fixtures/transcripts/projects/myapp/sess-0001/subagents/agent-ddd444.meta.json
+  s_5c66750da768c6::t_9de2f1d1e73d1e 1
+tests/fixtures/transcripts/projects/myapp/sess-0001/subagents/agent-dup999.jsonl
+  s_5c66750da768c6::t_23265fd6600b85 1
+tests/fixtures/transcripts/projects/myapp/sess-0001/subagents/agent-fff000.jsonl
+  s_5c66750da768c6::t_97efa8bba38b06 1-2
+tests/fixtures/transcripts/projects/myapp/sess-0001/subagents/agent-fff000.meta.json
+  s_5c66750da768c6::t_d5525ecf240e63 1
+tests/fixtures/transcripts/projects/myapp/sess-0002.jsonl
+  s_5c66750da768c6::t_125d92b1fbb678 1-3
+tests/fixtures/transcripts/projects/myapp/sess-0002/subagents/agent-eee555.jsonl
+  s_5c66750da768c6::t_5b895cb16b18e5 1
+tests/fixtures/transcripts/projects/myapp/sess-0002/subagents/agent-eee555.meta.json
+  s_5c66750da768c6::t_e5709731428169 1
+tests/fixtures/transcripts/projects/other/sess-0003/subagents/agent-dup999.jsonl
+  s_5c66750da768c6::t_ad391f10d403eb 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f7225424cca4d7db3a204d95d5bafbd91dd48f16",
+  "prompts": {},
+  "sessions": {
+    "s_5c66750da768c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1131ae56-9088-48c0-818f-73611f6c42cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

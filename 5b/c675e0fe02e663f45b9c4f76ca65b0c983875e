@@ -1,0 +1,21 @@
+README.md
+  s_293c1a09e4bc65::t_6662f178398827 80
+plugins/ba-orchestration/README.md
+  s_293c1a09e4bc65::t_7bb20198b708f2 149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5bc675e0fe02e663f45b9c4f76ca65b0c983875e",
+  "prompts": {},
+  "sessions": {
+    "s_293c1a09e4bc65": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f7addd3c-0d23-403e-8228-371e6e92b8cc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

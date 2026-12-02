@@ -1,0 +1,21 @@
+plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md
+  s_5c66750da768c6::t_941b5aa306c242 88-94,165,192
+tests/test_worktrees.py
+  s_5c66750da768c6::t_ddd36aa4200c7d 333-343
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "90cb8fb86472feff2cfe6434281e7c14adfcbcfc",
+  "prompts": {},
+  "sessions": {
+    "s_5c66750da768c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1131ae56-9088-48c0-818f-73611f6c42cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

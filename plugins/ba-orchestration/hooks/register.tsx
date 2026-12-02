@@ -23,6 +23,13 @@ const snapshotError = atom({ plugin: 'ba-orchestration', key: 'snapshotError' } 
 const updatedAt = atom({ plugin: 'ba-orchestration', key: 'updatedAt' } as const, null)
 const tab = atom({ plugin: 'ba-orchestration', key: 'tab' } as const, null)
 const openGroups = atom({ plugin: 'ba-orchestration', key: 'openGroups' } as const, [])
+const dismissed = atom({ plugin: 'ba-orchestration', key: 'dismissed' } as const, [])
+
+const NOTIFY_WORDS = ['pr-open', 'verified', 'needs-fix', 'merged', 'blocked']
+const MAX_SENT_KEYS = 500
+const MAX_NOTIFICATIONS = 3 // per snapshot; the rest are summed up in one more
+const DISMISSED_KEY = 'band:dismissed'
+const SENT_KEY = 'notified'
 
 type $ = EngineInterface
 // The elements every surface draws, plus Svg off the terminal.
@@ -266,10 +273,12 @@ async function takeSnapshot($: $): Promise<void> {
     await update($, snapshotError, () => 'run_snapshot.py printed no JSON')
     return
   }
+  const previous = await read($, snapshot)
   await update($, snapshot, () => next)
   await update($, snapshotError, () => null)
   await update($, updatedAt, () => loop.lastRunAt)
   loop.lastSignature = await signature($, next)
+  await afterSnapshot($, previous, next)
 }
 
 // One snapshot at a time: a press of Refresh during a tick waits for it.
@@ -278,6 +287,72 @@ function refresh($: $): Promise<void> {
     loop.running = null
   })
   return loop.running
+}
+
+const statusWord = (status: string): string => /^[a-z-]+/.exec(status.toLowerCase())?.[0] ?? ''
+const HEALTH_RANK: Record<Run['health'], number> = { 'needs-you': 0, problem: 1, healthy: 2, done: 3 }
+
+// The status line: the live run with the worst health, and how many more runs are live.
+function statusText(snap: Snapshot): string | undefined {
+  const live = snap.runs.filter(isLive).sort((a, b) => HEALTH_RANK[a.health] - HEALTH_RANK[b.health])
+  const run = live[0]
+  if (!run) return undefined
+  let text = `${run.project} ${shortRun(run)} · ${run.counts.merged} of ${run.counts.groups} merged · ${run.counts.active} active`
+  if (run.needs_you.length) text += ` · ${run.needs_you.length} need you`
+  if (live.length > 1) text += ` · +${live.length - 1} run${live.length > 2 ? 's' : ''}`
+  return text
+}
+
+const needsKeys = (snap: Snapshot): string[] =>
+  snap.runs.flatMap(run => run.needs_you.map(item => `${runKey(run)}: ${item.group ?? ''} ${item.text}`))
+
+// What changed since the last snapshot this session saw, as [key, text]. The key names the change on this computer.
+function changes(previous: Snapshot, snap: Snapshot): [string, string][] {
+  const before = new Map(previous.runs.map(run => [runKey(run), run]))
+  const out: [string, string][] = []
+  for (const run of snap.runs) {
+    const old = before.get(runKey(run))
+    if (!old) continue // a new run folder is not a change of state
+    const name = `${run.project} ${shortRun(run)}`
+    for (const group of run.groups) {
+      const word = statusWord(group.status)
+      const was = old.groups.find(g => g.id === group.id)
+      if (!NOTIFY_WORDS.includes(word) || (was && statusWord(was.status) === word && was.pr === group.pr)) continue
+      const pr = group.pr === null ? '' : ` #${group.pr}`
+      out.push([`${runKey(run)}/${group.id}/${word}${pr}`, `${name}: ${group.id} ${word}${pr}`])
+    }
+    const oldNeeds = new Set(old.needs_you.map(item => item.text))
+    for (const item of run.needs_you) {
+      if (!oldNeeds.has(item.text)) out.push([`${runKey(run)}/needs/${item.text}`, `${name} needs you: ${item.text}`])
+    }
+    if (run.health === 'done' && old.health !== 'done') out.push([`${runKey(run)}/done`, `${name} is done.`])
+  }
+  return out
+}
+
+async function afterSnapshot($: $, previous: Snapshot | null, snap: Snapshot): Promise<void> {
+  $.ui.status(statusText(snap))
+  const stored = await $.store.get(DISMISSED_KEY)
+  await update($, dismissed, () => (Array.isArray(stored) ? stored.map(String) : []))
+  if (!previous) return // the first snapshot of a session is old news
+  const sent = await $.store.get(SENT_KEY)
+  const keys = Array.isArray(sent) ? sent.map(String) : []
+  // Every open session loads the mod; the store holds the keys sent on this computer, so each change is sent once.
+  const fresh = changes(previous, snap).filter(([key]) => !keys.includes(key))
+  if (fresh.length === 0) return
+  await $.store.set(SENT_KEY, [...keys, ...fresh.map(([key]) => key)].slice(-MAX_SENT_KEYS))
+  const texts = fresh.map(([, text]) => text)
+  const shown = texts.length > MAX_NOTIFICATIONS
+    ? [...texts.slice(0, MAX_NOTIFICATIONS - 1), `And ${texts.length - MAX_NOTIFICATIONS + 1} more changes. Open /orch.`]
+    : texts
+  for (const text of shown) void $.ui.notify(text, { title: 'Orchestrated run' }).catch(() => undefined)
+}
+
+async function dismissBand($: $): Promise<void> {
+  const snap = await read($, snapshot)
+  const keys = snap ? needsKeys(snap) : []
+  await $.store.set(DISMISSED_KEY, keys)
+  await update($, dismissed, () => keys)
 }
 
 async function tick($: $): Promise<void> {
@@ -299,6 +374,23 @@ export const register: Register = on => {
   on('command.run', { command: 'orch' }, async $ => {
     await $.ui.open({ id: PANE, title: 'Runs' })
     return { text: 'Runs pane opened.' }
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const snap = await read($, snapshot)
+    if (e.props.hasSurvey || !snap) return next(e)
+    const seen = new Set(await read($, dismissed))
+    const count = needsKeys(snap).filter(key => !seen.has(key)).length
+    if (count === 0) return next(e)
+    const { Box, Text, Button } = $.ui.resolve(e)
+    return (
+      <Box flexDirection="row" gap={1}>
+        <Text color="warning">◆</Text>
+        <Text>{count} run decision{count === 1 ? ' needs' : 's need'} you</Text>
+        <Button key="band-open" label="Open" plain dimColor onPress={() => $.ui.open({ id: PANE, title: 'Runs' })} />
+        <Button key="band-dismiss" label="Dismiss" plain dimColor onPress={() => dismissBand($)} />
+      </Box>
+    )
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {

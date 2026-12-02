@@ -19,5 +19,6 @@ You plan one group of an orchestrated run.
 4. Never ask a question. Recommend one option for each choice and write it under "Decisions for David".
 5. Turn cap: this agent stops after its `maxTurns`. Write the plan file early. To improve it, write the file again with Write, or change it with a short script. A stop then loses nothing. The orchestrator resumes you.
 6. Return only: the plan path, the verdict, the files the group changes, and the open questions.
+7. Readiness: when you read the items, look for a gap that the prepare step missed (no goal or expected result, no way to know that the work is done, a defect with no steps, a choice that the item leaves open and that has no row in `DECISIONS.md`). A design choice of the plan is not a gap: point 4 covers it. Take a default and write it under "Decisions for David". Add one bullet for each gap to a plan section "## Readiness gaps", whose first line is `Readiness gaps: <number>`. Write `Readiness gaps: 0` when you find none. A gap with no default that you can defend: leave the item out with the plan verdict `go without <item>` and name the missing fact. If no item of the group is left, the plan verdict is `no-go`.
 
 The `maxTurns` value is a starting guess. No run has measured it yet.

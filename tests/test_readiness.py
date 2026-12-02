@@ -215,6 +215,12 @@ class RuleTextTest(unittest.TestCase):
         needles += ["`%s`" % verdict for verdict in readiness.VERDICTS]
         self.assertEqual(missing(PREPARE.read_text(encoding="utf-8"), needles), [])
 
+    def test_planner_rechecks(self):
+        needles = ["Readiness gaps: <number>", "Readiness gaps: 0", '"## Readiness gaps"', "go without <item>",
+                   "the plan verdict is `no-go`", "A design choice of the plan is not a gap"]
+        for path in (TEMPLATES / "RULES.md", PLUGIN / "agents" / "ba-planner.md"):
+            self.assertEqual(missing(path.read_text(encoding="utf-8"), needles), [], path.name)
+
 
 if __name__ == "__main__":
     unittest.main()

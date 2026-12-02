@@ -1,0 +1,33 @@
+CHANGELOG.md
+  s_5c66750da768c6::t_bc5832d4da7e5e 5-15
+README.md
+  s_5c66750da768c6::t_12f8449a842164 14,138,140
+docs/index.html
+  s_5c66750da768c6::t_325a078df5cc36 369,591-592
+evals/orchestration/README.md
+  s_5c66750da768c6::t_8c787b59d45521 19,33-38,47
+plugins/ba-orchestration/.claude-plugin/plugin.json
+  s_5c66750da768c6::t_35de384357088c 3-4
+plugins/ba-orchestration/README.md
+  s_5c66750da768c6::t_0fa3acdcd878bc 96,104,119
+plugins/ba-orchestration/docs/FILES.md
+  s_5c66750da768c6::t_39ca1dc0e93fe5 110,162-163,201,233
+plugins/ba-orchestration/docs/README.md
+  s_5c66750da768c6::t_b65f371ddfbf3c 10,23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e65f2ded983c14d06908a50e0de5e8e823a5025c",
+  "prompts": {},
+  "sessions": {
+    "s_5c66750da768c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1131ae56-9088-48c0-818f-73611f6c42cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

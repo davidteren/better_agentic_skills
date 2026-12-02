@@ -62,7 +62,7 @@ Skip this phase if `origin/<integration branch>` exists.
 3. Start one builder with the model and effort in the "Build" column. Its brief is the file `briefs/<group>-builder.md`. See "Briefs".
 4. The builder does all of it: the code or the rebase, the local gate, the pre-PR gate, the pull request, the wait for CI and the review bots, a reply on every thread, and the fixes. It returns when the pull request is green with no open thread.
 5. **One builder at a time.** Each group starts from the branch as the last merge left it, so each rebase happens once.
-6. Check the builder's result yourself: the checks on the head commit, the open threads and the labels. Then do the verify step. Merge only a group that is `verified #N`, or a group that got no planner. Then merge it (`RULES.md`, "Merge rules"). Set the status to `merged`.
+6. Check the builder's result yourself: the checks on the head commit, the open threads and the labels. Then do the verify step. Merge only a group that is `verified #N`, or a group that got no planner. Right before the merge, check that the pull request's base is still `<integration branch>` (`gh pr view <N> --json baseRefName`). If it is not, do not merge: note it and continue. Then merge it (`RULES.md`, "Merge rules"). Set the status to `merged`.
 7. A `waiting` group can start when its condition is true. Check before each group:
    - The condition is in the group's row in `WORKLIST.md`.
 8. When only `waiting` groups are left and no condition is true, go to phase 3. The summary says what each one waits for.

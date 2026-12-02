@@ -116,7 +116,10 @@ action. It notes the action in its report and continues. Never try another route
 repository wants real enforcement, the owner protects the branch on GitHub (branch protection or a ruleset).
 
 A run prepared with 0.6.0 or earlier may still name the run marker in `ORCHESTRATOR.md` (write it, or remove it
-at a hand-over). Skip those steps: the marker no longer exists. Do every other step as written.
+at a hand-over). Skip those steps: the marker no longer exists. Do every other step as written. Such a run
+also took its switches again at each start. So at the start of such a run, run
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" show --cwd <repository>`. If a switch differs from "Hard stops" in `RULES.md`, change that line of `RULES.md` to match, and note
+it in `DECISIONS.md`.
 
 ## The lock
 

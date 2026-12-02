@@ -63,6 +63,13 @@ def read_lines(path):
     return records, bad
 
 
+def _title(cell, match):
+    rest = cell[match.end():]
+    if cell.startswith("`") and rest.startswith("`"):  # the backtick that closes `A`
+        rest = rest[1:]
+    return rest.lstrip(":-. ").strip() or None
+
+
 def worklist_groups(worklist_path):
     if not worklist_path.is_file():
         return None, 0
@@ -86,10 +93,12 @@ def worklist_groups(worklist_path):
         if not match:
             skipped += 1
             continue
-        status = cells[-status_from_end].strip("`* ").lower()
+        raw_status = cells[-status_from_end].strip("`* ")
         groups[match.group(1)] = {
-            "merged": status.startswith("merged"),
+            "merged": raw_status.lower().startswith("merged"),
             "items": len(re.findall(r"#\d+", cells[items_at])) or None,
+            "status": raw_status,
+            "title": _title(cells[group_at], match),
         }
     return groups, skipped
 

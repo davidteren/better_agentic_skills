@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/index.html"
+        ],
+        "createdAt": "2026-12-02T17:01:25.859Z",
+        "reason": "Claude triage: every flagged container insets its text through its children (section padding 3.5rem+, table cells 1rem 1.2rem, step items 1.1rem top, fact cells 1.5rem); the border-top lines are section dividers, checked in the rendered page"
+      }
+    ]
+  }
+}

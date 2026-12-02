@@ -101,7 +101,7 @@ A run never merges into your main branch and never pushes to it. It never force-
 | Path | What is in it |
 |---|---|
 | `.claude-plugin/marketplace.json` | The marketplace and its list of plugins |
-| `plugins/ba-orchestration/skills/` | The three orchestration skills and their templates |
+| `plugins/ba-orchestration/skills/` | The four orchestration skills (setup, prepare, run, status) and their templates |
 | `plugins/ba-orchestration/docs/` | How runs work, the files of a run folder, the turns, the learnings and the open improvements |
 | `plugins/ba-orchestration/scripts/` | Standard-library scripts a run uses. See the list below. |
 | `plugins/ba-orchestration/schema/` | The hand-back schemas for planners, builders and verifiers |
@@ -114,6 +114,7 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - `handback.py`: checks and records the hand-back records of helpers.
 - `runstate.py`: the run lock and the helper state files.
 - `runs_cost.py`: the cost report.
+- `run_snapshot.py`: one JSON snapshot of every run, for the run pane.
 - `plan_coverage.py`: the file check of the verify step.
 - `check_deps.py`: checks the plugins and tools a run needs.
 - `ba_config.py`: reads the user and project config files, prints the orchestration folder, and writes the config templates.
@@ -132,6 +133,14 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - **Run folders** live in the orchestration folder on each computer, outside every repository. Default: `~/Projects/orchestration/`. The setup skill sets another place, and a project can set its own.
 - **No copy by default.** This plugin does not copy run folders anywhere. To keep a record in git, copy a folder yourself, or name a sync step in your own rules or the project's rules: the run skill then runs it after planning, after each pull request and when the run ends. Never copy it into the project's own repository.
 - **Desktop app or terminal.** `ba-orchestration-run` and `ba-orchestration-status` use Claude desktop session tools when they exist. Without them they still work: start a run in a terminal with `claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/<run folder>"`.
+
+## Coming: a readiness check for each issue
+
+A run never stops to ask, so everything must be known and decided up front. Before a run starts, the prepare step will rate each issue for enough context to do the work with high confidence. An issue that is not ready stays out of the run, with a list of the facts it needs. Tracked in [issue #23](https://github.com/davidteren/better_agentic_skills/issues/23).
+
+## Coming: recursive self-improvement
+
+Each run will learn from its own pull request reviews. At the end of a run, it will find the review findings that repeat and propose a lasting fix for each: a test, a lint rule, a project rule or a CI or branch-protection check. You accept or reject each proposal in the summary, and nothing changes without your yes. Tracked in [issue #22](https://github.com/davidteren/better_agentic_skills/issues/22).
 
 ## Changes
 

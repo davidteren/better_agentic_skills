@@ -2,7 +2,7 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
-## 0.8.0 (2 Dec 2026)
+## Unreleased: group A, branch feat/review-gate-place (its version is set when it merges)
 
 Put the review gate in one place and record which model ran it.
 
@@ -10,6 +10,26 @@ Put the review gate in one place and record which model ran it.
 - The orchestrator session runs the review gate, so it stays on the strong tier: never lower its model below one tier under the strongest. The docs warn not to set `CLAUDE_CODE_SUBAGENT_MODEL` to a cheaper model.
 - Two new `runs.jsonl` fields, `gate_model` and `gate_effort`, hold the model and effort of the session that ran the review gate. The orchestrator sets them with `--gate-model` and `--gate-effort`. `record` and `record-missing` now refuse a finished builder line that names a review without them (exit 2).
 - One list of review names: `ce-code-review`, `fit-review` and `cubic-loop` (`REVIEW_NAMES` in `handback.py`). The run skill, the status skill, the planner agent and the README give the same list. `fit-plan-assist` and `fit-validate-plan` are plan checks, not review names.
+
+## 0.8.1 (2 Dec 2026)
+
+Fix the run pane after first use.
+
+- The band above the prompt is gone. The status line still shows how many items need you.
+- A session that starts while a run is active opens the pane by itself, without the keyboard. `/orch` now brings an open pane forward; before, it only retitled a pane that was open behind another one.
+- "Needs you" holds only what stops a run or waits on you. The `## Open (David)` items of `DECISIONS.md` move to a new `open_decisions` list in the snapshot and show as one collapsed card, because the run goes on with its default for each.
+
+## 0.8.0 (2 Dec 2026)
+
+Add a live, read-only run pane.
+
+- A mod in the plugin (`hooks/register.tsx`) adds `/orch`, a pane "Runs" with a tab per run, a summary (groups merged, active helpers, budget, orchestrator lock), what needs you, problems and one card per group with its helpers.
+- A status line while a run is live, a band above the prompt while something needs you, and a notification when a group changes state. Each change is notified once per computer.
+- A new script, `scripts/run_snapshot.py`, prints one JSON snapshot of every run. It writes nothing. The mod runs it when a run file changes.
+- `runs_cost.worklist_groups` also returns each group's status text and title. The cost report does not change.
+- The mod makes no GitHub calls and never changes a run. It needs a Claude Code version with mods; other tools ignore it.
+- The docs and the website describe recursive self-improvement as coming: a run will learn from its pull request reviews and propose rules, tests and checks. Tracked in [issue #22](https://github.com/davidteren/better_agentic_skills/issues/22). No script changes.
+- The docs and the website describe a readiness check as coming: before a run, each issue is rated for enough context to do the work without questions. Tracked in [issue #23](https://github.com/davidteren/better_agentic_skills/issues/23).
 
 ## 0.7.0 (2 Dec 2026)
 

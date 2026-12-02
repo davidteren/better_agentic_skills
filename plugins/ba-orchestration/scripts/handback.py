@@ -571,9 +571,6 @@ def cmd_record(args):
         return 1, ("%s: the builder left %s for the orchestrator (reason \"subagent: ...\"). Run %s yourself at "
                    "the top level on the head commit, move %s from tools_skipped to tools_used in this file, and "
                    "record again." % (path, ", ".join(left), " and ".join(left), "them" if len(left) > 1 else "it"))
-    errors = gate_errors(record)
-    if errors:
-        return 2, "\n".join("%s: %s" % (path, error) for error in errors)
     wanted = "%s-%s.json" % (record["group"], record["role"])
     if path.name != wanted:
         return 1, ("%s: the record says group %s, role %s, so its file must be named %s. %s"
@@ -585,6 +582,9 @@ def cmd_record(args):
     if state == "earlier-helper":
         return 1, ("%s is the record of an earlier helper (%s, ended %s). This helper left no record. "
                    "Use record-missing." % (path, old_id or "no helper id", record["ended_at"]))
+    errors = gate_errors(record)
+    if errors:
+        return 2, "\n".join("%s: %s" % (path, error) for error in errors)
     line = line_for(record, load_schema(role))
     append_line(runs, line)
     return 0, line

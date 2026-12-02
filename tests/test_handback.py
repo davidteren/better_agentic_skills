@@ -433,6 +433,8 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertIn("already recorded", second.stdout)
         third = self.record_valid(folder, helper_id=None)
         self.assertEqual(third.returncode, 0)
+        no_gate = run("record", folder, self.returns_file(folder), "--helper-id", "a1b2c3")
+        self.assertIn("already recorded", no_gate.stdout)
         self.assertEqual(len(self.lines(folder)), 1)
 
     def test_record_finds_the_record_of_an_earlier_helper(self):

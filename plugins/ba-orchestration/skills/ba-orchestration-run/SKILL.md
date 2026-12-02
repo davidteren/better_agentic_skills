@@ -39,9 +39,11 @@ message on line 1, and on line 2: "Fix that file (the line the message names, if
 `/ba-orchestration-run <path>` again, or start with the full path of the run folder."
 
 With no path: list the run folders under the orchestration folder (newest first for each project),
-and ask which one. This is the only question the skill may ask.
+and ask which one. Skip a folder whose name starts with `.`. This is the only question the skill may ask.
 
-## Checks before the run (stop if one fails)
+## Checks before the run (stop if one of checks 0 to 4 fails)
+
+Check 5 only warns. A stale checkout does not stop a run.
 
 0. **The plugin variables are filled.** Do step 1 of "The lock" first, before any script runs.
 1. **The file exists.** If not, stop and show the folders that do exist.
@@ -81,6 +83,16 @@ and ask which one. This is the only question the skill may ask.
      `DECISIONS.md` has a line "Dependency check did not run: <reason>" that the owner wrote; then say it in one
      line and continue. Else stop with the shape below, like exit 1: set the `QUEUE.md` row to
      `needs David (dependency check failed)`, and name the message on line 1.
+
+5. **The checkout.** A run builds in worktrees from the remote main branch, so a stale checkout does not stop
+   the run. Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_checkout.py" --cwd <repository>`.
+   - Exit 0: continue.
+   - Exit 1: do not stop. Say each line, and say that a code search over the working files can return old
+     results on a stale checkout. Continue. Include the lines in the first `STATE.md` note you write.
+     Builders already use a worktree from the remote base branch. Planners search the checkout, so add
+     this to every planner brief: read `origin/<main>` with `git show` and `git grep`, not the working
+     files and not context retrieval, until the checkout is current.
+   - Any other exit: the check did not run. Say the `error:` line and continue.
 
 When a check fails, stop with this shape and do nothing else (check 4 also sets the queue row):
 
@@ -239,7 +251,7 @@ stops. If the step does not exist or fails, note it in the summary and continue.
 The same call starts and resumes a run. A resumed run also needs a new session. Every start does these steps in
 this order:
 
-1. The checks ("Checks before the run").
+1. The checks ("Checks before the run"), including the checkout warning. A stale checkout does not stop the run.
 2. The lock ("The lock").
 3. The tools ("The run tools").
 4. The state: `python3 <run folder>/tools/scripts/runstate.py status <run folder>`.

@@ -33,9 +33,24 @@ The install commands are in "Requires" in the plugin's `README.md`.
 - The mode: **main branch** (each group is a pull request against the main branch, a person merges) or
   **integration branch** (a long-lived branch, the agent merges into it). Default: main branch.
 
-## First: check the dependencies
+## First: check the checkout, then the dependencies
 
-Run the check before anything else:
+Run these two checks before anything else. The checkout check is first.
+
+```
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_checkout.py" --cwd <project folder>
+```
+
+The script fetches the remote and does not pull, switch or commit.
+
+- **Exit 0:** say "The checkout is on the main branch, clean and current."
+- **Exit 1:** stop. Show each line (`behind:`, `ahead:`, `branch:`, `dirty:`). Say that a code search over the working files can return old results on a stale checkout. Offer two choices and wait. Do not pick one yourself, and do not update the checkout:
+  1. The owner updates the checkout, then prepare starts again.
+  2. This session reads only from the remote main branch (`git show origin/<branch>:<path>`), not from the working files, and writes the run from that.
+  When the run folder is written, record the choice under "Made" in `DECISIONS.md`: "Checkout: the owner updated it." or "Checkout: read only from the remote main branch." Also name the `behind:` and `branch:` lines.
+- **Any other exit:** the check did not run. Say the `error:` line and stop. Go on only when the owner says so, and then write "Checkout check did not run: <message>" under "Made" in `DECISIONS.md`.
+
+Run the dependency check after the checkout check. The helper-file check comes once the orchestration folder is known, in the next section, and it comes before you read the project or group the work.
 
 ```
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_deps.py" --cwd <project folder>
@@ -71,6 +86,23 @@ Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" show --cwd <project fo
 The orchestration folder is a plain folder outside every repository. Every agent session can write to it, also
 a session in a git worktree. Do not make it a link into a repository.
 
+### Code-mapping helpers
+
+Step 3 may start helpers to map which code each item changes. On every start and every resume, as soon as the
+orchestration folder is known and before you read the project, group, or write the run folder, check their
+output files. If one is missing, that is the first thing you say about the work. The name starts with a dot so it is not a run folder. A folder whose name starts with `.` is not a run.
+
+Before the first helper starts, make `<orchestration folder>/<project>/.prepare-scratch/maps/` and write
+`maps/helpers.txt`. The first line is `goal: <the prepare goal>`. Each later line is `<id> <output path>`.
+The output path is `maps/<id>.md` in that folder. This scratch folder is not the run folder. One scratch per
+project, so only one prepare for that project uses it at a time. This path is a default; the owner can revisit it.
+
+If `helpers.txt` exists and its goal line is this prepare, each output path must exist and be non-empty. Name
+each missing id, then resume or restart that helper. Do not group or write the run folder until every listed
+file exists. If the goal line is a different prepare, say that goal, delete `maps/`, write a new `helpers.txt`, and do
+not resume those helpers. Deleting the maps stops an old `maps/<id>.md` from being read as this prepare's. Run one prepare per project at a time: replacing the list drops the other prepare's map. If
+there is no `helpers.txt`, no code-mapping helper was started.
+
 A copy of the run folders into version control is optional and is not part of this plugin.
 
 ## Steps
@@ -79,7 +111,9 @@ A copy of the run folders into version control is optional and is not part of th
    policy, the review bots, the hard rules. The project's file wins over this skill.
 2. **Collect the work.** The issue tracker and the open pull requests for the goal. For a project with no
    tracker, use its board (`STATUS.md`, a roadmap). Read each item's text, not only its title.
-3. **Find the code each item changes.** Use context retrieval first, then exact search.
+3. **Find the code each item changes.** Use context retrieval first, then exact search. If the checkout choice
+   was to read only from the remote main branch, do not use context retrieval or a search of the working files.
+   Use `git grep <pattern> origin/<main>` and `git show origin/<main>:<path>`.
 4. **Group.** Items that change the same code go in one group. One group is one branch and one pull request.
    Give each group a short id and a plain name. Write the ids in `WORKLIST.md` before you use them in chat.
 5. **Find the conflicts.** List the files that more than one group changes. Set the build order from that list,
@@ -137,6 +171,11 @@ A copy of the run folders into version control is optional and is not part of th
      workflow still leaves merges to the owner unless the run's `ORCHESTRATOR.md` says otherwise
      (davidteren/better_agentic_skills#11): say so in `DECISIONS.md`.
    - Put each open question in `DECISIONS.md` with a default, so the run does not need an answer.
+   - If code-mapping helpers wrote maps, copy the ones you used into the run folder under `maps/`, then delete
+     `<orchestration folder>/<project>/.prepare-scratch/`. A later prepare must not treat those files as current.
+   - A code-mapping helper's brief repeats the checkout choice. When the choice was to read only from the remote
+     main branch, the brief says to use `git grep` and `git show` on `origin/<main>` and not context retrieval
+     or the working files.
 8. **Add the row** to `<orchestration folder>/QUEUE.md`, with the status `waiting`.
 9. **Do not start the run.**
 

@@ -1,0 +1,1 @@
+{"type": "assistant", "message": {"id": "j1", "model": "claude-test", "usage": {"input_tokens": 2, "cache_read_input_tokens": 20, "cache_creation_input_tokens": 2, "output_tokens": 2}}}

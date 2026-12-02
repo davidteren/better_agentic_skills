@@ -76,7 +76,7 @@ class RunsCostTest(unittest.TestCase):
         text = runs_cost.report((NEW / "runs.jsonl").resolve())
         self.assertIn("run total: context_tokens 560000 (from 3 of 4 lines) | tool_uses 250 | minutes 165.0", text)
         self.assertIn("not merged, left out: B", text)
-        self.assertIn("billed total: input 150 | cache read 8000000 | cache write 280000 | output 39000"
+        self.assertIn("billed total: input 150 | cache_read 8000000 | cache_write 280000 | output 39000"
                       " (from 2 of 4 lines)", text)
         self.assertNotIn("resumed helper", text)
         self.assertIn(runs_cost.NOTE, text)
@@ -120,7 +120,8 @@ class RunsCostTest(unittest.TestCase):
         self.assertEqual(summary["billed_total"], dict(zip(runs_cost.BILLED, (5, 50, 6, 7))))
         self.assertEqual(len([r for r in summary["rows"] if r["counted"]]), 1)
         self.assertEqual(len(self.billed_block(text, "billed tokens per helper:")), 2)
-        self.assertIn("earlier lines of a resumed helper left out: 1", text)
+        self.assertIn("(from 1 of 1 lines) | earlier lines of a resumed helper left out: 1", text)
+        self.assertIn("| includes earlier lines of a resumed helper: 1", text)
 
     def test_a_later_line_without_numbers_does_not_hide_the_numbers(self):
         summary, _text = self.run_lines([self.line("h1", (1, 10, 2, 3)), self.line("h1", None)])
@@ -141,7 +142,7 @@ class RunsCostTest(unittest.TestCase):
         self.assertIn("run total: context_tokens - (from 0 of 2 lines)", text)
         self.assertIn("no WORKLIST.md beside this runs.jsonl", text)
         self.assertIn("billed tokens per helper: none (no line has them)", text)
-        self.assertIn("billed total: input - | cache read - | cache write - | output - (from 0 of 2 lines)", text)
+        self.assertIn("billed total: input - | cache_read - | cache_write - | output - (from 0 of 2 lines)", text)
         self.assertNotIn("billed tokens per merged item:", text)
 
     def test_worklist_reader(self):

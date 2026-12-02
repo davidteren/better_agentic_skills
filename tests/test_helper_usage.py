@@ -46,6 +46,30 @@ class HelperUsageTest(unittest.TestCase):
         self.assertEqual(usage, {"turns": 2, "billed_input_tokens": 3, "billed_cache_read_tokens": 30,
                                  "billed_cache_write_tokens": 3, "billed_output_tokens": 3, "child_agents": 1})
 
+    def test_a_forked_child_does_not_count_its_parent_requests_again(self):
+        usage, note = helper_usage.usage_for("ggg777", root=PROJECTS)
+        self.assertIsNone(note)
+        self.assertEqual(usage, {"turns": 2, "billed_input_tokens": 6, "billed_cache_read_tokens": 600,
+                                 "billed_cache_write_tokens": 60, "billed_output_tokens": 18, "child_agents": 1})
+
+    def test_workflow_agents(self):
+        # A session helper owns its workflow agents.
+        usage, note = helper_usage.usage_for("sess-0005", root=PROJECTS)
+        self.assertIsNone(note)
+        self.assertEqual(usage, {"turns": 1, "billed_input_tokens": 7, "billed_cache_read_tokens": 70,
+                                 "billed_cache_write_tokens": 7, "billed_output_tokens": 7, "child_agents": 2})
+        # A subagent helper cannot be tied to them: a note, and no child count.
+        usage, note = helper_usage.usage_for("jjj000", root=PROJECTS)
+        self.assertIn("workflow agents", note)
+        self.assertEqual(usage, {"turns": 1, "billed_input_tokens": 2, "billed_cache_read_tokens": 20,
+                                 "billed_cache_write_tokens": 2, "billed_output_tokens": 2, "child_agents": None})
+        done = run("jjj000")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertTrue(done.stderr.startswith("note: "))
+        # A helper that ran inside a workflow is found.
+        usage, _note = helper_usage.usage_for("kkk000", root=PROJECTS)
+        self.assertEqual(usage["billed_input_tokens"], 4)
+
     def test_unknown_id_names_the_id_and_the_folder(self):
         usage, reason = helper_usage.usage_for("zzz999", root=PROJECTS)
         self.assertIsNone(usage)
@@ -54,6 +78,9 @@ class HelperUsageTest(unittest.TestCase):
 
     def test_an_id_found_two_times_gives_no_numbers(self):
         usage, reason = helper_usage.usage_for("dup999", root=PROJECTS)
+        self.assertIsNone(usage)
+        self.assertIn("more than one", reason)
+        usage, reason = helper_usage.usage_for("mix777", root=PROJECTS)  # one agent file, one session file
         self.assertIsNone(usage)
         self.assertIn("more than one", reason)
 

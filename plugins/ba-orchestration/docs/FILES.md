@@ -279,6 +279,8 @@ The orchestrator copies `context_tokens`, `tool_uses` and `duration_ms` from the
 
 - The command reads the transcript under `~/.claude/projects` (or `$CLAUDE_CONFIG_DIR/projects`). It reads only the token counts. It writes nothing there.
 - `turns` is the helper's own requests. The four `billed_` fields also include the child agents the helper started. `child_agents` is their count.
+- Each request counts once, by its message id. A forked child repeats its parent's requests, and those count only once.
+- A helper in a session with workflow agents: their tokens cannot be tied to one helper. `child_agents` is then `null`, and the command prints a note that names the gap.
 - The billed numbers are much larger than `context_tokens`: each request bills the whole context again, mostly as cache reads.
 - The fields are `null` when the lookup gives no numbers: another computer, a removed transcript, no helper id, the same id found two times. The command prints a note and still records the line.
 - To see the reason again, run `tools/scripts/helper_usage.py <helper id>` on the computer that ran the helper, with the same `CLAUDE_CONFIG_DIR`. A line that holds `null` stays `null`: no command fills it later.
@@ -292,7 +294,8 @@ python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py
 ```
 
 - It prints one run: the helper rows, the run total, the three largest helpers, and the cost per merged item. It writes nothing.
-- The `billed total:` line sums the four `billed_` fields and says from how many lines. A helper id with more than one line counts once, and the line says how many earlier lines it left out.
+- The `billed total:` line sums the four `billed_` fields and says from how many of the counted lines. A helper id with more than one line counts once, and the line says how many earlier lines it left out.
+- The `run total:` line still adds every line. When a helper has earlier lines, it says how many it includes.
 - The "billed tokens per helper" table has one row for each counted line, so its columns add up to the billed total.
 - The "billed tokens per merged item" table divides the billed sums of each merged group by its items. It shows only when a line has billed numbers.
 - Give it a project folder or a whole orchestration folder (also a copy in another repository) to print every run below it. With no folder it reads the orchestration folder from the config files (default `~/Projects/orchestration`).

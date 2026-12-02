@@ -502,6 +502,14 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertLess(keys.index("turns"), keys.index("duration_ms"))
         self.assertLess(keys.index("duration_ms"), keys.index("billed_input_tokens"))
 
+    def test_record_with_a_gap_fills_the_numbers_and_prints_a_note(self):
+        folder = self.make_run()
+        result = run("record", folder, self.returns_file(folder), "--helper-id", "jjj000", *GATE, env=FIXTURE_ENV)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("note: turns and billed tokens are recorded, with a gap: ", result.stderr)
+        line = self.lines(folder)[0]
+        self.assertEqual((line["turns"], line["billed_input_tokens"], line["child_agents"]), (1, 2, None))
+
     def test_record_without_numbers_keeps_the_line_and_prints_a_note(self):
         cases = (("zzz999", "note: turns and billed tokens are not recorded: no transcript"),
                  ("fff000", "note: turns and billed tokens are not recorded: the transcript for helper id fff000"),

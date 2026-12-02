@@ -255,12 +255,16 @@ def render(run_name, summary, bad_lines, skipped_rows):
     if counts["no_written_by"]:
         line += " | no written_by: %d" % counts["no_written_by"]
     out.append(line)
-    out.append("run total: context_tokens %s (from %d of %d lines) | tool_uses %s | minutes %s" % (
+    line = "run total: context_tokens %s (from %d of %d lines) | tool_uses %s | minutes %s" % (
         _show(total["context_tokens"]), counts["with_tokens"], counts["lines"],
-        _show(total["tool_uses"]), _show(total["minutes"])))
+        _show(total["tool_uses"]), _show(total["minutes"]))
+    if counts["repeat_helpers"]:
+        line += " | includes earlier lines of a resumed helper: %d" % counts["repeat_helpers"]
+    out.append(line)
     billed = summary["billed_total"]
-    line = "billed total: input %s | cache read %s | cache write %s | output %s (from %d of %d lines)" % (
-        tuple(_show(billed[key]) for key in BILLED) + (counts["with_billed"], counts["lines"]))
+    line = "billed total: input %s | cache_read %s | cache_write %s | output %s (from %d of %d lines)" % (
+        tuple(_show(billed[key]) for key in BILLED)
+        + (counts["with_billed"], counts["lines"] - counts["repeat_helpers"]))
     if counts["repeat_helpers"]:
         line += " | earlier lines of a resumed helper left out: %d" % counts["repeat_helpers"]
     out.append(line)

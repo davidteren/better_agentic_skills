@@ -1,0 +1,3 @@
+{"type": "assistant", "message": {"id": "g1", "model": "claude-test", "usage": {"input_tokens": 1, "cache_read_input_tokens": 100, "cache_creation_input_tokens": 10, "output_tokens": 5}}}
+{"type": "assistant", "message": {"id": "g2", "model": "claude-test", "usage": {"input_tokens": 2, "cache_read_input_tokens": 200, "cache_creation_input_tokens": 20, "output_tokens": 6}}}
+{"type": "assistant", "message": {"id": 7, "model": "claude-test", "usage": {"input_tokens": 9, "cache_read_input_tokens": 9, "cache_creation_input_tokens": 9, "output_tokens": 9}}}

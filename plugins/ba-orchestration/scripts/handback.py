@@ -313,7 +313,7 @@ def look_up_usage(record):
         return result, "turns and billed tokens are not recorded: %s" % reason
     for key in USAGE_FIELDS:
         result[key] = usage[key]
-    return result, None
+    return result, reason and "turns and billed tokens are recorded, with a gap: %s" % reason
 
 
 def gate_errors(record):

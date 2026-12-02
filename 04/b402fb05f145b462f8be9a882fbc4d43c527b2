@@ -1,0 +1,25 @@
+plugins/ba-orchestration/hooks/register.tsx
+  s_fb0088e9c6f198::t_31a37be9339c19 26-32,276,281,292-347,349-357,379-393
+  s_fb0088e9c6f198::t_e69286d78d28a1 348
+  s_fb0088e9c6f198::t_1d9e9c5eb74836 394-395
+plugins/ba-orchestration/hooks/register.test.tsx
+  s_fb0088e9c6f198::t_53c17526ced99d 94
+  s_fb0088e9c6f198::t_a0f31027b4e546 9-11,16-17,66-67,80-81,159-207,209-220,222-229,231-234
+  s_fb0088e9c6f198::t_e69286d78d28a1 12-15,68,82-85,208,221,230
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "04b402fb05f145b462f8be9a882fbc4d43c527b2",
+  "prompts": {},
+  "sessions": {
+    "s_fb0088e9c6f198": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "de7f7670-d96f-4bfe-a270-295e36fff12c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

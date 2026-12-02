@@ -9,7 +9,7 @@ effort: low
 # ba-orchestration-status
 
 Read-only. It changes no file, starts nothing and stops nothing. Run it on the fastest model at `low` effort.
-Optional argument: a project name, to show that project only. A second word, a run name, shows the detail view of that run (see "The detail view").
+Optional argument: a project name, to show that project only. A single word that matches a run folder name is a run. A second word, a run name, shows the detail view of that run (see "The detail view"). If the name matches no run folder, say so, list the run names that exist, and show the overview.
 
 ## Requires
 
@@ -36,8 +36,7 @@ The header sets Haiku at `low`. `context: fork` runs the skill in its own subage
 1. Before any other output, say one line: "Using Haiku at `low` in a subagent for this status check. Your session
    keeps its own model." If the model that runs this turn is not Haiku, say the true one instead: "Running on
    <model>. The skill's Haiku setting did not apply here."
-2. Do not read the session's own settings. In a fork `"self"` may point at the parent session, and the parent
-   relays your answer, so no "Back on" line is needed.
+2. Do not read the session's own settings.
 
 The reader wants an overview they can take in at a glance. Do not list groups, issues or pull requests in the
 first answer. Those come only when they ask for detail on one run.
@@ -121,7 +120,7 @@ Outside the desktop app there is no session list. Use the rules above that need 
 
 - Skip the two rules that need a session ("waiting for the user", "session no longer exists").
 - Never say that a run has a problem because you cannot see its session.
-- Put this line just before the closing line of section 5: "Sessions are not visible here. This status comes from the run files, the lock and the pull requests."
+- Put this line last in the overview, before the closing line of section 5, and in the detail view too: "Sessions are not visible here. This status comes from the run files, the lock and the pull requests."
 
 ## Output
 

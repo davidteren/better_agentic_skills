@@ -1,0 +1,58 @@
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_293c1a09e4bc65::t_9cca59e4468fdd 64,132,135-138
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_293c1a09e4bc65::t_9cca59e4468fdd 29,91
+CHANGELOG.md
+  s_293c1a09e4bc65::t_d1658d3dcd849f 5-14
+plugins/ba-orchestration/agents/ba-builder.md
+  s_293c1a09e4bc65::t_e4f153dc5a7a31 18
+plugins/ba-orchestration/docs/TURNS.md
+  s_293c1a09e4bc65::t_c597cf2359b0d9 37
+  s_293c1a09e4bc65::t_b4d79c81cab03e 18
+plugins/ba-orchestration/skills/ba-orchestration-setup/SKILL.md
+  s_293c1a09e4bc65::t_7444e19c899b3f 3,23,49,51-53,57,59-64,67,79,93,109-111
+AGENTS.md
+  s_293c1a09e4bc65::t_79150f646f052c 24,28
+plugins/ba-orchestration/README.md
+  s_293c1a09e4bc65::t_faf31e300d9fa8 16,24,26,28,95,131,133,135,137,139-144,146-148,150,152,158,161,172
+docs/index.html
+  s_293c1a09e4bc65::t_ee9b1dc3334a0d 349,449,466,470,472-477,482-484,568,588
+plugins/ba-orchestration/skills/ba-orchestration-setup/references/config.project.yml
+  s_293c1a09e4bc65::t_7444e19c899b3f 7,13-18,20-21,24,27,30,33,36
+plugins/ba-orchestration/scripts/ba_config.py
+  s_293c1a09e4bc65::t_e2199335e9755a 10-13,16,32,47,49-57,61,103-104,127,202,261,263-264,330,369,372,374
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_293c1a09e4bc65::t_9cca59e4468fdd 29,83
+README.md
+  s_293c1a09e4bc65::t_79150f646f052c 13,33,57,59,89,93,108
+plugins/ba-orchestration/docs/FILES.md
+  s_293c1a09e4bc65::t_b4d79c81cab03e 18,229
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_293c1a09e4bc65::t_e4f153dc5a7a31 119-120
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_293c1a09e4bc65::t_0a082f283bf5ea 39,108-116,144,176,213,219,236-237,257-258,260
+plugins/ba-orchestration/docs/IMPROVEMENTS.md
+  s_293c1a09e4bc65::t_b4d79c81cab03e 24
+plugins/ba-orchestration/docs/README.md
+  s_293c1a09e4bc65::t_b4d79c81cab03e 34
+plugins/ba-orchestration/.claude-plugin/plugin.json
+  s_293c1a09e4bc65::t_d1658d3dcd849f 3-4
+tests/test_ba_config.py
+  s_293c1a09e4bc65::t_43a688ddb9bad8 113,118-120,183,209,213-215,322,337,353
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "03809241f1e4fa82374c9365cc58f6822d4f193f",
+  "prompts": {},
+  "sessions": {
+    "s_293c1a09e4bc65": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f7addd3c-0d23-403e-8228-371e6e92b8cc",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

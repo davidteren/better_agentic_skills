@@ -157,7 +157,8 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 | Open (David) | Questions with a default. The run takes the default and never waits. |
 | Parked (the run waits for David) | Choices that cannot be undone. The run does not take this default: a planner's row stops its group. The answer is `default`, `skip` or David's own words. |
 | Made | Decisions you made before the run, with dates. |
-| Taken by the run | Each choice the run took: the group, the choice, the other option, the pull request. |
+| Taken by the run | Each choice the run took: the group, the choice, the other option, the pull request, and the outcome. |
+| (column) Outcome | `kept`, `changed` or `not read`: what David did with the choice. The retro copies the count. |
 | Skipped review lenses | Added by the prepare skill or by you. One line per missing dependency you accept: the item, the reviews it gives, the reason. The run reads it. |
 | (a line) Dependency check did not run: <reason> | Added by the prepare skill or by you. It lets the run start when `check_deps.py` could not run. |
 | Facts | Not in the template. A helper adds it when needed, for example "does CI run on pull requests into this branch". |

@@ -21,5 +21,7 @@ The run does not take these defaults. A planner's row stops its group. A builder
 
 ## Taken by the run
 
-| Group | Choice taken | Other option | Pull request |
-|---|---|---|---|
+"Outcome" says what David did with the choice. `not read`: no merge and no review by David yet (every row starts here). `kept`: David merged or approved the pull request, and the choice is as the run took it. `changed`: David asked for another option (in chat, on a review thread, or with a new row in "Made"), or the merged code holds the other option. A merge that the run made is not David's merge: the row stays `not read`. In an integration-branch run, `kept` needs David's merge of the integration branch into the main branch, or his approval.
+
+| Group | Choice taken | Other option | Pull request | Outcome |
+|---|---|---|---|---|

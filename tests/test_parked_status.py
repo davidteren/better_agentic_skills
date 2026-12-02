@@ -79,5 +79,24 @@ class ParkedStatusTest(unittest.TestCase):
             self.assertIn(phrase, status)
 
 
+class DecisionCountTest(unittest.TestCase):
+    def test_the_decisions_template_counts_outcomes(self):
+        taken = section(TEMPLATES / "DECISIONS.md", "## Taken by the run")
+        header = next(line for line in taken.splitlines() if line.startswith("| Group |"))
+        self.assertTrue(header.endswith("| Outcome |"), header)
+        for needle in ("`kept`", "`changed`", "`not read`", "A merge that the run made"):
+            self.assertIn(needle, taken)
+
+    def test_the_retro_has_the_count_line(self):
+        self.assertIn("Kept: <n>. Changed: <n>. Not read: <n>.", section(TEMPLATES / "RETRO.md", "## Decisions"))
+
+    def test_both_run_files_set_the_outcome(self):
+        for path in RUN_FILES:
+            text = read(path)
+            for phrase in ("Count what David does with the choices", "A merge that the run made", "stays `not read`"):
+                self.assertIn(phrase, text, path.name)
+            self.assertIn('sets "Outcome" in `DECISIONS.md`', section(path, "## After the run (David)"), path.name)
+
+
 if __name__ == "__main__":
     unittest.main()

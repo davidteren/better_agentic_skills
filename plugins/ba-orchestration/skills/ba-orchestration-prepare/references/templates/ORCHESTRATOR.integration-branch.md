@@ -35,9 +35,10 @@ The same command resumes a run. Every start follows the order in the run skill (
 3. For each open row in `DECISIONS.md`, take the default.
 4. Write each choice down where David reads it later:
    - in the pull request body, under "Decisions for David", with the option taken, the other option, and what changes if he picks the other one;
-   - in `DECISIONS.md` under "Taken by the run".
+   - in `DECISIONS.md` under "Taken by the run", with the outcome `not read`.
 5. Uncertainty does not stop the work or the merge into `<integration branch>`. David reads the decisions before the branch goes to `<main branch>`. A change he wants becomes a new pull request into the branch.
 6. The hard stops in `RULES.md` still hold. A hard stop is never a question: skip that action, note it, and continue.
+7. Count what David does with the choices. At each start, and after each merge or review by David that you see, set "Outcome" for the rows of that pull request in "Taken by the run": `kept`, `changed` or `not read`. `DECISIONS.md` explains the three values. A merge that the run made is not David's merge. Never guess: a pull request that David did not merge and did not review stays `not read`.
 
 ## Phase 0: branch setup 
 
@@ -165,12 +166,12 @@ A parked choice is one that the run must not take without David, because it cann
    In the group lines, put the `needs a fix` groups first, then the `not verified` groups. If a group ends as `needs-fix #N`, or as `pr-open #N` with "final, not verified", set this run's `QUEUE.md` row to `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`. If a group ends as `parked`, or a row in "Parked" has no answer, set this run's `QUEUE.md` row to `needs David (<p> parked: answer in DECISIONS.md, then start the run again)`. If groups also need a fix or are not verified, put that text after it, inside the same brackets and after a semicolon.
 4. Add one row to "Run log" in `WORKLIST.md`.
 5. Update the three status lines at the top of `README.md`.
-6. Write `reports/RETRO.md` in the form of `tools/RETRO.md`. Take the cost tables from `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py <orchestration folder>/<project>/<run folder>`.
+6. Write `reports/RETRO.md` in the form of `tools/RETRO.md`. Take the cost tables from `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py <orchestration folder>/<project>/<run folder>`. Set "Outcome" in "Taken by the run" once more first, and copy the count into the retro.
 7. Run the session-end skill, if this computer has one. Then stop. Do not leave a polling loop running.
 
 ## After the run (David)
 
 1. Read `reports/SUMMARY.md`, and "Decisions for David" in it.
-2. Look at what merged (`git log origin/main..origin/<integration branch> --oneline`). Say which decisions you want changed. An agent changes them with a new pull request into the branch.
+2. Look at what merged (`git log origin/main..origin/<integration branch> --oneline`). Say which decisions you want changed. An agent changes them with a new pull request into the branch. A session that sees your merge or your change sets "Outcome" in `DECISIONS.md` to `kept` or `changed`.
 3. When a waiting group's condition is true, start the run again. It then builds the groups that waited.
 4. For a parked question: write your answer in "Parked (the run waits for David)" in `DECISIONS.md`. Then start the run again with the same command. It builds the group.

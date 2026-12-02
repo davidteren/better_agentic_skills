@@ -18,16 +18,14 @@ const PANE = 'ba-orchestration'
 const TICK_MS = 60_000
 const MAX_QUIET_MS = 10 * 60_000 // a stale lock is a change of time, not of files
 
-const snapshot = atom({ plugin: 'ba-orchestration', key: 'snapshot' } as const, null, { shape: 'snapshot-1' })
+const snapshot = atom({ plugin: 'ba-orchestration', key: 'snapshot' } as const, null, { shape: 'snapshot-2' })
 const snapshotError = atom({ plugin: 'ba-orchestration', key: 'snapshotError' } as const, null)
 const tab = atom({ plugin: 'ba-orchestration', key: 'tab' } as const, null)
 const openGroups = atom({ plugin: 'ba-orchestration', key: 'openGroups' } as const, [])
-const dismissed = atom({ plugin: 'ba-orchestration', key: 'dismissed' } as const, [])
 
 const NOTIFY_WORDS = ['pr-open', 'verified', 'needs-fix', 'merged', 'blocked']
 const MAX_SENT_KEYS = 500
 const MAX_NOTIFICATIONS = 3 // per snapshot; the rest are summed up in one more
-const DISMISSED_KEY = 'band:dismissed'
 const SENT_KEY = 'notified'
 
 type $ = EngineInterface
@@ -189,7 +187,10 @@ function RunView(ui: Ui, $: $, surface: string, snap: Snapshot, run: Run, open: 
   const { Box, Text, Button } = ui
   const lock = run.lock
   const lockText = lock.state === 'none' ? 'no lock' : lock.state === 'unreadable' ? 'lock unreadable' : `${lock.state} ${ago(lock.last_sign_of_life, now)}`
-  const pointer = (kind: NeedsYou['kind']): string => (kind === 'queue' ? `${snap.folder}/QUEUE.md` : kind === 'decision' ? `${run.path}/DECISIONS.md` : `${run.path}/WORKLIST.md`)
+  const pointer = (kind: NeedsYou['kind']): string => (kind === 'queue' ? `${snap.folder}/QUEUE.md` : `${run.path}/WORKLIST.md`)
+  const decisionsKey = `${runKey(run)}/decisions`
+  const decisionsOpen = open.includes(decisionsKey)
+  const decisionCount = run.open_decisions.length
   return (
     <Box flexDirection="column" gap={1}>
       {run.queue_note && <Text dimColor>{run.queue ?? 'queue'}: {run.queue_note}</Text>}
@@ -209,7 +210,16 @@ function RunView(ui: Ui, $: $, surface: string, snap: Snapshot, run: Run, open: 
               <Button key={`copy-${index}`} label="Copy path" plain dimColor onPress={() => copyText($, surface, pointer(item.kind), 'the file path')} />
             </Box>
           ))}
-          {run.needs_you.length > MAX_NEEDS && <Text dimColor>and {run.needs_you.length - MAX_NEEDS} more in DECISIONS.md and WORKLIST.md</Text>}
+          {run.needs_you.length > MAX_NEEDS && <Text dimColor>and {run.needs_you.length - MAX_NEEDS} more in WORKLIST.md and QUEUE.md</Text>}
+        </Box>
+      )}
+      {decisionCount > 0 && (
+        <Box flexDirection="column" borderStyle="round" paddingX={1} paddingY={0}>
+          <Button key="decisions" plain dimColor onPress={() => update($, openGroups, list => (list.includes(decisionsKey) ? list.filter(k => k !== decisionsKey) : [...list, decisionsKey]))}>
+            {decisionCount} open decision{decisionCount === 1 ? '' : 's'} (the run goes on with its default) {decisionsOpen ? '⌄' : '›'}
+          </Button>
+          {decisionsOpen && run.open_decisions.map(item => <Text>{item.group ? `${item.group}: ` : ''}{item.text}</Text>)}
+          {decisionsOpen && <Button key="copy-decisions" label="Copy path" plain dimColor onPress={() => copyText($, surface, `${run.path}/DECISIONS.md`, 'the file path')} />}
         </Box>
       )}
       {run.problems.length > 0 && (
@@ -305,9 +315,6 @@ function statusText(snap: Snapshot): string | undefined {
   return text
 }
 
-const needsKeys = (snap: Snapshot): string[] =>
-  snap.runs.flatMap(run => run.needs_you.map(item => `${runKey(run)}: ${item.group ?? ''} ${item.text}`))
-
 // What changed since the last snapshot this session saw, as [key, text]. The key is the full status text, so two
 // sessions agree on it. A status written with a time is sent again when the group returns to it; one without a time
 // (`pr-open #13`) is sent once.
@@ -336,8 +343,6 @@ function changes(previous: Snapshot, snap: Snapshot): [string, string][] {
 
 async function afterSnapshot($: $, previous: Snapshot | null, snap: Snapshot): Promise<void> {
   $.ui.status(statusText(snap))
-  const stored = await $.store.get(DISMISSED_KEY)
-  await update($, dismissed, () => (Array.isArray(stored) ? stored.map(String) : []))
   if (!previous) return // the first snapshot of a session is old news
   const sent = await $.store.get(SENT_KEY)
   const keys = Array.isArray(sent) ? sent.map(String) : []
@@ -352,11 +357,10 @@ async function afterSnapshot($: $, previous: Snapshot | null, snap: Snapshot): P
   for (const text of shown) void $.ui.notify(text, { title: 'Orchestrated run' }).catch(() => undefined)
 }
 
-async function dismissBand($: $): Promise<void> {
-  const snap = await read($, snapshot)
-  const keys = snap ? needsKeys(snap) : []
-  await $.store.set(DISMISSED_KEY, keys)
-  await update($, dismissed, () => keys)
+// Shows the pane. `focus` raises a pane that is open behind another; without it an open id is only retitled.
+async function showPane($: $, asked: boolean): Promise<void> {
+  const opened = await $.ui.open(asked ? { id: PANE, title: 'Runs', focus: true } : { id: PANE, title: 'Runs' })
+  if (!opened.isPlaced) $.ui.log(`Runs pane: ${opened.reason}`)
 }
 
 async function tick($: $): Promise<void> {
@@ -371,31 +375,18 @@ export const register: Register = on => {
     const started = await next(e)
     await $.command.register({ name: 'orch', description: 'Show the orchestrated runs in a pane (read only)' })
     loop.env = await $.process.hookEnv()
-    void refresh($)
+    // An active run shows the pane unasked, without the keyboard.
+    void refresh($).then(async () => {
+      const snap = await read($, snapshot)
+      if (snap?.runs.some(isLive)) await showPane($, false)
+    }).catch(error => $.ui.log(`Runs pane: ${error instanceof Error ? error.message : String(error)}`))
     $.clock.every(TICK_MS, () => void tick($))
     return started
   })
 
   on('command.run', { command: 'orch' }, async $ => {
-    await $.ui.open({ id: PANE, title: 'Runs' })
+    await showPane($, true)
     return { text: 'Runs pane opened.' }
-  })
-
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const snap = await read($, snapshot)
-    if (e.props.hasSurvey || !snap) return next(e)
-    const seen = new Set(await read($, dismissed))
-    const count = needsKeys(snap).filter(key => !seen.has(key)).length
-    if (count === 0) return next(e)
-    const { Box, Text, Button } = $.ui.resolve(e)
-    return (
-      <Box flexDirection="row" gap={1}>
-        <Text color="warning">◆</Text>
-        <Text>{count} run item{count === 1 ? ' needs' : 's need'} you</Text>
-        <Button key="band-open" label="Open" plain dimColor onPress={() => $.ui.open({ id: PANE, title: 'Runs' })} />
-        <Button key="band-dismiss" label="Dismiss" plain dimColor onPress={() => dismissBand($)} />
-      </Box>
-    )
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {

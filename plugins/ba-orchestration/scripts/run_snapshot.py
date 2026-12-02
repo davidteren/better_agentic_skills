@@ -13,6 +13,11 @@ reads QUEUE.md, WORKLIST.md, DECISIONS.md, LOCK, state/*.json and runs.jsonl.
 A run that cannot be read adds a line to "errors" and is left out; the other
 runs still show. No orchestration folder gives no runs and no errors.
 
+"needs_you" lists only what stops a run or waits on the owner: a blocked or
+plan-no-go group, a final PR that is not verified, and a queue row that says
+needs David. The "## Open (David)" items of DECISIONS.md go to
+"open_decisions": the run goes on with its default for each.
+
 It writes nothing. Exit codes: 0 the snapshot is printed. 2 wrong use or a
 config file that is not valid, with the reason on stderr.
 
@@ -268,9 +273,9 @@ def snapshot_run(run, queue_row, now):
             needs_you.append({"kind": "unverified", "text": cut("%s %s" % (group_id, status)), "group": group_id})
 
     closed = queue == "done" or all_closed
-    # A finished run took the default of each open decision, so they no longer need the owner.
-    decisions = [] if closed else open_decisions(decisions_text)
-    needs_you = [{"kind": "decision", "text": text, "group": group} for text, group in decisions] + needs_you
+    # The run goes on with the planner's pick for each open decision, so they never stop it and are not needs_you.
+    # A finished run took every default, so it lists none.
+    decisions = [] if closed else [{"text": text, "group": group} for text, group in open_decisions(decisions_text)]
     if queue == "needs David":
         needs_you.append({"kind": "queue", "text": queue_note or "The queue says needs David.", "group": None})
 
@@ -297,6 +302,7 @@ def snapshot_run(run, queue_row, now):
         "health": health,
         "groups": groups,
         "needs_you": needs_you,
+        "open_decisions": decisions,
         "problems": list(dict.fromkeys(problems)),
         "budget": {"used": used, "cap": run_cap},
         "counts": {"groups": len(groups), "merged": merged, "active": active},

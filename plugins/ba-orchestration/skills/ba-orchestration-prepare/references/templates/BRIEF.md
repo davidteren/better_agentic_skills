@@ -1,6 +1,6 @@
 # Brief: <group id and name>, <planner or builder>
 
-Run folder: `<orchestration folder>/<project>/<run folder>`. Read `RULES.md` there first: "Rules for a <planner or builder>", "Hand-back record" and "Hard stops".
+Run folder: `<orchestration folder>/<project>/<run folder>`. Read `RULES.md` there first: "Rules for a <planner or builder>", "Helper state", "Hand-back record" and "Hard stops".
 Model and effort for this helper: <model>, `<effort>`. The orchestrator sets them when it starts you.
 Agent file: <`ba-planner` or `ba-builder`>.
 

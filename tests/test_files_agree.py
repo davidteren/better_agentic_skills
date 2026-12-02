@@ -61,5 +61,19 @@ class HandOverTest(unittest.TestCase):
         self.assertIn(part, flat(SKILL.read_text()))
 
 
+class HelperStatePointerTest(unittest.TestCase):
+    def test_each_brief_and_agent_file_names_the_sections(self):
+        paths = [T / "BRIEF.md", T / "BRIEF.verifier.md"] + sorted((P / "agents").glob("ba-*.md"))
+        self.assertGreaterEqual(len(paths), 5)
+        for path in paths:
+            for section in ('"Helper state"', '"Hand-back record"', '"Hard stops"'):
+                self.assertIn(section, path.read_text(), path.name)
+
+    def test_the_sections_exist_in_the_rules(self):
+        rules = (T / "RULES.md").read_text()
+        for heading in ("## Helper state (every helper)", "## Hand-back record (every helper)", "## Hard stops"):
+            self.assertIn(heading, rules)
+
+
 if __name__ == "__main__":
     unittest.main()

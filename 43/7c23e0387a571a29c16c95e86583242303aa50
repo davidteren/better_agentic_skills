@@ -1,0 +1,49 @@
+plugins/ba-orchestration/docs/FILES.md
+  s_5c66750da768c6::t_4b8b3d93753ec2 282-283,297-298
+plugins/ba-orchestration/scripts/handback.py
+  s_5c66750da768c6::t_1913cf30231dd3 316
+plugins/ba-orchestration/scripts/helper_usage.py
+  s_5c66750da768c6::t_d6ffe8315d1811 10-11,13-14,22-26,59-60,71-72,75-78,85-89,95-102,109-110,131-138,140,144-145,148,150-153,155-161,175-176
+plugins/ba-orchestration/scripts/runs_cost.py
+  s_5c66750da768c6::t_e3282b959648f0 258,260-263,265-267
+tests/fixtures/transcripts/projects/myapp/sess-0004/subagents/agent-ggg777.jsonl
+  s_5c66750da768c6::t_7cc3974763d29e 1-3
+tests/fixtures/transcripts/projects/myapp/sess-0004/subagents/agent-hhh888.jsonl
+  s_5c66750da768c6::t_2763eb2162067e 1-3
+tests/fixtures/transcripts/projects/myapp/sess-0004/subagents/agent-hhh888.meta.json
+  s_5c66750da768c6::t_31ca197c45ef75 1
+tests/fixtures/transcripts/projects/myapp/sess-0004/subagents/agent-mix777.jsonl
+  s_5c66750da768c6::t_4844c2693e7370 1
+tests/fixtures/transcripts/projects/myapp/sess-0005.jsonl
+  s_5c66750da768c6::t_41f39b34a77bd0 1
+tests/fixtures/transcripts/projects/myapp/sess-0005/subagents/agent-jjj000.jsonl
+  s_5c66750da768c6::t_99203b08a14790 1
+tests/fixtures/transcripts/projects/myapp/sess-0005/subagents/workflows/wf_1/agent-kkk000.jsonl
+  s_5c66750da768c6::t_cd7d25edeae2ad 1
+tests/fixtures/transcripts/projects/myapp/sess-0005/subagents/workflows/wf_1/agent-kkk000.meta.json
+  s_5c66750da768c6::t_28cac14fea6302 1
+tests/fixtures/transcripts/projects/other/mix777.jsonl
+  s_5c66750da768c6::t_5253241a60eb64 1
+tests/test_handback.py
+  s_5c66750da768c6::t_bf78cdede8138f 505-512
+tests/test_helper_usage.py
+  s_5c66750da768c6::t_de19288119d0a6 49-72,83-85
+tests/test_runs_cost.py
+  s_5c66750da768c6::t_437dfe8e59f215 79,123-124,145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "437c23e0387a571a29c16c95e86583242303aa50",
+  "prompts": {},
+  "sessions": {
+    "s_5c66750da768c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1131ae56-9088-48c0-818f-73611f6c42cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

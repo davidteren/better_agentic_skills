@@ -91,5 +91,14 @@ class BuilderFirstStepsTest(unittest.TestCase):
         self.assertLess(body.index("worktree"), body.index("`AGENTS.md`"))
 
 
+class PlannerExampleTest(unittest.TestCase):
+    def test_the_planner_and_builder_examples_list_the_tools(self):
+        rules = section_text((T / "RULES.md").read_text(), "## Hand-back record (every helper)")
+        records = {record["role"]: record for record in map(json.loads, json_blocks(rules))}
+        for role in ("planner", "builder"):
+            self.assertIn("tools_used", records[role], role)
+            self.assertIn("tools_skipped", records[role], role)
+
+
 if __name__ == "__main__":
     unittest.main()

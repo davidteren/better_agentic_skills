@@ -95,7 +95,7 @@ Only you write your state file. The orchestrator reads it and keeps `WORKLIST.md
 A planner's record:
 
 ```json
-{"schema_version": 1, "group": "A", "role": "planner", "model": "Fable 5.2", "effort": "high", "skills": ["fit-plan-assist", "fit-validate-plan"], "verdict": "go", "plan_path": "plans/A-plan.md", "pr": null, "files": ["lib/billing.py"], "open_questions": [], "parked_choices": [], "review_findings": 4, "fix_rounds": 0, "outcome": "go", "partial": false, "written_by": "helper", "ended_at": "2026-01-15T10:30:00Z"}
+{"schema_version": 1, "group": "A", "role": "planner", "model": "Fable 5.2", "effort": "high", "skills": ["fit-plan-assist", "fit-validate-plan"], "tools_used": ["fit-plan-assist", "fit-validate-plan", "codebase-retrieval"], "tools_skipped": [], "verdict": "go", "plan_path": "plans/A-plan.md", "pr": null, "files": ["lib/billing.py"], "open_questions": [], "parked_choices": [], "review_findings": 4, "fix_rounds": 0, "outcome": "go", "partial": false, "written_by": "helper", "ended_at": "2026-01-15T10:30:00Z"}
 ```
 
 A builder's record:

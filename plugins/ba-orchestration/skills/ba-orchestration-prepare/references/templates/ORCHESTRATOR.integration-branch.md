@@ -127,7 +127,7 @@ Do these steps in order for every helper, before any other step.
    - For a verifier, add `--pr <number>`, and no `--complete`. The line gets the result `unknown`.
 6. Step 3 exits 2, or step 5 does not exit 0: read the message, correct the flag or the file it names, and run the same step once more. If it fails again, add one line to `STATE.md` with the command and its message, and continue. Name this helper under "Hand-backs" in the retro.
 7. **Make no change to `WORKLIST.md` for this helper before step 4, step 5 or step 6 is done.**
-8. `context_tokens` is the size of the helper's context at its last step. It is not the billed total. `turns` stays empty: the notice does not hold it.
+8. `context_tokens` is the size of the helper's context at its last step. It is not the billed total. The command fills `turns` and the `billed_` fields from the helper's transcript. If it prints a note that they are not recorded, continue: the line is still valid. The caps of step 9 are in `context_tokens`: never compare a billed number with a cap.
 9. Compare the helper's `context_tokens` with its cap in the "Budget" table of `WORKLIST.md`. Then run `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py <orchestration folder>/<project>/<run folder>` and compare the `run total` line with the cap for the whole run. A helper over its cap is not resumed with a message: a new helper continues from its triage file and its state file. When the run cap is passed, start no new helper, write the state, and say so in the summary.
 
 ## Verify step

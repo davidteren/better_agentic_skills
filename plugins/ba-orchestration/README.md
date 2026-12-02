@@ -33,6 +33,10 @@ To see the settings and where each comes from:
 python3 ~/.claude/plugins/cache/better-agentic-skills/ba-orchestration/<version>/scripts/ba_config.py show
 ```
 
+### Optional: a cheaper Explore agent
+
+Helpers use the built-in `Explore` agent for wide searches. It runs on the parent session's model, or on Opus when the parent runs Fable on a Claude subscription. To make searches cheaper, add your own `~/.claude/agents/Explore.md` with `model: haiku`: a user agent named `Explore` replaces the built-in one (Claude Code sub-agents documentation, checked 2 Dec 2026). The plugin cannot ship this file, because a plugin agent gets a scoped name such as `ba-orchestration:Explore` and does not replace the built-in.
+
 ## Requires
 
 A run calls review skills and tools from other plugins. These should be installed before the first run. `scripts/check_deps.py` checks them, and the prepare and run skills call it at the start.
@@ -101,7 +105,8 @@ The fix is item 5 of [issue #5](https://github.com/davidteren/better_agentic_ski
 | Script | `scripts/runstate.py` | The run lock (`acquire`, `heartbeat`, `release`), the helper state files (`helper`) and a read-only `status`. |
 | Script | `scripts/handback.py` | Checks a helper's hand-back record (`check`). Writes the `runs.jsonl` line (`record`, `record-missing`). Checks that a plan is complete (`plan-ready`). |
 | Script | `scripts/plan_coverage.py` | The file check of the verify step. It compares the files of a pull request with the plan's "Units and files" table. |
-| Script | `scripts/runs_cost.py` | Prints the cost of one run or many, from their `runs.jsonl` files. It writes nothing. |
+| Script | `scripts/runs_cost.py` | Prints the cost of one run or many, and the billed tokens, from their `runs.jsonl` files. It writes nothing. |
+| Script | `scripts/helper_usage.py` | Reads one helper's transcript and prints its turns and billed tokens. `handback.py` calls it. It writes nothing. |
 | Script | `scripts/run_snapshot.py` | Prints one JSON snapshot of every run, for the run pane. It writes nothing. |
 | Mod | `hooks/register.tsx`, `types/index.d.ts` | The read-only run pane, its status line, band and notifications. See [Run pane](#run-pane). |
 | Schemas | `schema/*-return.schema.json` | The form of the hand-back record of each helper role. |
@@ -179,6 +184,8 @@ Nobody has run these checks in a real session yet. They need a model session wit
 2. **`isolation: worktree` for a builder.** Add `isolation: worktree` to a copy of `ba-builder`.
    - Note the base branch of its worktree, if it can write to the run folder, and if the worktree is removed.
    - If the base is wrong, keep the manual worktree rule.
+3. **Billed tokens from a real run.** The `turns` and `billed_` fields of a `runs.jsonl` line are tested with a synthetic transcript only (issue #14).
+   - Run a small orchestrated run and check that each line has numbers, and that `runs_cost.py` prints them.
 
 ## Uninstall
 

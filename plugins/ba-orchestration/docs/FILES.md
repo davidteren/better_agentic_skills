@@ -227,7 +227,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 
 The run skill copies the plugin's `scripts/` and `schema/` folders into `tools/` at each start, also on a resume. It also copies the retro form to `tools/RETRO.md`. Helpers read plain files, and a worktree or a side session cannot see the plugin folder.
 
-The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `ba_config.py`, `plan_coverage.py` (the file check of the verify step) and `check_deps.py`. The copy replaces older files, so a resumed run uses the installed version.
+The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `ba_config.py`, `plan_coverage.py` (the file check of the verify step), `check_deps.py` and `helper_usage.py` (reads a helper's transcript for `handback.py`). The copy replaces older files, so a resumed run uses the installed version.
 
 ## `runs.jsonl`
 
@@ -263,17 +263,27 @@ One JSON object per line, one line per helper hand-back. `handback.py record` or
 | `helper_id` | text or null | orchestrator | The task id from the helper's notice, or the session id of a helper that ran as its own session. |
 | `context_tokens` | integer or null | orchestrator | The helper's context size at its last step (`subagent_tokens`). It is not the billed total. |
 | `tool_uses`, `duration_ms` | integer or null | orchestrator | Tool calls and wall time from the helper's notice. |
-| `turns` | null | nobody yet | The notice does not hold it. |
+| `turns` | integer or null | orchestrator | The helper's own model requests, from its transcript. Child agents are not counted. |
+| `billed_input_tokens`, `billed_cache_read_tokens`, `billed_cache_write_tokens`, `billed_output_tokens` | integer or null | orchestrator | Token counts summed over the requests of the helper and of its child agents, from their transcripts. |
+| `child_agents` | integer or null | orchestrator | The number of child agents whose tokens are in the `billed_` fields. |
 
 ```json
-{"schema_version":1,"group":"A","role":"builder","model":"Opus 5.5","effort":"medium","skills":["ce-code-review","fit-review","cubic-loop"],"tools_used":["ce-code-review","fit-review","cubic-loop","cubic","codebase-retrieval"],"tools_skipped":[],"pr":12,"head":"0a1b2c3","items_closed":["#101","#102"],"items_dropped":[],"files":["lib/billing.py","tests/test_billing.py"],"open_questions":[],"parked_choices":[],"review_findings":5,"fix_rounds":2,"outcome":"pr-open, checks green","partial":false,"written_by":"helper","ended_at":"2026-01-15T14:05:00Z","gate_model":"Opus 5.5","gate_effort":"medium","helper_id":"a1b2c3d4e5f6a7b8c","context_tokens":262000,"tool_uses":140,"turns":null,"duration_ms":5400000}
+{"schema_version":1,"group":"A","role":"builder","model":"Opus 5.5","effort":"medium","skills":["ce-code-review","fit-review","cubic-loop"],"tools_used":["ce-code-review","fit-review","cubic-loop","cubic","codebase-retrieval"],"tools_skipped":[],"pr":12,"head":"0a1b2c3","items_closed":["#101","#102"],"items_dropped":[],"files":["lib/billing.py","tests/test_billing.py"],"open_questions":[],"parked_choices":[],"review_findings":5,"fix_rounds":2,"outcome":"pr-open, checks green","partial":false,"written_by":"helper","ended_at":"2026-01-15T14:05:00Z","gate_model":"Opus 5.5","gate_effort":"medium","helper_id":"a1b2c3d4e5f6a7b8c","context_tokens":262000,"tool_uses":140,"turns":35,"duration_ms":5400000,"billed_input_tokens":74,"billed_cache_read_tokens":4040275,"billed_cache_write_tokens":137635,"billed_output_tokens":17704,"child_agents":0}
 ```
 
 Lines written before plugin version 0.3.0 have fewer fields, and readers must accept them. `written_by` is `orchestrator` when the helper left no valid record. [CHANGELOG.md](../../../CHANGELOG.md) lists what each version added.
 
 ### What the cost fields mean
 
-The orchestrator copies `context_tokens`, `tool_uses` and `duration_ms` from the notice the harness gives when a helper ends. `context_tokens` is the size of the helper's context at its last step, not the billed total. `turns` stays empty until a measure from the helper's transcript exists. `helper_id` is the key to join a transcript to its line later. A helper that was resumed (for example after a gate pause) gets one line: `context_tokens` from its last notice, and `tool_uses` and `duration_ms` summed over all its notices. Each notice counts only its own part (measured on 2026-12-02: one helper, three notices).
+The orchestrator copies `context_tokens`, `tool_uses` and `duration_ms` from the notice the harness gives when a helper ends. `context_tokens` is the size of the helper's context at its last step, not the billed total. The command fills `turns` and the `billed_` fields from the helper's transcript, which it finds by `helper_id`. A helper that was resumed (for example after a gate pause) gets one line: `context_tokens` from its last notice, and `tool_uses` and `duration_ms` summed over all its notices. Each notice counts only its own part (measured on 2026-12-02: one helper, three notices).
+
+- The command reads the transcript under `~/.claude/projects` (or `$CLAUDE_CONFIG_DIR/projects`). It reads only the token counts. It writes nothing there.
+- `turns` is the helper's own requests. The four `billed_` fields also include the child agents the helper started. `child_agents` is their count.
+- The billed numbers are much larger than `context_tokens`: each request bills the whole context again, mostly as cache reads.
+- The fields are `null` when the lookup gives no numbers: another computer, a removed transcript, no helper id, the same id found two times. The command prints a note and still records the line.
+- To see the reason again, run `tools/scripts/helper_usage.py <helper id>` on the computer that ran the helper, with the same `CLAUDE_CONFIG_DIR`. A line that holds `null` stays `null`: no command fills it later.
+- A resumed helper keeps one transcript. When one helper id has two lines (a partial line, then the final line), the later line holds the whole total. The cost report counts one line for each helper id: the last one that has numbers.
+- Not in the numbers: the orchestrator session's own tokens, the reviews it runs at the gate, and a helper's compaction requests. So the numbers are a lower bound of what the provider billed.
 
 ### The cost report
 
@@ -282,6 +292,9 @@ python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py
 ```
 
 - It prints one run: the helper rows, the run total, the three largest helpers, and the cost per merged item. It writes nothing.
+- The `billed total:` line sums the four `billed_` fields and says from how many lines. A helper id with more than one line counts once, and the line says how many earlier lines it left out.
+- The "billed tokens per helper" table has one row for each counted line, so its columns add up to the billed total.
+- The "billed tokens per merged item" table divides the billed sums of each merged group by its items. It shows only when a line has billed numbers.
 - Give it a project folder or a whole orchestration folder (also a copy in another repository) to print every run below it. With no folder it reads the orchestration folder from the config files (default `~/Projects/orchestration`).
 - A group counts as merged only when its `WORKLIST.md` status is `merged`. In main-branch mode the run never sets it, because you merge after the run. Set it by hand after you merge, then run the report again.
 - Exit 1: no `runs.jsonl` was found. Exit 2: a folder that does not exist, or a file that cannot be read.

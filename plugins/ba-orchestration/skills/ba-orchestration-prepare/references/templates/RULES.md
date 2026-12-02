@@ -80,7 +80,7 @@ Only you write your state file. The orchestrator reads it and keeps `WORKLIST.md
 ## Hand-back record (every helper)
 
 1. Before you return, write your record to `<orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`. The form is `<orchestration folder>/<project>/<run folder>/tools/schema/planner-return.schema.json` or `<orchestration folder>/<project>/<run folder>/tools/schema/builder-return.schema.json`, or `<orchestration folder>/<project>/<run folder>/tools/schema/verifier-return.schema.json`.
-2. Set `written_by` to `helper`. Leave out `helper_id`, `context_tokens`, `tool_uses`, `turns` and `duration_ms`. You cannot see these numbers. Leave out `gate_model` and `gate_effort` too. The orchestrator sets all of them.
+2. Set `written_by` to `helper`. Leave out `helper_id`, `context_tokens`, `tool_uses`, `turns`, `duration_ms`, `billed_input_tokens`, `billed_cache_read_tokens`, `billed_cache_write_tokens`, `billed_output_tokens` and `child_agents`. You cannot see these numbers. Leave out `gate_model` and `gate_effort` too. The orchestrator sets all of them.
 3. Check the record: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py check <orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`
    - Exit 0: the record is good.
    - Exit 1: the record is wrong. Fix it and run the check again.

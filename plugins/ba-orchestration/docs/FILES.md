@@ -304,6 +304,10 @@ The run skill writes these status texts:
 
 A session that ends lists every row that can start now. A session never starts another row by itself.
 
+## Run pane
+
+The run pane mod (`/orch`) reads the files above and writes none of them. `scripts/run_snapshot.py` reads `QUEUE.md`, and in each run folder `WORKLIST.md` (the groups table and the Budget table), `DECISIONS.md` ("Open (David)" and "Skipped review lenses"), `LOCK`, `state/*.json` and `runs.jsonl`. A run folder it cannot read, such as one whose `WORKLIST.md` has no groups table, is left out and named under "Not shown". The mod keeps two values in its own store (`~/.claude`): the needs-you entries you dismissed, and the keys of the notifications already sent. See "Run pane" in [the plugin README](../README.md#run-pane).
+
 ## The helpers and the session files
 
 - The orchestrator starts helpers as subagents or as side sessions. As subagents, they are the plugin's `ba-planner`, `ba-builder` and `ba-run-verifier` agents, with the model and effort from `WORKLIST.md` on the call.

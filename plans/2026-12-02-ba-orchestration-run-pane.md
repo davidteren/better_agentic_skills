@@ -221,3 +221,16 @@ Mock `process.run` to return a fixed snapshot JSON (and a failing one), and seed
 - **Older Claude Code versions** may refuse a `hooks.json` with `modules`. Check with `claude plugin validate` on the oldest version the plugin supports. If it fails, fall back to a separate plugin `ba-orchestration-pane` that finds the scripts through `installed_plugins.json`, as `check_deps.py` does.
 - **Markdown tables change.** The worklist parser is the one weak point. The snapshot reports a bad table in `errors` instead of guessing.
 - **Many sessions.** Each one runs the snapshot after a change. With ten sessions that is ten short Python runs a minute at most, only after a change.
+
+## Changes during the build (2 Dec 2026)
+
+Built by: Opus 5.5, effort `medium` (`high` for `run_snapshot.py`). The plan was wrong or silent on these facts in the code and the real run folders. The build follows the code.
+
+1. **"Open (David)" is a table, not a list.** The template `references/templates/DECISIONS.md` and every real run hold a table (`#`, `Question`, `Default`, `Group`). The snapshot takes each row's Question cell as the text and its Group cell as the group. It still reads list items. It skips an entry that starts with `<` (a placeholder), not every entry that holds `<`, because real questions quote paths such as `<path>`.
+2. **D6, budget caps.** Every run made from the template has a Budget table in `WORKLIST.md`, so the snapshot reads it ("One planner", "One builder", "One verifier", "The whole run"). With no table it uses the defaults, and the run cap counts each group as one planner and one builder. This is less code than counting planners from the plan column.
+3. **Unknown status words.** Real worklists hold statuses outside the status list (for example `DONE 2026-12-02: ...`). Such a group gets `step: null`, and the pane shows its status text.
+4. **Queue cells.** A status cell that starts with none of the four words (for example `mostly done`) gives `queue: null`, with the text as `queue_note`. When one run has several queue rows, the first row wins. A note in brackets right after the word loses the brackets.
+5. **`needs_you` kinds:** `decision`, `blocked`, `unverified` and `queue`.
+6. **More problems:** unreadable `runs.jsonl` lines, and a state file that names a group the worklist does not have. A silent helper is not a problem when the queue says `done`.
+7. **Notifications:** at most three per snapshot (two, then one "And N more changes"). A run folder that is new in a snapshot is not a change.
+8. **Run tabs** show the project and the run name without its date.

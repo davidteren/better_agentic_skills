@@ -188,6 +188,19 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/R
    The orchestrator session plans nothing and builds nothing itself.
 5. The file's hard stops win over this skill. A hard stop is never a question: skip that action, note it, continue.
 
+## The run's worktrees
+
+Each builder works in its own worktree. Remove the merged ones with one command:
+
+`python3 <run folder>/tools/scripts/worktrees.py remove <run folder>`
+
+- The script removes a worktree, and its local branch, only when all four are true: the state of its builder is `done` or `stopped`; its pull request is merged; it has no uncommitted or untracked file; its `HEAD` is the head commit of the merged pull request, so no commit is unpushed. It keeps every other worktree and prints the reason. To look only, use `list` in place of `remove`.
+- **Never remove a worktree with uncommitted or unpushed work.** Never use `--force`, `rm -rf` or `git worktree prune` on a builder's worktree, and never delete a remote branch. A worktree that the script keeps stays until its reason is gone.
+- Run the command at three moments: at each start ("Every start, in order", step 4), right after the run merges a group's pull request, and first in the last phase.
+- In the last phase, write the section "Worktrees left" at the end of `reports/SUMMARY.md`: a copy of each `kept` line and each `not checked` line of the script, or the line "Worktrees left: none". In main-branch mode the pull requests are still open then, so every worktree is on that list. The next start, or "After the run (David)" in `ORCHESTRATOR.md`, removes them after the merge.
+- Exit 2 means the script could not check the run (for example the project folder is not found). Say its message, write it under "Worktrees left" in the last phase, and go on. It never stops the run.
+- A run folder from an older plugin version has no section "Worktrees of the run" in its `RULES.md`. This section applies to that run too.
+
 ## Say and record the model
 
 - When you start a helper, say one line: "<group>: planning on <model> at <effort>" or "<group>: building on
@@ -263,6 +276,7 @@ this order:
    - A run folder whose `RULES.md` has no section "Helper state" was prepared with an older version: its helpers
      write no state files. Use `WORKLIST.md` for every group.
    - Start no helper in this step. Use these readings in step 6.
+   - Then remove the merged worktrees ("The run's worktrees").
 5. Read `ORCHESTRATOR.md` in full, then the last stop block of `STATE.md`, `WORKLIST.md`, `RULES.md` and
    `DECISIONS.md`.
 6. Run the file's phases.

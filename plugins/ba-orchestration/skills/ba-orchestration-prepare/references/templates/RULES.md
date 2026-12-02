@@ -105,6 +105,16 @@ A verifier's record:
 {"schema_version": 1, "group": "A", "role": "verifier", "model": "Sonnet", "effort": "medium", "skills": [], "pr": 1, "head": "0a1b2c3", "result": "verified", "units": [{"unit": "U1", "status": "done", "evidence": "+    return net + (net * tax_percent + 50) // 100"}, {"unit": "U2", "status": "done", "evidence": "+        raise ValueError(\"quantity must not be negative: %d\" % quantity)"}, {"unit": "U3", "status": "done", "evidence": "+    return \"{:,}.{:02d}\".format(cents // 100, cents % 100)"}], "out_of_scope": [], "hard_stops": [], "unchecked_claims": ["The report says the suite is green. The diff cannot show it."], "open_questions": [], "outcome": "verified: 3 of 3 units done", "partial": false, "written_by": "helper", "ended_at": "2026-02-01T11:40:00Z"}
 ```
 
+## Worktrees of the run (orchestrator)
+
+Each builder leaves a worktree. The orchestrator removes the merged ones with one command. A helper never runs it.
+
+1. The command: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/worktrees.py remove <orchestration folder>/<project>/<run folder>`. To look only, use `list` in place of `remove`: it removes nothing.
+2. **Never remove a worktree with uncommitted or unpushed work.** Never use `--force`, `rm -rf` or `git worktree prune` on a builder's worktree, and never delete a remote branch. A worktree that the script keeps stays until its reason is gone.
+3. When: at each start of the run, right after the run merges a group's pull request (integration-branch mode), and first in the last phase.
+4. The hard stop "never delete a branch or worktree you did not create" still holds. The builders of this run made these branches, and the script looks only at worktrees that hold a branch of this run's builders.
+5. The run skill, "The run's worktrees", has the rest: what the script checks, the section "Worktrees left" of `reports/SUMMARY.md`, and what exit 2 means.
+
 ## Triage file (builder)
 
 1. Write `<orchestration folder>/<project>/<run folder>/reports/<group>-triage.md` at the end of the first review round, before you reply to more threads. Write it earlier if you know that your context is near 150,000 tokens.

@@ -62,7 +62,7 @@ Skip this phase if `origin/<integration branch>` exists.
 3. Start one builder with the model and effort in the "Build" column. Its brief is the file `briefs/<group>-builder.md`. See "Briefs".
 4. The builder does all of it: the code or the rebase, the local gate, the pre-PR gate, the pull request, the wait for CI and the review bots, a reply on every thread, and the fixes. It returns when the pull request is green with no open thread.
 5. **One builder at a time.** Each group starts from the branch as the last merge left it, so each rebase happens once.
-6. Check the builder's result yourself: the checks on the head commit, the open threads and the labels. Then do the verify step. Merge only a group that is `verified #N`, or a group that got no planner. Right before the merge, check that the pull request's base is still `<integration branch>` (`gh pr view <N> --json baseRefName`). If it is not, do not merge: note it and continue. Then merge it (`RULES.md`, "Merge rules"). Set the status to `merged`.
+6. Check the builder's result yourself: the checks on the head commit, the open threads and the labels. Then do the verify step. Merge only a group that is `verified #N`, or a group that got no planner. Right before the merge, check that the pull request's base is still `<integration branch>` (`gh pr view <N> --json baseRefName`). If it is not, do not merge: note it and continue. Then merge it (`RULES.md`, "Merge rules"). Set the status to `merged`. Then remove the merged worktrees (`RULES.md`, "Worktrees of the run").
 7. A `waiting` group can start when its condition is true. Check before each group:
    - The condition is in the group's row in `WORKLIST.md`.
 8. When only `waiting` groups are left and no condition is true, go to phase 3. The summary says what each one waits for.
@@ -133,6 +133,8 @@ A builder's report is a claim. Before a group counts as done, a verifier with a 
 
 ## Phase 3: close
 
+First do "Worktrees of the run" in `RULES.md`. Keep the `kept` and `not checked` lines of the script for "Worktrees left" in `reports/SUMMARY.md` (the run skill, "The run's worktrees").
+
 1. Run the project's full local gate once on the head of `<integration branch>`. Write the result in the summary.
 2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the merge commit and the CI state. Add "Decisions for David" (every choice the run took), the groups that still wait and for what, and the commits on `<main branch>` that are not merged forward. Order of the summary: first what needs David, then a passed run cap, then one line per group, then "Decisions for David".
 3. In the summary, the line of each group says one of these:
@@ -150,3 +152,4 @@ A builder's report is a claim. Before a group counts as done, a verifier with a 
 1. Read `reports/SUMMARY.md`, and "Decisions for David" in it.
 2. Look at what merged (`git log origin/main..origin/<integration branch> --oneline`). Say which decisions you want changed. An agent changes them with a new pull request into the branch.
 3. When a waiting group's condition is true, start the run again. It then builds the groups that waited.
+4. Remove the worktrees that the run kept, when their reason is gone: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/worktrees.py remove <orchestration folder>/<project>/<run folder>`. It removes a worktree and its local branch only when the pull request is merged and the worktree holds no uncommitted or unpushed work. It prints why it keeps each of the others.

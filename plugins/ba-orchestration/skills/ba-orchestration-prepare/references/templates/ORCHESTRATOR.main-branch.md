@@ -125,6 +125,8 @@ A builder's report is a claim. Before a group counts as done, a verifier with a 
 
 ## Phase 3: close
 
+First do "Worktrees of the run" in `RULES.md`. Keep the `kept` and `not checked` lines of the script for "Worktrees left" in `reports/SUMMARY.md` (the run skill, "The run's worktrees").
+
 1. Check each open pull request once more for new review threads. Reply on each one.
 2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the CI state and the open threads. Add "Decisions for David" (every choice the run took), the files that more than one pull request changes, and a suggested merge order. Order of the summary: first what needs David, then a passed run cap, then one line per group, then "Decisions for David".
 3. In the summary, the line of each group says one of these:
@@ -142,3 +144,4 @@ A builder's report is a claim. Before a group counts as done, a verifier with a 
 1. Read `reports/SUMMARY.md`, and "Decisions for David" in it.
 2. Review and merge the pull requests in the suggested order. Say which decisions you want changed. An agent changes them before the merge.
 3. Do the project's release steps, if this run is a release. A person approves a release.
+4. After the merges, remove the worktrees of the run: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/worktrees.py remove <orchestration folder>/<project>/<run folder>`. It removes a worktree and its local branch only when the pull request is merged and the worktree holds no uncommitted or unpushed work. It prints why it keeps each of the others.

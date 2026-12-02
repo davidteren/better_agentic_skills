@@ -32,6 +32,17 @@ def run_script(*args, cwd=None, env=None):
                           capture_output=True, text=True, cwd=cwd, env=env)
 
 
+def section(text, heading):
+    lines = text.splitlines()
+    start = lines.index(heading)
+    out = []
+    for line in lines[start + 1:]:
+        if line.startswith("## "):
+            break
+        out.append(line)
+    return "\n".join(out)
+
+
 class RepoMixin:
     def setUp(self):
         self.base = Path(tempfile.mkdtemp()).resolve()
@@ -278,6 +289,45 @@ class ScriptTest(RepoMixin, unittest.TestCase):
             code = module.main(["list", str(self.run)])
         self.assertEqual(code, 2)
         self.assertIn("unexpected failure", err.getvalue())
+
+
+class RuleTextTest(unittest.TestCase):
+    RUN_SKILL = P / "skills" / "ba-orchestration-run" / "SKILL.md"
+    RUN_FILES = (T / "ORCHESTRATOR.main-branch.md", T / "ORCHESTRATOR.integration-branch.md")
+    NEVER = "Never remove a worktree with uncommitted or unpushed work"
+
+    def test_rules_template_has_the_section(self):
+        rules = (T / "RULES.md").read_text()
+        heading = "## Worktrees of the run (orchestrator)"
+        self.assertIn(heading, rules.splitlines())
+        self.assertLess(rules.index(heading), rules.index("## Hard stops"))
+        body = section(rules, heading)
+        for text in ("worktrees.py remove", self.NEVER, "--force", "The run's worktrees"):
+            self.assertIn(text, body)
+        self.assertIn("Never force-push, and never delete a branch or worktree you did not create.", rules)
+
+    def test_run_skill_has_the_full_rule(self):
+        skill = self.RUN_SKILL.read_text()
+        body = section(skill, "## The run's worktrees")
+        for text in ("tools/scripts/worktrees.py remove", self.NEVER, "Worktrees left", "not checked"):
+            self.assertIn(text, body)
+        self.assertIn("The run's worktrees", section(skill, "## Every start, in order"))
+
+    def test_run_files_call_it(self):
+        for path in self.RUN_FILES:
+            with self.subTest(file=path.name):
+                text = path.read_text()
+                self.assertIn("Worktrees of the run", section(text, "## Phase 3: close"))
+                self.assertIn("worktrees.py remove", text[text.index("## After the run (David)"):])
+        text = self.RUN_FILES[1].read_text()
+        self.assertIn("Worktrees of the run", text[:text.index("## Phase 3: close")])
+
+    def test_no_forced_removal_or_bad_placeholder(self):
+        for path in (T / "RULES.md", self.RUN_SKILL) + self.RUN_FILES:
+            text = path.read_text()
+            for bad in ("worktrees.py remove --force", "worktree remove --force", "<run folder path>"):
+                with self.subTest(file=path.name, text=bad):
+                    self.assertNotIn(bad, text)
 
 
 if __name__ == "__main__":

@@ -11,13 +11,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from script_loader import ROOT, load_script  # noqa: E402
+from test_fit_wiring import missing  # noqa: E402
 
 readiness = load_script("readiness")
 
 FIXTURE = ROOT / "evals" / "orchestration" / "readiness"
 RUN_FOLDER = FIXTURE / "run-folder"
 SAMPLE = ROOT / "evals" / "orchestration" / "run-folders" / "myapp" / "2026-02-01-sample"
+PLUGIN = ROOT / "plugins" / "ba-orchestration"
 TEMPLATES = ROOT / "plugins" / "ba-orchestration" / "skills" / "ba-orchestration-prepare" / "references" / "templates"
+PREPARE = PLUGIN / "skills" / "ba-orchestration-prepare" / "SKILL.md"
 WORKLIST = (RUN_FOLDER / "WORKLIST.md").read_text(encoding="utf-8")
 DECISIONS = (RUN_FOLDER / "DECISIONS.md").read_text(encoding="utf-8")
 
@@ -201,6 +204,16 @@ class TemplateTest(unittest.TestCase):
     def test_names_each_verdict(self):
         for verdict in readiness.VERDICTS:
             self.assertIn("`%s`" % verdict, self.TEXT)
+
+
+class RuleTextTest(unittest.TestCase):
+    def test_prepare_skill(self):
+        needles = ["## Readiness check", "Then rate each item for readiness before you group", 'readiness.py" check',
+                   "A `not ready` item goes in no group.", "Ask once", "the item stays out. Do not ask again.",
+                   "The run folder does not exist yet", "rates each issue for readiness",
+                   "For each item that is not ready: the missing facts."]
+        needles += ["`%s`" % verdict for verdict in readiness.VERDICTS]
+        self.assertEqual(missing(PREPARE.read_text(encoding="utf-8"), needles), [])
 
 
 if __name__ == "__main__":

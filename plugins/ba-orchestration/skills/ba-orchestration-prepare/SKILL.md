@@ -1,6 +1,6 @@
 ---
 name: ba-orchestration-prepare
-description: Prepare an orchestrated run for a project. Give it a project folder and a goal (a release, a label, a list of issues, a stage). It groups the work, sets the order and a model and effort for each group, writes the run folder under <orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/ (default ~/Projects/orchestration), adds the row to QUEUE.md, and ends with the command that starts the run. Use when the user says "prepare a run", "prepare the orchestration", "set up an orchestration for X", or "/ba-orchestration-prepare". Next skills: ba-orchestration-run, ba-orchestration-status.
+description: Prepare an orchestrated run for a project. Give it a project folder and a goal (a release, a label, a list of issues, a stage). It rates each issue for readiness, groups the work, sets the order and a model and effort for each group, writes the run folder under <orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/ (default ~/Projects/orchestration), adds the row to QUEUE.md, and ends with the command that starts the run. Use when the user says "prepare a run", "prepare the orchestration", "set up an orchestration for X", or "/ba-orchestration-prepare". Next skills: ba-orchestration-run, ba-orchestration-status.
 ---
 
 # ba-orchestration-prepare
@@ -79,7 +79,8 @@ A copy of the run folders into version control is optional and is not part of th
    policy, the review bots, the hard rules. The project's file wins over this skill.
 2. **Collect the work.** The issue tracker and the open pull requests for the goal. For a project with no
    tracker, use its board (`STATUS.md`, a roadmap). Read each item's text, not only its title.
-3. **Find the code each item changes.** Use context retrieval first, then exact search.
+3. **Find the code each item changes.** Use context retrieval first, then exact search. Then rate each item for
+   readiness before you group: see "Readiness check" below.
 4. **Group.** Items that change the same code go in one group. One group is one branch and one pull request.
    Give each group a short id and a plain name. Write the ids in `WORKLIST.md` before you use them in chat.
 5. **Find the conflicts.** List the files that more than one group changes. Set the build order from that list,
@@ -137,8 +138,46 @@ A copy of the run folders into version control is optional and is not part of th
      workflow still leaves merges to the owner unless the run's `ORCHESTRATOR.md` says otherwise
      (davidteren/better_agentic_skills#11): say so in `DECISIONS.md`.
    - Put each open question in `DECISIONS.md` with a default, so the run does not need an answer.
+   - Fill "Readiness of each item" in `WORKLIST.md`. Then run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/readiness.py" check <run folder>`. Correct the files until it exits with 0.
 8. **Add the row** to `<orchestration folder>/QUEUE.md`, with the status `waiting`.
 9. **Do not start the run.**
+
+## Readiness check
+
+A run never stops to ask. So each item must hold enough facts before the run starts. Rate each item after step 3 and before step 4.
+
+Rate the item on six criteria:
+
+| # | Criterion | It is met when |
+|---|---|---|
+| 1 | Goal and expected result | The item says what is different when the work is done. |
+| 2 | Acceptance | The item says how to know that the work is done, or the goal makes it plain. |
+| 3 | How to reproduce | Defects only. The item gives the steps, or you found the cause in the code in step 3. |
+| 4 | Files or area | The item names the code, or you found it in step 3. |
+| 5 | Decisions | Each open choice has an answer in the item, or a default that you can defend. |
+| 6 | Links | You searched for related items and docs, and you wrote them in the group's notes. This criterion never makes an item not ready. |
+
+Give each item one verdict. Use these exact words:
+
+- `ready`: the item has no gap.
+- `ready with defaults`: the item has one or more gaps, and each gap has a default that you can defend. Write each default as a row in `DECISIONS.md` under "Open (David)". Give each row the next free number in the "#" column (D1, D2 and so on: one sequence for the file). Start its question with the item id. Name those ids in the item's readiness row.
+- `not ready`: one or more gaps have no default that you can defend.
+
+You can defend a default when the item, the code or the project's rules point to it, and a revert of the pull request undoes it. No such default exists when:
+
+- the goal or the expected result is missing;
+- a defect has no steps, and you cannot find the cause in the code;
+- a revert cannot undo the choice: money, data, a public contract, the visibility of a repository, a release;
+- the item is an umbrella or a tracking item with no single change to build. Its missing fact is "one buildable change: split the item, or name the part to build".
+
+A `not ready` item goes in no group. When all items have a verdict, and before step 4, show the owner each `not ready` item with its exact missing facts. Ask once, in one message: give the facts now, or leave the item out. The owner can answer for some items and leave the rest out. This is the one point where the flow asks about an item. A run may not ask.
+
+- The owner gives the facts for an item: rate the item again, one time. If it is now `ready` or `ready with defaults`, it goes into a group in step 4. Write each answer in `DECISIONS.md` under "Made" with the date, and name it in the group's notes in `WORKLIST.md`.
+- The owner gives no facts for an item, or the item is still `not ready` after the second rating: the item stays out. Do not ask again. Write it under "Not in this run" as `<item>: not ready. See "Readiness of each item".` Its readiness row holds the missing facts.
+
+The run folder does not exist yet at this point. Keep the verdicts, the defaults and the owner's answers, and write them in step 7.
+
+Write one row for each item in "Readiness of each item" in `WORKLIST.md`: each item in a group, and each item that is `not ready`. In the groups table, put a comma between the item ids in "Items".
 
 ## How much effort a group gets
 
@@ -155,7 +194,7 @@ Use this table in steps 4 to 6. The numbers come from the author's first runs in
 
 1. One line: the run folder and how many items are in how many groups.
 2. A short table: group, items, plan model, build model.
-3. What is left out, and why.
+3. What is left out, and why. For each item that is not ready: the missing facts.
 4. The open decisions and their defaults, as a count with the file path.
 5. The start command in its own fenced block, with the folder to run it from and the model for that session:
    `/ba-orchestration-run <project>/<run folder name>`

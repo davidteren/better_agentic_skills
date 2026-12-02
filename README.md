@@ -77,7 +77,7 @@ claude plugin marketplace update better-agentic-skills
 claude plugin update ba-orchestration@better-agentic-skills
 ```
 
-From 0.7.0 no hook blocks the hard stops. They are rules that agents follow. To enforce one for real, protect the branch on GitHub. A run prepared with 0.6.0 or earlier resumes as usual: skip any step that names the run marker. You may delete `.git/ba-orchestration-run.json` if it is still there.
+From 0.7.0 no hook blocks the hard stops. They are rules that agents follow. To enforce one for real, protect the branch on GitHub. A run prepared with 0.6.0 or earlier resumes as usual: skip any step that names the run marker. The old marker file `ba-orchestration-run.json` in the folder that `git rev-parse --git-common-dir` prints is harmless; you may delete it.
 
 Restart Claude Code to load the new version.
 

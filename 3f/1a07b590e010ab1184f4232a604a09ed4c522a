@@ -1,0 +1,25 @@
+plugins/ba-orchestration/docs/README.md
+  s_60c0ead26f2048::t_0bb865fb3d967b 9
+README.md
+  s_60c0ead26f2048::t_0bb865fb3d967b 103
+docs/index.html
+  s_60c0ead26f2048::t_0bb865fb3d967b 483
+plugins/ba-orchestration/docs/IMPROVEMENTS.md
+  s_60c0ead26f2048::t_0bb865fb3d967b 35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3f1a07b590e010ab1184f4232a604a09ed4c522a",
+  "prompts": {},
+  "sessions": {
+    "s_60c0ead26f2048": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "70843926-e177-4eb7-8bc8-8370581a739c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

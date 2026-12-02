@@ -363,14 +363,12 @@ def set_queue_row(queue_path, project, run_name, status, start_after):
     for index, line in enumerate(lines):
         if line.startswith("|"):
             names = [cell.lower() for cell in _cells(line)]
-            if "status" in names and "start after" in names:
+            if all(name in names for name in ("project", "run", "status", "start after")):
                 header = (index, names)
                 break
     if header is None:
-        return "no table with the columns Status and Start after"
+        return "no table with the columns Project, Run, Status and Start after"
     start, names = header
-    if "project" not in names or "run" not in names:
-        return "no table with the columns Status and Start after"
     matches = []
     for index in range(start + 1, len(lines)):
         if not lines[index].startswith("|"):
@@ -410,7 +408,13 @@ def write_limit(run, until, model, message, now):
     until = time_text(until_time)
     message = " ".join((message or "").splitlines()).strip()[:200]
     run = Path(run)
-    write_json(run / "LIMIT", {"model": model, "until": until, "message": message, "written_at": time_text(now)})
+    try:
+        limits = _read_limits(run / "LIMIT") or {}
+    except ValueError:
+        limits = {}  # a broken file holds nothing to keep
+    # One entry per model: a limit on the fallback model must not hide the limit on the strongest model.
+    limits[model] = {"model": model, "until": until, "message": message, "written_at": time_text(now)}
+    write_json(run / "LIMIT", limits)
     _append_state_line(run, ("- %s Usage limit: %s is limited until %s. %s" % (time_text(now), model, until,
                                                                              message)).rstrip())
     status = "waiting (limit until %s)" % until
@@ -422,31 +426,45 @@ def write_limit(run, until, model, message, now):
                "again. Set the row by hand: Status \"%s\", Start after \"%s\"." % (why, status, until))
 
 
-def limit_line(run, now):
-    path = Path(run) / "LIMIT"
+def _read_limits(path):
+    """Return {model: entry} from LIMIT, None when there is no file. Raise ValueError when it is broken."""
     if not os.path.lexists(str(path)):
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(data, dict) or not isinstance(data.get("model"), str) \
-                or not isinstance(data.get("until"), str):
-            raise ValueError("not a limit object")
-        until = parse_time(data["until"])
-    except (OSError, ValueError):
-        return "limit: unreadable (%s)" % path
-    if until <= now:
-        return None  # a passed limit prints nothing; the file stays as the record for the retro
-    text = "limit: %s until %s, resets in %s" % (data["model"], data["until"], age_text((until - now).total_seconds()))
-    if isinstance(data.get("message"), str) and data["message"]:
-        text += " (%s)" % data["message"]
-    return text + " -> wait"
+    except OSError as error:
+        raise ValueError(str(error))
+    if not isinstance(data, dict):
+        raise ValueError("not a limit object")
+    for model, entry in data.items():
+        if not isinstance(entry, dict) or entry.get("model") != model or not isinstance(entry.get("until"), str):
+            raise ValueError("not a limit entry")
+        parse_time(entry["until"])  # raises ValueError on a bad time
+    return data
+
+
+def limit_lines(run, now):
+    path = Path(run) / "LIMIT"
+    try:
+        limits = _read_limits(path)
+    except ValueError:
+        return ["limit: unreadable (%s)" % path]
+    lines = []
+    for entry in (limits or {}).values():
+        until = parse_time(entry["until"])
+        if until <= now:
+            continue  # a passed limit prints nothing; the file stays as the record for the retro
+        text = "limit: %s until %s, resets in %s" % (entry["model"], entry["until"],
+                                                    age_text((until - now).total_seconds()))
+        if isinstance(entry.get("message"), str) and entry["message"]:
+            text += " (%s)" % entry["message"]
+        lines.append(text + " -> wait")
+    return lines
 
 
 def status_lines(run, now):
     lines = [lock_line(run, now)]
-    limit = limit_line(run, now)
-    if limit is not None:
-        lines.append(limit)
+    lines.extend(limit_lines(run, now))
     states = helper_states(run)
     for name, state in states:
         if state is None:

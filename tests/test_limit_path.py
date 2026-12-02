@@ -45,7 +45,7 @@ class LimitPathTest(unittest.TestCase):
         before = self.queue.read_text().splitlines()
         code, text = self.limit()
         self.assertEqual(code, 0, text)
-        data = json.loads((self.run_folder / "LIMIT").read_text())
+        data = json.loads((self.run_folder / "LIMIT").read_text())["Fable 5.2"]
         self.assertEqual((data["model"], data["until"], data["message"]), ("Fable 5.2", UNTIL, "limit reached"))
         self.assertEqual(data["written_at"], "2026-03-02T10:05:00Z")
         last = (self.run_folder / "STATE.md").read_text().splitlines()[-1]
@@ -72,6 +72,26 @@ class LimitPathTest(unittest.TestCase):
         self.assertTrue((self.run_folder / "LIMIT").exists())
         (self.run_folder / "LIMIT").unlink()
         self.assertFalse([line for line in runstate.status_lines(self.run_folder, NOW) if line.startswith("limit:")])
+
+    def test_a_limit_on_the_fallback_model_keeps_the_first_limit(self):
+        self.limit()
+        later = "2026-03-08T08:00:00Z"
+        code, text = runstate.write_limit(self.run_folder, later, "Opus 5.5", "fallback limit", NOW)
+        self.assertEqual(code, 0, text)
+        data = json.loads((self.run_folder / "LIMIT").read_text())
+        self.assertEqual((data["Fable 5.2"]["until"], data["Opus 5.5"]["until"]), (UNTIL, later))
+        lines = [line for line in runstate.status_lines(self.run_folder, NOW) if line.startswith("limit:")]
+        self.assertEqual(len(lines), 2, lines)
+        self.assertTrue(lines[0].startswith("limit: Fable 5.2 until " + UNTIL), lines)
+        self.assertTrue(lines[1].startswith("limit: Opus 5.5 until " + later), lines)
+        # After the first reset only the fallback limit holds.
+        lines = [line for line in runstate.status_lines(self.run_folder, AFTER) if line.startswith("limit:")]
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn("Opus 5.5", lines[0])
+        # A new limit on the same model replaces that entry only.
+        runstate.write_limit(self.run_folder, "2026-03-09T08:00:00Z", "Fable 5.2", "again", NOW)
+        data = json.loads((self.run_folder / "LIMIT").read_text())
+        self.assertEqual((data["Fable 5.2"]["until"], data["Opus 5.5"]["until"]), ("2026-03-09T08:00:00Z", later))
 
     def test_an_unreadable_limit_file_is_named(self):
         for text in ("{", json.dumps({"model": "Fable 5.2", "until": "tomorrow"})):

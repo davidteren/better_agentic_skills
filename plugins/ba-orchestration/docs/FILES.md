@@ -32,6 +32,7 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 | `STATE.md` | The orchestrator: one line at each state moment, and a stop block before it stops. `runstate.py` adds a line when a lock is taken over. | The next orchestrator session |
 | `LOCK` | `runstate.py`, for the orchestrator. | A second start, the status skill |
 | `LOCK.mutex` | `runstate.py`. It is empty. | The operating system lock |
+| `LIMIT` | `runstate.py limit`, for the orchestrator. | The orchestrator, the status skill |
 | `state/<group>-<role>.json` | `runstate.py`, for that helper only. | The orchestrator, the status skill |
 | `briefs/<group>-<role>.md` | The prepare skill. The orchestrator adds late facts before it sends it. | That helper |
 | `plans/<group>-plan.md` | One planner per group. | The builder and the verifier of that group |
@@ -192,7 +193,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - `runstate.py status` prints one line per helper. `-> skip`: the helper is done; a restart does not start it again for the same work. `-> continue`: it has not finished; a restart checks the worklist row and whether the helper still runs.
 - Hand-over: the old orchestrator writes `WORKLIST.md` and the stop block, releases the lock, and only then starts the new session.
 
-`LIMIT` is written by `runstate.py limit` when the usage limit stops a helper. It holds the model, the reset time (`until`, UTC), the limit message and the time it was written. While the limit holds, `runstate.py status` prints a `limit:` line that ends with `-> wait`. After the reset time it prints no `limit:` line, and the file stays as a record. A new limit overwrites the file. To end a wait early, delete the file.
+`LIMIT` is written by `runstate.py limit` when the usage limit stops a helper. It holds one entry for each model. An entry holds the model, the reset time (`until`, UTC), the limit message and the time it was written. While a limit holds, `runstate.py status` prints a `limit:` line for that model that ends with `-> wait`. After the reset time it prints no `limit:` line for that model, and the entry stays as a record. A new limit on the same model replaces that entry only, so a limit on the fallback model does not hide the limit on the first model. To end a wait early, delete the file.
 
 ## `plans/`
 

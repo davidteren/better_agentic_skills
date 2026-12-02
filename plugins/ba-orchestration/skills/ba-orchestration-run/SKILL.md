@@ -50,6 +50,10 @@ and ask which one. This is the only question the skill may ask.
    holds other work, stop. Reason: an orchestrator must start with a small context, because it runs for hours.
 3. **The model and effort are right.** Read the "Start command" part of the `ORCHESTRATOR.md` for the model and
    effort of the orchestrator session. If it names none, use one tier below the strongest model at `medium`.
+   The session runs the review gate, so it stays on the strong tier (the strongest model or one tier below). If
+   the file names a weaker model, raise the target to one tier below the strongest, say so in one line, and write
+   it under "Decisions for David" in `reports/SUMMARY.md`. Never lower the session to save cost. This target
+   model and effort are the ones the rest of this check and "Outside the desktop app" use.
    Then look for the session tool `mcp__ccd_session_mgmt__get_session` (in your tool list, or with ToolSearch).
    - **The tool is there** (the desktop app). Read this session's settings with `"self"`.
      - They match: say "Running on <model> at <effort>." and continue.
@@ -60,10 +64,6 @@ and ask which one. This is the only question the skill may ask.
      - They differ, and the tool refuses the switch: stop.
    - **The tool is not there** (a terminal, an editor, any place outside the desktop app). This check does not
      stop the run. Follow "Outside the desktop app".
-
-   The session runs the review gate, so it stays on the strong tier (the strongest model or one tier below). If
-   the file names a weaker model, use one tier below the strongest, say so in one line, and write it under
-   "Decisions for David" in `reports/SUMMARY.md`. Never lower the session to save cost.
 
 4. **The plugins and tools are there.** Run
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_deps.py" --cwd <repository>`. A missing prerequisite is not a
@@ -102,7 +102,7 @@ The session tools (`mcp__ccd_session_mgmt__*`) exist only in the desktop app. A 
 
 1. **Do not stop for the model.** Helpers get their model and effort from their agent file or from your call. Only your own model is not pinned.
 2. **Say what you know, in one line.** If the harness names the model of this session: "No session tools here. Running on <model>. I cannot read or change the effort." If it names none: "No session tools here. I cannot read the model or the effort of this session."
-3. **If the model is the one the run file names:** continue. **If it differs, or you do not know it:** print the terminal line from "Start command" in `ORCHESTRATOR.md`, in its own fenced block, with the words "To start on the right model next time, use this in a terminal." Then continue. Ask nothing. If the file has no terminal line (an older run folder), build it:
+3. **If the model is the target of check 3:** continue. **If it differs, or you do not know it:** print the terminal line from "Start command" in `ORCHESTRATOR.md`, in its own fenced block, with the target model of check 3 in place of a weaker model it names, and with the words "To start on the right model next time, use this in a terminal." Then continue. Ask nothing. If the file has no terminal line (an older run folder), build it:
 
 ```
 claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/<run folder>"

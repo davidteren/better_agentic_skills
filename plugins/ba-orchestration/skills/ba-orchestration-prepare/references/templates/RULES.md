@@ -80,7 +80,7 @@ Only you write your state file. The orchestrator reads it and keeps `WORKLIST.md
 ## Hand-back record (every helper)
 
 1. Before you return, write your record to `<orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`. The form is `<orchestration folder>/<project>/<run folder>/tools/schema/planner-return.schema.json` or `<orchestration folder>/<project>/<run folder>/tools/schema/builder-return.schema.json`, or `<orchestration folder>/<project>/<run folder>/tools/schema/verifier-return.schema.json`.
-2. Set `written_by` to `helper`. Leave out `helper_id`, `context_tokens`, `tool_uses`, `turns` and `duration_ms`. You cannot see these numbers. The orchestrator sets them.
+2. Set `written_by` to `helper`. Leave out `helper_id`, `context_tokens`, `tool_uses`, `turns` and `duration_ms`. You cannot see these numbers. Leave out `gate_model` and `gate_effort` too. The orchestrator sets all of them.
 3. Check the record: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py check <orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`
    - Exit 0: the record is good.
    - Exit 1: the record is wrong. Fix it and run the check again.
@@ -89,7 +89,7 @@ Only you write your state file. The orchestrator reads it and keeps `WORKLIST.md
 5. If you stop early (a cap, the usage limit, the round cap), still write the record, with `partial` set to `true`.
 6. `model` is the model named in your brief. `ended_at` is UTC: `date -u +%Y-%m-%dT%H:%M:%SZ`.
 7. `tools_used` lists every review skill, command and MCP tool you used, for example `ce-code-review`, `fit-review`, `cubic-loop`, `cubic` and `codebase-retrieval`. `tools_skipped` lists each review you did not run, with the reason. The check refuses a finished builder record that names `ce-code-review` or `fit-review` in neither list.
-   - A builder that runs as a subagent cannot run `ce-code-review` and `fit-review`: they start their own agents and hang. Put each in `tools_skipped` with the reason "subagent: the orchestrator runs it". The orchestrator runs them and moves them to `tools_used`. The orchestrator runs the review in the gate pause, moves the name to `tools_used`, and sets `gate_model` and `gate_effort` on the line.
+   - A builder that runs as a subagent cannot run `ce-code-review` and `fit-review`: they start their own agents and hang. Put each in `tools_skipped` with the reason "subagent: the orchestrator runs it". The orchestrator runs them in the gate pause. At the hand-back it moves each name that ran to `tools_used` and sets `gate_model` and `gate_effort` on the line.
    - A review that `DECISIONS.md` lists under "Skipped review lenses" goes in `tools_skipped` with the reason from there. This wins over the subagent reason, so the orchestrator does not try to run a review that is not installed.
 
 A planner's record:

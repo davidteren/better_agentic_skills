@@ -289,7 +289,7 @@ def gate_errors(record):
     """A finished builder line that names a review in tools_used needs the gate's model and effort."""
     if record.get("role") != "builder" or record.get("partial") is not False:
         return []
-    used = {tool_name(name) for name in (record.get("tools_used") or []) + (record.get("skills") or [])}
+    used = {tool_name(name) for name in record.get("tools_used") or []}
     if not used & set(REVIEW_LENSES):
         return []
     if record.get("gate_model") and record.get("gate_effort"):

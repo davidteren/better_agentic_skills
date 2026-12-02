@@ -376,10 +376,12 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertIn("together", result.stderr)
         self.assertFalse((folder / "runs.jsonl").exists())
 
-    def test_reviews_named_only_in_skills_need_the_gate(self):
+    def test_only_tools_used_asks_for_the_gate(self):
         record = dict(load("builder-valid-1"), skills=["ce-code-review", "fit-review"], tools_used=["cubic-loop"])
-        self.assertEqual(len(handback.gate_errors(record)), 1)
-        self.assertEqual(handback.gate_errors(dict(record, gate_model="Opus 5.5", gate_effort="high")), [])
+        self.assertEqual(handback.gate_errors(record), [])
+        used = dict(record, tools_used=["fit-review"])
+        self.assertEqual(len(handback.gate_errors(used)), 1)
+        self.assertEqual(handback.gate_errors(dict(used, gate_model="Opus 5.5", gate_effort="high")), [])
 
     def test_record_a_verifier_hand_back(self):
         folder = self.make_run()

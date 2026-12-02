@@ -116,8 +116,14 @@ class ParseTest(unittest.TestCase):
         self.assertIn("belongs in the project file", str(caught.exception))
 
     def test_the_six_run_rule_switches(self):
-        self.assertEqual(set(ba_config.RULE_SWITCHES), {"allow_push_main", "allow_merge_main", "allow_force_push",
-                                                         "allow_tags", "allow_releases", "allow_new_labels"})
+        self.assertEqual(ba_config.RULE_SWITCHES, {
+            "allow_push_main": "no push to the main branch",
+            "allow_merge_main": "no merge into the main branch",
+            "allow_force_push": "no force-push",
+            "allow_tags": "no tags",
+            "allow_releases": "no releases",
+            "allow_new_labels": "no new labels",
+        })
 
 
 class FileTest(ConfigTestCase):

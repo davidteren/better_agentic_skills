@@ -150,7 +150,7 @@ A project can relax some hard stops with a switch in its project file `.ba-orche
 
 ### Enforce a hard stop for real
 
-The hard stops are rules that agents follow, not a block. To enforce one for real, protect the branch on GitHub: branch protection or a ruleset can refuse a direct push, a force-push or a merge without review. Deny rules in your Claude Code settings can add another layer.
+The hard stops are rules that agents follow, not a block. To enforce one for real, protect the branch on GitHub: branch protection or a ruleset can refuse a direct push, a force-push or a merge without review, and a tag ruleset can refuse tag changes. GitHub has no such control for releases or new labels; limit those through the account's permissions. Deny rules in your Claude Code settings can add another layer.
 
 ## Not yet verified
 

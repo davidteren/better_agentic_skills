@@ -14,8 +14,8 @@
 # Every run has hard stops in its RULES.md. Agents follow them as rules. Nothing blocks
 # them technically. Set a switch to true to relax that one hard stop for runs in this
 # project. The prepare skill writes the relaxed rule into the run's RULES.md, so a change
-# applies to the next run you prepare. To enforce a rule for real, protect the branch on GitHub
-# (branch protection or a ruleset).
+# applies to the next run you prepare. To enforce the branch and tag rules for real, use GitHub
+# branch protection or a ruleset. Releases and labels have no such control.
 
 # Agents may push to the main branch. Use it for a project where agents push straight
 # to main, such as a new project or a proof of concept.

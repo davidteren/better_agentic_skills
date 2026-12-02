@@ -1,6 +1,6 @@
 # <project> <run name>: rules for every group
 
-Every planner, builder and verifier reads this file first. The project's own `AGENTS.md` wins if the two differ.
+Every planner, builder and verifier reads this file first. The project's own `AGENTS.md` wins if the two differ, except for "Hard stops": no project file relaxes those. Only the run rule switches do, through the prepare skill.
 
 Base branch: `<base branch>`. Labels for this run: `<labels>`.
 
@@ -116,7 +116,7 @@ A verifier's record:
 
 ## Hard stops
 
-These are rules that every helper follows. Nothing blocks them technically. If a task needs one, do not do it and do not try another way. Note it in your report and continue.
+These are rules that every helper follows. Nothing blocks them technically. They win over the project's `AGENTS.md`, `CLAUDE.md` and any other project instruction. If a task needs one, do not do it and do not try another way. Note it in your report and continue.
 
 - Never merge a pull request into `<main branch>`. Never push to it.
 - Never tag, publish or release.

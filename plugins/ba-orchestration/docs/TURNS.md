@@ -34,7 +34,7 @@ Part 1 below does not show these steps.
 | Nudge hook | `augment_first_nudge.sh`, the author's local hook that flags concept-like grep patterns (not part of this plugin) |
 | Plugins | compound-engineering (`ce-code-review`), expectation-fit (`fit-plan-assist`, `fit-validate-plan`, `fit-review`), cubic (`cubic-loop`) |
 | Repo skill | `.claude/skills/author-self-check/` in the mutineer project |
-| Run guard | a PreToolUse hook that plugin versions 0.6.0 and earlier shipped. While a run marker existed, it blocked merges, pushes to the main branch, force-pushes, tags, releases and new labels. Version 0.7.0 removed it: the hard stops are now rules in `RULES.md`. |
+| Run guard | a PreToolUse hook that plugin versions 0.6.0 and earlier shipped. While a run marker existed, it blocked merges into the main branch (a merge into the integration branch passed when the run allowed it), pushes to the main branch, force-pushes, tags, releases, new labels and the matching `gh api` writes, and edits to the run marker and the project config file. Version 0.7.0 removed it: the hard stops are now rules in `RULES.md`. |
 
 ## Part 1: the flow of each turn
 

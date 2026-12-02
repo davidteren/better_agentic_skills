@@ -186,6 +186,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - `state/<group>-<role>.json` is written only by that helper, through `runstate.py helper`, at six moments: `started`, `branch-pushed`, `pr-opened`, `ci-ended`, `done`, `stopped`. Fields: `group`, `role`, `moment`, `at`, `pr`, `branch`, `note`, and a `history` of every moment.
 - `runstate.py status` prints one line per helper. `-> skip`: the helper is done; a restart does not start it again for the same work. `-> continue`: it has not finished; a restart checks the worklist row and whether the helper still runs.
 - Hand-over: the old orchestrator writes `WORKLIST.md` and the stop block, releases the lock, and only then starts the new session.
+- End of a run: `WORKLIST.md`, the stop block, the `QUEUE.md` row, the sync step, the lock release, the last message, then the session-end skill. The lock release is the last write to the run folder.
 
 ## `plans/`
 

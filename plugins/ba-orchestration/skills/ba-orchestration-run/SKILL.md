@@ -156,7 +156,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/runstate.py" acquire "<run folder>" --ses
    that still arrive, and end. Any other exit code is a fault of the tools: add one line to `STATE.md` with the
    message, and continue. The lock is unchanged.
 8. Release: `python3 <run folder>/tools/scripts/runstate.py release <run folder> --session <session>` is the last
-   write before this session ends.
+   write to the run folder before this session ends. A session-end skill runs after it ("Ending the session").
 9. Hand-over to a new orchestrator session: write `WORKLIST.md` and the stop block,
    release the lock, and only then start the new session. A new session that starts while you hold the lock is
    refused.
@@ -210,8 +210,9 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/R
 `<orchestration folder>/QUEUE.md` lists every run and brief.
 
 1. At the start: set this run's row to `running`. Add the row if it is missing.
-2. At the end: set the row to `done` or `needs David`, with a few words on why. A run that ends with a group that
-   needs a fix or is not verified sets `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`.
+2. At the end ("Ending the session"): set the row to `done` or `needs David`, with a few words on why. A run that
+   ends with a group that needs a fix or is not verified sets
+   `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`.
 3. In the last message: list every row that can start now (status `waiting`, and its "Start after" condition
    is true), with its start command. Do not start it yourself.
 
@@ -231,9 +232,15 @@ first. Write `WORKLIST.md` first, then the stop block, then release the lock.
 
 ## Ending the session
 
+The end of a run has one fixed order: `WORKLIST.md`, the stop block ("Keep the state fresh"), the `QUEUE.md` row,
+the sync step ("Version control"), the lock release, the last message, the session-end skill. `ORCHESTRATOR.md`
+holds the same order ("Phase 3: close", step 7). If step 7 there has no such list, the run was prepared with an
+older version: follow the order here. The lock release is the last write to the run folder ("The lock"): do first
+what a session-end skill would write there (the state, the queue row, the sync). Before the end, stop each helper
+only after its work is committed and pushed.
+
 If this computer has a session-end skill, run it in this session as the last step. This plugin ships none. Do not
-archive the session from another session or from the sidebar: a plain archive skips the close-out. Before the end, stop each helper only after its work is committed and pushed, and write the
-state as "Keep the state fresh" says. Release the lock as the last write ("The lock").
+archive the session from another session or from the sidebar: a plain archive skips the close-out.
 
 ## Version control
 

@@ -1,0 +1,55 @@
+"""Check that the plugin's files agree with each other (issue #12, items 3 to 8)."""
+
+import json
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_handback import json_blocks, section_text  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+P = ROOT / "plugins" / "ba-orchestration"
+T = P / "skills" / "ba-orchestration-prepare" / "references" / "templates"
+RUN_FILES = ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md")
+SKILL = P / "skills" / "ba-orchestration-run" / "SKILL.md"
+FILES = P / "docs" / "FILES.md"
+# The end of a run, in order. The run files, the run skill and FILES.md each give this order.
+# " lock" has a space in front, so that "block" does not match.
+END_ORDER = ("`WORKLIST.md`", "the stop block", "`QUEUE.md` row", "sync step", " lock", "last message",
+             "session-end skill")
+
+
+def flat(text):
+    """Join wrapped lines, so that a sentence matches where the file wraps it."""
+    return " ".join(text.split())
+
+
+def assert_in_order(case, text, parts, name):
+    at = 0
+    for part in parts:
+        found = text.find(part, at)
+        case.assertNotEqual(found, -1, "%s: %r is missing, or it is not after the part before it" % (name, part))
+        at = found + len(part)
+
+
+class EndOfRunOrderTest(unittest.TestCase):
+    def test_the_run_files_the_skill_and_the_docs_give_one_order(self):
+        for name in RUN_FILES:
+            close = flat(section_text((T / name).read_text(), "## Phase 3: close"))
+            start = close.find("7. End the run in this order.")
+            self.assertNotEqual(start, -1, name)
+            assert_in_order(self, close[start:], END_ORDER, name)
+        assert_in_order(self, flat(section_text(SKILL.read_text(), "## Ending the session")), END_ORDER,
+                        "the run skill")
+        lines = [line for line in FILES.read_text().splitlines() if line.startswith("- End of a run:")]
+        self.assertEqual(len(lines), 1, "FILES.md")
+        assert_in_order(self, lines[0], END_ORDER, "FILES.md")
+
+    def test_the_release_is_the_last_write_to_the_run_folder(self):
+        for path in [T / name for name in RUN_FILES] + [SKILL, FILES]:
+            self.assertIn("last write to the run folder", flat(path.read_text()), path.name)
+
+
+if __name__ == "__main__":
+    unittest.main()

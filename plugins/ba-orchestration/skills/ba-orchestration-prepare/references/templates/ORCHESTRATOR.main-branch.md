@@ -155,7 +155,13 @@ A builder's report is a claim. Before a group counts as done, a verifier with a 
 4. Add one row to "Run log" in `WORKLIST.md`.
 5. Update the three status lines at the top of `README.md`.
 6. Write `reports/RETRO.md` in the form of `tools/RETRO.md`. Take the cost tables from `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py <orchestration folder>/<project>/<run folder>`.
-7. Run the session-end skill, if this computer has one. Then stop. Do not leave a polling loop running.
+7. End the run in this order. No step moves, and no step is left out.
+   - Write `WORKLIST.md`, then the stop block in `STATE.md` (the run skill, "Keep the state fresh").
+   - Set this run's `QUEUE.md` row as the run skill says ("The queue", item 2): `done`, or `needs David` with a few words on why. Leave a `needs David (...)` text that step 3 of this phase set.
+   - Run the sync step for the run folders, if the user's rules or the project's rules name one (the run skill, "Version control").
+   - Release the lock (the run skill, "The lock", step 8). This is your last write to the run folder: do first what a session-end skill would write there (the state, the queue row, the sync).
+   - In your last message before the session-end skill, list every `QUEUE.md` row that can start now, with its start command (the run skill, "The queue", item 3). Do not start it.
+   - Run the session-end skill, if this computer has one. It is the last step of the session. Then stop. Do not leave a polling loop running.
 
 ## After the run (David)
 

@@ -1,0 +1,29 @@
+.impeccable/config.json
+  s_5c66750da768c6::t_eb2e2d7ddaa513 1-17
+CHANGELOG.md
+  s_5c66750da768c6::t_9302a1d1d92985 5-9
+README.md
+  s_5c66750da768c6::t_3fb918274fb09b 104,136-143
+docs/index.html
+  s_5c66750da768c6::t_3a5511f0001bc7 109,137,153,160-162,185,238,329,418,590-597,736-743
+plugins/ba-orchestration/docs/IMPROVEMENTS.md
+  s_5c66750da768c6::t_6fba71dc0d0e56 7-22,35
+plugins/ba-orchestration/docs/README.md
+  s_5c66750da768c6::t_340ab2f7831c9f 9,23-24,33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7b8faa05340e2268ceb8a487a85b928a77807962",
+  "prompts": {},
+  "sessions": {
+    "s_5c66750da768c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1131ae56-9088-48c0-818f-73611f6c42cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

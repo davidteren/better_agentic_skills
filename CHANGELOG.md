@@ -2,20 +2,36 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
-## Unreleased
-
-- The docs and the website describe recursive self-improvement as coming: a run will learn from its pull request reviews and propose rules, tests and checks. Tracked in [issue #22](https://github.com/davidteren/better_agentic_skills/issues/22). No script changes.
-- The docs and the website describe a readiness check as coming: before a run, each issue is rated for enough context to do the work without questions. Tracked in [issue #23](https://github.com/davidteren/better_agentic_skills/issues/23).
-
-## 0.8.0 (2 Dec 2026)
+## 0.8.3 (3 Dec 2026)
 
 A run survives a usage limit, parks a choice that cannot be undone, and counts what the owner did with its choices.
 
 - Usage limit: at most two planners, never two runs that plan at the same time, risky groups first, a "Plan fallback" column in `WORKLIST.md`, and a finished plan stands after a limit stop.
 - `runstate.py limit` writes the `LIMIT` file, a `STATE.md` line and the `QUEUE.md` row `waiting (limit until <date>)`. `runstate.py status` shows the limit while it holds. The status skill shows the wait with the reset date.
-- A `parked` status for a choice that cannot be undone, with the list in `RULES.md` and a "Parked" table in `DECISIONS.md`. The summary lists parked groups first.
+- A `parked` status for a choice that cannot be undone, with the list in `RULES.md` and a "Parked" table in `DECISIONS.md`. The summary lists parked groups first. The run pane lists a parked group under "Needs you".
 - "Taken by the run" in `DECISIONS.md` has an "Outcome" column (`kept`, `changed`, `not read`), and the retro has the count.
 - A note for a run folder that was prepared before this version: it has no "Plan fallback" column (read as `wait`) and no "Parked" table (add it when a group parks).
+- Pull requests #37 and #38 also claim 0.8.2 from 0.8.1. This version is 0.8.3 so it stays ahead of both until they merge.
+
+## 0.8.1 (2 Dec 2026)
+
+Fix the run pane after first use.
+
+- The band above the prompt is gone. The status line still shows how many items need you.
+- A session that starts while a run is active opens the pane by itself, without the keyboard. `/orch` now brings an open pane forward; before, it only retitled a pane that was open behind another one.
+- "Needs you" holds only what stops a run or waits on you. The `## Open (David)` items of `DECISIONS.md` move to a new `open_decisions` list in the snapshot and show as one collapsed card, because the run goes on with its default for each.
+
+## 0.8.0 (2 Dec 2026)
+
+Add a live, read-only run pane.
+
+- A mod in the plugin (`hooks/register.tsx`) adds `/orch`, a pane "Runs" with a tab per run, a summary (groups merged, active helpers, budget, orchestrator lock), what needs you, problems and one card per group with its helpers.
+- A status line while a run is live, a band above the prompt while something needs you, and a notification when a group changes state. Each change is notified once per computer.
+- A new script, `scripts/run_snapshot.py`, prints one JSON snapshot of every run. It writes nothing. The mod runs it when a run file changes.
+- `runs_cost.worklist_groups` also returns each group's status text and title. The cost report does not change.
+- The mod makes no GitHub calls and never changes a run. It needs a Claude Code version with mods; other tools ignore it.
+- The docs and the website describe recursive self-improvement as coming: a run will learn from its pull request reviews and propose rules, tests and checks. Tracked in [issue #22](https://github.com/davidteren/better_agentic_skills/issues/22). No script changes.
+- The docs and the website describe a readiness check as coming: before a run, each issue is rated for enough context to do the work without questions. Tracked in [issue #23](https://github.com/davidteren/better_agentic_skills/issues/23).
 
 ## 0.7.0 (2 Dec 2026)
 

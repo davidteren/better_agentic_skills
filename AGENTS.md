@@ -9,6 +9,10 @@ A Claude Code plugin marketplace for the better_agentic skills that are ready to
 ```sh
 # test (run before you say the work is done)
 python3 -m unittest discover tests
+
+# when a mod changed (CI cannot run these)
+claude plugin validate plugins/ba-orchestration
+claude plugin test plugins/ba-orchestration
 ```
 
 There is no install step. Scripts and tests use the Python standard library only, on Python 3.9 or later.
@@ -23,6 +27,7 @@ There is no install step. Scripts and tests use the Python standard library only
 | `plugins/ba-orchestration/docs/` | How orchestrated runs work, learnings, improvements |
 | `plugins/<plugin>/scripts/` | Standard-library scripts that skills and runs call, such as `handback.py`, the file check `plan_coverage.py` and the config reader `ba_config.py` |
 | `plugins/ba-orchestration/schema/` | The hand-back schemas for planners, builders and verifiers |
+| `plugins/<plugin>/hooks/`, `plugins/<plugin>/types/` | A mod: `hooks.json` names the hooks module `register.tsx`, its tests are `*.test.tsx`, and `types/index.d.ts` is its state contract. `claude plugin test plugins/<plugin>` runs the tests. |
 | `plugins/<plugin>/agents/` | Agent files for helpers: `ba-planner`, `ba-builder` and `ba-run-verifier` |
 | `evals/orchestration/` | A sample project and a fixture run folder for checks with no model |
 | `tests/` | Checks for the manifests, the skills, the agents, the config script and the rule text |

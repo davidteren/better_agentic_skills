@@ -21,7 +21,8 @@
 # to main, such as a new project or a proof of concept.
 allow_push_main: false
 
-# Agents may merge a pull request into the main branch.
+# Agents may merge a pull request into the main branch. This only relaxes the rule: the
+# main-branch run still leaves merges to the owner (issue #11).
 allow_merge_main: false
 
 # Agents may force-push.

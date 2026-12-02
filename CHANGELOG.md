@@ -7,10 +7,10 @@ Changes to the `ba-orchestration` plugin, newest first. The version is the one i
 Remove the run guard hook. The hard stops are soft rules now.
 
 - The run guard hook (`hooks/run_guard.py`, `hooks/hooks.json`) and the run marker script (`scripts/run_marker.py`) are removed. A run no longer writes a marker into the repository's git folder.
-- The hard stops (no merge into or push to the main branch, no force-push, no tag, no release, no new label) are rules in each run's `RULES.md`. Every helper follows them. A helper that would need one notes it in its report and continues.
+- The hard stops (no merge into or push to the main branch, no force-push, no tag, no release, no new label, no deleting branches or worktrees the run did not create, no committing the run folder) are rules in each run's `RULES.md`. Every helper follows them. A helper that would need one notes it in its report and continues.
 - The six switches in `.ba-orchestration.yml` stay, with the same names. They are now called run rule switches. The prepare skill writes each relaxed rule into the run's `RULES.md` and a line into `DECISIONS.md`.
 - `write-project` no longer checks for an active run. `ba_config.py` still refuses a project file that git tracks, so a cloned repository cannot relax the hard stops through a commit.
-- To enforce a hard stop for real, protect the branch on GitHub (branch protection or a ruleset). The docs say so.
+- To enforce the branch stops for real (push, force-push, merge), use GitHub branch protection or a ruleset. Tags need a tag ruleset. Releases and labels have no such control. The docs say so.
 
 ## 0.6.0 (1 Dec 2026)
 

@@ -479,7 +479,7 @@
         </table>
       </div>
       <div class="note">
-        <p><strong>To enforce a stop for real, protect the branch on GitHub.</strong> Branch protection or a ruleset can refuse a direct push, a force-push or a merge without review. Deny rules in your Claude Code settings can add another layer.</p>
+        <p><strong>To enforce the branch stops for real, protect the branch on GitHub.</strong> Branch protection or a ruleset can refuse a direct push, a force-push or a merge without review. A tag ruleset covers tags. Releases and labels have no such control. Deny rules in your Claude Code settings can add another layer.</p>
         <p><strong>A project can allow some stops.</strong> On a greenfield project you may want agents to push to main and merge their own pull requests. Set <code>allow_push_main</code> and <code>allow_merge_main</code> in the project's <code>.ba-orchestration.yml</code>. The prepare skill writes the relaxed rule into the run's <code>RULES.md</code>.</p>
         <p>The full list and every switch are in the <a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/README.md#hard-stops">plugin README</a>.</p>
       </div>

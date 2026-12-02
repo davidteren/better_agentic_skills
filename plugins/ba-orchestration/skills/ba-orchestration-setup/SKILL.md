@@ -64,7 +64,7 @@ at most four choices): first `allow_push_main`, `allow_merge_main` and `allow_fo
 | `allow_new_labels` | create new labels | a project where agents manage labels |
 
 Add one line: "Example: on a greenfield project, choose `allow_push_main` and `allow_merge_main`."
-Add one more line: "To enforce a rule for real, protect the branch on GitHub (branch protection or a ruleset)."
+Add one more line: "To enforce the branch stops for real (push, force-push, merge), use GitHub branch protection or a ruleset. Tags need a tag ruleset. Releases and labels have no such control."
 
 Also ask whether this project needs its own orchestration folder. Default: no (it uses the folder from step 3).
 Say what an own folder means: it gets its own `QUEUE.md`. The status skill sees its runs only when it runs in
@@ -108,8 +108,8 @@ its `install:` or `enable:` line, and each `warning:` line. A missing item does 
 
 - The project file is for one computer, so setup adds it to `.gitignore`. A project file that git tracks, or that is a
   symbolic link, is an error: setup and prepare stop on it. Keep it out of git. The switches are soft rules, not a
-  security control. To enforce a hard stop for real, protect the branch on GitHub (branch protection or a
-  ruleset).
+  security control. To enforce the branch stops for real (push, force-push, merge), use GitHub branch
+  protection or a ruleset. Tags need a tag ruleset. Releases and labels have no such control.
 - Every git worktree of the repository reads the one project file in the main checkout.
 - A folder change leaves existing runs where they are. Do not move a prepared run: its files hold full paths to
   its own folder. Finish it in place, or prepare it again in the new folder.

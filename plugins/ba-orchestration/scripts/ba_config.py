@@ -394,7 +394,8 @@ def show(cwd):
         about = " When true, RULES.md relaxes the hard stop: %s." % RULE_SWITCHES[key] if key in RULE_SWITCHES else ""
         print("%s: %s (%s).%s" % (key, shown, source, about))
     print("The prepare skill writes the switches into the run's RULES.md. A change applies to the next run you prepare.\n"
-          "Nothing blocks the hard stops technically. To enforce one, protect the branch on GitHub.")
+          "Nothing blocks the hard stops technically. To enforce the branch stops (push, force-push, merge),\n"
+          "use GitHub branch protection or a ruleset. Tags need a tag ruleset. Releases and labels have no such control.")
 
 
 if __name__ == "__main__":

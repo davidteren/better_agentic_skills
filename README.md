@@ -54,7 +54,7 @@ Other coding agents do not offer all of these. The portable part is the scripts 
 Run `/ba-orchestration-setup` once on each computer, and again in each project that needs its own settings, in a Claude Code session in that project folder. It explains and asks:
 
 1. **Where run folders go.** A run uses many sessions in many git worktrees. They all read and write one shared folder outside every repository. Default: `~/Projects/orchestration`. If you have no `~/Projects`, choose another place, such as `~/Desktop/orchestration`.
-2. **What this project allows.** Every run has hard stops in its `RULES.md`: no merge into the main branch, no push to it, no force-push, no tag, no release and no new label. They are soft rules that agents follow. A project can relax some of them. Example: on a greenfield project or a proof of concept, allow pushes to main and merges into main. To enforce a rule for real, protect the branch on GitHub (branch protection or a ruleset).
+2. **What this project allows.** Every run has hard stops in its `RULES.md`: no merge into the main branch, no push to it, no force-push, no tag, no release and no new label. They are soft rules that agents follow. A project can relax some of them. Example: on a greenfield project or a proof of concept, allow pushes to main and merges into main. To enforce the branch stops for real (push, force-push, merge), use GitHub branch protection or a ruleset. Tags need a tag ruleset. Releases and labels have no such control.
 
 Then it shows a summary, and on your yes it creates what is missing: the folder with `QUEUE.md`, the user file `~/.config/ba-orchestration/config.yml` (or `$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is set to an absolute path), and (only when you want one) the project file `.ba-orchestration.yml`, which it adds to `.gitignore`. It keeps files that exist and tells you which line to edit. The files are short YAML with a comment on each key. Edit them by hand at any time; a change to the run rule switches applies to the next run you prepare. Details: [Set up](plugins/ba-orchestration/README.md#set-up) and [Run rule switches](plugins/ba-orchestration/README.md#run-rule-switches) in the plugin README.
 
@@ -77,7 +77,7 @@ claude plugin marketplace update better-agentic-skills
 claude plugin update ba-orchestration@better-agentic-skills
 ```
 
-From 0.7.0 no hook blocks the hard stops. They are rules that agents follow. To enforce one for real, protect the branch on GitHub. A run prepared with 0.6.0 or earlier resumes as usual: skip any step that names the run marker. The old marker file `ba-orchestration-run.json` in the folder that `git rev-parse --git-common-dir` prints is harmless; you may delete it.
+From 0.7.0 no hook blocks the hard stops. They are rules that agents follow. To enforce the branch stops for real (push, force-push, merge), use GitHub branch protection or a ruleset. Tags need a tag ruleset. Releases and labels have no such control. A run prepared with 0.6.0 or earlier resumes as usual: the run skill skips its run-marker steps and checks the switches against `RULES.md` at the start. The old marker file `ba-orchestration-run.json` in the folder that `git rev-parse --git-common-dir` prints is harmless; you may delete it.
 
 Restart Claude Code to load the new version.
 
@@ -92,7 +92,7 @@ Your run folders in the orchestration folder (default `~/Projects/orchestration/
 
 ## What a run will not do
 
-A run never merges into your main branch and never pushes to it. It never force-pushes, tags, releases or creates a label. These hard stops are rules in the run's `RULES.md` that every agent follows. No hook blocks them. You merge. A project can relax some of them with run rule switches (see [Set up](#set-up)); the prepare skill writes them into `RULES.md`. To enforce a hard stop for real, protect the branch on GitHub (branch protection or a ruleset). The full list is in [the plugin README](plugins/ba-orchestration/README.md#hard-stops).
+A run never merges into your main branch and never pushes to it. It never force-pushes, tags, releases or creates a label. These hard stops are rules in the run's `RULES.md` that every agent follows. No hook blocks them. You merge. A project can relax some of them with run rule switches (see [Set up](#set-up)); the prepare skill writes them into `RULES.md`. To enforce the branch stops for real (push, force-push, merge), use GitHub branch protection or a ruleset. Tags need a tag ruleset. Releases and labels have no such control. The full list is in [the plugin README](plugins/ba-orchestration/README.md#hard-stops).
 
 ---
 

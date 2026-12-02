@@ -2,6 +2,11 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## Unreleased
+
+- The docs and the website describe recursive self-improvement as coming: a run will learn from its pull request reviews and propose rules, tests and guards. Tracked in [issue #22](https://github.com/davidteren/better_agentic_skills/issues/22). No script changes.
+- The docs and the website describe a readiness check as coming: before a run, each issue is rated for enough context to do the work without questions. Tracked in [issue #23](https://github.com/davidteren/better_agentic_skills/issues/23).
+
 ## 0.6.0 (1 Dec 2026)
 
 Set up the orchestration folder and the run guard for each project. Closes item 6 of issue #5 ("projects that push straight to main cannot use the run guard").

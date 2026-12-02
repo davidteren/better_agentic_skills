@@ -411,7 +411,7 @@
         <li><code>plans/</code><span>One plan per group, with the model that wrote it.</span></li>
         <li><code>briefs/</code><span>One brief per helper: objective, output, tools, limits, stop rule.</span></li>
         <li><code>returns/</code><span>One hand-back record per helper. A script checks each record.</span></li>
-        <li><code>reports/</code><span>The group reports, the summary for you, and a retro for the next run.</span></li>
+        <li><code>reports/</code><span>The group reports, the summary for you, and a retro for the next run. Coming: proposed rules and guards learned from the reviews.</span></li>
         <li><code>runs.jsonl</code><span>One line per helper: model, effort, tools used, pull request, cost.</span></li>
       </ul>
     </div>
@@ -583,6 +583,14 @@ allow_merge_main: true</code></pre></div>
         <p>This is early work, and it says so. Each known limit is written down, here and in the repository.</p>
       </div>
       <dl class="lines">
+        <div>
+          <dt>Coming: a readiness check for each issue</dt>
+          <dd><p>A run never stops to ask, so everything must be known up front. Before a run, the prepare step will rate each issue for enough context to do the work with high confidence. An issue that is not ready stays out, with a list of the facts it needs. <a href="https://github.com/davidteren/better_agentic_skills/issues/23">Issue #23</a> tracks it.</p></dd>
+        </div>
+        <div>
+          <dt>Coming: each run learns from its reviews</dt>
+          <dd><p>Recursive self-improvement is a core part of the plan. At the end of a run, the run will read its own pull request reviews, find the findings that repeat, and propose a lasting fix for each: a test, a lint rule, a project rule or a run guard check. You accept or reject each one. <a href="https://github.com/davidteren/better_agentic_skills/issues/22">Issue #22</a> tracks it.</p></dd>
+        </div>
         <div>
           <dt>Built for Claude Code</dt>
           <dd><p>A run sets a model and an effort level for each helper, starts helpers from agent files, resumes them, and enforces the hard stops with a hook. These are Claude Code features, so the orchestrator runs in Claude Code only; another agent can still read a run folder or do one job from a brief file.</p></dd>

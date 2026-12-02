@@ -134,6 +134,14 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - **No copy by default.** This plugin does not copy run folders anywhere. To keep a record in git, copy a folder yourself, or name a sync step in your own rules or the project's rules: the run skill then runs it after planning, after each pull request and when the run ends. Never copy it into the project's own repository.
 - **Desktop app or terminal.** `ba-orchestration-run` and `ba-orchestration-status` use Claude desktop session tools when they exist. Without them they still work: start a run in a terminal with `claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/<run folder>"`.
 
+## Coming: a readiness check for each issue
+
+A run never stops to ask, so everything must be known and decided up front. Before a run starts, the prepare step will rate each issue for enough context to do the work with high confidence. An issue that is not ready stays out of the run, with a list of the facts it needs. Tracked in [issue #23](https://github.com/davidteren/better_agentic_skills/issues/23).
+
+## Coming: recursive self-improvement
+
+Each run will learn from its own pull request reviews. At the end of a run, it will find the review findings that repeat and propose a lasting fix for each: a test, a lint rule, a project rule or a run guard check. You accept or reject each proposal in the summary, and nothing changes without your yes. Tracked in [issue #22](https://github.com/davidteren/better_agentic_skills/issues/22).
+
 ## Changes
 
 See [CHANGELOG.md](CHANGELOG.md).

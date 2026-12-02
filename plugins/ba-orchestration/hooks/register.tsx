@@ -192,7 +192,7 @@ function RunView(ui: Ui, $: $, surface: string, snap: Snapshot, run: Run, open: 
   const pointer = (kind: NeedsYou['kind']): string => (kind === 'queue' ? `${snap.folder}/QUEUE.md` : kind === 'decision' ? `${run.path}/DECISIONS.md` : `${run.path}/WORKLIST.md`)
   return (
     <Box flexDirection="column" gap={1}>
-      {run.queue_note && <Text dimColor>{run.queue ?? 'not in the queue'}: {run.queue_note}</Text>}
+      {run.queue_note && <Text dimColor>{run.queue ?? 'queue'}: {run.queue_note}</Text>}
       <Box flexDirection="row" flexWrap="wrap" columnGap={3} rowGap={1} borderStyle="round" paddingX={1} paddingY={0}>
         {Stat(ui, 'Groups merged', `${run.counts.merged} of ${run.counts.groups}`)}
         {Stat(ui, 'Active', String(run.counts.active))}

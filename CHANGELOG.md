@@ -7,7 +7,7 @@ Changes to the `ba-orchestration` plugin, newest first. The version is the one i
 Add a live, read-only run pane.
 
 - A mod in the plugin (`hooks/register.tsx`) adds `/orch`, a pane "Runs" with a tab per run, a summary (groups merged, active helpers, budget, orchestrator lock), what needs you, problems and one card per group with its helpers.
-- A status line while a run is live, a band above the prompt while a run decision needs you, and a notification when a group changes state. Each change is notified once per computer.
+- A status line while a run is live, a band above the prompt while something needs you, and a notification when a group changes state. Each change is notified once per computer.
 - A new script, `scripts/run_snapshot.py`, prints one JSON snapshot of every run. It writes nothing. The mod runs it when a run file changes.
 - `runs_cost.worklist_groups` also returns each group's status text and title. The cost report does not change.
 - The mod makes no GitHub calls and never changes a run. It needs a Claude Code version with mods; other tools ignore it.

@@ -160,6 +160,13 @@ class RunSnapshotTest(unittest.TestCase):
             problems = self.only_run(folder)["problems"]
             self.assertEqual(any("skipped fit-review" in p for p in problems), expected, problems)
 
+    def test_subagent_skip_is_not_a_problem(self):
+        folder = self.temp()
+        run = self.make_run(folder)
+        self.write_record(run, group="A", role="builder",
+                          tools_skipped=[{"tool": "ce-code-review", "reason": "subagent: the orchestrator runs it"}])
+        self.assertEqual(self.only_run(folder)["problems"], [])
+
     # 6
     def test_caps(self):
         folder = self.temp()
@@ -229,6 +236,14 @@ class RunSnapshotTest(unittest.TestCase):
         (run / "DECISIONS.md").write_text("## Open (David)\n\n- Pick a name\n", encoding="utf-8")
         result = self.only_run(folder)
         self.assertEqual((result["needs_you"], result["health"]), ([], "done"))
+
+    def test_closed_run_with_old_problems_is_done(self):
+        folder = self.temp()
+        run = self.make_run(folder, "| 1 | A x | #1 | merged |")
+        self.write_record(run, group="A", role="builder", context_tokens=300000)
+        result = self.only_run(folder)
+        self.assertEqual(result["health"], "done")
+        self.assertTrue(result["problems"])
 
     def test_done_health(self):
         folder = self.temp()

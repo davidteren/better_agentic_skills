@@ -164,8 +164,11 @@ def budget_caps(worklist_text, group_count):
 
 
 def tool_names(record):
+    """Return the tools a record skipped, leaving out the planned 'subagent:' skips the orchestrator runs itself."""
     names = []
     for row in record.get("tools_skipped") or []:
+        if isinstance(row, dict) and str(row.get("reason", "")).strip().lower().startswith("subagent:"):
+            continue
         tool = row.get("tool") if isinstance(row, dict) else row
         if isinstance(tool, str):
             names.append(tool.strip().lstrip("/").rsplit(":", 1)[-1].strip().lower())
@@ -277,10 +280,10 @@ def snapshot_run(run, queue_row, now):
 
     if needs_you:
         health = "needs-you"
+    elif closed:  # a finished run's problem lines are history; they stay listed
+        health = "done"
     elif problems:
         health = "problem"
-    elif closed:
-        health = "done"
     else:
         health = "healthy"
     return {

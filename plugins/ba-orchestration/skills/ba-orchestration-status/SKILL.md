@@ -85,6 +85,13 @@ Say it in the user's words: a `fresh` lock means the run is running. A `stale` l
    return nothing). Take from them what it does now and what it waits for.
 5. **Open pull requests of each run:** one `gh pr list` call for each project, with the checks. A group that
    says `building` in the worklist and has a pull request on GitHub is in review, not in build.
+6. **The worktrees of each run.** For each run folder, run:
+
+   ```
+   python3 "${CLAUDE_PLUGIN_ROOT}/scripts/worktrees.py" list "<run folder>"
+   ```
+
+   It is read-only. It prints one line for each builder worktree: `removable`, `kept` or `not checked`, the size, the path, and the reason. The last line starts with `worktrees: found` and gives the counts and the sizes. `removable` means: the pull request is merged, and the worktree holds no uncommitted, untracked or unpushed work. `not checked` means: the script could not read git or the pull request (for example `gh` is not signed in), so it does not know. Never run `worktrees.py remove` from this skill. Exit 2 means the script could not check the run at all (for example the project folder is not on this computer). Its message starts with `error:`. Say it in one line.
 
 Read the files with shell commands in one or two calls.
 
@@ -155,6 +162,7 @@ For each line in the overview, two to four short lines:
 - What it does now, if a session is running.
 - What it needs from the user, if anything, with the exact reply or the folder to open.
 - For a problem: the evidence, in one line.
+- Worktrees: when the `worktrees: found` line says that 1 or more are `removable`, say the count and the size, and give the command that removes each one and its local branch, for the user to run: `python3 "<the script path you used>" remove "<run folder>"`, with absolute paths. When it says that 1 or more are `not checked`, say the count and the first reason in one line. Say nothing when both counts are 0.
 - A `needs-fix #N` group: the open points from `reports/<group>-verify.md`, and what the user can do: merge it as it
   is, or tell an agent to fix the open points on the branch. A `pr-open #N` group with "not verified": the reason,
   and what the user can do: read the pull request and merge it, or (not for "no plan") tell an agent to verify it
@@ -181,6 +189,7 @@ Read that run's `WORKLIST.md`, `DECISIONS.md`, `reports/SUMMARY.md`, `runs.jsonl
 1. One table: group, issues, status, pull request with its checks, session (only when the session tool exists).
 2. Open decisions, and the choices the run took.
 3. For a problem: what the evidence is, and the smallest step to fix it.
+4. The worktrees: each line of `worktrees.py list` for this run, and the `remove` command when a line says `removable`.
 
 ## Never end a session from here
 

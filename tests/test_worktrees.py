@@ -330,5 +330,16 @@ class RuleTextTest(unittest.TestCase):
                     self.assertNotIn(bad, text)
 
 
+class StatusTextTest(unittest.TestCase):
+    def test_status_skill_only_lists(self):
+        text = (P / "skills" / "ba-orchestration-status" / "SKILL.md").read_text()
+        self.assertIn('worktrees.py" list', text)
+        self.assertIn("Never run `worktrees.py remove` from this skill", text)
+        self.assertIn("not checked", text)
+        self.assertIn("worktrees: found", text)
+        for line in text.splitlines():
+            self.assertFalse(line.strip().startswith('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/worktrees.py" remove'))
+
+
 if __name__ == "__main__":
     unittest.main()

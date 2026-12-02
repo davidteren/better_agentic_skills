@@ -7,6 +7,18 @@ Changes to the `ba-orchestration` plugin, newest first. The version is the one i
 - The docs and the website describe recursive self-improvement as coming: a run will learn from its pull request reviews and propose rules, tests and checks. Tracked in [issue #22](https://github.com/davidteren/better_agentic_skills/issues/22). No script changes.
 - The docs and the website describe a readiness check as coming: before a run, each issue is rated for enough context to do the work without questions. Tracked in [issue #23](https://github.com/davidteren/better_agentic_skills/issues/23).
 
+## 0.9.0 (2 Dec 2026)
+
+Make the plugin's own files agree (issue #12, items 3 to 8).
+
+- End of a run: one fixed order in both run files ("Phase 3: close", step 7), the run skill ("Ending the session") and `FILES.md`: `WORKLIST.md`, the stop block, the `QUEUE.md` row, the sync step, the lock release, the last message, the session-end skill. The lock release is the last write to the run folder. The session-end skill is the last step of the session.
+- Hand-over: both bullets in "How helpers run" now name `WORKLIST.md` and the stop block.
+- The planner and builder brief and agent files name the `RULES.md` sections "Helper state", "Hand-back record" and "Hard stops", as the verifier files do.
+- Start order: step 2 of "Every start, in order" sets the `QUEUE.md` row to `running`, right after the lock.
+- The builder agent file follows `RULES.md`: make the worktree first, then read the project's files there.
+- The planner example record in `RULES.md` has `tools_used` and `tools_skipped`.
+- A new test file, `tests/test_files_agree.py`, pins each of these wordings.
+
 ## 0.8.0 (2 Dec 2026)
 
 Put the review gate in one place and record which model ran it.

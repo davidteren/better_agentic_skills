@@ -68,5 +68,16 @@ class GatePlaceTest(unittest.TestCase):
         self.assertIn("Status: reviewing", read(STATUS_SKILL))
 
 
+class GateModelTest(unittest.TestCase):
+    def test_the_gate_session_stays_on_the_strong_tier(self):
+        for path in TEMPLATES_BOTH + (RUN_SKILL,):
+            text = read(path)
+            self.assertIn("strong tier", text, path.name)
+            self.assertIn("Never lower", text, path.name)
+
+    def test_readme_warns_against_a_cheap_subagent_model(self):
+        self.assertIn("do not set `CLAUDE_CODE_SUBAGENT_MODEL` to a cheaper model", read(DOCS_README))
+
+
 if __name__ == "__main__":
     unittest.main()

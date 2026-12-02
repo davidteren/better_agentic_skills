@@ -61,6 +61,10 @@ and ask which one. This is the only question the skill may ask.
    - **The tool is not there** (a terminal, an editor, any place outside the desktop app). This check does not
      stop the run. Follow "Outside the desktop app".
 
+   The session runs the review gate, so it stays on the strong tier (the strongest model or one tier below). If
+   the file names a weaker model, use one tier below the strongest, say so in one line, and write it under
+   "Decisions for David" in `reports/SUMMARY.md`. Never lower the session to save cost.
+
 4. **The plugins and tools are there.** Run
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_deps.py" --cwd <repository>`. A missing prerequisite is not a
    question: the run never asks about it.
@@ -195,7 +199,8 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/R
   <model> at <effort>".
 - Each plan starts with a line "Planned by: <model>, effort <effort>, <date>". Each report and each pull request
   body has a line "Built by: <model>, effort <effort>". Put this in the helper's brief.
-- Add a "Models used" table to `reports/SUMMARY.md`: group, planned by, built by, reviewed by.
+- Add a "Models used" table to `reports/SUMMARY.md`: group, planned by, built by, reviewed by. "Reviewed by" is
+  `gate_model` and `gate_effort` from the builder's line in `runs.jsonl`.
 
 ## The queue
 

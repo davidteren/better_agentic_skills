@@ -12,7 +12,7 @@ It never merges into `<main branch>` and never releases. David merges.
 ## Start command
 
 Paste this into a new Claude Code session in `<project folder>`.
-Model for the orchestrator session: <one tier below the strongest>, effort `medium`. It only starts helpers and tracks state.
+Model for the orchestrator session: <one tier below the strongest>, effort `medium`. It starts helpers, tracks state, and runs the review gate (`/ce-code-review` and `/fit-review`) for subagent builders. Keep this session on the strong tier: the strongest model, or one tier below it. Never lower it to the middle or the fastest tier to save cost: the two reviews inherit this session's model.
 
 ```
 /ba-orchestration-run <project>/<run folder>

@@ -120,6 +120,16 @@ A `verified #N` group waits for the merge. It is not a problem. A group that nee
 a problem while the run is running. When the run has ended with a row that says "final", the run needs the user: mark
 it `YOU`.
 
+A run that waits for the usage limit is not a problem. Its `QUEUE.md` row says `waiting (limit until <date>)`, and
+`runstate.py status` prints a `limit:` line that ends with `-> wait` while the limit holds. Read the lock first. A
+fresh lock wins: the run works on other groups, so say that and "<model> is limited until <date>". With no fresh
+lock and a date that is not passed, mark the run `QUIET` and say "waits for the usage limit until <date>": first how
+long that is from now, then the date in local time (if you do not know the local zone, give the UTC time with the
+word "UTC"). When the `limit:` line holds "reset time not given", say "the reset time is not known, next check
+<time>" instead. With no fresh lock and a passed date, the user can start the run again: mark it `YOU` and say "the
+usage limit is reset: start the run again". A line `limit: unreadable` means the `LIMIT` file is broken: say so, and
+take the date from the row.
+
 ### With no session tool
 
 Outside the desktop app there is no session list. Use the rules above that need no session: the lock and helper lines of `runstate.py status`, the file times, `QUEUE.md`, and a `blocked` group. Read "session activity" as "a sign of life in `runstate.py status`".
@@ -138,13 +148,15 @@ One line for each run or brief that has started, in `QUEUE.md` order. No table, 
 
 - Marks: `OK` running and healthy, `QUIET` quiet, `YOU` needs you, `PROBLEM`, `DONE`.
 - State examples: "running, 3 of 6 groups have a pull request, last activity 4 minutes ago",
-  "needs your answer: build the plan?", "no activity for 3 hours", "running, 2 of 4 groups verified".
+  "needs your answer: build the plan?", "no activity for 3 hours", "running, 2 of 4 groups verified",
+  "waits for the usage limit until 7 Dec, 10:00 (in 4 days)".
 - In the desktop app, make the run name a link to its orchestrator session: `[name](#<sessionId>)`.
 
 ### 2. Queued
 
 One line for each `waiting` row: what it is, and what it waits for. Mark the ones that can start now with
-"can start now". Give no commands here.
+"can start now". Give no commands here. For a row that says `waiting (limit until <date>)`, write "waits for the
+usage limit until <date>", and "can start now" when that date is passed.
 
 ### 3. A little more on each
 

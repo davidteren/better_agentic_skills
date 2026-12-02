@@ -124,5 +124,60 @@ class LimitPathTest(unittest.TestCase):
         # So the finished plan (A) stands after the limit stop, and B (no verdict) is the next group to plan.
 
 
+PLUGIN = ROOT / "plugins" / "ba-orchestration"
+SKILLS = PLUGIN / "skills"
+TEMPLATES = SKILLS / "ba-orchestration-prepare" / "references" / "templates"
+RUN_FILES = [TEMPLATES / "ORCHESTRATOR.main-branch.md", TEMPLATES / "ORCHESTRATOR.integration-branch.md"]
+FILES_DOC = PLUGIN / "docs" / "FILES.md"
+
+
+def flat(path):
+    return " ".join(path.read_text().split())
+
+
+def limit_steps(path):
+    lines = path.read_text().splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith("- **If the usage limit stops a helper,**"))
+    end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("- ") or lines[i].startswith("#"))
+    return "\n".join(lines[start:end])
+
+
+class LimitRuleTextTest(unittest.TestCase):
+    def test_two_planners_and_never_two_runs(self):
+        for path in RUN_FILES:
+            text = flat(path)
+            for phrase in ("Run at most two planners at the same time", "Never plan while another run plans",
+                           "Plan the risky groups first"):
+                self.assertIn(phrase, text, path.name)
+        paths = list(TEMPLATES.rglob("*.md")) + [SKILLS / "ba-orchestration-prepare" / "SKILL.md", FILES_DOC]
+        for path in paths:
+            text = flat(path).lower()
+            self.assertNotIn("three planners", text, path.name)
+            self.assertNotIn("at most three", text, path.name)
+
+    def test_the_limit_stop_steps_are_the_same_in_both_run_files(self):
+        main, integration = (limit_steps(path) for path in RUN_FILES)
+        self.assertEqual(main, integration)
+        for phrase in ("runstate.py limit", "waiting (limit until <date>)", "plan-ready", "end the turn"):
+            self.assertIn(phrase, main)
+
+    def test_the_worklist_has_the_fallback_column(self):
+        self.assertIn("| Plan fallback | Status |", (TEMPLATES / "WORKLIST.md").read_text())
+        self.assertTrue([line for line in FILES_DOC.read_text().splitlines() if line.startswith("| Plan fallback |")])
+
+    def test_the_retro_asks_for_the_limit_cost(self):
+        self.assertIn("how many hours did the limit cost?", (TEMPLATES / "RETRO.md").read_text())
+
+    def test_the_skills_name_the_limit_wait(self):
+        run = flat(SKILLS / "ba-orchestration-run" / "SKILL.md")
+        status = flat(SKILLS / "ba-orchestration-status" / "SKILL.md")
+        for text in (run, status):
+            self.assertIn("waiting (limit until <date>)", text)
+        self.assertIn("waits for the usage limit until <date>", status)
+        self.assertIn("A fresh lock wins", status)
+        self.assertIn("limit: unreadable", run)
+        self.assertIn("it prints no `limit:` line", flat(FILES_DOC))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -59,7 +59,8 @@ The program of the run. Its sections:
 - **Phases:** 0 setup (for example, cut an integration branch), 1 plan, 2 build (and, in integration-branch mode, merge), 3 close.
 - **Briefs:** each helper's brief is a saved file in `briefs/`. Save it before you send it.
 - **How helpers run:** as a subagent or as a side session, and the limits below. It also says what to do on a usage limit or after two failures. And it says when to start a new orchestrator session (at about 200,000 tokens).
-  - At most three planners at the same time.
+  - At most two planners at the same time, and never while another run plans.
+  - A usage-limit stop: `runstate.py limit` writes the state, a finished plan stands, and the run ends its turn until the reset.
   - In main-branch mode, at most two builders at the same time, and only for a safe pair: two groups that share no file.
   - In integration-branch mode, one builder at a time.
 - **When a helper hands back:** read the record, and run any review the builder left for the orchestrator. Record the line with `handback.py record` (or `record-missing`). Only then change `WORKLIST.md`. Then check the budget with `runs_cost.py`.
@@ -80,6 +81,7 @@ The one status table. If it is not in this file, the run does not know it.
 | Plan file | The plan path, or "none" when the issue already states the fix. |
 | Plan: model and effort | For example `Fable 5.2, high`. |
 | Build: model and effort | For example `Opus 5.5, medium`. |
+| Plan fallback | The model that plans the group at `high` when the usage limit stops the strongest model. `wait`: the group waits for the reset. `-`: the group has no planner. |
 | Status | One of the values below, plus a short note and a time. |
 
 Status values:
@@ -186,6 +188,8 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - `state/<group>-<role>.json` is written only by that helper, through `runstate.py helper`, at six moments: `started`, `branch-pushed`, `pr-opened`, `ci-ended`, `done`, `stopped`. Fields: `group`, `role`, `moment`, `at`, `pr`, `branch`, `note`, and a `history` of every moment.
 - `runstate.py status` prints one line per helper. `-> skip`: the helper is done; a restart does not start it again for the same work. `-> continue`: it has not finished; a restart checks the worklist row and whether the helper still runs.
 - Hand-over: the old orchestrator writes `WORKLIST.md` and the stop block, releases the lock, and only then starts the new session.
+
+`LIMIT` is written by `runstate.py limit` when the usage limit stops a helper. It holds the model, the reset time (`until`, UTC), the limit message and the time it was written. While the limit holds, `runstate.py status` prints a `limit:` line that ends with `-> wait`. After the reset time it prints no `limit:` line, and the file stays as a record. A new limit overwrites the file. To end a wait early, delete the file.
 
 ## `plans/`
 
@@ -301,6 +305,7 @@ The run skill writes these status texts:
 - `needs David (dependency check: config file unreadable)`: a settings file cannot be read.
 - `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`: the run ended with groups that are not verified.
 - `waiting`, with "Start after" set to "now: the orchestrator's context was full": a run outside the desktop app that needs a new orchestrator session.
+- `waiting (limit until <date>)`: the usage limit stopped the run. "Start after" holds the reset time. The command `runstate.py limit` writes it.
 
 A session that ends lists every row that can start now. A session never starts another row by itself.
 

@@ -20,6 +20,8 @@ The three most expensive helpers:
 
 Helpers that passed a cap in the "Budget" table: <list, or "none">.
 
+The usage limit: how many hours did the limit cost? <hours from the limit stop to the next start, the model, and which groups waited; or "no limit stop">.
+
 Verify step: for each verified group, the verifier's context tokens as a share of the builder's: <group: n%, or "no verify step">. The agreed limit is 25%.
 
 ## Hand-backs

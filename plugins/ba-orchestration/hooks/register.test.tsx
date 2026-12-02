@@ -6,15 +6,6 @@ import type { Group, Run, Snapshot } from '../types'
 const NOW = Date.parse('2026-12-02T10:00:00Z')
 const SURFACES = ['terminal', 'desktop'] as const
 
-const BAND = {
-  plugin: 'ba-orchestration',
-  component: 'AbovePrompt',
-  props: {
-    hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 3, bodyColumns: 80,
-    scroll: { offset: 0, bodyRows: 3 }, view: {},
-  },
-} as const
-
 const PANE = {
   plugin: 'ba-orchestration',
   component: 'Pane',
@@ -52,6 +43,7 @@ function run(extra: Partial<Run> = {}): Run {
       group('C', 'todo', 'todo'),
     ],
     needs_you: [],
+    open_decisions: [],
     problems: [],
     budget: { used: 640000, cap: 1500000 },
     counts: { groups: 3, merged: 1, active: 1 },
@@ -68,8 +60,9 @@ type Reply = { out: string; code: number; mtime?: number; runs?: number }
 
 function engine(on: On, reply: Reply, opened: string[] = [], store: Record<string, unknown> = {}, notes: string[] = []) {
   on('command.register', () => ({ value: { command: 'orch' } }))
+  // An entry per open; ' focus' marks an open that raises the pane.
   on('ui.open', (_, e) => {
-    opened.push(e.id)
+    opened.push(`${e.id}${e.focus ? ' focus' : ''}`)
     return { value: { isPlaced: true } }
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -90,13 +83,15 @@ function engine(on: On, reply: Reply, opened: string[] = [], store: Record<strin
   return mock.clock(on, { now: NOW })
 }
 
+const ORCH = { command: 'orch', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } } as const
+
 test('/orch opens the pane, with the run tab, the summary and each group', async ($, on) => {
   const opened: string[] = []
   const clock = engine(on, { out: JSON.stringify(snap([run()])), code: 0 }, opened)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await clock.settle()
-  await $.command.run({ command: 'orch', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 120 } })
-  expect(opened).toEqual(['ba-orchestration'])
+  await $.command.run(ORCH)
+  expect(opened).toEqual(['ba-orchestration', 'ba-orchestration focus'])
 
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...PANE, surface })
@@ -169,7 +164,7 @@ async function change(reply: Reply, clock: { advance: (ms: number) => Promise<vo
 
 test('the status line shows a running run and clears when none runs', async ($, on) => {
   const statuses: (string | undefined)[] = []
-  const reply: Reply = { out: JSON.stringify(snap([run({ needs_you: [{ kind: 'decision', text: 'Pick one', group: 'A' }] })])), code: 0 }
+  const reply: Reply = { out: JSON.stringify(snap([run({ needs_you: [{ kind: 'queue', text: 'Pick one', group: null }] })])), code: 0 }
   const clock = engine(on, reply)
   on('ui.status', (_, e) => {
     statuses.push(e.text)
@@ -183,23 +178,57 @@ test('the status line shows a running run and clears when none runs', async ($, 
   expect(statuses.length).toBe(2)
 })
 
-test('the band shows a new needs-you entry, hides after Dismiss, and returns for a new one', async ($, on) => {
-  const first = { kind: 'decision', text: 'Pick one', group: 'A' } as const
-  const reply: Reply = { out: JSON.stringify(snap([run({ needs_you: [first] })])), code: 0 }
-  const clock = engine(on, reply)
+test('an active run opens the pane at session start without the keyboard', async ($, on) => {
+  const opened: string[] = []
+  const clock = engine(on, { out: JSON.stringify(snap([run()])), code: 0 }, opened)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await clock.settle()
+  expect(opened).toEqual(['ba-orchestration'])
+})
+
+test('no active run leaves the pane closed at session start', async ($, on) => {
+  const opened: string[] = []
+  const idle = run({ queue: 'done', health: 'done', lock: { state: 'none', last_sign_of_life: null, source: null } })
+  const clock = engine(on, { out: JSON.stringify(snap([idle])), code: 0 }, opened)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await clock.settle()
+  expect(opened).toEqual([])
+})
+
+test('/orch shows the pane again when it is already open behind another', async ($, on) => {
+  const opened: string[] = []
+  const clock = engine(on, { out: JSON.stringify(snap([run()])), code: 0 }, opened)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await clock.settle()
+  expect(opened).toEqual(['ba-orchestration'])
+  // The pane is now open. An open of an open id only retitles it; `focus` is what raises it over another pane.
+  await $.command.run(ORCH)
+  await $.command.run(ORCH)
+  expect(opened).toEqual(['ba-orchestration', 'ba-orchestration focus', 'ba-orchestration focus'])
+})
+
+test('open decisions are one collapsed card that does not need you', async ($, on) => {
+  const statuses: (string | undefined)[] = []
+  const decisions = [{ text: 'Pick the rounding rule', group: 'A' }, { text: 'Pick a name', group: null }]
+  const clock = engine(on, { out: JSON.stringify(snap([run({ open_decisions: decisions })])), code: 0 })
+  on('ui.status', (_, e) => {
+    statuses.push(e.text)
+    return { value: undefined }
+  })
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await clock.settle()
+  expect(statuses.at(-1)).toBe('myapp v2 · 1 of 3 merged · 1 active')
   for (const surface of SURFACES) {
-    const ui = await $.ui.mount({ ...BAND, surface })
-    expect(await ui.find({ type: 'Text', text: '1 run item needs you' })).toBeDefined()
+    const ui = await $.ui.mount({ ...PANE, surface })
+    expect((await ui.find({ type: 'Button', key: 'decisions' }))?.text).toContain('2 open decisions (the run goes on with its default)')
+    expect(await ui.find({ type: 'Text', text: /Pick a name/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /Needs you/ })).toBeUndefined()
+    await ui.press({ key: 'decisions' })
+    expect(await ui.find({ type: 'Text', text: 'A: Pick the rounding rule' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'Pick a name' })).toBeDefined()
+    await ui.press({ key: 'decisions' })
     await ui.unmount()
   }
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'band-dismiss' })
-  expect(await ui.find({ type: 'Button', key: 'band-dismiss' })).toBeUndefined()
-  await change(reply, clock, [run({ needs_you: [first, { kind: 'blocked', text: 'B blocked', group: 'B' }] })])
-  expect(await ui.find({ type: 'Text', text: '1 run item needs you' })).toBeDefined()
-  await ui.unmount()
 })
 
 test('a group change sends one notification, and the same state again sends none', async ($, on) => {
@@ -245,7 +274,7 @@ test('many changes in one snapshot send three notifications, the last a summary'
   await change(reply, clock, [run({
     health: 'needs-you',
     groups: [group('A', 'pr-open #4', 'pr', { pr: 4 }), group('B', 'merged', 'merged'), group('C', 'blocked', 'stopped')],
-    needs_you: [{ kind: 'blocked', text: 'C blocked', group: 'C' }, { kind: 'decision', text: 'Pick one', group: null }],
+    needs_you: [{ kind: 'blocked', text: 'C blocked', group: 'C' }, { kind: 'queue', text: 'Pick one', group: null }],
   })])
   expect(notes).toEqual([
     'Orchestrated run: myapp v2: A pr-open #4',

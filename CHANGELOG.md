@@ -10,6 +10,14 @@ A run now removes the worktrees of its builders after the merge.
 - The run skill calls `remove` at each start, after a merge and first in the last phase. The `RULES.md` template has a short section that points to it. `reports/SUMMARY.md` gets a section "Worktrees left".
 - The status skill shows how many worktrees can be removed and their size, and how many it could not check. It runs only `list`.
 
+## 0.8.1 (2 Dec 2026)
+
+Fix the run pane after first use.
+
+- The band above the prompt is gone. The status line still shows how many items need you.
+- A session that starts while a run is active opens the pane by itself, without the keyboard. `/orch` now brings an open pane forward; before, it only retitled a pane that was open behind another one.
+- "Needs you" holds only what stops a run or waits on you. The `## Open (David)` items of `DECISIONS.md` move to a new `open_decisions` list in the snapshot and show as one collapsed card, because the run goes on with its default for each.
+
 ## 0.8.0 (2 Dec 2026)
 
 Add a live, read-only run pane.

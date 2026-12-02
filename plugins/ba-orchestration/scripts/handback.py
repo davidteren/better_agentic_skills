@@ -56,7 +56,8 @@ TYPES = {
     "null": lambda v: v is None,
 }
 ROLES = ("planner", "builder", "verifier")
-REVIEW_LENSES = ("ce-code-review", "fit-review")
+REVIEW_LENSES = ("ce-code-review", "fit-review")  # enforced: a finished builder record must name these two
+REVIEW_NAMES = REVIEW_LENSES + ("cubic-loop",)  # every review name; the documents list these
 SUBAGENT_REASON = "subagent: the orchestrator runs it"
 COST_FIELDS = ("helper_id", "context_tokens", "tool_uses", "turns", "duration_ms")
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"

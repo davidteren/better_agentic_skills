@@ -13,10 +13,11 @@ Optional argument: a project name, to show that project only.
 ## Requires
 
 This skill only reads, so it needs none of these itself. The runs it reports on need them. A `runs.jsonl` line
-with a `tools_skipped` entry for `ce-code-review`, `fit-review`, `fit-plan-assist`, `fit-validate-plan` or
-`cubic-loop` means a helper skipped a required review. Show it as a problem of that run,
-unless the run's `DECISIONS.md` lists that lens under "Skipped review lenses": then it is a known gap, say it in
-one line.
+with a `tools_skipped` entry for `ce-code-review`, `fit-review` or `cubic-loop` means a helper skipped a required
+review. Show it as a problem of that run, unless the run's `DECISIONS.md` lists that lens under "Skipped review
+lenses": then it is a known gap, say it in one line. The review names are `ce-code-review`, `fit-review` and
+`cubic-loop`. `fit-plan-assist` and `fit-validate-plan` are plan checks, not review names. Do not show a skipped
+plan check as a problem.
 
 | Dependency | Kind | Used for |
 |---|---|---|

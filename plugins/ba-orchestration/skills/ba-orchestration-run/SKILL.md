@@ -77,8 +77,9 @@ and ask which one. This is the only question the skill may ask.
      reason, say one line per item and continue. Add to every planner and builder brief: "Record `<lens>` in
      `tools_skipped` with the reason: <reason>." `<lens>` is the review the item gives, not the plugin name:
      `ce-code-review` for compound-engineering, `fit-review` for expectation-fit, `cubic-loop` for cubic and
-     cubic-loop. The hand-back check knows only these names. Else stop: set this run's `QUEUE.md` row to
-     `needs David (missing: <items>)` (the one write this stop makes), and show each `missing:` line with its
+     cubic-loop. The review names are `ce-code-review`, `fit-review` and `cubic-loop`. The hand-back check
+     enforces only `ce-code-review` and `fit-review`, for a finished builder record. Else stop: set this run's
+     `QUEUE.md` row to `needs David (missing: <items>)` (the one write this stop makes), and show each `missing:` line with its
      `install:` or `enable:` line. Line 2 of the stop names both ways on: install or enable each item, start a
      new session and run `/ba-orchestration-run <path>` again; or add a section "Skipped review lenses" to
      `DECISIONS.md` with one line per item: the item, the reviews it gives, and the reason.

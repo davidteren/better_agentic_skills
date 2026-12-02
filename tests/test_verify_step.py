@@ -61,7 +61,7 @@ class VerifyStepTest(unittest.TestCase):
     def test_statuses(self):
         status_line = next(l for l in read(T / "WORKLIST.md").splitlines() if l.startswith("Status values:"))
         files = read(D / "FILES.md")
-        for status in ("verified #N", "needs-fix #N"):
+        for status in ("verified #N", "needs-fix #N", "parked"):
             self.assertIn("`%s`" % status, status_line)
             self.assertIn("| `%s` |" % status, files)
 
@@ -109,7 +109,7 @@ class VerifyStepTest(unittest.TestCase):
         self.assertEqual(sections[0], sections[1])
 
     def test_no_text_names_dropped_items(self):
-        # Group B dropped the parked status (davidteren/better_agentic#125). The verify step must not lean on it.
+        # The parked groups have their own section ("Parked groups"). The verify step must not lean on them.
         for name in ORCHESTRATORS:
             section = read(T / name).split("## Verify step\n", 1)[1].split("\n## ", 1)[0]
             self.assertIsNone(re.search(r"\bparked groups\b", section), name)

@@ -92,6 +92,7 @@ Status values:
 | `planning` | A planner works on it. | Wait for the plan. |
 | `plan-go` | The plan's verdict is go. | Start a builder when its turn comes. |
 | `plan-no-go` | The plan says do not build. | Report it in the summary. |
+| `parked` | The plan holds a choice that cannot be undone. The question is in "Parked" in `DECISIONS.md`. | David answers; a new start sets `plan-go` or `skipped`. |
 | `building` | A builder works on it. | Wait for the builder. |
 | `pr-open #N` | The pull request is open and not merged. | The verify step. Then the merge. With "final, not verified" in the row: you read the pull request, then merge it or have it verified again. |
 | `verified #N` | A verifier checked the pull request against the plan: the diff holds every unit, and no hard stop is broken. It did not run the tests. | The merge: by you, or by the orchestrator on an integration branch. |
@@ -154,6 +155,7 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 | Section | Holds |
 |---|---|
 | Open (David) | Questions with a default. The run takes the default and never waits. |
+| Parked (the run waits for David) | Choices that cannot be undone. The run does not take this default: a planner's row stops its group. The answer is `default`, `skip` or David's own words. |
 | Made | Decisions you made before the run, with dates. |
 | Taken by the run | Each choice the run took: the group, the choice, the other option, the pull request. |
 | Skipped review lenses | Added by the prepare skill or by you. One line per missing dependency you accept: the item, the reviews it gives, the reason. The run reads it. |
@@ -252,7 +254,7 @@ One JSON object per line, one line per helper hand-back. `handback.py record` or
 | `items_closed`, `items_dropped` | list of text | builder only | The items the pull request covers, and the items dropped. |
 | `files` | list of text | planner and builder only | Planner: the files the group will change. Builder: the files the pull request changes. |
 | `open_questions` | list of text | helper | What the helper could not settle or did not check. |
-| `parked_choices` | list of text | planner and builder only | Choices that cannot be undone or that touch money, data or a public contract. |
+| `parked_choices` | list of text | planner and builder only | Choices from "What cannot be undone" in `RULES.md`. |
 | `review_findings`, `fix_rounds` | integer or null | planner and builder only | Review findings, and fix rounds after the pull request opened. |
 | `result` | text | verifier only | `verified`, `needs-fix`, or `unknown` when the verifier stopped early. |
 | `units`, `out_of_scope` | list | verifier only | Each plan unit with `done`, `partly` or `not done` and a quoted line. Each changed file outside the plan, with `noted` and the quoted reason when the builder's report gives one. |
@@ -304,6 +306,7 @@ The run skill writes these status texts:
 - `needs David (dependency check failed)`: `check_deps.py` did not run.
 - `needs David (dependency check: config file unreadable)`: a settings file cannot be read.
 - `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`: the run ended with groups that are not verified.
+- `needs David (<p> parked: answer in DECISIONS.md, then start the run again)`: the run ended with a parked group or a parked question.
 - `waiting`, with "Start after" set to "now: the orchestrator's context was full": a run outside the desktop app that needs a new orchestrator session.
 - `waiting (limit until <date>)`: the usage limit stopped the run. "Start after" holds the reset time. The command `runstate.py limit` writes it.
 

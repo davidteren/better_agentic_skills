@@ -130,6 +130,11 @@ word "UTC"). When the `limit:` line holds "reset time not given", say "the reset
 usage limit is reset: start the run again". A line `limit: unreadable` means the `LIMIT` file is broken: say so, and
 take the date from the row.
 
+A `parked` group is not a problem. It needs the user: mark the run `YOU`, also while the run is running. The
+question and its default are in "Parked (the run waits for David)" in the run's `DECISIONS.md`. A row there with no
+answer counts as parked too. `YOU` wins over `QUIET`: when a run also waits for the usage limit, name both in its
+line.
+
 ### With no session tool
 
 Outside the desktop app there is no session list. Use the rules above that need no session: the lock and helper lines of `runstate.py status`, the file times, `QUEUE.md`, and a `blocked` group. Read "session activity" as "a sign of life in `runstate.py status`".
@@ -149,7 +154,7 @@ One line for each run or brief that has started, in `QUEUE.md` order. No table, 
 - Marks: `OK` running and healthy, `QUIET` quiet, `YOU` needs you, `PROBLEM`, `DONE`.
 - State examples: "running, 3 of 6 groups have a pull request, last activity 4 minutes ago",
   "needs your answer: build the plan?", "no activity for 3 hours", "running, 2 of 4 groups verified",
-  "waits for the usage limit until 7 Dec, 10:00 (in 4 days)".
+  "waits for the usage limit until 7 Dec, 10:00 (in 4 days)", "needs your answer: 1 parked group".
 - In the desktop app, make the run name a link to its orchestrator session: `[name](#<sessionId>)`.
 
 ### 2. Queued
@@ -171,6 +176,8 @@ For each line in the overview, two to four short lines:
   is, or tell an agent to fix the open points on the branch. A `pr-open #N` group with "not verified": the reason,
   and what the user can do: read the pull request and merge it, or (not for "no plan") tell an agent to verify it
   again.
+- A `parked` group: the question, the default, how many questions have an answer, and how to answer: write
+  `default`, `skip` or your own words in the "David's answer" cell of `DECISIONS.md`, then start the run again.
 
 Leave out group names, issue numbers and pull request numbers, unless one is the thing the user must act on.
 
@@ -191,7 +198,7 @@ Read that run's `WORKLIST.md`, `DECISIONS.md`, `reports/SUMMARY.md`, `runs.jsonl
 (`gh pr list` for the project's repository). Then show:
 
 1. One table: group, issues, status, pull request with its checks, session (only when the session tool exists).
-2. Open decisions, and the choices the run took.
+2. Parked questions first. Then the open decisions, and the choices the run took.
 3. For a problem: what the evidence is, and the smallest step to fix it.
 
 ## Never end a session from here

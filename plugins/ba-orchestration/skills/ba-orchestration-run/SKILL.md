@@ -255,8 +255,8 @@ this order:
      work. If `runs.jsonl` has no line for it, record its hand-back now ("When a helper hands back"; a second
      `record` call adds nothing). `WORKLIST.md` decides if the group needs new work.
    - A `helper:` line that ends with `-> continue`: read the group's row in `WORKLIST.md` first. If it says
-     `blocked`, `waiting`, `merged`, `verified #N`, `skipped` or `plan-no-go`, start nothing for this line: the helper
-     stopped on purpose, or its work is over. Else do not start that work from zero. First find out if the helper
+     `blocked`, `parked`, `waiting`, `merged`, `verified #N`, `skipped` or `plan-no-go`, start nothing for this line:
+     the helper stopped on purpose, or its work is over. Else do not start that work from zero. First find out if the helper
      still runs (a side session, or new pushes on its branch). A helper whose state is more than 120 minutes old,
      with no push in that time, is gone. If it runs, wait for it. If it is gone, start one helper with a copy of
      its brief ("Briefs" in `ORCHESTRATOR.md`), and add to the copy: "Continue from `<moment>`. Read
@@ -267,6 +267,8 @@ this order:
    - A `needs-fix #N` row, or a `pr-open #N` row whose builder is done: "Verify step" in `ORCHESTRATOR.md` says
      what may start, from the count of verifier lines in `runs.jsonl` and the head commit. A row that says "final"
      starts nothing.
+   - A `parked` row: do item 5 of "Parked groups" in `ORCHESTRATOR.md`. An answer from David sets the group to
+     `plan-go` or `skipped`. With no answer, start nothing for the group.
    - A group with no `helper:` line: the state files do not know this group. Take its state from `WORKLIST.md`.
      If the row says `planning`, `building`, `pr-open #N` or `needs-fix #N`, treat it as `-> continue`. A `verified #N`
      row starts nothing. Only a `todo` or

@@ -11,15 +11,19 @@ Commands:
       Check one record against its schema. A read: it writes nothing.
   handback.py record <run-folder> <record.json> [--context-tokens N]
                      [--tool-uses N] [--duration-ms N] [--helper-id TEXT]
-                     [--plan <plan.md>]
+                     [--plan <plan.md>] [--gate-model M --gate-effort E]
       Check the record, add the cost fields, and append the line. --plan is
       for a verifier record only: "verified" is refused unless the record has
-      one row for each unit of the plan's "Units and files" table.
+      one row for each unit of the plan's "Units and files" table. The gate
+      flags are for a builder record only: the model and effort of the session
+      that ran the review gate. A finished builder line that names a review
+      needs them.
   handback.py record-missing <run-folder> --group G --role planner|builder|verifier
                      --model M --effort E --outcome TEXT [--verdict V]
                      [--plan-path P] [--pr N] [--parked-choice TEXT]...
                      [--complete] [--context-tokens N] [--tool-uses N]
                      [--duration-ms N] [--helper-id TEXT]
+                     [--gate-model M --gate-effort E]
       Write the line for a helper that left no valid record. A verifier needs
       --pr and takes no --complete; its line gets the result "unknown".
   handback.py plan-ready <plan.md> [--validate-report <path>]
@@ -270,6 +274,41 @@ def with_cost(record, context_tokens, tool_uses, duration_ms, helper_id):
     return result
 
 
+def with_gate(record, gate_model, gate_effort):
+    """Return a copy of a builder record with the two gate fields set. A helper's guess is dropped."""
+    if record.get("role") != "builder":
+        return record
+    result = dict(record)
+    result["gate_model"] = gate_model
+    result["gate_effort"] = gate_effort
+    return result
+
+
+def gate_errors(record):
+    """A finished builder line that names a review in tools_used needs the gate's model and effort."""
+    if record.get("role") != "builder" or record.get("partial") is not False:
+        return []
+    used = {tool_name(name) for name in (record.get("tools_used") or []) + (record.get("skills") or [])}
+    if not used & set(REVIEW_LENSES):
+        return []
+    if record.get("gate_model") and record.get("gate_effort"):
+        return []
+    return ["the line names %s as used. Add --gate-model and --gate-effort (low, medium, high, xhigh, max or "
+            "unknown): the model and effort of the session that ran the review. Then run the same command again."
+            % " or ".join(REVIEW_LENSES)]
+
+
+def gate_flag_fault(role, args):
+    """Return a fault text when the gate flags are used wrongly, else None."""
+    if args.gate_model is None and args.gate_effort is None:
+        return None
+    if role != "builder":
+        return "--gate-model and --gate-effort are for a builder record only."
+    if args.gate_model is None or args.gate_effort is None:
+        return "give --gate-model and --gate-effort together."
+    return None
+
+
 def line_for(record, schema):
     order = list(schema.get("properties", {}))
     ordered = {key: record[key] for key in order if key in record}
@@ -472,7 +511,8 @@ def missing_record(args, now):
         "written_by": "orchestrator",
         "ended_at": now_text(now),
     })
-    return with_cost(record, args.context_tokens, args.tool_uses, args.duration_ms, args.helper_id)
+    return with_gate(with_cost(record, args.context_tokens, args.tool_uses, args.duration_ms, args.helper_id),
+                     args.gate_model, args.gate_effort)
 
 
 def run_folder(text):
@@ -512,6 +552,10 @@ def cmd_record(args):
     if error:
         return 1, error
     record = with_cost(record, args.context_tokens, args.tool_uses, args.duration_ms, args.helper_id)
+    fault = gate_flag_fault(record.get("role"), args)
+    if fault:
+        return 2, "record: %s" % fault
+    record = with_gate(record, args.gate_model, args.gate_effort)
     role, errors = check_record(record)
     if args.plan and role != "verifier":
         return 2, "record: --plan is for a verifier record only (this record is a %s)." % role
@@ -526,6 +570,9 @@ def cmd_record(args):
         return 1, ("%s: the builder left %s for the orchestrator (reason \"subagent: ...\"). Run %s yourself at "
                    "the top level on the head commit, move %s from tools_skipped to tools_used in this file, and "
                    "record again." % (path, ", ".join(left), " and ".join(left), "them" if len(left) > 1 else "it"))
+    errors = gate_errors(record)
+    if errors:
+        return 2, "\n".join("%s: %s" % (path, error) for error in errors)
     wanted = "%s-%s.json" % (record["group"], record["role"])
     if path.name != wanted:
         return 1, ("%s: the record says group %s, role %s, so its file must be named %s. %s"
@@ -555,6 +602,9 @@ def cmd_record_missing(args, now=None):
                    "the line gets the result \"unknown\".")
     if args.role == "planner" and args.complete and not args.verdict:
         return 2, "record-missing: --complete for a planner needs --verdict (the verdict line of the plan)."
+    fault = gate_flag_fault(args.role, args)
+    if fault:
+        return 2, "record-missing: %s" % fault
     record = missing_record(args, now)
     role, errors = check_record(record)
     if errors:
@@ -563,6 +613,9 @@ def cmd_record_missing(args, now=None):
             text += ("\nrecord-missing: add --tool-used <lens> for each review that ran on the head commit, "
                      "or leave out --complete.")
         return 1, text
+    errors = gate_errors(record)
+    if errors:
+        return 2, "\n".join("record-missing: %s" % error for error in errors)
     runs = folder / "runs.jsonl"
     if args.helper_id is not None:
         # A resumed helper keeps its id but ends again with new numbers: that is a new line.
@@ -598,6 +651,12 @@ def _add_cost(parser):
     parser.add_argument("--helper-id")
 
 
+def _add_gate(parser):
+    parser.add_argument("--gate-model", help="builder: the model of the session that ran the review gate")
+    parser.add_argument("--gate-effort", choices=("low", "medium", "high", "xhigh", "max", "unknown"),
+                        help="builder: the effort of that session")
+
+
 def build_parser():
     parser = argparse.ArgumentParser(description="Check hand-back records and write runs.jsonl lines.")
     sub = parser.add_subparsers(dest="command")
@@ -607,6 +666,7 @@ def build_parser():
     record.add_argument("run_folder")
     record.add_argument("record")
     _add_cost(record)
+    _add_gate(record)
     record.add_argument("--plan")
     missing = sub.add_parser("record-missing")
     missing.add_argument("run_folder")
@@ -623,6 +683,7 @@ def build_parser():
     missing.add_argument("--tool-used", action="append",
                          help="a review lens that ran on the head commit (builder; repeat for each)")
     _add_cost(missing)
+    _add_gate(missing)
     ready = sub.add_parser("plan-ready")
     ready.add_argument("plan")
     ready.add_argument("--validate-report")

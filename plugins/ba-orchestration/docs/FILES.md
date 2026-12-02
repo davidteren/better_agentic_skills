@@ -221,7 +221,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - The orchestrator makes the `runs.jsonl` line with `handback.py record`, and adds the cost numbers from the helper's notice. It changes no worklist row for that helper before the line is recorded.
 - For a verifier, the orchestrator adds `--plan <the group's plan>`. A `verified` record that leaves out a plan unit is then refused.
 - A missing or bad record, or the record of an earlier helper of the same group and role: the orchestrator writes the line itself with `handback.py record-missing`. The line is marked `written_by: orchestrator`. The orchestrator does not send the helper back.
-- `record-missing` flags: a planner line needs `--plan-path`, and a complete planner line also needs `--verdict`. A complete builder line needs `--tool-used` for both `ce-code-review` and `fit-review`. A verifier line needs `--pr`, is never complete, and gets the result `unknown`.
+- `record-missing` flags: a planner line needs `--plan-path`, and a complete planner line also needs `--verdict`. A complete builder line needs `--tool-used` for both `ce-code-review` and `fit-review`, and `--gate-model` and `--gate-effort`. A verifier line needs `--pr`, is never complete, and gets the result `unknown`.
 
 ## `tools/`
 
@@ -258,13 +258,15 @@ One JSON object per line, one line per helper hand-back. `handback.py record` or
 | `partial` | true or false | helper | `true` when the helper stopped before its work was complete. |
 | `written_by` | text | helper or orchestrator | `helper`, or `orchestrator` when the helper left no valid record. |
 | `ended_at` | UTC time | helper | When the helper ended. |
+| `gate_model` | text or null | orchestrator | Builder only. The model of the session that ran `/ce-code-review` and `/fit-review`: the review gate of builder rule 5, not the local gate of rule 4. May be `unknown`. Null when neither review ran. |
+| `gate_effort` | text or null | orchestrator | Builder only. The effort of that session: `low`, `medium`, `high`, `xhigh`, `max` or `unknown`. |
 | `helper_id` | text or null | orchestrator | The task id from the helper's notice, or the session id of a helper that ran as its own session. |
 | `context_tokens` | integer or null | orchestrator | The helper's context size at its last step (`subagent_tokens`). It is not the billed total. |
 | `tool_uses`, `duration_ms` | integer or null | orchestrator | Tool calls and wall time from the helper's notice. |
 | `turns` | null | nobody yet | The notice does not hold it. |
 
 ```json
-{"schema_version":1,"group":"A","role":"builder","model":"Opus 5.5","effort":"medium","skills":["ce-code-review","fit-review","cubic-loop"],"tools_used":["ce-code-review","fit-review","cubic-loop","cubic","codebase-retrieval"],"tools_skipped":[],"pr":12,"head":"0a1b2c3","items_closed":["#101","#102"],"items_dropped":[],"files":["lib/billing.py","tests/test_billing.py"],"open_questions":[],"parked_choices":[],"review_findings":5,"fix_rounds":2,"outcome":"pr-open, checks green","partial":false,"written_by":"helper","ended_at":"2026-01-15T14:05:00Z","helper_id":"a1b2c3d4e5f6a7b8c","context_tokens":262000,"tool_uses":140,"turns":null,"duration_ms":5400000}
+{"schema_version":1,"group":"A","role":"builder","model":"Opus 5.5","effort":"medium","skills":["ce-code-review","fit-review","cubic-loop"],"tools_used":["ce-code-review","fit-review","cubic-loop","cubic","codebase-retrieval"],"tools_skipped":[],"pr":12,"head":"0a1b2c3","items_closed":["#101","#102"],"items_dropped":[],"files":["lib/billing.py","tests/test_billing.py"],"open_questions":[],"parked_choices":[],"review_findings":5,"fix_rounds":2,"outcome":"pr-open, checks green","partial":false,"written_by":"helper","ended_at":"2026-01-15T14:05:00Z","gate_model":"Opus 5.5","gate_effort":"medium","helper_id":"a1b2c3d4e5f6a7b8c","context_tokens":262000,"tool_uses":140,"turns":null,"duration_ms":5400000}
 ```
 
 Lines written before plugin version 0.3.0 have fewer fields, and readers must accept them. `written_by` is `orchestrator` when the helper left no valid record. [CHANGELOG.md](../../../CHANGELOG.md) lists what each version added.

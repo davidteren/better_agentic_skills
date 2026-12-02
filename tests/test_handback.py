@@ -39,6 +39,7 @@ EXPECTED = {
                            'record.result: must be "unknown" when partial is true'],
 }
 ROLES = ("planner", "builder", "verifier")
+GATE = ("--gate-model", "Opus 5.5", "--gate-effort", "medium")
 
 
 def run(*args, cwd=None):
@@ -148,7 +149,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertFalse((folder / "runs.jsonl").exists())
         record.update(tools_used=["cubic-loop", "ce-code-review", "fit-review"], tools_skipped=[])
         path.write_text(json.dumps(record))
-        self.assertEqual(run("record", folder, path).returncode, 0)
+        self.assertEqual(run("record", folder, path, *GATE).returncode, 0)
         decided = dict(record, tools_used=["cubic-loop"],
                        tools_skipped=[{"tool": "ce-code-review", "reason": "owner skip (DECISIONS.md)"},
                                       {"tool": "fit-review", "reason": "owner skip (DECISIONS.md)"}])
@@ -177,7 +178,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         (folder / "returns").mkdir()
         path = folder / "returns" / "A-builder.json"
         path.write_text(json.dumps(load("builder-valid-1")))
-        self.assertEqual(run("record", folder, path).returncode, 0)
+        self.assertEqual(run("record", folder, path, *GATE).returncode, 0)
         line = json.loads((folder / "runs.jsonl").read_text().splitlines()[0])
         self.assertEqual(list(line)[5:8], ["skills", "tools_used", "pr"])
         self.assertIn("fit-review", line["tools_used"])
@@ -299,9 +300,86 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertEqual(refused.returncode, 1)
         self.assertIn("--tool-used", refused.stderr)
         self.assertFalse((folder / "runs.jsonl").exists())
-        result = run(*(base + ["--tool-used", "ce-code-review", "--tool-used", "fit-review"]))
+        reviewed = base + ["--tool-used", "ce-code-review", "--tool-used", "fit-review"]
+        no_gate = run(*reviewed)
+        self.assertEqual(no_gate.returncode, 2)
+        self.assertIn("--gate-model", no_gate.stderr)
+        self.assertFalse((folder / "runs.jsonl").exists())
+        result = run(*(reviewed + list(GATE)))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.lines(folder)[0]["tools_used"], ["ce-code-review", "fit-review"])
+        self.assertEqual(self.lines(folder)[0]["gate_model"], "Opus 5.5")
+
+    def test_record_missing_refuses_gate_flags_for_a_planner(self):
+        folder = self.make_run()
+        result = self.missing(folder, "--plan-path", "plans/C-plan.md", *GATE)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("builder record only", result.stderr)
+
+    def test_record_sets_the_gate_fields(self):
+        folder = self.make_run()
+        result = run("record", folder, self.returns_file(folder), *GATE)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        line = self.lines(folder)[0]
+        self.assertEqual((line["gate_model"], line["gate_effort"]), ("Opus 5.5", "medium"))
+        keys = list(line)
+        self.assertEqual(keys[keys.index("ended_at") + 1:keys.index("ended_at") + 3], ["gate_model", "gate_effort"])
+
+    def test_record_refuses_a_reviewed_builder_line_without_the_gate(self):
+        folder = self.make_run()
+        result = run("record", folder, self.returns_file(folder))
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("--gate-model", result.stderr)
+        self.assertNotIn("record-missing", result.stderr)
+        self.assertNotIn("leave out --complete", result.stderr)
+        self.assertFalse((folder / "runs.jsonl").exists())
+
+    def test_record_drops_a_helper_gate_guess(self):
+        folder = self.make_run()
+        guess = self.returns_file(folder, gate_model="Haiku 5", gate_effort="low")
+        result = run("record", folder, guess, *GATE)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.lines(folder)[0]["gate_model"], "Opus 5.5")
+        self.assertEqual(self.lines(folder)[0]["gate_effort"], "medium")
+
+    def test_record_refuses_gate_flags_for_a_planner(self):
+        folder = self.make_run()
+        result = run("record", folder, self.returns_file(folder, "planner-valid-1"), *GATE)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("builder record only", result.stderr)
+        self.assertFalse((folder / "runs.jsonl").exists())
+
+    def test_partial_builder_line_needs_no_gate(self):
+        folder = self.make_run()
+        result = run("record", folder, self.returns_file(folder, partial=True))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        line = self.lines(folder)[0]
+        self.assertIsNone(line["gate_model"])
+        self.assertIsNone(line["gate_effort"])
+
+    def test_record_rejects_a_wrong_gate_effort(self):
+        folder = self.make_run()
+        result = run("record", folder, self.returns_file(folder), "--gate-model", "Opus 5.5", "--gate-effort", "fast")
+        self.assertEqual(result.returncode, 2)
+        self.assertFalse((folder / "runs.jsonl").exists())
+
+    def test_record_accepts_an_unknown_gate(self):
+        folder = self.make_run()
+        result = run("record", folder, self.returns_file(folder), "--gate-model", "unknown",
+                     "--gate-effort", "unknown")
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_record_refuses_one_gate_flag_alone(self):
+        folder = self.make_run()
+        result = run("record", folder, self.returns_file(folder), "--gate-model", "Opus 5.5")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("together", result.stderr)
+        self.assertFalse((folder / "runs.jsonl").exists())
+
+    def test_reviews_named_only_in_skills_need_the_gate(self):
+        record = dict(load("builder-valid-1"), skills=["ce-code-review", "fit-review"], tools_used=["cubic-loop"])
+        self.assertEqual(len(handback.gate_errors(record)), 1)
+        self.assertEqual(handback.gate_errors(dict(record, gate_model="Opus 5.5", gate_effort="high")), [])
 
     def test_record_a_verifier_hand_back(self):
         folder = self.make_run()
@@ -328,7 +406,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
 
     def record_valid(self, folder, helper_id="a1b2c3"):
         args = ["record", folder, self.returns_file(folder), "--context-tokens", "262000",
-                "--tool-uses", "140", "--duration-ms", "5400000"]
+                "--tool-uses", "140", "--duration-ms", "5400000", *GATE]
         if helper_id:
             args += ["--helper-id", helper_id]
         return run(*args)
@@ -373,7 +451,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
     def test_record_drops_a_helper_cost_guess(self):
         folder = self.make_run()
         guess = self.returns_file(folder, context_tokens=5)
-        result = run("record", folder, guess)
+        result = run("record", folder, guess, *GATE)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIsNone(self.lines(folder)[0]["context_tokens"])
 
@@ -388,7 +466,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         wrong = folder / "returns" / "Z-builder.json"
         wrong.parent.mkdir()
         wrong.write_text(json.dumps(load("builder-valid-1")))
-        result = run("record", folder, wrong, "--helper-id", "a1b2c3")
+        result = run("record", folder, wrong, "--helper-id", "a1b2c3", *GATE)
         self.assertEqual(result.returncode, 1)
         self.assertIn("must be named A-builder.json", result.stderr)
         self.assertIn("record-missing", result.stderr)
@@ -581,7 +659,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         folder = self.make_run()
         elsewhere = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, str(elsewhere), True)
-        result = run("record", folder, self.returns_file(folder), cwd=elsewhere)
+        result = run("record", folder, self.returns_file(folder), *GATE, cwd=elsewhere)
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_unexpected_error_is_exit_2(self):
@@ -594,7 +672,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         module.append_line = broken
         err = io.StringIO()
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
-            code = module.main(["record", str(folder), str(self.returns_file(folder))])
+            code = module.main(["record", str(folder), str(self.returns_file(folder))] + list(GATE))
         self.assertEqual(code, 2)
         self.assertIn("unexpected failure", err.getvalue())
 

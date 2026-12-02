@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Builder hand-back record",
-  "description": "What a builder leaves in returns/<group>-builder.json. The same shape is one line of runs.jsonl. The orchestrator sets helper_id, context_tokens, tool_uses, turns and duration_ms.",
+  "description": "What a builder leaves in returns/<group>-builder.json. The same shape is one line of runs.jsonl. The orchestrator sets helper_id, context_tokens, tool_uses, turns and duration_ms, and gate_model and gate_effort.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -200,6 +200,30 @@
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
       "examples": [
         "2026-01-15T10:30:00Z"
+      ]
+    },
+    "gate_model": {
+      "description": "The model of the session that ran /ce-code-review and /fit-review (the review gate of builder rule 5). The orchestrator sets it. The builder's own model only when the builder ran as its own top-level session. May be unknown. Null when neither review ran.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[^<>]+$"
+    },
+    "gate_effort": {
+      "description": "The effort of that session. The orchestrator sets it.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+        "unknown",
+        null
       ]
     },
     "helper_id": {

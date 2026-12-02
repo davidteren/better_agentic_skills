@@ -1,0 +1,23 @@
+tests/test_worktrees.py
+  s_5c66750da768c6::t_2034e2b771038c 1-284
+plugins/ba-orchestration/scripts/worktrees.py
+  s_5c66750da768c6::t_9724f2a0d6cc89 1-246
+README.md
+  s_5c66750da768c6::t_5450104c324249 119
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fa3d5728285f5ecfdb9ed60f59c909527e0510c9",
+  "prompts": {},
+  "sessions": {
+    "s_5c66750da768c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1131ae56-9088-48c0-818f-73611f6c42cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

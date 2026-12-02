@@ -1,0 +1,25 @@
+plugins/ba-orchestration/scripts/readiness.py
+  s_5c66750da768c6::t_65b5aad20dd18d 134-136,170,175-176
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_5c66750da768c6::t_36f06d28119368 55
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_5c66750da768c6::t_dd9653a33eb4d8 49
+tests/test_readiness.py
+  s_5c66750da768c6::t_27e2fbbd2c7570 80-93,190-191,193,240-244
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "682a87e643888bb136790f2cc663881d319d47f1",
+  "prompts": {},
+  "sessions": {
+    "s_5c66750da768c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1131ae56-9088-48c0-818f-73611f6c42cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

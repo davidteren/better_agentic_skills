@@ -82,5 +82,14 @@ class QueueRowTest(unittest.TestCase):
                         "the run skill")
 
 
+class BuilderFirstStepsTest(unittest.TestCase):
+    def test_the_worktree_comes_before_the_project_files(self):
+        assert_in_order(self, (T / "RULES.md").read_text(), ("1. **Worktree.**", "2. **Read first.**"), "RULES.md")
+        agent = (P / "agents" / "ba-builder.md").read_text()
+        # The description at the top of the file also holds the word "worktree": read only the numbered items.
+        body = agent[agent.index("1. Your brief names"):]
+        self.assertLess(body.index("worktree"), body.index("`AGENTS.md`"))
+
+
 if __name__ == "__main__":
     unittest.main()

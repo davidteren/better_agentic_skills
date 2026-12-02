@@ -1,0 +1,53 @@
+.gitignore
+  s_63898ebd45b45a::t_1fff149560562f 7-8
+AGENTS.md
+  s_63898ebd45b45a::t_b1025d0916f0af 12-15,30
+CHANGELOG.md
+  s_63898ebd45b45a::t_2b8600148d1462 5,11,14-34
+README.md
+  s_63898ebd45b45a::t_cf3c877f02fef0 117
+plans/2026-12-02-ba-orchestration-run-pane.md
+  s_63898ebd45b45a::t_bc0bdf792972d0 1-248
+plugins/ba-orchestration/.claude-plugin/plugin.json
+  s_63898ebd45b45a::t_bc38f9de4283f6 3-4,8-9
+plugins/ba-orchestration/README.md
+  s_63898ebd45b45a::t_82da2150ed9aa6 105-106,122-136
+plugins/ba-orchestration/docs/FILES.md
+  s_63898ebd45b45a::t_c64bc1d7ad9ab7 317-320
+plugins/ba-orchestration/docs/IMPROVEMENTS.md
+  s_63898ebd45b45a::t_17e66cd65d0090 52
+plugins/ba-orchestration/hooks/hooks.json
+  s_63898ebd45b45a::t_d4547c4378221c 1
+plugins/ba-orchestration/hooks/register.test.tsx
+  s_63898ebd45b45a::t_c56d74a7bb936f 1-302
+plugins/ba-orchestration/hooks/register.tsx
+  s_63898ebd45b45a::t_beaabb8c20627b 1-450
+plugins/ba-orchestration/scripts/run_snapshot.py
+  s_63898ebd45b45a::t_5c6e6653d76cd4 1-372
+plugins/ba-orchestration/scripts/runs_cost.py
+  s_63898ebd45b45a::t_476c550c9fb324 66-72,96,98,100-101
+plugins/ba-orchestration/tsconfig.json
+  s_63898ebd45b45a::t_becb6512600f0e 1-3
+plugins/ba-orchestration/types/index.d.ts
+  s_63898ebd45b45a::t_8dba349de200c7 1-65
+tests/test_run_snapshot.py
+  s_63898ebd45b45a::t_c75223702372cf 1-270
+tests/test_runs_cost.py
+  s_63898ebd45b45a::t_977321ae5f109f 89-91,107-125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "14e9f7842d1c441a2cdff931f14c179a815dc294",
+  "prompts": {},
+  "sessions": {
+    "s_63898ebd45b45a": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "s_63898ebd45b45a",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -86,8 +86,9 @@ class RunsCostTest(unittest.TestCase):
 
     def test_worklist_reader(self):
         groups, skipped = runs_cost.worklist_groups(NEW / "WORKLIST.md")
-        self.assertEqual(groups["A"], {"merged": True, "items": 2})
-        self.assertEqual(groups["B"], {"merged": False, "items": 1})
+        self.assertEqual(groups["A"], {"merged": True, "items": 2, "status": "merged (2026-01-15 16:00)",
+                                       "title": "Invoice totals"})
+        self.assertEqual(groups["B"], {"merged": False, "items": 1, "status": "pr-open #13", "title": "Export"})
         self.assertFalse(groups["C"]["merged"])
         self.assertFalse(groups["D"]["merged"])
         self.assertEqual(skipped, 0)
@@ -102,6 +103,25 @@ class RunsCostTest(unittest.TestCase):
             "| Group | Items | Status |\n|---|---|---|\n| X Sync | ABC-12, ABC-13 | merged |\n")
         groups, _ = runs_cost.worklist_groups(folder / "WORKLIST.md")
         self.assertIsNone(groups["X"]["items"])
+
+    def test_group_id_title_split(self):
+        folder = self.temp()
+        (folder / "WORKLIST.md").write_text(
+            "| Group | Items | Status |\n|---|---|---|\n| A: Review gate | #1 | **Blocked: PR** |\n"
+            "| 20-B `x` verdicts | #2 | todo |\n| C | #3 | todo |\n")
+        groups, _ = runs_cost.worklist_groups(folder / "WORKLIST.md")
+        self.assertEqual(groups["A"]["title"], "Review gate")
+        self.assertEqual(groups["A"]["status"], "Blocked: PR")
+        self.assertEqual(groups["20-B"]["title"], "`x` verdicts")
+        self.assertIsNone(groups["C"]["title"])
+
+    def test_report_unchanged_for_the_sample_run(self):
+        # Guards the worklist_groups change: the old keys drive the report exactly as before.
+        result = run(ROOT / "evals" / "orchestration" / "run-folders")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("run total: context_tokens 150000 (from 2 of 2 lines) | tool_uses 65 | minutes 40.0",
+                      result.stdout)
+        self.assertIn("per merged item: no group is merged in WORKLIST.md", result.stdout)
 
     def test_items_come_from_items_closed(self):
         records = [{"group": "A", "role": "builder", "items_closed": ["#1", "#2", "#3", "#4"],

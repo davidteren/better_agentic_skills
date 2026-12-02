@@ -1,0 +1,23 @@
+plugins/ba-orchestration/scripts/runs_cost.py
+  s_5c66750da768c6::t_3de432e69583ea 13-15,18-23,41-46,133-153,156-158,170-172,180,203-204,214-217,225-226,228,261-266,281-288,299-303
+tests/fixtures/orchestration/myapp/2026-01-15-billing-fixes/runs.jsonl
+  s_5c66750da768c6::t_6966d11e924f4b 1-2
+tests/test_runs_cost.py
+  s_5c66750da768c6::t_6d731e2c3ffd8a 3,73-75,79-132,143-145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4a7b11cf369a0948b04a3c1b239d3b665a638919",
+  "prompts": {},
+  "sessions": {
+    "s_5c66750da768c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1131ae56-9088-48c0-818f-73611f6c42cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

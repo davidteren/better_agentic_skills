@@ -143,7 +143,7 @@ A parked choice is one that the run must not take without David, because it cann
 5. At each start, read "Parked" in `DECISIONS.md`.
    - A `parked` group whose rows all have an answer: `skip` on a row sets the group to `skipped`. Else set it to `plan-go`, and add the answers to the builder's brief ("Briefs"). The answer wins over the plan.
    - A `parked` group with some answers stays `parked`. The summary says "<n> of <m> answered".
-   - A builder's row with an answer other than `skip`: if the pull request is not merged, start one builder on the same branch with the answer in its brief. The caps of the run still hold. If it is merged, name the answer in the summary as work for a new run.
+   - A builder's row with an answer other than `skip`: if the pull request is not merged, start one builder on the same branch with the answer in its brief, and add a line to `STATE.md`: "answer sent: <group> builder row". The caps of the run still hold. A row with that line in `STATE.md` is done: start no builder for it again. If it is merged, name the answer in the summary as work for a new run.
    - An answer that is not clear changes nothing. Say in the summary what is not clear. Never guess.
 6. Never write "David's answer" from your own judgment. Only David's words count: his edit of the file, or his message in chat that a session copies there.
 

@@ -44,7 +44,7 @@ class ParkedStatusTest(unittest.TestCase):
         self.assertEqual(main, integration)
         text = " ".join(main.split())
         for phrase in ("set the group to `parked`", "A `no-go` verdict wins", "A builder's row stops nothing",
-                       "Continue with the other groups", "Never guess", 'Never write "David\'s answer"'):
+                       "Continue with the other groups", "Never guess", "answer sent: <group> builder row", 'Never write "David\'s answer"'):
             self.assertIn(phrase, text)
 
     def test_the_summary_lists_parked_groups_first(self):

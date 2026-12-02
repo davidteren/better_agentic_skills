@@ -8,6 +8,7 @@ A run survives a usage limit, parks a choice that cannot be undone, and counts w
 
 - Usage limit: at most two planners, never two runs that plan at the same time, risky groups first, a "Plan fallback" column in `WORKLIST.md`, and a finished plan stands after a limit stop.
 - `runstate.py limit` writes the `LIMIT` file, a `STATE.md` line and the `QUEUE.md` row `waiting (limit until <date>)`. `runstate.py status` shows the limit while it holds. The status skill shows the wait with the reset date.
+- A second run reads that queue row before it starts a planner. The run that hit the limit releases its lock, so a fresh lock is not the signal that the limit is still on.
 - A `parked` status for a choice that cannot be undone, with the list in `RULES.md` and a "Parked" table in `DECISIONS.md`. The summary lists parked groups first. The run pane lists a parked group under "Needs you".
 - "Taken by the run" in `DECISIONS.md` has an "Outcome" column (`kept`, `changed`, `not read`), and the retro has the count.
 - A note for a run folder that was prepared before this version: it has no "Plan fallback" column (read as `wait`) and no "Parked" table (add it when a group parks).

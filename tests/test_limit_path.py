@@ -167,7 +167,8 @@ class LimitRuleTextTest(unittest.TestCase):
         for path in RUN_FILES:
             text = flat(path)
             for phrase in ("Run at most two planners at the same time", "Never plan while another run plans",
-                           "Plan the risky groups first"):
+                           "Plan the risky groups first", "A usage limit is for the whole account",
+                           "releases its lock"):
                 self.assertIn(phrase, text, path.name)
         paths = list(TEMPLATES.rglob("*.md")) + [SKILLS / "ba-orchestration-prepare" / "SKILL.md", FILES_DOC]
         for path in paths:

@@ -2,6 +2,16 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.9.0 (2 Dec 2026)
+
+Record turns and billed tokens for each helper.
+
+- A new script, `scripts/helper_usage.py`, reads one helper's Claude Code transcript and prints its turns and billed tokens. It reads only the token counts and writes nothing.
+- Six `runs.jsonl` fields are now filled: `turns` (the helper's own requests), `billed_input_tokens`, `billed_cache_read_tokens`, `billed_cache_write_tokens`, `billed_output_tokens` (the helper and its child agents) and `child_agents`. `handback.py record` and `record-missing` find the transcript by the helper id. When no numbers are found, the fields are `null`, a note goes to stderr, and the line is still recorded.
+- The cost report prints a `billed total:` line, a "billed tokens per helper" table and a "billed tokens per merged item" table. A resumed helper with two lines counts once.
+- Old `runs.jsonl` lines without the new fields still read.
+- The plugin README has a tip: a user `Explore` agent on `model: haiku` makes searches cheaper.
+
 ## Unreleased: group A, branch feat/review-gate-place (its version is set when it merges)
 
 Put the review gate in one place and record which model ran it.

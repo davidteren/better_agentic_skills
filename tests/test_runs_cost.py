@@ -1,5 +1,6 @@
 """Check the cost report (plugins/ba-orchestration/scripts/runs_cost.py) and the cost rule text."""
 
+import json
 import os
 import shutil
 import subprocess
@@ -69,10 +70,66 @@ class RunsCostTest(unittest.TestCase):
         largest = [(r["group"], r["role"], r["context_tokens"]) for r in summary["largest"]]
         self.assertEqual(largest, [("A", "builder", 260000), ("A", "planner", 180000), ("B", "builder", 120000)])
         self.assertEqual(summary["per_item"], [
-            {"group": "A", "items": 2, "context_tokens": 220000, "tool_uses": 100, "minutes": 57.5}])
+            {"group": "A", "items": 2, "context_tokens": 220000, "tool_uses": 100, "minutes": 57.5,
+             "billed_input_tokens": 75, "billed_cache_read_tokens": 4000000,
+             "billed_cache_write_tokens": 140000, "billed_output_tokens": 19500}])
         text = runs_cost.report((NEW / "runs.jsonl").resolve())
         self.assertIn("run total: context_tokens 560000 (from 3 of 4 lines) | tool_uses 250 | minutes 165.0", text)
         self.assertIn("not merged, left out: B", text)
+        self.assertIn("billed total: input 150 | cache read 8000000 | cache write 280000 | output 39000"
+                      " (from 2 of 4 lines)", text)
+        self.assertNotIn("resumed helper", text)
+        self.assertIn(runs_cost.NOTE, text)
+
+    def billed_block(self, text, title):
+        lines = text.splitlines()
+        start = lines.index(title)
+        end = next((i for i in range(start + 1, len(lines)) if not lines[i].strip()), len(lines))
+        return [line.split() for line in lines[start + 1:end]]
+
+    def test_billed_tables(self):
+        text = runs_cost.report((NEW / "runs.jsonl").resolve())
+        rows = self.billed_block(text, "billed tokens per helper:")
+        self.assertEqual(rows[0], ["group", "role", "model", "turns", "child_agents",
+                                   "input", "cache_read", "cache_write", "output"])
+        body = [r for r in rows[1:] if not set(r[0]) <= {"-"}]
+        self.assertEqual(body, [
+            ["A", "planner", "Fable", "5.2", "40", "1", "50", "2000000", "80000", "9000"],
+            ["A", "builder", "Opus", "5.5", "90", "2", "100", "6000000", "200000", "30000"],
+            ["B", "planner", "Fable", "5.2", "-", "-", "-", "-", "-", "-"],
+            ["B", "builder", "Opus", "5.5", "-", "-", "-", "-", "-", "-"]])
+        rows = self.billed_block(text, "billed tokens per merged item:")
+        self.assertEqual(rows[0], ["group", "items", "input", "cache_read", "cache_write", "output"])
+        self.assertIn(["A", "2", "75", "4000000", "140000", "19500"], rows)
+
+    def run_lines(self, records):
+        folder = self.temp()
+        (folder / "runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in records))
+        return summary_for(folder), runs_cost.report((folder / "runs.jsonl").resolve())
+
+    def line(self, helper_id, billed, partial=False):
+        record = {"group": "A", "role": "builder", "model": "Opus 5.5", "helper_id": helper_id,
+                  "partial": partial, "turns": None, "child_agents": None}
+        for key, value in zip(runs_cost.BILLED, billed or (None,) * 4):
+            record[key] = value
+        return record
+
+    def test_a_resumed_helper_counts_its_last_line(self):
+        summary, text = self.run_lines([self.line("h1", (1, 10, 2, 3), partial=True),
+                                        self.line("h1", (5, 50, 6, 7))])
+        self.assertEqual(summary["billed_total"], dict(zip(runs_cost.BILLED, (5, 50, 6, 7))))
+        self.assertEqual(len([r for r in summary["rows"] if r["counted"]]), 1)
+        self.assertEqual(len(self.billed_block(text, "billed tokens per helper:")), 2)
+        self.assertIn("earlier lines of a resumed helper left out: 1", text)
+
+    def test_a_later_line_without_numbers_does_not_hide_the_numbers(self):
+        summary, _text = self.run_lines([self.line("h1", (1, 10, 2, 3)), self.line("h1", None)])
+        self.assertEqual(summary["billed_total"], dict(zip(runs_cost.BILLED, (1, 10, 2, 3))))
+
+    def test_lines_without_a_helper_id_all_count(self):
+        summary, _text = self.run_lines([self.line(None, (1, 10, 2, 3)), self.line(None, (1, 10, 2, 3))])
+        self.assertEqual(summary["billed_total"], dict(zip(runs_cost.BILLED, (2, 20, 4, 6))))
+        self.assertEqual(summary["counts"]["repeat_helpers"], 0)
 
     def test_old_shape_run(self):
         text = runs_cost.report((OLD / "runs.jsonl").resolve())
@@ -83,6 +140,9 @@ class RunsCostTest(unittest.TestCase):
         self.assertIn("none (no line has context_tokens)", text)
         self.assertIn("run total: context_tokens - (from 0 of 2 lines)", text)
         self.assertIn("no WORKLIST.md beside this runs.jsonl", text)
+        self.assertIn("billed tokens per helper: none (no line has them)", text)
+        self.assertIn("billed total: input - | cache read - | cache write - | output - (from 0 of 2 lines)", text)
+        self.assertNotIn("billed tokens per merged item:", text)
 
     def test_worklist_reader(self):
         groups, skipped = runs_cost.worklist_groups(NEW / "WORKLIST.md")

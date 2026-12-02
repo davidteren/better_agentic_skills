@@ -10,11 +10,17 @@ folder. The script finds every runs.jsonl below it. With no folder it reads the
 orchestration folder of the config files (see ba_config.py; the default is
 ~/Projects/orchestration, the default folder). It writes nothing and has no flags.
 
-For each run it prints the helper rows, the run total, the three largest
-helpers by context tokens, and the cost per merged item (from WORKLIST.md).
+For each run it prints the helper rows, the run total, the billed total, the
+three largest helpers by context tokens, the billed tokens per helper, and the
+cost and billed tokens per merged item (from WORKLIST.md).
 
 context_tokens is the helper's context size at its last step, as the harness
-reports it. It is not the billed total.
+reports it. It is not the billed total. The billed numbers are the token counts
+in the transcripts of the helper and its child agents (see helper_usage.py), a
+lower bound of what the provider billed. turns counts the helper's own requests
+only. A transcript total is cumulative, so for lines that share one helper_id
+only one line counts: the last one with billed numbers. A - means the number
+was not recorded.
 
 Exit codes: 0 the report is printed. 1 no runs.jsonl was found.
 2 wrong use (an argument that is not a folder), a config file that is not valid,
@@ -32,7 +38,12 @@ from pathlib import Path
 
 import ba_config
 
-NOTE = "context_tokens is the helper's context size at its last step. It is not the billed total."
+NOTE = ("context_tokens is the helper's context size at its last step. It is not the billed total. "
+        "The billed numbers are the token counts in the transcripts of the helper and its child agents, "
+        "a lower bound of what the provider billed. turns counts the helper's own requests only. "
+        "A - means the number was not recorded.")
+BILLED = ("billed_input_tokens", "billed_cache_read_tokens", "billed_cache_write_tokens", "billed_output_tokens")
+BILLED_LABELS = ["input", "cache_read", "cache_write", "output"]
 
 
 def find_runs(folders):
@@ -119,9 +130,32 @@ def _sum(values):
     return sum(values) if values else None
 
 
+def _has_billed(record):
+    return any(number(record, key) is not None for key in BILLED)
+
+
+def counted_flags(records):
+    """One flag per record: does it count for the billed numbers?
+
+    A transcript total is cumulative, so of the records that share one helper_id only
+    one counts: the last one with billed numbers, else the last one.
+    """
+    chosen = {}
+    for index, record in enumerate(records):
+        helper_id = record.get("helper_id")
+        if isinstance(helper_id, str) and helper_id:
+            if helper_id not in chosen or _has_billed(record) or not _has_billed(records[chosen[helper_id]]):
+                chosen[helper_id] = index
+    picked = set(chosen.values())
+    return [not (isinstance(r.get("helper_id"), str) and r.get("helper_id")) or i in picked
+            for i, r in enumerate(records)]
+
+
 def summarise(records, groups):
     rows = []
-    for record in records:
+    flags = counted_flags(records)
+    counted = [record for record, flag in zip(records, flags) if flag]
+    for record, flag in zip(records, flags):
         rows.append({
             "group": record.get("group"),
             "role": record.get("role"),
@@ -133,6 +167,9 @@ def summarise(records, groups):
             "minutes": _minutes(number(record, "duration_ms")),
             "partial": record.get("partial") if isinstance(record.get("partial"), bool) else None,
             "written_by": record.get("written_by"),
+            "child_agents": number(record, "child_agents"),
+            **{key: number(record, key) for key in BILLED},
+            "counted": flag,
         })
     with_tokens = [row for row in rows if row["context_tokens"] is not None]
     total = {
@@ -140,6 +177,7 @@ def summarise(records, groups):
         "tool_uses": _sum(row["tool_uses"] for row in rows),
         "minutes": _minutes(_sum(number(r, "duration_ms") for r in records)),
     }
+    billed_total = {key: _sum(number(r, key) for r in counted) for key in BILLED}
     largest = sorted(with_tokens, key=lambda row: row["context_tokens"], reverse=True)[:3]
     per_item, not_merged, unknown_items = [], [], []
     if groups:
@@ -162,6 +200,8 @@ def summarise(records, groups):
             closed = builders[-1].get("items_closed") if builders else None
             items = len(closed) if isinstance(closed, list) and closed else info["items"]
             row = {"group": group, "items": items, "context_tokens": None, "tool_uses": None, "minutes": None}
+            row.update({key: None for key in BILLED})
+            mine_counted = [r for r in counted if r.get("group") == group]
             if items is None:
                 unknown_items.append(group)
             else:
@@ -171,6 +211,10 @@ def summarise(records, groups):
                     row["tool_uses"] = int(round(sums["tool_uses"] / float(items)))
                 if sums["duration_ms"] is not None:
                     row["minutes"] = round(sums["duration_ms"] / 60000.0 / items, 1)
+                for key in BILLED:
+                    billed = _sum(number(r, key) for r in mine_counted)
+                    if billed is not None:
+                        row[key] = int(round(billed / float(items)))
             per_item.append(row)
     counts = {
         "lines": len(records),
@@ -178,8 +222,10 @@ def summarise(records, groups):
         "no_written_by": sum(1 for r in records if "written_by" not in r),
         "with_tokens": len(with_tokens),
         "partial": sum(1 for r in records if r.get("partial") is True),
+        "with_billed": sum(1 for r in counted if _has_billed(r)),
+        "repeat_helpers": len(records) - len(counted),
     }
-    return {"rows": rows, "total": total, "largest": largest, "per_item": per_item,
+    return {"rows": rows, "total": total, "billed_total": billed_total, "largest": largest, "per_item": per_item,
             "not_merged": not_merged, "unknown_items": unknown_items, "counts": counts,
             "groups": groups}
 
@@ -212,6 +258,12 @@ def render(run_name, summary, bad_lines, skipped_rows):
     out.append("run total: context_tokens %s (from %d of %d lines) | tool_uses %s | minutes %s" % (
         _show(total["context_tokens"]), counts["with_tokens"], counts["lines"],
         _show(total["tool_uses"]), _show(total["minutes"])))
+    billed = summary["billed_total"]
+    line = "billed total: input %s | cache read %s | cache write %s | output %s (from %d of %d lines)" % (
+        tuple(_show(billed[key]) for key in BILLED) + (counts["with_billed"], counts["lines"]))
+    if counts["repeat_helpers"]:
+        line += " | earlier lines of a resumed helper left out: %d" % counts["repeat_helpers"]
+    out.append(line)
     if skipped_rows:
         out.append("worklist rows skipped: %d" % skipped_rows)
     out.append("")
@@ -226,6 +278,14 @@ def render(run_name, summary, bad_lines, skipped_rows):
     else:
         out.append("three largest helpers by context tokens: none (no line has context_tokens)")
     out.append("")
+    if not counts["with_billed"]:
+        out.append("billed tokens per helper: none (no line has them)")
+    else:
+        out.append("billed tokens per helper:")
+        keys = ["group", "role", "model", "turns", "child_agents"] + list(BILLED)
+        out.extend(_table(["group", "role", "model", "turns", "child_agents"] + BILLED_LABELS,
+                          [[_show(row[key]) for key in keys] for row in summary["rows"] if row["counted"]]))
+    out.append("")
     if summary["groups"] is None:
         out.append("per merged item: no WORKLIST.md beside this runs.jsonl")
     elif not summary["per_item"]:
@@ -236,6 +296,11 @@ def render(run_name, summary, bad_lines, skipped_rows):
         out.extend(_table(header, [[_show(row[key]) for key in header] for row in summary["per_item"]]))
         if summary["unknown_items"]:
             out.append("items unknown for: %s" % ", ".join(summary["unknown_items"]))
+        if counts["with_billed"]:
+            out.append("billed tokens per merged item:")
+            keys = ["group", "items"] + list(BILLED)
+            out.extend(_table(["group", "items"] + BILLED_LABELS,
+                              [[_show(row[key]) for key in keys] for row in summary["per_item"]]))
     if summary["not_merged"] and summary["groups"] is not None:
         out.append("not merged, left out: %s" % ", ".join(_show(g) for g in summary["not_merged"]))
     out.append("")

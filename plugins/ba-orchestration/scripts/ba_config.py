@@ -393,7 +393,8 @@ def show(cwd):
         shown = str(value).lower() if isinstance(value, bool) else value
         about = " When true, RULES.md relaxes the hard stop: %s." % RULE_SWITCHES[key] if key in RULE_SWITCHES else ""
         print("%s: %s (%s).%s" % (key, shown, source, about))
-    print("The prepare skill writes the switches into the run's RULES.md. A change applies to the next run.")
+    print("The prepare skill writes the switches into the run's RULES.md. A change applies to the next run you prepare.\n"
+          "Nothing blocks the hard stops technically. To enforce one, protect the branch on GitHub.")
 
 
 if __name__ == "__main__":

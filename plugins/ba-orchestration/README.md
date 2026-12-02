@@ -146,6 +146,7 @@ A project can relax some hard stops with a switch in its project file `.ba-orche
 - A proof of concept that lets agents push straight to main sets `allow_push_main: true`. A greenfield project that also lets agents merge their own pull requests adds `allow_merge_main: true`.
 - With `allow_merge_main`, the main-branch workflow still leaves merges to the owner unless the run's `ORCHESTRATOR.md` says otherwise ([issue #11](https://github.com/davidteren/better_agentic_skills/issues/11)).
 - Run rule switches belong in the project file only. A switch in the user file is an error.
+- A project file that git tracks, or that is a symbolic link, is an error: prepare and run stop with a message. A cloned repository cannot relax the hard stops through a commit.
 
 ### Enforce a hard stop for real
 

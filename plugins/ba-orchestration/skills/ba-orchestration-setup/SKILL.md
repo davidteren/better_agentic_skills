@@ -21,7 +21,7 @@ its source: `project`, `user` or `default`.
   fixes that line and runs setup again.
 - **A file exists:** do not rewrite it. Say its path and its values. If the user wants a change, name the file
   and the line to edit, and let the user edit it (or edit it yourself when the user asks). A change to the run rule
-  switches applies to the next run.
+  switches applies to the next run you prepare.
 
 ## 2. Explain the orchestration folder
 
@@ -57,10 +57,10 @@ at most four choices): first `allow_push_main`, `allow_merge_main` and `allow_fo
 | Switch | Agents may | Typical use |
 |---|---|---|
 | `allow_push_main` | push to the main branch | a new project or a proof of concept where agents push straight to main |
-| `allow_merge_main` | merge a pull request into the main branch | a project where agents merge their own pull requests |
+| `allow_merge_main` | merge a pull request into the main branch | a project where agents may merge their own pull requests. The main-branch run still leaves merges to the owner (issue #11) |
 | `allow_force_push` | force-push | rewriting a feature branch after a rebase |
 | `allow_tags` | create, change and push tags | a project that tags builds |
-| `allow_releases` | create, change and delete releases | a project where agents publish releases (usually with `allow_tags`) |
+| `allow_releases` | create, change and delete releases | a project where agents may publish releases (usually with `allow_tags`). No run template releases by itself |
 | `allow_new_labels` | create new labels | a project where agents manage labels |
 
 Add one line: "Example: on a greenfield project, choose `allow_push_main` and `allow_merge_main`."

@@ -56,7 +56,7 @@ Run `/ba-orchestration-setup` once on each computer, and again in each project t
 1. **Where run folders go.** A run uses many sessions in many git worktrees. They all read and write one shared folder outside every repository. Default: `~/Projects/orchestration`. If you have no `~/Projects`, choose another place, such as `~/Desktop/orchestration`.
 2. **What this project allows.** Every run has hard stops in its `RULES.md`: no merge into the main branch, no push to it, no force-push, no tag, no release and no new label. They are soft rules that agents follow. A project can relax some of them. Example: on a greenfield project or a proof of concept, allow pushes to main and merges into main. To enforce a rule for real, protect the branch on GitHub (branch protection or a ruleset).
 
-Then it shows a summary, and on your yes it creates what is missing: the folder with `QUEUE.md`, the user file `~/.config/ba-orchestration/config.yml` (or `$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is set to an absolute path), and (only when you want one) the project file `.ba-orchestration.yml`, which it adds to `.gitignore`. It keeps files that exist and tells you which line to edit. The files are short YAML with a comment on each key. Edit them by hand at any time; a change to the run rule switches applies to the next run. Details: [Set up](plugins/ba-orchestration/README.md#set-up) and [Run rule switches](plugins/ba-orchestration/README.md#run-rule-switches) in the plugin README.
+Then it shows a summary, and on your yes it creates what is missing: the folder with `QUEUE.md`, the user file `~/.config/ba-orchestration/config.yml` (or `$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is set to an absolute path), and (only when you want one) the project file `.ba-orchestration.yml`, which it adds to `.gitignore`. It keeps files that exist and tells you which line to edit. The files are short YAML with a comment on each key. Edit them by hand at any time; a change to the run rule switches applies to the next run you prepare. Details: [Set up](plugins/ba-orchestration/README.md#set-up) and [Run rule switches](plugins/ba-orchestration/README.md#run-rule-switches) in the plugin README.
 
 ## Your first run
 
@@ -76,6 +76,8 @@ To update:
 claude plugin marketplace update better-agentic-skills
 claude plugin update ba-orchestration@better-agentic-skills
 ```
+
+From 0.7.0 no hook blocks the hard stops. They are rules that agents follow. To enforce one for real, protect the branch on GitHub. A run prepared with 0.6.0 or earlier still names the run marker; prepare it again.
 
 Restart Claude Code to load the new version.
 

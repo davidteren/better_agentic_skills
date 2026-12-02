@@ -6,7 +6,7 @@ Changes to the `ba-orchestration` plugin, newest first. The version is the one i
 
 A run now removes the worktrees of its builders after the merge.
 
-- New script `scripts/worktrees.py`. `list` shows each builder worktree of a run with its size and says `removable`, `kept` or `not checked`, with the reason. `remove` removes a worktree and its local branch only when the builder has finished, the pull request is merged, no file is uncommitted or untracked, and `HEAD` is the head of the merged pull request.
+- New script `scripts/worktrees.py`. `list` shows each builder worktree of a run with its size and says `removable`, `kept` or `not checked`, with the reason. `remove` removes a worktree and its local branch only when the builder has finished, the pull request is merged, no file is uncommitted, untracked or ignored, no file is marked skip-worktree or assume-unchanged, and `HEAD` is the head of the merged pull request.
 - The run skill calls `remove` at each start, after a merge and first in the last phase. The `RULES.md` template has a short section that points to it. `reports/SUMMARY.md` gets a section "Worktrees left".
 - The status skill shows how many worktrees can be removed and their size, and how many it could not check. It runs only `list`.
 

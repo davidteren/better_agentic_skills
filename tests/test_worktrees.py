@@ -179,17 +179,74 @@ class ScriptTest(RepoMixin, unittest.TestCase):
         self.assertTrue(path.exists())
         self.assertIn("the current folder is inside this worktree", out)
 
-    def test_ignored_files_do_not_block(self):
+    def test_ignored_file_keeps_it(self):
+        # `git worktree remove` deletes ignored files (.env, notes) without --force, so they must block.
         path = self.add_builder("C", "feat/c")
-        (path / ".gitignore").write_text("cache/\n")
+        (path / ".gitignore").write_text(".env\n")
         git("-C", str(path), "add", ".gitignore")
         git("-C", str(path), "commit", "-q", "-m", "ignore")
         lookup = self.merged(path)
-        (path / "cache").mkdir()
-        (path / "cache" / "x").write_text("x\n")
+        (path / ".env").write_text("SECRET=1\n")
         _code, out = self.call("remove", lookup)
+        self.assertTrue((path / ".env").exists())
+        self.assertIn("C: kept", out)
+        self.assertIn("ignored files: 1 (first: .env)", out)
+
+    def test_skip_worktree_and_assume_unchanged_keep_it(self):
+        for flag in ("--skip-worktree", "--assume-unchanged"):
+            with self.subTest(flag=flag):
+                path = self.add_builder("C" + flag[2], "feat/c" + flag)
+                lookup = self.merged(path)
+                name = "C%s.txt" % flag[2]
+                git("-C", str(path), "update-index", flag, name)
+                (path / name).write_text("hidden edit\n")
+                self.assertEqual(git("-C", str(path), "status", "--porcelain"), "")
+                _code, out = self.call("remove", lookup)
+                self.assertEqual((path / name).read_text(), "hidden edit\n")
+                self.assertIn("files marked skip-worktree or assume-unchanged: 1 (first: %s)" % name, out)
+                (self.run / "state" / ("C%s-builder.json" % flag[2])).unlink()
+
+    def test_second_state_on_the_branch_that_is_not_finished_keeps_it(self):
+        path = self.add_builder("C", "feat/c")
+        state = {"group": "C", "role": "builder", "moment": "pr-opened", "at": "2026-12-02T11:00:00Z",
+                 "branch": "feat/c"}
+        (self.run / "state" / "C-builder-2.json").write_text(json.dumps(state))
+        _code, out = self.call("remove", self.merged(path))
+        self.assertTrue(path.exists())
+        self.assertIn("the builder has not finished (state C-builder-2.json: pr-opened)", out)
+
+    def test_planner_state_is_not_a_builder(self):
+        path = self.add_builder("C", "feat/c")
+        state = {"group": "C", "role": "planner", "moment": "started", "at": "2026-12-02T11:00:00Z",
+                 "branch": "feat/c"}
+        (self.run / "state" / "C-planner.json").write_text(json.dumps(state))
+        _code, out = self.call("remove", self.merged(path))
         self.assertFalse(path.exists())
         self.assertIn("C: removed", out)
+
+    def test_invisible_builders_are_not_checked(self):
+        state = {"group": "D", "role": "builder", "moment": "started", "at": "2026-12-02T11:00:00Z"}
+        (self.run / "state" / "D-builder.json").write_text(json.dumps(state))
+        path = self.add_builder("C", "feat/c")
+        git("-C", str(path), "checkout", "-q", "--detach")
+        git("-C", str(self.repo), "branch", "-q", "-D", "feat/c")
+        _code, out = self.call("list", lambda repo, ref: self.fail("gh must not be asked"))
+        lines = out.splitlines()
+        self.assertIn("D: not checked: D-builder.json names no branch, so its worktree cannot be matched", lines)
+        self.assertIn("C: not checked: no worktree holds feat/c, and 1 detached worktrees exist", lines)
+        self.assertIn("not checked 2 (", lines[-1])
+        shutil.rmtree(str(self.run / "state"))
+        _code, out = self.call("list", lambda repo, ref: None)
+        self.assertIn("state: not checked: the run has no state/ folder", out)
+        self.assertIn("not checked 1 (", out.splitlines()[-1])
+
+    def test_branch_tip_that_moved_after_the_check_is_kept(self):
+        path = self.add_builder("C", "feat/c")
+        found, _skipped = worktrees.builder_worktrees(self.run, self.repo, self.merged(path), str(self.repo))
+        git("-C", str(path), "commit", "-q", "--allow-empty", "-m", "late")
+        worktrees.remove_one(self.repo, found[0])
+        self.assertEqual(found[0]["reason"], "local branch kept: its tip moved after the check")
+        self.assertNotEqual(git("-C", str(self.repo), "branch", "--list", "feat/c"), "")
 
     def test_two_builders_in_name_order(self):
         path_a = self.add_builder("A", "feat/a")
@@ -337,6 +394,8 @@ class StatusTextTest(unittest.TestCase):
         self.assertIn("Never run `worktrees.py remove` from this skill", text)
         self.assertIn("not checked", text)
         self.assertIn("worktrees: found", text)
+        self.assertIn("worktree check skipped: <reason>", text)
+        self.assertIn("`QUEUE.md` row is not `done`", text)
         for line in text.splitlines():
             self.assertFalse(line.strip().startswith('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/worktrees.py" remove'))
 

@@ -85,13 +85,13 @@ Say it in the user's words: a `fresh` lock means the run is running. A `stale` l
    return nothing). Take from them what it does now and what it waits for.
 5. **Open pull requests of each run:** one `gh pr list` call for each project, with the checks. A group that
    says `building` in the worklist and has a pull request on GitHub is in review, not in build.
-6. **The worktrees of each run.** For each run folder, run:
+6. **The worktrees of each run.** For each run whose `QUEUE.md` row is not `done`, run (give it at most 2 minutes):
 
    ```
    python3 "${CLAUDE_PLUGIN_ROOT}/scripts/worktrees.py" list "<run folder>"
    ```
 
-   It is read-only. It prints one line for each builder worktree: `removable`, `kept` or `not checked`, the size, the path, and the reason. The last line starts with `worktrees: found` and gives the counts and the sizes. `removable` means: the pull request is merged, and the worktree holds no uncommitted, untracked or unpushed work. `not checked` means: the script could not read git or the pull request (for example `gh` is not signed in), so it does not know. Never run `worktrees.py remove` from this skill. Exit 2 means the script could not check the run at all (for example the project folder is not on this computer). Its message starts with `error:`. Say it in one line.
+   It is read-only. It prints one line for each builder worktree: `removable`, `kept` or `not checked`, the size, the path, and the reason. The last line starts with `worktrees: found` and gives the counts and the sizes. `removable` means: the pull request is merged, and the worktree holds no uncommitted, untracked, ignored or unpushed work. `not checked` means: the script could not read git or the pull request (for example `gh` is not signed in), or could not match a builder to a worktree, so it does not know. Skip runs whose row is `done`: each worktree costs one `gh` call. Never run `worktrees.py remove` from this skill. Exit 2 means the script could not check the run at all (for example the project folder is not on this computer). Its message starts with `error:`. When it fails or times out, say `worktree check skipped: <reason>` in one line and go on.
 
 Read the files with shell commands in one or two calls.
 

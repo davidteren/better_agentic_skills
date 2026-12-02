@@ -51,9 +51,11 @@ and ask which one. This is the only question the skill may ask.
 3. **The model and effort are right.** Read the "Start command" part of the `ORCHESTRATOR.md` for the model and
    effort of the orchestrator session. If it names none, use one tier below the strongest model at `medium`.
    The session runs the review gate, so it stays on the strong tier (the strongest model or one tier below). If
-   the file names a weaker model, raise the target to one tier below the strongest, say so in one line, and write
-   it under "Decisions for David" in `reports/SUMMARY.md`. Never lower the session to save cost. This target
-   model and effort are the ones the rest of this check and "Outside the desktop app" use.
+   the file names a weaker model, raise the target to one tier below the strongest, say so in one line, and keep
+   it for "Decisions for David" in `reports/SUMMARY.md` (write nothing before the lock). Never lower the session to save cost. This target
+   model and effort are the ones the rest of this check and "Outside the desktop app" use. In the desktop app,
+   write the model and effort the session runs on in your first `STATE.md` line: `orchestrator model: <model>,
+   effort <effort>`. The gate pause reads that line.
    Then look for the session tool `mcp__ccd_session_mgmt__get_session` (in your tool list, or with ToolSearch).
    - **The tool is there** (the desktop app). Read this session's settings with `"self"`.
      - They match: say "Running on <model> at <effort>." and continue.

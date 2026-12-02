@@ -155,6 +155,7 @@ For each line in the overview, two to four short lines:
 - What it does now, if a session is running.
 - What it needs from the user, if anything, with the exact reply or the folder to open.
 - For a problem: the evidence, in one line.
+- Stale worktrees, read-only: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/worktree_cleanup.py" stale --repo <project folder> --base origin/<base branch>`. The base branch is the "Base branch" line of `WORKLIST.md`. Say the count and the sizes. Do not remove anything.
 - A `needs-fix #N` group: the open points from `reports/<group>-verify.md`, and what the user can do: merge it as it
   is, or tell an agent to fix the open points on the branch. A `pr-open #N` group with "not verified": the reason,
   and what the user can do: read the pull request and merge it, or (not for "no plan") tell an agent to verify it

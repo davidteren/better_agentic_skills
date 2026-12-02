@@ -131,10 +131,14 @@ A builder's report is a claim. Before a group counts as done, a verifier with a 
 5. **One fix round.** After the first `needs-fix`, send the builder back once with the path of `reports/<group>-verify.md`. This is one fix round of the group. If the group has no fix round left, or the builder pushes no new commit, do step 6. If the builder is over its cap, a new builder continues from the triage file. When the fix is pushed and the checks are green, start the second verifier (step 3).
 6. **A group that ends not verified.** Write the end state in its row, with the word "final": `needs-fix #N (final: David reads reports/<group>-verify.md)`, or `pr-open #N (final, not verified: <why>)`. Start no builder and no verifier for it again. Do not merge it. A group that builds on it gets `waiting`, with the note "waits for <group>". Go to the next group that does not depend on it.
 
+## When a pull request has merged
+
+When a group's pull request is merged into the integration branch, remove that group's worktree with `worktree_cleanup.py remove --repo <main checkout> --branch <group branch> --base <integration branch>`. Exit 1 means it was kept: write the line under "Limits left open" in `reports/SUMMARY.md`. Never pass `--force`. A squash merge is kept. That is a default to revisit.
+
 ## Phase 3: close
 
 1. Run the project's full local gate once on the head of `<integration branch>`. Write the result in the summary.
-2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the merge commit and the CI state. Add "Decisions for David" (every choice the run took), the groups that still wait and for what, and the commits on `<main branch>` that are not merged forward. Order of the summary: first what needs David, then a passed run cap, then one line per group, then "Decisions for David".
+2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the merge commit and the CI state. Also list worktrees still there: `worktree_cleanup.py stale --repo <main checkout> --base <integration branch>`, each line with its reason. Add "Decisions for David" (every choice the run took), the groups that still wait and for what, and the commits on `<main branch>` that are not merged forward. Order of the summary: first what needs David, then a passed run cap, then one line per group, then "Decisions for David".
 3. In the summary, the line of each group says one of these:
    - `verified`, and "(<n> claims not checked)" when the verifier's record lists unchecked claims. `verified` means the diff holds every plan unit. It does not mean that the verifier ran the tests.
    - `needs a fix`, with the open points (units not done, files outside the plan, hard stops) and the path of `reports/<group>-verify.md`. Then what David can do: merge it as it is, or tell an agent to fix the open points on the branch.

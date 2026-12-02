@@ -45,8 +45,8 @@ Tracked in [issue #22](https://github.com/davidteren/better_agentic_skills/issue
 ## Open problems
 
 1. **Old worktrees are not cleaned up.** Each builder adds a git worktree, and it stays after the session ends. On 25 Nov 2026, the author's old worktrees took 760 MB.
-   - Ideas: the run removes a builder's worktree when its pull request is merged. A weekly check lists the worktrees whose branch is merged.
-   - Never remove a worktree with uncommitted work.
+   - Built, not yet used by a run: `scripts/worktree_cleanup.py` removes a worktree only when it is clean and its commits are in the base. The status skill lists stale ones. Move this problem to `LEARNINGS.md` after a run has used it.
+   - Never remove a worktree with uncommitted or unpushed work. A squash merge is kept until that default is revisited.
 2. **The strongest model's usage limit stops planners.** On 24 Nov 2026 the limit stopped three planners of one run and one of another, with a reset 5 days later. Two runs at the same time, each with up to three planners at `high`, is too much.
    - Ideas: one run at a time in the planning phase. At most two planners. Plan the risky groups first. Fall back to one tier lower at `high` for a group with low risk.
 3. **A session cannot read another session's last message reliably.** The status skill uses file changes and activity times for this reason. A run must write its state to its run folder, not only to its chat.

@@ -114,6 +114,7 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - `handback.py`: checks and records the hand-back records of helpers.
 - `runstate.py`: the run lock and the helper state files.
 - `runs_cost.py`: the cost report.
+- `helper_usage.py`: reads one helper's transcript and prints its turns and billed tokens. `handback.py` calls it.
 - `run_snapshot.py`: one JSON snapshot of every run, for the run pane.
 - `plan_coverage.py`: the file check of the verify step.
 - `check_deps.py`: checks the plugins and tools a run needs.

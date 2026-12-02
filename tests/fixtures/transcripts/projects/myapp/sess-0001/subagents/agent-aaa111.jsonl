@@ -1,0 +1,8 @@
+{"type": "user"}
+{"type": "assistant", "message": {"id": "m1", "model": "claude-test", "usage": {"input_tokens": 1, "cache_read_input_tokens": 100, "cache_creation_input_tokens": 10, "output_tokens": 2}}}
+not json at all
+{"type": "assistant", "message": {"id": "m1", "model": "claude-test", "usage": {"input_tokens": 1, "cache_read_input_tokens": 100, "cache_creation_input_tokens": 10, "output_tokens": 5}}}
+{"type": "assistant", "message": {"id": "m2", "model": "claude-test", "usage": {"input_tokens": 2, "cache_read_input_tokens": 200, "cache_creation_input_tokens": 20, "output_tokens": 10}}}
+{"type": "assistant", "message": {"id": "s1", "model": "<synthetic>", "usage": {"input_tokens": 9, "cache_read_input_tokens": 9, "cache_creation_input_tokens": 9, "output_tokens": 9}}}
+{"type": "assistant", "message": {"id": "m3", "model": "claude-test", "usage": {"input_tokens": 3, "cache_read_input_tokens": 300, "cache_creation_input_tokens": 30, "output_tokens": 15}}}
+{"type":"assistant","message":{"id":"m4","usa

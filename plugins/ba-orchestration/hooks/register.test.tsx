@@ -30,7 +30,8 @@ const PANE = {
 } as const
 
 function group(id: string, status: string, step: Group['step'], extra: Partial<Group> = {}): Group {
-  return { id, title: `Title ${id}`, status, step, pr: null, helpers: [], ...extra }
+  const word = /^[a-z-]+/.exec(status.toLowerCase())?.[0] ?? ''
+  return { id, title: `Title ${id}`, status, word, step, pr: null, helpers: [], ...extra }
 }
 
 function run(extra: Partial<Run> = {}): Run {
@@ -63,7 +64,7 @@ function snap(runs: Run[]): Snapshot {
 }
 
 // Stands for the engine: the snapshot script prints `reply.out`, or fails when `reply.code` is not 0.
-type Reply = { out: string; code: number; mtime?: number }
+type Reply = { out: string; code: number; mtime?: number; runs?: number }
 
 function engine(on: On, reply: Reply, opened: string[] = [], store: Record<string, unknown> = {}, notes: string[] = []) {
   on('command.register', () => ({ value: { command: 'orch' } }))
@@ -73,10 +74,13 @@ function engine(on: On, reply: Reply, opened: string[] = [], store: Record<strin
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('process.hookEnv', () => ({ value: { CLAUDE_PLUGIN_ROOT: '/plugin' } }))
-  on('process.run', () => ({
+  on('process.run', () => {
+    reply.runs = (reply.runs ?? 0) + 1
+    return {
     value: { exitCode: reply.code, stdout: reply.out, stderr: reply.code ? 'boom: bad config' : '',
       isStdoutTruncated: false, isStderrTruncated: false },
-  }))
+    }
+  })
   on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: reply.mtime ?? 1, isLink: false } }))
   mock.store(on, store)
   on('ui.notify', (_, e) => {
@@ -181,7 +185,7 @@ test('the status line shows a running run and clears when none runs', async ($, 
 })
 
 test('the band shows a new needs-you entry, hides after Dismiss, and returns for a new one', async ($, on) => {
-  const first = { kind: 'decision', text: 'Pick one', group: 'A' }
+  const first = { kind: 'decision', text: 'Pick one', group: 'A' } as const
   const reply: Reply = { out: JSON.stringify(snap([run({ needs_you: [first] })])), code: 0 }
   const clock = engine(on, reply)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
@@ -231,4 +235,40 @@ test('the first snapshot of a session sends no notification', async ($, on) => {
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await clock.settle()
   expect(notes).toEqual([])
+})
+
+test('many changes in one snapshot send three notifications, the last a summary', async ($, on) => {
+  const notes: string[] = []
+  const reply: Reply = { out: JSON.stringify(snap([run()])), code: 0 }
+  const clock = engine(on, reply, [], {}, notes)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await clock.settle()
+  await change(reply, clock, [run({
+    health: 'needs-you',
+    groups: [group('A', 'pr-open #4', 'pr', { pr: 4 }), group('B', 'merged', 'merged'), group('C', 'blocked', 'stopped')],
+    needs_you: [{ kind: 'blocked', text: 'C blocked', group: 'C' }, { kind: 'decision', text: 'Pick one', group: null }],
+  })])
+  expect(notes).toEqual([
+    'Orchestrated run: myapp v2: A pr-open #4',
+    'Orchestrated run: myapp v2: C blocked',
+    'Orchestrated run: And 2 more changes. Open /orch.',
+  ])
+})
+
+test('the snapshot runs again after ten quiet minutes, and at once after a failure', async ($, on) => {
+  const reply: Reply = { out: JSON.stringify(snap([run()])), code: 0 }
+  const clock = engine(on, reply)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await clock.settle()
+  expect(reply.runs).toBe(1)
+  await clock.advance(9 * 60_000)
+  expect(reply.runs).toBe(1)
+  await clock.advance(60_000)
+  expect(reply.runs).toBe(2)
+  reply.code = 2
+  await clock.advance(10 * 60_000)
+  expect(reply.runs).toBe(3)
+  reply.code = 0
+  await clock.advance(60_000)
+  expect(reply.runs).toBe(4)
 })

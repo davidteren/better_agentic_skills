@@ -185,6 +185,29 @@ class RunSnapshotTest(unittest.TestCase):
         self.assertEqual(result["groups"][0]["pr"], 7)
         self.assertEqual(result["counts"]["active"], 1)
 
+    def test_more_problems_and_unverified(self):
+        folder = self.temp()
+        run = self.make_run(folder, "| 1 | A x | #1 | needs-fix #3 (final, not verified) |")
+        (run / "LOCK").write_text("{", encoding="utf-8")
+        (run / "runs.jsonl").write_text('{"group": "A"}\nnot json\n', encoding="utf-8")
+        self.write_state(run, "Z", "builder", "done", "2026-02-01T11:00:00Z")
+        result = self.only_run(folder)
+        self.assertEqual(result["lock"]["state"], "unreadable")
+        self.assertIn("LOCK cannot be read.", result["problems"])
+        self.assertIn("runs.jsonl has unreadable lines: 2.", result["problems"])
+        self.assertIn("state/Z-builder.json names group Z, which is not in WORKLIST.md.", result["problems"])
+        self.assertEqual([(n["kind"], n["group"]) for n in result["needs_you"]], [("unverified", "A")])
+        self.assertEqual(result["groups"][0]["word"], "needs-fix")
+
+    def test_writes_nothing(self):
+        folder = self.temp()
+        run = self.make_run(folder)
+        self.write_lock(run, "2026-02-01T11:50:00Z")
+        self.write_queue(folder, "running")
+        before = sorted((str(p), p.stat().st_mtime_ns) for p in folder.rglob("*"))
+        snap(folder)
+        self.assertEqual(sorted((str(p), p.stat().st_mtime_ns) for p in folder.rglob("*")), before)
+
     # 7
     def test_bad_run_does_not_hide_the_others(self):
         folder = self.temp()

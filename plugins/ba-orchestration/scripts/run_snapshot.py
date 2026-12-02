@@ -257,7 +257,7 @@ def snapshot_run(run, queue_row, now):
         if pr is None:
             with_pr = [h for h in helpers if isinstance(h["pr"], int)]
             pr = max(with_pr, key=lambda h: h["at"])["pr"] if with_pr else None
-        groups.append({"id": group_id, "title": info["title"], "status": cut(status), "step": step, "pr": pr,
+        groups.append({"id": group_id, "title": info["title"], "status": cut(status), "word": word, "step": step, "pr": pr,
                        "helpers": helpers})
         if word in ("blocked", "plan-no-go"):
             needs_you.append({"kind": "blocked", "text": cut("%s %s" % (group_id, status)), "group": group_id})

@@ -233,4 +233,5 @@ Built by: Opus 5.5, effort `medium` (`high` for `run_snapshot.py`). The plan was
 5. **`needs_you` kinds:** `decision`, `blocked`, `unverified` and `queue`.
 6. **More problems:** unreadable `runs.jsonl` lines, and a state file that names a group the worklist does not have. A silent helper is not a problem when the queue says `done`.
 7. **Notifications:** at most three per snapshot (two, then one "And N more changes"). A run folder that is new in a snapshot is not a change.
-8. **Run tabs** show the project and the run name without its date.
+8. **Each group also carries `word`**, the first word of its status in lower case, so the mod does not parse the status a second time.
+9. **Run tabs** show the project and the run name without its date.

@@ -12,7 +12,7 @@ import type {
   TextProps,
 } from 'claude-code'
 
-import type { Group, Helper, Run, Snapshot } from '../types'
+import type { Group, Helper, NeedsYou, Run, Snapshot } from '../types'
 
 const PANE = 'ba-orchestration'
 const TICK_MS = 60_000
@@ -40,8 +40,7 @@ type Ui = {
   Svg?: ElementConstructor<SvgProps>
 }
 
-const STEP_ORDER = ['plan', 'build', 'pr', 'verify', 'merged'] as const
-const STEP_LABEL = ['plan', 'build', 'PR', 'verify', 'merged']
+const TRACK: readonly [Group['step'], string][] = [['plan', 'plan'], ['build', 'build'], ['pr', 'PR'], ['verify', 'verify'], ['merged', 'merged']]
 // Hex appears only inside Svg. Mid tones that read on light and dark.
 const STEP_HEX: Record<string, string> = {
   todo: '#8a8f98', plan: '#6b7fd7', build: '#c98a2b', pr: '#3b8fd9',
@@ -130,12 +129,12 @@ function Stat(ui: Ui, label: string, value: string, color?: 'warning' | 'error',
 
 function Track(ui: Ui, group: Group) {
   const { Text } = ui
-  const reached = STEP_ORDER.indexOf(group.step as (typeof STEP_ORDER)[number])
+  const reached = TRACK.findIndex(([step]) => step === group.step)
   return (
     <Text>
-      {STEP_LABEL.map((label, index) => (
+      {TRACK.map(([, label], index) => (
         <Text color={index < reached ? 'success' : index === reached ? 'suggestion' : undefined} dimColor={index > reached}>
-          {label}{index < STEP_LABEL.length - 1 ? ' · ' : ''}
+          {label}{index < TRACK.length - 1 ? ' · ' : ''}
         </Text>
       ))}
     </Text>
@@ -191,7 +190,7 @@ function RunView(ui: Ui, $: $, surface: string, snap: Snapshot, run: Run, open: 
   const { Box, Text, Button } = ui
   const lock = run.lock
   const lockText = lock.state === 'none' ? 'no lock' : lock.state === 'unreadable' ? 'lock unreadable' : `${lock.state} ${ago(lock.last_sign_of_life, now)}`
-  const pointer = (kind: string): string => (kind === 'queue' ? `${snap.folder}/QUEUE.md` : kind === 'decision' ? `${run.path}/DECISIONS.md` : `${run.path}/WORKLIST.md`)
+  const pointer = (kind: NeedsYou['kind']): string => (kind === 'queue' ? `${snap.folder}/QUEUE.md` : kind === 'decision' ? `${run.path}/DECISIONS.md` : `${run.path}/WORKLIST.md`)
   return (
     <Box flexDirection="column" gap={1}>
       {run.queue_note && <Text dimColor>{run.queue ?? 'not in the queue'}: {run.queue_note}</Text>}
@@ -255,6 +254,9 @@ async function signature($: $, snap: Snapshot | null): Promise<string> {
 
 async function takeSnapshot($: $): Promise<void> {
   loop.lastRunAt = await $.clock.now()
+  const previous = await read($, snapshot)
+  // Taken before the run, so a run file written while the script runs is seen on the next tick.
+  const before = await signature($, previous)
   const root = loop.env.CLAUDE_PLUGIN_ROOT
   let text = ''
   try {
@@ -273,23 +275,25 @@ async function takeSnapshot($: $): Promise<void> {
     await update($, snapshotError, () => 'run_snapshot.py printed no JSON')
     return
   }
-  const previous = await read($, snapshot)
   await update($, snapshot, () => next)
   await update($, snapshotError, () => null)
   await update($, updatedAt, () => loop.lastRunAt)
-  loop.lastSignature = await signature($, next)
+  loop.lastSignature = previous ? before : await signature($, next)
   await afterSnapshot($, previous, next)
 }
 
 // One snapshot at a time: a press of Refresh during a tick waits for it.
 function refresh($: $): Promise<void> {
-  loop.running ??= takeSnapshot($).finally(() => {
+  loop.running ??= takeSnapshot($)
+    .catch(async error => {
+      await update($, snapshotError, () => String(error instanceof Error ? error.message : error))
+    })
+    .finally(() => {
     loop.running = null
   })
-  return loop.running
+  return loop.running ?? Promise.resolve()
 }
 
-const statusWord = (status: string): string => /^[a-z-]+/.exec(status.toLowerCase())?.[0] ?? ''
 const HEALTH_RANK: Record<Run['health'], number> = { 'needs-you': 0, problem: 1, healthy: 2, done: 3 }
 
 // The status line: the live run with the worst health, and how many more runs are live.
@@ -315,9 +319,9 @@ function changes(previous: Snapshot, snap: Snapshot): [string, string][] {
     if (!old) continue // a new run folder is not a change of state
     const name = `${run.project} ${shortRun(run)}`
     for (const group of run.groups) {
-      const word = statusWord(group.status)
+      const word = group.word
       const was = old.groups.find(g => g.id === group.id)
-      if (!NOTIFY_WORDS.includes(word) || (was && statusWord(was.status) === word && was.pr === group.pr)) continue
+      if (!NOTIFY_WORDS.includes(word) || (was && was.word === word && was.pr === group.pr)) continue
       const pr = group.pr === null ? '' : ` #${group.pr}`
       out.push([`${runKey(run)}/${group.id}/${word}${pr}`, `${name}: ${group.id} ${word}${pr}`])
     }
@@ -357,8 +361,9 @@ async function dismissBand($: $): Promise<void> {
 
 async function tick($: $): Promise<void> {
   const now = await $.clock.now()
+  const failed = (await read($, snapshotError)) !== null
   const current = await signature($, await read($, snapshot))
-  if (current !== loop.lastSignature || now - loop.lastRunAt >= MAX_QUIET_MS) await refresh($)
+  if (failed || current !== loop.lastSignature || now - loop.lastRunAt >= MAX_QUIET_MS) await refresh($)
 }
 
 export const register: Register = on => {

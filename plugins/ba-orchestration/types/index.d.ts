@@ -16,12 +16,14 @@ export type Group = {
   id: string
   title: string | null
   status: string
+  // The first word of the status, lower case (pr-open, merged, ...), as run_snapshot.py reads it.
+  word: string
   step: 'todo' | 'plan' | 'build' | 'pr' | 'verify' | 'merged' | 'stopped' | null
   pr: number | null
   helpers: Helper[]
 }
 
-export type NeedsYou = { kind: string; text: string; group: string | null }
+export type NeedsYou = { kind: 'decision' | 'blocked' | 'unverified' | 'queue'; text: string; group: string | null }
 
 export type Run = {
   project: string

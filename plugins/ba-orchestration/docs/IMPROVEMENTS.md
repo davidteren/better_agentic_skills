@@ -15,7 +15,7 @@ Tracked in [issue #23](https://github.com/davidteren/better_agentic_skills/issue
 
 Tracked in [issue #22](https://github.com/davidteren/better_agentic_skills/issues/22). This is a core part of the flow, not an extra.
 
-- What: in the last phase, the run collects every review finding of its pull requests (bots, local review lenses, verifier reports, owner comments). It groups the findings that repeat, in this run and in earlier runs. For each, it proposes the cheapest lasting fix: a test, a lint rule, a line in the project's agent rules, a run guard check, or a change to the plugin's templates and agent files.
+- What: in the last phase, the run collects every review finding of its pull requests (bots, local review lenses, verifier reports, owner comments). It groups the findings that repeat, in this run and in earlier runs. For each, it proposes the cheapest lasting fix: a test, a lint rule, a line in the project's agent rules, a CI or branch-protection check, or a change to the plugin's templates and agent files.
 - Why: a finding that reviewers catch twice should not need a third catch. Fewer findings mean fewer fix rounds, which are a large part of the cost of a run.
 - Safety: the run only proposes. It writes the proposals to a "Proposed improvements" section in `reports/SUMMARY.md`. The owner accepts each one, and it lands as a normal pull request. A proposal never weakens a guard or a hard stop.
 - Reuse: `/ce-compound`, `/fit-from-pr-learnings` and cubic learnings may do most of the work.
@@ -37,7 +37,7 @@ Tracked in [issue #22](https://github.com/davidteren/better_agentic_skills/issue
 
 ## Tooling
 
-1. **A run always closes cleanly.** The run marker is removed and the lock is released, also when a session dies.
+1. **A run always closes cleanly.** The lock is released, also when a session dies.
 2. **The orchestrator copies its run folder to a record repository** (never the project's repository) at each phase end, not only at the run end.
 3. **A retrospective across runs:** read every `runs.jsonl` and `RETRO.md` on every computer, and write the patterns here.
 4. **Status for helpers:** show the group each running helper works on.

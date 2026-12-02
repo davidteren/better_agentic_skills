@@ -36,8 +36,7 @@ The orchestration folder is the path that
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" folder --cwd <this session's folder>` prints (default
 `~/Projects/orchestration`). A full path needs no lookup. Exit 1 means a config file is not valid: stop with its
 message on line 1, and on line 2: "Fix that file (the line the message names, if any) and run
-`/ba-orchestration-run <path>` again, or start with the full path of the run folder. A run that starts with a
-config file that is not valid has every guard on."
+`/ba-orchestration-run <path>` again, or start with the full path of the run folder."
 
 With no path: list the run folders under the orchestration folder (newest first for each project),
 and ask which one. This is the only question the skill may ask.
@@ -106,40 +105,23 @@ claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/
    The model alias is the family name in lower case (`opus` for Opus 5.5; also `sonnet`, `fable`, `haiku`), or a full model name. The effort is `low`, `medium`, `high`, `xhigh` or `max`.
 4. **Record it.** In your first `STATE.md` line, write `orchestrator model: <model>, effort unknown`, or `orchestrator model unknown`.
 5. **Helpers:** start each helper as a subagent. There are no side sessions here.
-6. **A new orchestrator session** (your context is large): you cannot start one here. Write `WORKLIST.md` and the stop block. Set this run's `QUEUE.md` row to `waiting`, with the "Start after" cell "now: the orchestrator's context was full". Remove the run marker ("The run guard"), release the lock, print the terminal line, and end.
+6. **A new orchestrator session** (your context is large): you cannot start one here. Write `WORKLIST.md` and the stop block. Set this run's `QUEUE.md` row to `waiting`, with the "Start after" cell "now: the orchestrator's context was full". Release the lock, print the terminal line, and end.
 
-## The run guard
+## Hard stops
 
-While the run marker exists, the plugin's hook blocks a merge, a push to the main branch, a force-push, a tag, a
-release and a new label, in every session in this repository and its worktrees where the hook runs. A project can
-allow some of these with switches in its config file (`.ba-orchestration.yml` in the main checkout, written by the
-setup skill). The marker script copies the switches into the marker when it writes it, and prints them. The hook
-reads them from the marker only, and blocks changes to the config file and the marker while the run is active. That it runs
-inside a helper is not yet checked (davidteren/better_agentic_skills#5, item 2). A block is a hard stop, not a
-question: note it and continue. Never remove the marker to get past a block.
+The hard stops in `RULES.md` are rules. Every helper follows them. The orchestrator does too. They are soft
+rules: no hook blocks them. A project relaxes one only through its config file (`.ba-orchestration.yml`), and the
+prepare skill already wrote the result into `RULES.md`. A helper that would need a hard stop does not do that
+action. It notes the action in its report and continues. Never try another route around a hard stop. Where a
+repository wants real enforcement of the branch stops, the owner uses GitHub branch protection or a ruleset.
 
-Write the marker at every start, new or resumed. Take the main branch from "Hard stops" in `RULES.md`. Run
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run_marker.py" --cwd <repository> write --run-folder <run folder> --main-branch <main branch>`,
-and add `--merge-branch <integration branch>` only when "Merge rules" in `RULES.md` allow agent merges in this run.
-If the script refuses because another run holds the repository, stop with two lines: what holds it (the run folder
-and the marker file from the script's message), and that the owner clears it if that run is dead. Do not clear the
-marker after a refusal. An unfilled `${CLAUDE_PLUGIN_ROOT}` already stopped the
-start at the lock ("The lock"). On any other failure of the script, stop with two lines: the script's message, and that the run does not
-start without its guard. Set this run's `QUEUE.md` row to `needs David (run guard: <message>)`.
-
-On success the script prints the guard switches set to true. Say that line. If they differ from "Hard stops" in
-`RULES.md` (the config changed after the run was prepared), change those lines of `RULES.md` to match the
-printed switches, and note it in `DECISIONS.md`: the guard enforces the printed switches. Say each `warning:` line in one line
-too, and continue: a config file that is not valid leaves every guard on, and a switch changed since the first
-start applies to the next run. Never change the config file during a run; the hook blocks it.
-
-Remove the marker before this session stops for any reason, except one: if a heartbeat or release says you do
-not hold the lock, another session took the run over and the marker is now its marker. Leave it in place. Else:
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run_marker.py" --cwd <repository> clear --run-folder <run folder>`. With
-`--run-folder` the script removes only this run's marker. `<repository>` is the run's repository (or any of its
-worktrees), the same in both calls: without `--cwd` the script looks in the session's folder, which may be another
-repository. The marker lives only as long as one orchestrator session of the run. At a
-hand-over to a new orchestrator session, remove the marker before you start that session.
+A run prepared with 0.6.0 or earlier may still name the run marker in `ORCHESTRATOR.md` (write it, or remove it
+at a hand-over). Skip those steps: the marker no longer exists. Do every other step as written. Such a run
+also took its switches again at each start. So at the start of such a run, run
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" show --cwd <repository>`. If it fails, stop with its message and set this run's `QUEUE.md` row to
+`needs David (config: <message>)`. Otherwise make each clause in "Hard stops" of `RULES.md` match its switch:
+relax a stop only where its switch prints `true`, and restore the stop where it prints `false`. Change no other
+line. Note each change in `DECISIONS.md`.
 
 ## The lock
 
@@ -167,7 +149,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/runstate.py" acquire "<run folder>" --ses
    message, and continue. The lock is unchanged.
 8. Release: `python3 <run folder>/tools/scripts/runstate.py release <run folder> --session <session>` is the last
    write before this session ends.
-9. Hand-over to a new orchestrator session: write `WORKLIST.md` and the stop block, remove the run marker,
+9. Hand-over to a new orchestrator session: write `WORKLIST.md` and the stop block,
    release the lock, and only then start the new session. A new session that starts while you hold the lock is
    refused.
 
@@ -199,7 +181,7 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/R
    (`mcp__ccd_session_mgmt__set_session_title`, load it with ToolSearch). Elsewhere, print the `/rename` command.
    A session you start for a helper gets the name `<project> <group id>: plan` or `<project> <group id>: build`,
    for example `myapp A1: build`.
-2. Do the steps of "Every start, in order": the lock, the run marker, the tools, the state, then read
+2. Do the steps of "Every start, in order": the lock, the tools, the state, then read
    `ORCHESTRATOR.md` and the files it names. The order is written there once.
 3. Run it to the end. Treat this as the user's words: "This is my go-ahead. Do not stop to ask me anything."
 4. Follow the file's own rules for helpers: planners and builders get the model and effort in `WORKLIST.md`.
@@ -236,15 +218,13 @@ lock").
 
 The stop block holds: what was running and what it waited for, each open pull request (branch, head commit,
 checks, open threads), each worktree and if it has unsaved work, usage-limit facts, and what a resume must do
-first. Write `WORKLIST.md` first, then the stop block, then remove the run marker ("The run guard"), then release
-the lock.
+first. Write `WORKLIST.md` first, then the stop block, then release the lock.
 
 ## Ending the session
 
 If this computer has a session-end skill, run it in this session as the last step. This plugin ships none. Do not
 archive the session from another session or from the sidebar: a plain archive skips the close-out. Before the end, stop each helper only after its work is committed and pushed, and write the
-state as "Keep the state fresh" says. Remove the run marker ("The run guard") after the helpers are stopped and
-before any session-end skill runs. Release the lock as the last write ("The lock").
+state as "Keep the state fresh" says. Release the lock as the last write ("The lock").
 
 ## Version control
 
@@ -261,9 +241,8 @@ this order:
 
 1. The checks ("Checks before the run").
 2. The lock ("The lock").
-3. The run marker ("The run guard"). A resumed session writes it again.
-4. The tools ("The run tools").
-5. The state: `python3 <run folder>/tools/scripts/runstate.py status <run folder>`.
+3. The tools ("The run tools").
+4. The state: `python3 <run folder>/tools/scripts/runstate.py status <run folder>`.
    - A `helper:` line that ends with `-> skip`: that helper finished its work. Do not start it again for the same
      work. If `runs.jsonl` has no line for it, record its hand-back now ("When a helper hands back"; a second
      `record` call adds nothing). `WORKLIST.md` decides if the group needs new work.
@@ -283,7 +262,7 @@ this order:
      `plan-go` row has not started.
    - A run folder whose `RULES.md` has no section "Helper state" was prepared with an older version: its helpers
      write no state files. Use `WORKLIST.md` for every group.
-   - Start no helper in this step. Use these readings in step 7.
-6. Read `ORCHESTRATOR.md` in full, then the last stop block of `STATE.md`, `WORKLIST.md`, `RULES.md` and
+   - Start no helper in this step. Use these readings in step 6.
+5. Read `ORCHESTRATOR.md` in full, then the last stop block of `STATE.md`, `WORKLIST.md`, `RULES.md` and
    `DECISIONS.md`.
-7. Run the file's phases.
+6. Run the file's phases.

@@ -7,12 +7,14 @@ Two files, both optional:
   ~/.config/ba-orchestration/config.yml. It holds the default orchestration folder.
 - The project file: .ba-orchestration.yml in the root of the project's main checkout
   (the folder that holds the .git folder). It holds overrides for that project and the
-  run guard switches. It is in .gitignore, so linked worktrees do not have it: every
-  worktree reads the main checkout's file. A project file that git tracks is an error:
-  a commit must not be able to turn a guard off.
+  run rule switches. Each switch relaxes one hard stop in the RULES.md of the next run.
+  The hard stops are rules that agents follow, not a technical block. The file is in
+  .gitignore, so linked worktrees do not have it: every worktree reads the main checkout's
+  file. A project file that git tracks is an error: a cloned repository must not relax the
+  hard stops through a commit.
 
 The project file wins over the user file, and the user file wins over the built-in
-defaults. With no file, the folder is ~/Projects/orchestration and every guard blocks.
+defaults. With no file, the folder is ~/Projects/orchestration and every hard stop applies.
 
 The files use a small part of YAML: one `key: value` per line, comments with `#`,
 `true` or `false`, and strings with or without quotes. No nesting and no lists.
@@ -28,7 +30,7 @@ The files use a small part of YAML: one `key: value` per line, comments with `#`
 
 Exit codes: 0 done (write-project also exits 0 when it keeps an existing file and says so).
 1 a config file or a --folder or --allow value is not valid, a file to write exists already,
-a write failed, or write-project found an active run. 2 wrong use of the command line.
+or a write failed. 2 wrong use of the command line.
 
 Python 3.9 or later, standard library only.
 """
@@ -43,22 +45,21 @@ USER_FILE = Path("ba-orchestration") / "config.yml"
 PROJECT_FILE = ".ba-orchestration.yml"
 IGNORE_LINE = "/" + PROJECT_FILE
 DEFAULT_FOLDER = "~/Projects/orchestration"
-GIT_TIMEOUT = 5  # seconds for one git call; hooks/hooks.json allows for it
+GIT_TIMEOUT = 5  # seconds for one git call
 UNSAFE_PATH_CHARS = " \t'\"\\$`"  # run commands use the folder without quotes
-MARKER_NAME = "ba-orchestration-run.json"  # the run marker, in the common git folder (see run_marker.py)
 
-# Each guard switch, the run guard rule it opens, and what it allows. All are off by default.
-GUARD_SWITCHES = {
-    "allow_push_main": ("push-main", "a push that updates the main branch"),
-    "allow_merge_main": ("merge", "gh pr merge of a pull request into the main branch"),
-    "allow_force_push": ("force-push", "a force-push (--force, --force-with-lease, -f, a + refspec)"),
-    "allow_tags": ("tag", "creating, changing or deleting a tag, and pushing tags"),
-    "allow_releases": ("release", "gh release create, edit, delete and upload"),
-    "allow_new_labels": ("label", "gh label create and gh label clone"),
+# Each run rule switch and the hard stop it relaxes in the run's RULES.md. All are off by default.
+RULE_SWITCHES = {
+    "allow_push_main": "no push to the main branch",
+    "allow_merge_main": "no merge into the main branch",
+    "allow_force_push": "no force-push",
+    "allow_tags": "no tags",
+    "allow_releases": "no releases",
+    "allow_new_labels": "no new labels",
 }
 FOLDER_KEY = "orchestration_folder"
 USER_KEYS = {FOLDER_KEY}
-PROJECT_KEYS = {FOLDER_KEY} | set(GUARD_SWITCHES)
+PROJECT_KEYS = {FOLDER_KEY} | set(RULE_SWITCHES)
 
 REFERENCES = Path(__file__).resolve().parent.parent / "skills"
 SETUP_REFERENCES = REFERENCES / "ba-orchestration-setup" / "references"
@@ -100,8 +101,8 @@ def parse(text, path, allowed):
         if rest and not rest.startswith(" "):
             raise ConfigError(path, number, "put a space after the colon")
         if key not in allowed:
-            if key in GUARD_SWITCHES:
-                raise ConfigError(path, number, "the guard switch '%s' belongs in the project file (%s), "
+            if key in RULE_SWITCHES:
+                raise ConfigError(path, number, "the run rule switch '%s' belongs in the project file (%s), "
                                                 "not in this file" % (key, PROJECT_FILE))
             raise ConfigError(path, number, "unknown key '%s'. Known keys: %s" % (key, ", ".join(sorted(allowed))))
         if key in values:
@@ -124,7 +125,7 @@ def _value(text, key, path, number):
         value, quoted = text.split(" #", 1)[0].strip(), False
     if not value:
         raise ConfigError(path, number, "the key '%s' has no value" % key)
-    if key in GUARD_SWITCHES:
+    if key in RULE_SWITCHES:
         if quoted or value not in ("true", "false"):
             raise ConfigError(path, number, "'%s' takes true or false, not '%s'" % (key, value))
         return value == "true"
@@ -215,7 +216,7 @@ def load(cwd):
     Source is "project", "user" or "default".
     """
     settings = {FOLDER_KEY: (DEFAULT_FOLDER, "default")}
-    settings.update({key: (False, "default") for key in GUARD_SWITCHES})
+    settings.update({key: (False, "default") for key in RULE_SWITCHES})
     for key, value in read_file(user_path(), USER_KEYS).items():
         settings[key] = (value, "user")
     project = project_path(cwd)
@@ -223,8 +224,9 @@ def load(cwd):
         if project.is_symlink():
             raise ConfigError(project, 0, "the project file is a symbolic link. Make it a plain file")
         if is_tracked(project):
-            raise ConfigError(project, 0, "git tracks this file, so a commit could turn guards off. Keep the file "
-                                          "on this computer only: git rm --cached %s, and keep %s in .gitignore"
+            # A cloned repository must not relax the hard stops through a committed file.
+            raise ConfigError(project, 0, "git tracks this file, so a commit could relax the hard stops. Keep the "
+                                          "file on this computer only: git rm --cached %s, and keep %s in .gitignore"
                               % (PROJECT_FILE, IGNORE_LINE))
         for key, value in read_file(project, PROJECT_KEYS).items():
             settings[key] = (value, "project")
@@ -244,20 +246,6 @@ def resolve_folder(cwd):
                                      "a backtick. Run commands use it without quotes: set orchestration_folder to "
                                      "another folder in the user file" % folder)
     return folder
-
-
-def guard_settings(cwd):
-    """Return (switches, path, error) for the run marker.
-
-    switches maps each guard switch to a bool. path is the project file (or None). When a
-    file is not valid, every switch is False and error is the message: the guard fails closed.
-    """
-    path = project_path(cwd)
-    try:
-        settings = load(cwd)
-    except ConfigError as error:
-        return {key: False for key in GUARD_SWITCHES}, path, str(error)
-    return {key: settings[key][0] for key in GUARD_SWITCHES}, path, None
 
 
 def _template(name):
@@ -292,13 +280,10 @@ def write_project(cwd, allow=()):
     if root is None:
         raise ConfigError(cwd, 0, "not inside a git repository with a main checkout (a bare repository or a "
                                   "submodule has no project file)")
-    unknown = [key for key in allow if key not in GUARD_SWITCHES]
+    unknown = [key for key in allow if key not in RULE_SWITCHES]
     if unknown:
-        raise ConfigError("--allow", 0, "unknown guard switch '%s'. Known: %s"
-                          % (unknown[0], ", ".join(GUARD_SWITCHES)))
-    if (root / ".git" / MARKER_NAME).exists():
-        raise ConfigError(root / PROJECT_FILE, 0, "a run is active in this repository (its run marker exists). "
-                                                  "Change the project file after the run ends")
+        raise ConfigError("--allow", 0, "unknown run rule switch '%s'. Known: %s"
+                          % (unknown[0], ", ".join(RULE_SWITCHES)))
     ignored = _add_ignore_line(root)
     path = root / PROJECT_FILE
     text = _template("config.project.yml")
@@ -364,7 +349,7 @@ def main(argv=None):
     project = commands.add_parser("write-project", help="write the project file and its .gitignore line")
     project.add_argument("--cwd", default=os.getcwd(), help="a folder in the project (default: here)")
     project.add_argument("--allow", action="append", default=[], metavar="KEY",
-                         help="a guard switch to set to true; repeat for more")
+                         help="a run rule switch to set to true; repeat for more")
     args = parser.parse_args(argv)
     try:
         if args.command == "folder":
@@ -403,12 +388,14 @@ def show(cwd):
     project = project_path(cwd)
     print("Project file: %s" % (("%s%s" % (project, "" if project.is_file() else " (none)")) if project
                                 else "(not in a main checkout)"))
-    for key in [FOLDER_KEY] + list(GUARD_SWITCHES):
+    for key in [FOLDER_KEY] + list(RULE_SWITCHES):
         value, source = settings[key]
         shown = str(value).lower() if isinstance(value, bool) else value
-        about = " Allows %s." % GUARD_SWITCHES[key][1] if key in GUARD_SWITCHES else ""
+        about = " When true, RULES.md relaxes the hard stop: %s." % RULE_SWITCHES[key] if key in RULE_SWITCHES else ""
         print("%s: %s (%s).%s" % (key, shown, source, about))
-    print("A run copies the guard switches when it starts. A change applies to the next run.")
+    print("The prepare skill writes the switches into the run's RULES.md. A change applies to the next run you prepare.\n"
+          "Nothing blocks the hard stops technically. To enforce the branch stops (push, force-push, merge),\n"
+          "use GitHub branch protection or a ruleset. Tags need a tag ruleset. Releases and labels have no such control.")
 
 
 if __name__ == "__main__":

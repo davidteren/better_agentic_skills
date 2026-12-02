@@ -273,7 +273,7 @@ Lines written before plugin version 0.3.0 have fewer fields, and readers must ac
 
 ### What the cost fields mean
 
-The orchestrator copies `context_tokens`, `tool_uses` and `duration_ms` from the notice the harness gives when a helper ends. `context_tokens` is the size of the helper's context at its last step, not the billed total. `turns` stays empty until a measure from the helper's transcript exists. `helper_id` is the key to join a transcript to its line later.
+The orchestrator copies `context_tokens`, `tool_uses` and `duration_ms` from the notice the harness gives when a helper ends. `context_tokens` is the size of the helper's context at its last step, not the billed total. `turns` stays empty until a measure from the helper's transcript exists. `helper_id` is the key to join a transcript to its line later. A helper that was resumed (for example after a gate pause) gets the numbers of its last notice.
 
 ### The cost report
 

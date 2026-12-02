@@ -1,7 +1,7 @@
 {
   "name": "ba-orchestration",
-  "version": "0.6.0",
-  "description": "Orchestrated runs for Claude Code: ba-orchestration-setup, ba-orchestration-prepare, ba-orchestration-run and ba-orchestration-status, the ba-planner, ba-builder and ba-run-verifier agents, the ba_config.py config files, the plan_coverage.py file check, the check_deps.py dependency check, and a run guard hook that blocks the hard stops during a run, with per-project switches.",
+  "version": "0.7.0",
+  "description": "Orchestrated runs for Claude Code: ba-orchestration-setup, ba-orchestration-prepare, ba-orchestration-run and ba-orchestration-status, the ba-planner, ba-builder and ba-run-verifier agents, the ba_config.py config files, the plan_coverage.py file check, the check_deps.py dependency check, and hard stops as rules in each run's RULES.md, with per-project switches.",
   "author": {
     "name": "davidteren"
   },

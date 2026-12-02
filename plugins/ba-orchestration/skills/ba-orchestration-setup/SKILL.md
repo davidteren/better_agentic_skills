@@ -1,6 +1,6 @@
 ---
 name: ba-orchestration-setup
-description: Set up ba-orchestration on this computer and for one project. It explains why runs need one shared orchestration folder, asks where that folder goes (default ~/Projects/orchestration), creates it with README.md and QUEUE.md, checks the plugins a run needs, writes the user config file (~/.config/ba-orchestration/config.yml) and, when wanted, the project config file (.ba-orchestration.yml, added to .gitignore) with the run guard switches. Use when the user says "set up the orchestrator", "set up ba-orchestration", "where do run folders go", "allow pushes to main during a run", "change the run guard for this project", or "/ba-orchestration-setup". The prepare skill calls it when no config file exists. Next skill: ba-orchestration-prepare.
+description: Set up ba-orchestration on this computer and for one project. It explains why runs need one shared orchestration folder, asks where that folder goes (default ~/Projects/orchestration), creates it with README.md and QUEUE.md, checks the plugins a run needs, writes the user config file (~/.config/ba-orchestration/config.yml) and, when wanted, the project config file (.ba-orchestration.yml, added to .gitignore) with the run rule switches, which relax hard stops in the run's RULES.md. Use when the user says "set up the orchestrator", "set up ba-orchestration", "where do run folders go", "allow pushes to main during a run", "change the hard stops for this project", or "/ba-orchestration-setup". The prepare skill calls it when no config file exists. Next skill: ba-orchestration-prepare.
 ---
 
 # ba-orchestration-setup
@@ -20,7 +20,7 @@ its source: `project`, `user` or `default`.
 - **Exit 1:** a config file is not valid. Show the message (it names the file and the line) and stop. The user
   fixes that line and runs setup again.
 - **A file exists:** do not rewrite it. Say its path and its values. If the user wants a change, name the file
-  and the line to edit, and let the user edit it (or edit it yourself when the user asks). A change to the guard
+  and the line to edit, and let the user edit it (or edit it yourself when the user asks). A change to the run rule
   switches applies to the next run.
 
 ## 2. Explain the orchestration folder
@@ -46,23 +46,25 @@ Only when no user file exists. Ask one question with these choices:
 Do not offer a folder inside a git repository. If the user names one, say why it does not work (step 2) and ask
 again.
 
-## 4. Ask about this project's run guard
+## 4. Ask what this project allows
 
-Only when the current folder is in a git repository and it has no project file. While a run is active, the run
-guard blocks these actions for agents. Ask two multi-select questions of three switches each (a question takes
+Only when the current folder is in a git repository and it has no project file. Every run has hard stops in its
+`RULES.md`. They are soft rules: agents follow them, and nothing blocks them technically. Each switch relaxes one
+hard stop, and the prepare skill writes the relaxed rule into the run's `RULES.md`. Ask two multi-select questions of three switches each (a question takes
 at most four choices): first `allow_push_main`, `allow_merge_main` and `allow_force_push`, then `allow_tags`,
 `allow_releases` and `allow_new_labels`. Recommend none:
 
-| Switch | Allows | Typical use |
+| Switch | Agents may | Typical use |
 |---|---|---|
-| `allow_push_main` | a push that updates the main branch | a new project where agents push straight to main |
-| `allow_merge_main` | `gh pr merge` into the main branch | a project where agents merge their own pull requests |
-| `allow_force_push` | `--force`, `--force-with-lease`, `--force-if-includes`, `-f`, `--prune`, a `+` refspec. A force-push to main, or deleting main, also needs `allow_push_main`. `--mirror` needs `allow_push_main` and `allow_tags` too. | rewriting a feature branch after a rebase |
-| `allow_tags` | creating, changing and pushing tags | a project that tags builds |
-| `allow_releases` | `gh release create`, `edit`, `delete`, `upload`. Without `allow_tags`, `create` needs `--verify-tag` (the tag must exist), and a release command that can create, move or delete a tag stays blocked. | a project where agents publish releases (usually with `allow_tags`) |
-| `allow_new_labels` | `gh label create`, `gh label clone` | a project where agents manage labels |
+| `allow_push_main` | push to the main branch | a new project or a proof of concept where agents push straight to main |
+| `allow_merge_main` | merge a pull request into the main branch | a project where agents merge their own pull requests |
+| `allow_force_push` | force-push | rewriting a feature branch after a rebase |
+| `allow_tags` | create, change and push tags | a project that tags builds |
+| `allow_releases` | create, change and delete releases | a project where agents publish releases (usually with `allow_tags`) |
+| `allow_new_labels` | create new labels | a project where agents manage labels |
 
 Add one line: "Example: on a greenfield project, choose `allow_push_main` and `allow_merge_main`."
+Add one more line: "To enforce a rule for real, protect the branch on GitHub (branch protection or a ruleset)."
 
 Also ask whether this project needs its own orchestration folder. Default: no (it uses the folder from step 3).
 Say what an own folder means: it gets its own `QUEUE.md`. The status skill sees its runs only when it runs in
@@ -74,8 +76,7 @@ If the user wants no switch and no own folder, write no project file.
 ## 5. Confirm, then write
 
 Show a short summary first: each file that will be written, with its full path and its values, and the
-`.gitignore` line. If a chosen switch needs a partner that was not chosen (see the table), say so in one line.
-Ask to go on. On no, write nothing and stop.
+`.gitignore` line. Ask to go on. On no, write nothing and stop.
 
 On yes, in this order:
 
@@ -89,7 +90,7 @@ On yes, in this order:
 
 Each command prints one line per file. A file that exists already is kept and reported, and that is not an
 error: `write-project` and `init-folder` exit 0 then. Exit 1 means a value is wrong, `write-user` found an
-existing user file, a write failed, or `write-project` found an active run: show the message.
+existing user file, or a write failed: show the message.
 
 ## 6. Check the dependencies
 
@@ -105,8 +106,9 @@ its `install:` or `enable:` line, and each `warning:` line. A missing item does 
 
 ## Notes
 
-- The project file must stay out of git. A project file that git tracks is an error, and every guard stays on:
-  a commit must not be able to turn a guard off.
+- The project file is for one computer, so setup adds it to `.gitignore`. The switches are soft rules, not a
+  security control. To enforce a hard stop for real, protect the branch on GitHub (branch protection or a
+  ruleset).
 - Every git worktree of the repository reads the one project file in the main checkout.
 - A folder change leaves existing runs where they are. Do not move a prepared run: its files hold full paths to
   its own folder. Finish it in place, or prepare it again in the new folder.

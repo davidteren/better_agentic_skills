@@ -110,14 +110,14 @@ class ParseTest(unittest.TestCase):
         for key in self.keys:
             self.assertIn(key, str(caught.exception))
 
-    def test_guard_switch_in_the_user_file(self):
+    def test_rule_switch_in_the_user_file(self):
         with self.assertRaises(ba_config.ConfigError) as caught:
             ba_config.parse("allow_push_main: true\n", "u.yml", ba_config.USER_KEYS)
         self.assertIn("belongs in the project file", str(caught.exception))
 
-    def test_every_switch_maps_to_a_guard_rule(self):
-        rules = {rule for rule, _text in ba_config.GUARD_SWITCHES.values()}
-        self.assertEqual(rules, {"push-main", "merge", "force-push", "tag", "release", "label"})
+    def test_the_six_run_rule_switches(self):
+        self.assertEqual(set(ba_config.RULE_SWITCHES), {"allow_push_main", "allow_merge_main", "allow_force_push",
+                                                         "allow_tags", "allow_releases", "allow_new_labels"})
 
 
 class FileTest(ConfigTestCase):
@@ -180,7 +180,7 @@ class LoadTest(ConfigTestCase):
     def test_defaults_with_no_file(self):
         settings = ba_config.load(self.repo)
         self.assertEqual(settings["orchestration_folder"], ("~/Projects/orchestration", "default"))
-        for key in ba_config.GUARD_SWITCHES:
+        for key in ba_config.RULE_SWITCHES:
             self.assertEqual(settings[key], (False, "default"))
         self.assertEqual(ba_config.resolve_folder(self.repo), self.home / "Projects" / "orchestration")
 
@@ -202,73 +202,17 @@ class LoadTest(ConfigTestCase):
         self.assertEqual(settings["allow_push_main"], (True, "project"))
         self.assertEqual(settings["allow_merge_main"], (False, "default"))
 
-    def test_guard_settings_fail_closed(self):
-        self.project_file("allow_push_main: true\nallow_merge_main: maybe\n")
-        switches, path, error = ba_config.guard_settings(self.repo)
-        self.assertEqual(set(switches.values()), {False})
-        self.assertEqual(path, self.repo / ".ba-orchestration.yml")
-        self.assertIn("%s:2:" % path, error)
-
-    def test_a_bad_user_file_also_fails_closed(self):
-        self.user_file("allow_push_main: true\n")
-        self.project_file("allow_push_main: true\n")
-        switches, _path, error = ba_config.guard_settings(self.repo)
-        self.assertFalse(switches["allow_push_main"])
-        self.assertIn("belongs in the project file", error)
-
-    def test_a_tracked_project_file_fails_closed(self):
-        self.project_file("allow_push_main: true\n")
-        git("-C", str(self.repo), "add", "-f", ".ba-orchestration.yml")
-        switches, _path, error = ba_config.guard_settings(self.repo)
-        self.assertFalse(switches["allow_push_main"])
-        self.assertIn("git tracks this file", error)
-
-    def test_a_tracked_file_in_another_case_fails_closed(self):
-        other = self.repo / ".BA-Orchestration.yml"
-        other.write_text("allow_push_main: true\n", encoding="utf-8")
-        git("-C", str(self.repo), "add", "-f", other.name)
-        # The check matches without case on every file system.
-        self.assertTrue(ba_config.is_tracked(self.repo / ".ba-orchestration.yml"))
-        if not (self.repo / ".ba-orchestration.yml").exists():
-            return  # this file system tells the two names apart, so the file is not read at all
-        switches, _path, error = ba_config.guard_settings(self.repo)
-        self.assertFalse(switches["allow_push_main"])
-        self.assertIn("git tracks this file", error)
-
-    def test_is_tracked_fails_closed_when_git_fails(self):
-        path = self.project_file("allow_tags: true\n")
-        for effect in (OSError("no git"), subprocess.TimeoutExpired("git", 5),
-                       subprocess.CompletedProcess([], 128, "", "fatal: kaputt")):
-            with self.subTest(effect=effect):
-                kwargs = {"side_effect": effect} if isinstance(effect, Exception) else {"return_value": effect}
-                with mock.patch.object(ba_config.subprocess, "run", **kwargs):
-                    self.assertTrue(ba_config.is_tracked(path))
-
-    def test_is_tracked_does_not_read_git_messages(self):
-        path = self.project_file("allow_tags: true\n")
-        untracked = subprocess.CompletedProcess([], 0, "", "Pfadspezifikation stimmt nicht")
-        with mock.patch.object(ba_config.subprocess, "run", return_value=untracked):
-            self.assertFalse(ba_config.is_tracked(path))
-        self.assertFalse(ba_config.is_tracked(path))  # the real git: the file is not tracked
-
     def test_no_project_root_when_git_fails(self):
         with mock.patch.object(ba_config.subprocess, "run", side_effect=OSError("no git")):
             self.assertIsNone(ba_config.project_root(self.repo))
 
-    def test_a_symbolic_link_fails_closed(self):
+    def test_a_symbolic_link_is_refused(self):
         target = self.base / "elsewhere.yml"
         target.write_text("allow_push_main: true\n", encoding="utf-8")
         (self.repo / ".ba-orchestration.yml").symlink_to(target)
-        switches, _path, error = ba_config.guard_settings(self.repo)
-        self.assertFalse(switches["allow_push_main"])
-        self.assertIn("symbolic link", error)
-
-    def test_guard_settings_read_the_switches(self):
-        self.project_file("allow_push_main: true\n")
-        switches, _path, error = ba_config.guard_settings(self.repo)
-        self.assertIsNone(error)
-        self.assertTrue(switches["allow_push_main"])
-        self.assertFalse(switches["allow_tags"])
+        with self.assertRaises(ba_config.ConfigError) as caught:
+            ba_config.load(self.repo)
+        self.assertIn("symbolic link", str(caught.exception))
 
 
 class CommandTest(ConfigTestCase):
@@ -372,18 +316,10 @@ class CommandTest(ConfigTestCase):
         self.assertEqual(code, 1)
         self.assertIn("ba_config: cannot write /x: Permission denied", err)
 
-    def test_write_project_refuses_during_a_run(self):
-        (self.repo / ".git" / "ba-orchestration-run.json").write_text("{}", encoding="utf-8")
-        code, _out, err = self.main("write-project", "--cwd", str(self.repo))
-        self.assertEqual(code, 1)
-        self.assertIn("a run is active", err)
-        self.assertFalse((self.repo / ".ba-orchestration.yml").exists())
-        self.assertFalse((self.repo / ".gitignore").exists())
-
     def test_write_project_refuses_an_unknown_switch(self):
         code, _out, err = self.main("write-project", "--cwd", str(self.repo), "--allow", "allow_everything")
         self.assertEqual(code, 1)
-        self.assertIn("unknown guard switch", err)
+        self.assertIn("unknown run rule switch", err)
         self.assertFalse((self.repo / ".ba-orchestration.yml").exists())
 
     def test_write_project_outside_a_main_checkout(self):
@@ -398,7 +334,7 @@ class CommandTest(ConfigTestCase):
         ba_config.parse(user.replace("<orchestration folder>", "~/x"), "user", ba_config.USER_KEYS)
         project = ba_config.parse((ba_config.SETUP_REFERENCES / "config.project.yml").read_text(encoding="utf-8"),
                                   "project", ba_config.PROJECT_KEYS)
-        self.assertEqual(project, {key: False for key in ba_config.GUARD_SWITCHES})
+        self.assertEqual(project, {key: False for key in ba_config.RULE_SWITCHES})
 
     def test_init_folder(self):
         self.user_file("orchestration_folder: %s\n" % (self.base / "orch"))
@@ -414,7 +350,7 @@ class CommandTest(ConfigTestCase):
 
     def test_one_script_holds_the_default_folder(self):
         plugin = SCRIPTS.parent
-        files = list((plugin / "scripts").glob("*.py")) + list((plugin / "hooks").glob("*.py")) \
+        files = list((plugin / "scripts").glob("*.py")) \
             + list((plugin / "skills").glob("*/references/templates/*.md")) \
             + [plugin / "skills" / "ba-orchestration-prepare" / "references" / "orchestration-README.md"]
         # Every line that names the folder must say it is the default.

@@ -116,6 +116,8 @@ A verifier's record:
 
 ## Hard stops
 
+These are rules that every helper follows. Nothing blocks them technically. If a task needs one, do not do it and do not try another way. Note it in your report and continue.
+
 - Never merge a pull request into `<main branch>`. Never push to it.
 - Never tag, publish or release.
 - Never force-push, and never delete a branch or worktree you did not create.

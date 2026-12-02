@@ -15,7 +15,7 @@ Later changes, also tracked in the author's private repository:
 - A run has a lock and one state file per helper.
 - A verify step now follows each pull request.
 - The run and status skills work outside the desktop app.
-- Each start runs a dependency check and writes the run marker that turns on the run guard hook.
+- Each start runs a dependency check.
 
 Part 1 below does not show these steps.
 
@@ -34,7 +34,7 @@ Part 1 below does not show these steps.
 | Nudge hook | `augment_first_nudge.sh`, the author's local hook that flags concept-like grep patterns (not part of this plugin) |
 | Plugins | compound-engineering (`ce-code-review`), expectation-fit (`fit-plan-assist`, `fit-validate-plan`, `fit-review`), cubic (`cubic-loop`) |
 | Repo skill | `.claude/skills/author-self-check/` in the mutineer project |
-| Run guard | the plugin's PreToolUse hook `hooks/run_guard.py`. While a run marker exists, it blocks selected Bash `git` and `gh` calls. With no integration branch, it blocks every merge. With one, it blocks a merge into any other branch. It also blocks a push to the main branch, force-push, tag, release, new label, `gh api` writes to those endpoints, and edits of the marker. |
+| Run guard | a PreToolUse hook that plugin versions 0.6.0 and earlier shipped. While a run marker existed, it blocked merges, pushes to the main branch, force-pushes, tags, releases and new labels. Version 0.7.0 removed it: the hard stops are now rules in `RULES.md`. |
 
 ## Part 1: the flow of each turn
 

@@ -21,7 +21,7 @@ Open design choices from the first run are in [issue #5](https://github.com/davi
 
 ## Tooling
 
-1. **A run always closes cleanly.** The run marker is removed and the lock is released, also when a session dies.
+1. **A run always closes cleanly.** The lock is released, also when a session dies.
 2. **The orchestrator copies its run folder to a record repository** (never the project's repository) at each phase end, not only at the run end.
 3. **A retrospective across runs:** read every `runs.jsonl` and `RETRO.md` on every computer, and write the patterns here.
 4. **Status for helpers:** show the group each running helper works on.

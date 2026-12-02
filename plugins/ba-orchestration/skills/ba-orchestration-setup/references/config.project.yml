@@ -4,40 +4,34 @@
 #
 # This file uses a small part of YAML: one "key: value" per line, and comments that start
 # with "#". No nesting and no lists. A wrong line stops the plugin's scripts with a message
-# that names the file and the line. While a run starts with a wrong file, every guard blocks.
+# that names the file and the line.
 
 # Where this project's run folders live. Leave it commented out to use the folder from
 # your user file (~/.config/ba-orchestration/config.yml), or ~/Projects/orchestration.
 # orchestration_folder: ~/Projects/orchestration
 
-# Run guard switches.
-# While a run is active, the run guard blocks the hard stops below in this repository.
-# Set a switch to true to allow that one action for agents in this project.
-# A run copies these switches when it starts, and the guard blocks changes to this file
-# while a run is active. A change applies to the next run.
+# Run rule switches.
+# Every run has hard stops in its RULES.md. Agents follow them as rules. Nothing blocks
+# them technically. Set a switch to true to relax that one hard stop for runs in this
+# project. The prepare skill writes the relaxed rule into the run's RULES.md, so a change
+# applies to the next run. To enforce a rule for real, protect the branch on GitHub
+# (branch protection or a ruleset).
 
-# A push that updates the main branch (git push origin main, a push with --all).
-# Use it for a project where agents push straight to main, such as a new project.
+# Agents may push to the main branch. Use it for a project where agents push straight
+# to main, such as a new project or a proof of concept.
 allow_push_main: false
 
-# gh pr merge of a pull request into the main branch.
+# Agents may merge a pull request into the main branch.
 allow_merge_main: false
 
-# A force-push: --force, --force-with-lease, --force-if-includes, --mirror, -f, --prune, or a +
-# refspec. A force-push to the main branch, deleting it, and --prune also need allow_push_main.
-# --mirror needs allow_push_main and allow_tags too.
+# Agents may force-push.
 allow_force_push: false
 
-# Creating, changing or deleting a tag, and pushing tags.
+# Agents may create, change, delete and push tags.
 allow_tags: false
 
-# gh release create, edit, delete and upload. Without allow_tags, gh release create needs
-# --verify-tag (the tag must exist already), and a release command that can create, move or
-# delete a tag stays blocked (delete --cleanup-tag, edit --tag, --draft or --target).
+# Agents may create, change and delete releases.
 allow_releases: false
 
-# gh label create and gh label clone.
+# Agents may create new labels.
 allow_new_labels: false
-
-# gh api calls that merge, change refs, or make releases or labels stay blocked with every
-# switch. Use gh pr merge, gh release or gh label instead.

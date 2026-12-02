@@ -10,7 +10,7 @@ The first plugin is `ba-orchestration`. It runs a batch of work (a release, a se
 
 | Skill | What it does |
 |---|---|
-| `ba-orchestration-setup` | Chooses where run folders live, writes the config files, and sets which run guard stops a project allows. |
+| `ba-orchestration-setup` | Chooses where run folders live, writes the config files, and sets which hard stops a project relaxes. |
 | `ba-orchestration-prepare` | Groups the work, sets the order, picks a model and effort for each group, and writes the run folder. |
 | `ba-orchestration-run` | Starts or resumes a run from its `ORCHESTRATOR.md` and runs it to the end with no questions. |
 | `ba-orchestration-status` | Shows every run: healthy, problem, or needs you. |
@@ -30,12 +30,11 @@ claude plugin install ba-orchestration@better-agentic-skills
 
 ## Built for Claude Code
 
-This plugin is built for Claude Code. A run uses four things that Claude Code offers:
+This plugin is built for Claude Code. A run uses three things that Claude Code offers:
 
 - It sets a model and an effort level for each helper.
 - It starts each helper from an agent file.
 - It resumes a helper that stopped.
-- It enforces the hard stops with a hook.
 
 Other coding agents do not offer all of these. The portable part is the scripts and the run folder, which are plain Python and Markdown. Another agent can read a run folder, or do one job from a brief file. It cannot run the orchestrator.
 
@@ -55,9 +54,9 @@ Other coding agents do not offer all of these. The portable part is the scripts 
 Run `/ba-orchestration-setup` once on each computer, and again in each project that needs its own settings, in a Claude Code session in that project folder. It explains and asks:
 
 1. **Where run folders go.** A run uses many sessions in many git worktrees. They all read and write one shared folder outside every repository. Default: `~/Projects/orchestration`. If you have no `~/Projects`, choose another place, such as `~/Desktop/orchestration`.
-2. **What this project allows.** While a run is active, a hook blocks merges, pushes to the main branch, force-pushes, tags, releases and new labels. A project can allow some of them. Example: on a greenfield project, allow pushes to main and merges into main.
+2. **What this project allows.** Every run has hard stops in its `RULES.md`: no merge into the main branch, no push to it, no force-push, no tag, no release and no new label. They are soft rules that agents follow. A project can relax some of them. Example: on a greenfield project or a proof of concept, allow pushes to main and merges into main. To enforce a rule for real, protect the branch on GitHub (branch protection or a ruleset).
 
-Then it shows a summary, and on your yes it creates what is missing: the folder with `QUEUE.md`, the user file `~/.config/ba-orchestration/config.yml` (or `$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is set to an absolute path), and (only when you want one) the project file `.ba-orchestration.yml`, which it adds to `.gitignore`. It keeps files that exist and tells you which line to edit. The files are short YAML with a comment on each key. Edit them by hand at any time; a change to the guard switches applies to the next run. Details: [Set up](plugins/ba-orchestration/README.md#set-up) and [Guard switches](plugins/ba-orchestration/README.md#guard-switches) in the plugin README.
+Then it shows a summary, and on your yes it creates what is missing: the folder with `QUEUE.md`, the user file `~/.config/ba-orchestration/config.yml` (or `$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is set to an absolute path), and (only when you want one) the project file `.ba-orchestration.yml`, which it adds to `.gitignore`. It keeps files that exist and tells you which line to edit. The files are short YAML with a comment on each key. Edit them by hand at any time; a change to the run rule switches applies to the next run. Details: [Set up](plugins/ba-orchestration/README.md#set-up) and [Run rule switches](plugins/ba-orchestration/README.md#run-rule-switches) in the plugin README.
 
 ## Your first run
 
@@ -87,11 +86,11 @@ claude plugin uninstall ba-orchestration@better-agentic-skills
 claude plugin marketplace remove better-agentic-skills
 ```
 
-Your run folders in the orchestration folder (default `~/Projects/orchestration/`) stay, and so do the config files. A run that did not end can leave a run marker at `<repository>/.git/ba-orchestration-run.json`. In a linked worktree `.git` is a file, and the marker is in the main repository's git folder: `git rev-parse --git-common-dir` prints that folder. Delete the marker by hand. The uninstall removed the guard, so nothing blocks the delete. A later install reads a left-over marker as a live run, and blocks merges, pushes to the main branch and tags in that repository.
+Your run folders in the orchestration folder (default `~/Projects/orchestration/`) stay, and so do the config files.
 
 ## What a run will not do
 
-A run never merges into your main branch and never pushes to it. It never force-pushes, tags, releases or creates a label. While a run is active, a hook blocks these git and gh commands. You merge. A project can allow some of them with guard switches (see [Set up](#set-up)); the run reads them once, when it starts. The full list of hard stops, and how the hook works, is in [the plugin README](plugins/ba-orchestration/README.md#hard-stops).
+A run never merges into your main branch and never pushes to it. It never force-pushes, tags, releases or creates a label. These hard stops are rules in the run's `RULES.md` that every agent follows. No hook blocks them. You merge. A project can relax some of them with run rule switches (see [Set up](#set-up)); the prepare skill writes them into `RULES.md`. To enforce a hard stop for real, protect the branch on GitHub (branch protection or a ruleset). The full list is in [the plugin README](plugins/ba-orchestration/README.md#hard-stops).
 
 ---
 
@@ -102,16 +101,14 @@ A run never merges into your main branch and never pushes to it. It never force-
 | `.claude-plugin/marketplace.json` | The marketplace and its list of plugins |
 | `plugins/ba-orchestration/skills/` | The three orchestration skills and their templates |
 | `plugins/ba-orchestration/docs/` | How runs work, the files of a run folder, the turns, the learnings and the open improvements |
-| `plugins/ba-orchestration/hooks/` | The run guard: a PreToolUse hook that blocks the hard stops while a run marker exists |
 | `plugins/ba-orchestration/scripts/` | Standard-library scripts a run uses. See the list below. |
 | `plugins/ba-orchestration/schema/` | The hand-back schemas for planners, builders and verifiers |
 | `plugins/ba-orchestration/agents/` | The `ba-planner`, `ba-builder` and `ba-run-verifier` agent files for helpers |
 | `evals/orchestration/` | A sample project and a fixture run folder for checks with no model |
-| `tests/` | Checks for the manifests, the skills, the agents, the run guard and the rule text (standard library only) |
+| `tests/` | Checks for the manifests, the skills, the agents, the config script and the rule text (standard library only) |
 
 The scripts in `plugins/ba-orchestration/scripts/`:
 
-- `run_marker.py`: writes and clears the run marker.
 - `handback.py`: checks and records the hand-back records of helpers.
 - `runstate.py`: the run lock and the helper state files.
 - `runs_cost.py`: the cost report.

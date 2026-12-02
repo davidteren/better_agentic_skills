@@ -8,9 +8,10 @@ Two files, both optional:
 - The project file: .ba-orchestration.yml in the root of the project's main checkout
   (the folder that holds the .git folder). It holds overrides for that project and the
   run rule switches. Each switch relaxes one hard stop in the RULES.md of the next run.
-  The hard stops are rules that agents follow, not a technical block. setup adds the file
-  to .gitignore, because it is for one computer, so linked worktrees do not have it: every
-  worktree reads the main checkout's file.
+  The hard stops are rules that agents follow, not a technical block. The file is in
+  .gitignore, so linked worktrees do not have it: every worktree reads the main checkout's
+  file. A project file that git tracks is an error: a cloned repository must not relax the
+  hard stops through a commit.
 
 The project file wins over the user file, and the user file wins over the built-in
 defaults. With no file, the folder is ~/Projects/orchestration and every hard stop applies.
@@ -187,6 +188,22 @@ def project_root(cwd):
     return common.parent if common is not None and common.name == ".git" else None
 
 
+def is_tracked(path):
+    """True when git tracks the file under any spelling of its name, or when git cannot tell (fail closed).
+
+    The name is matched without case, because macOS and Windows file systems open
+    `.BA-Orchestration.yml` for `.ba-orchestration.yml`.
+    """
+    try:
+        result = subprocess.run(["git", "-C", str(path.parent), "ls-files", "-z", "--",
+                                 ":(icase,literal)" + path.name],
+                                capture_output=True, text=True, timeout=GIT_TIMEOUT)
+    except (OSError, subprocess.SubprocessError):
+        return True
+    # Decide from the exit code and the listed names, not from a message that git may translate.
+    return result.returncode != 0 or bool(result.stdout.strip("\0"))
+
+
 def project_path(cwd):
     """Return the project file of the repository that holds cwd, or None outside a repository."""
     root = project_root(cwd)
@@ -206,6 +223,11 @@ def load(cwd):
     if project is not None and (project.exists() or project.is_symlink()):
         if project.is_symlink():
             raise ConfigError(project, 0, "the project file is a symbolic link. Make it a plain file")
+        if is_tracked(project):
+            # A cloned repository must not relax the hard stops through a committed file.
+            raise ConfigError(project, 0, "git tracks this file, so a commit could relax the hard stops. Keep the "
+                                          "file on this computer only: git rm --cached %s, and keep %s in .gitignore"
+                              % (PROJECT_FILE, IGNORE_LINE))
         for key, value in read_file(project, PROJECT_KEYS).items():
             settings[key] = (value, "project")
     return settings

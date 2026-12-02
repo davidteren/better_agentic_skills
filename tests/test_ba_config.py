@@ -202,6 +202,36 @@ class LoadTest(ConfigTestCase):
         self.assertEqual(settings["allow_push_main"], (True, "project"))
         self.assertEqual(settings["allow_merge_main"], (False, "default"))
 
+    def test_a_tracked_project_file_is_refused(self):
+        self.project_file("allow_push_main: true\n")
+        git("-C", str(self.repo), "add", "-f", ".ba-orchestration.yml")
+        with self.assertRaises(ba_config.ConfigError) as caught:
+            ba_config.load(self.repo)
+        self.assertIn("git tracks this file", str(caught.exception))
+
+    def test_a_tracked_file_in_another_case_is_tracked(self):
+        other = self.repo / ".BA-Orchestration.yml"
+        other.write_text("allow_push_main: true\n", encoding="utf-8")
+        git("-C", str(self.repo), "add", "-f", other.name)
+        # The check matches without case on every file system.
+        self.assertTrue(ba_config.is_tracked(self.repo / ".ba-orchestration.yml"))
+
+    def test_is_tracked_fails_closed_when_git_fails(self):
+        path = self.project_file("allow_tags: true\n")
+        for effect in (OSError("no git"), subprocess.TimeoutExpired("git", 5),
+                       subprocess.CompletedProcess([], 128, "", "fatal: kaputt")):
+            with self.subTest(effect=effect):
+                kwargs = {"side_effect": effect} if isinstance(effect, Exception) else {"return_value": effect}
+                with mock.patch.object(ba_config.subprocess, "run", **kwargs):
+                    self.assertTrue(ba_config.is_tracked(path))
+
+    def test_is_tracked_does_not_read_git_messages(self):
+        path = self.project_file("allow_tags: true\n")
+        untracked = subprocess.CompletedProcess([], 0, "", "Pfadspezifikation stimmt nicht")
+        with mock.patch.object(ba_config.subprocess, "run", return_value=untracked):
+            self.assertFalse(ba_config.is_tracked(path))
+        self.assertFalse(ba_config.is_tracked(path))  # the real git: the file is not tracked
+
     def test_no_project_root_when_git_fails(self):
         with mock.patch.object(ba_config.subprocess, "run", side_effect=OSError("no git")):
             self.assertIsNone(ba_config.project_root(self.repo))

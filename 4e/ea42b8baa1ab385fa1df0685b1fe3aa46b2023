@@ -1,0 +1,21 @@
+plugins/ba-orchestration/scripts/readiness.py
+  s_5c66750da768c6::t_19e3151438fd0a 62-66,69,76,91
+tests/test_readiness.py
+  s_5c66750da768c6::t_6ec5ab49f24d71 6,89-94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4eea42b8baa1ab385fa1df0685b1fe3aa46b2023",
+  "prompts": {},
+  "sessions": {
+    "s_5c66750da768c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1131ae56-9088-48c0-818f-73611f6c42cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -131,6 +131,9 @@ def check(run_folder):
             findings.append("%s: the verdict is not one of: %s" % (item, ", ".join(VERDICTS)))
             continue
         counts[verdict] += 1
+        if verdict == "ready" and gaps.strip("-. ").lower() not in ("", "none"):
+            findings.append('%s: ready, but the row names a gap. Write "none", or rate it "ready with defaults" '
+                            'or "not ready".' % item)
         if verdict == "ready with defaults":
             named = re.findall(r"\bD\d+\b", gaps)
             if not named:
@@ -164,12 +167,13 @@ def check(run_folder):
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
     if len(args) != 2 or args[0] != "check":
-        print("%s (got: %s)" % (USE, " ".join(args)), file=sys.stderr)
+        print("%s (got: %s)" % (USE, " ".join(args) or "nothing"), file=sys.stderr)
         return 2
     try:
         code, lines = check(Path(args[1]).expanduser().resolve())
     except Exception as error:  # a crash must never look like exit 1
-        print("error: unexpected failure in check: %r" % (error,), file=sys.stderr)
+        print("error: unexpected failure in check of %s: %r. Check that WORKLIST.md and DECISIONS.md there are "
+              "UTF-8 Markdown." % (args[1], error), file=sys.stderr)
         return 2
     print("\n".join(lines), file=sys.stdout if code == 0 else sys.stderr)
     return code

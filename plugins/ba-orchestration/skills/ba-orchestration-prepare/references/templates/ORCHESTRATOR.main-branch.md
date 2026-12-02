@@ -46,7 +46,7 @@ The same command resumes a run. Every start follows the order in the run skill (
 3. Run at most three planners at the same time. A planner changes no code.
 4. Each planner's brief is the file `briefs/<group>-planner.md`. See "Briefs".
 5. A planner whose group needs a measurement runs it when no other helper runs.
-6. Set each group to `plan-go` or `plan-no-go` in `WORKLIST.md`. If a plan moves an issue to another group, update the worklist.
+6. Set each group to `plan-go` or `plan-no-go` in `WORKLIST.md`. If a plan moves an issue to another group, update the worklist. If a plan's verdict is `go without <item>`, set that item's row in "Readiness of each item" to `not ready` with the planner's missing fact, take it out of the group's "Items" cell, and list it under "Not in this run".
 7. Do not wait for all plans. Start phase 2 for a group when its plan says `go`.
 
 ## Phase 2: build

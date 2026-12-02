@@ -52,7 +52,7 @@ Skip this phase if `origin/<integration branch>` exists.
 2. Start one planner for each other group whose "Plan" column names a model, also for a group with the status `waiting`. Every planner runs on **the strongest model, effort `high`**.
 3. Run at most three planners at the same time. A planner changes no code.
 4. Each planner's brief is the file `briefs/<group>-planner.md`. See "Briefs". A group that has a plan in `docs/plans/` gets a planner that checks that plan against the current code and updates it.
-5. Set each group to `plan-go` or `plan-no-go`. A `waiting` group keeps `waiting` and gets a note "plan ready".
+5. Set each group to `plan-go` or `plan-no-go`. A `waiting` group keeps `waiting` and gets a note "plan ready". If a plan's verdict is `go without <item>`, set that item's row in "Readiness of each item" to `not ready` with the planner's missing fact, take it out of the group's "Items" cell, and list it under "Not in this run".
 6. Do not wait for all plans. Start phase 2 when the merge order and the first group's plan are ready.
 
 ## Phase 2: build and merge

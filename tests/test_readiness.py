@@ -77,6 +77,20 @@ class CheckTest(unittest.TestCase):
         code, lines = self.changed(ROW_9, "| #9 | `Ready` | none |")
         self.assertEqual(code, 0, lines)
 
+    def test_ready_with_a_gap(self):
+        code, lines = self.changed(ROW_9, "| #9 | ready | Missing: the goal. |")
+        self.assertEqual(code, 1)
+        self.assertTrue(any(line.startswith("finding: #9: ready, but the row names a gap") for line in lines), lines)
+        for gaps in ("none", "", "-"):
+            code, lines = self.changed(ROW_9, "| #9 | ready | %s |" % gaps)
+            self.assertEqual(code, 0, (gaps, lines))
+
+    def test_wrong_use_message(self):
+        error = io.StringIO()
+        with contextlib.redirect_stderr(error):
+            readiness.main([])
+        self.assertIn("(got: nothing)", error.getvalue())
+
     def test_two_rows(self):
         code, lines = self.changed(ROW_9, ROW_9 + "\n" + ROW_9)
         self.assertEqual(code, 1)
@@ -173,8 +187,10 @@ class CheckTest(unittest.TestCase):
         path = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, path)
         (path / "WORKLIST.md").write_bytes(b"\xff")
-        with contextlib.redirect_stderr(io.StringIO()):
+        error = io.StringIO()
+        with contextlib.redirect_stderr(error):
             self.assertEqual(readiness.main(["check", str(path)]), 2)
+        self.assertIn("UTF-8 Markdown", error.getvalue())
 
     def test_wrong_use(self):
         for args in ([], ["check"], ["rate", "x"]):
@@ -220,6 +236,11 @@ class RuleTextTest(unittest.TestCase):
                    "the plan verdict is `no-go`", "A design choice of the plan is not a gap"]
         for path in (TEMPLATES / "RULES.md", PLUGIN / "agents" / "ba-planner.md"):
             self.assertEqual(missing(path.read_text(encoding="utf-8"), needles), [], path.name)
+
+    def test_orchestrator_records_a_dropped_item(self):
+        for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
+            text = (TEMPLATES / name).read_text(encoding="utf-8")
+            self.assertEqual(missing(text, ["If a plan's verdict is `go without <item>`", "to `not ready`"]), [], name)
 
 
 if __name__ == "__main__":

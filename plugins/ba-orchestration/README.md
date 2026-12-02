@@ -80,10 +80,10 @@ The run then tells each helper to record that review in `tools_skipped`, with yo
 
 ### Known limit: two review skills hang inside a helper
 
-`/ce-code-review` and `/fit-review` start their own reviewer agents, and a helper subagent cannot start agents. So the orchestrator runs these two reviews itself, at the top level, on the builder's head commit.
+`/ce-code-review` and `/fit-review` start their own reviewer agents, and a helper subagent cannot start agents. So a subagent builder pushes its branch and pauses before the pull request with one line, `gate-ready: <branch> <head commit>`. The orchestrator then runs these two reviews itself, at the top level, on that head commit, and resumes the builder. The builder fixes the findings and then opens the pull request.
 
 - The builder lists them in `tools_skipped` with the reason "subagent: the orchestrator runs it".
-- The orchestrator moves both names to `tools_used` in the builder's record before it records the hand-back. `handback.py record` refuses the record until it does.
+- At the hand-back, the orchestrator moves both names to `tools_used` in the builder's record before it records it. `handback.py record` refuses the record until it does.
 - A builder that runs as its own side session can run them itself.
 
 The fix is item 5 of [issue #5](https://github.com/davidteren/better_agentic_skills/issues/5).

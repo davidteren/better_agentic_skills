@@ -128,7 +128,7 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 **Rules for a builder:**
 
 - Work in your own worktree. Make one commit per issue. Run the local gate before every push.
-- Run the review gate once per head: the project's author self-check if it has one, then `/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>`, then `/cubic-loop`. Pass `prior:<last report>` on fix rounds. Never use default interactive mode. A builder that runs as a subagent leaves `/ce-code-review` and `/fit-review` to the orchestrator.
+- Run the review gate once per head: the project's author self-check if it has one, then `/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>`, then `/cubic-loop`. Pass `prior:<last report>` on fix rounds. Never use default interactive mode. A builder that runs as a subagent leaves `/ce-code-review` and `/fit-review` to the orchestrator: it pushes its branch and pauses before the pull request with `gate-ready: <branch> <head commit>`, the orchestrator runs the two reviews and resumes it, and then the builder opens the pull request.
 - Write the pull request body: What/Why/How, "Decisions for David", and the "Planned by" and "Built by" lines.
 - Wait for CI and the bots. Reply on every thread with the agent name in bold. Fix, or file a tracking item.
 - Write a report, the triage file at the end of review round 1, and the hand-back record.
@@ -206,6 +206,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 ## `reports/`
 
 - `reports/<group>.md`: the builder's details: commits, gate results, findings and fixes, follow-up issues, deviations from the plan.
+- `reports/<group>-gate.md`: the findings of the gate pause, written by the orchestrator. It holds the gate head, the orchestrator's model and effort, a status line, one line for each review, and each finding.
 - `reports/<group>-verify.md`: the verifier's report. It holds the verifier's model, the head commit, the result, and one line per unit with the quoted line. It also holds the files outside the plan, the hard stops, and the claims it could not check. A second verify replaces it.
 - `reports/<group>-fit-validate-plan.md`: the plan validation report from `/fit-validate-plan mode:agent`.
 - `/fit-plan-assist` writes no report unless the planner asks it to. The planner may note that it ran in the plan or the hand-back.

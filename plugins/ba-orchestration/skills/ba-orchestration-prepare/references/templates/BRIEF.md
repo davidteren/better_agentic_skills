@@ -21,7 +21,7 @@ Agent file: <`ba-planner` or `ba-builder`>.
 - The code: `<project folder>`. Use context retrieval first, then exact search.
 - Notes from the worklist: <the group's notes>.
 - <Builder: the plan file `plans/<group>-plan.md`, or "build from the items".>
-- The Expectation Fit calls, as `RULES.md` says. <Planner: `/fit-plan-assist` once before the plan, then `/fit-validate-plan mode:agent`. Builder: `/fit-review mode:agent` once per head with `plan:` set to the plan file, and on a fix round also `prior:` set to the last report. A builder that runs as a subagent does not run `/ce-code-review` or `/fit-review` itself: it records them in `tools_skipped` with the reason "subagent: the orchestrator runs it", and the orchestrator runs them.>
+- The Expectation Fit calls, as `RULES.md` says. <Planner: `/fit-plan-assist` once before the plan, then `/fit-validate-plan mode:agent`. Builder: `/fit-review mode:agent` once per head with `plan:` set to the plan file, and on a fix round also `prior:` set to the last report. A builder that runs as a subagent does not run `/ce-code-review` or `/fit-review` itself. It pushes the branch and returns `gate-ready: <branch> <head commit>` before the pull request (builder rule 5). The orchestrator runs the two reviews and resumes it. It pauses one time only. It records them in `tools_skipped` with the reason "subagent: the orchestrator runs it".>
 
 ## 4. Limits
 

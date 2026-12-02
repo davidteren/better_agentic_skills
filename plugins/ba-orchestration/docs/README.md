@@ -37,7 +37,7 @@ Some names are fixed text that the scripts and skills look for: the plan heading
   - `omitClaudeMd` is `false` for all three agents, so each helper still loads your `CLAUDE.md` files.
   - `autoCompactWindow` is 200000 for all three, a starting guess until turns and tokens are recorded. `experimental` is not set yet.
 - **Expectation Fit:** a planner runs `/fit-plan-assist` once before the plan, then `/fit-validate-plan mode:agent`. A builder runs `/fit-review mode:agent` once per head, after `/ce-code-review` and before `/cubic-loop`.
-  - A builder that runs as a subagent leaves `/ce-code-review` and `/fit-review` to the orchestrator. The orchestrator runs them at the top level on the builder's head.
+  - A builder that runs as a subagent leaves `/ce-code-review` and `/fit-review` to the orchestrator. It pushes its branch and pauses before the pull request with one line, `gate-ready: <branch> <head commit>`. The orchestrator then runs the two reviews at the top level on that head and resumes the builder. The builder fixes the findings and then opens the pull request.
   - `/fit-review` takes `plan:<path>`. On a fix round it also takes `prior:<last report>`.
   - Never default interactive mode. No mid-build review, no per-group `/fit-audit`, and no `/fit-from-pr-learnings` in the run. The contract is in the `RULES.md` template of this plugin.
 

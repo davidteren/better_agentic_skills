@@ -53,7 +53,7 @@ The same command resumes a run. Every start follows the order in the run skill (
 
 1. Take the first `plan-go` group in the worklist order.
 2. Start one builder with the model and effort in the "Build" column. Its brief is the file `briefs/<group>-builder.md`. See "Briefs".
-3. The builder does all of it: the code, the local gate, the pre-PR gate, the pull request, the wait for CI and the review bots (the ones the project uses), a reply on every thread, and the fixes. It returns when the pull request is green with no open thread.
+3. The builder does all of it: the code, the local gate, the pre-PR gate, the pull request, the wait for CI and the review bots (the ones the project uses), a reply on every thread, and the fixes. A subagent builder returns twice. First it returns `gate-ready: <branch> <head commit>` before the pull request: do "Gate pause" below. Then it returns when the pull request is green with no open thread.
 4. Run at most two builders at the same time, and only for a safe pair in `WORKLIST.md`. Check the pair against the file lists the planners returned.
 5. Update the "Status" column after each change: `building`, then `pr-open #N`. Then `verified #N` or `needs-fix #N` ("Verify step").
 6. Build a group that the worklist marks "last and alone" after every other group.
@@ -84,12 +84,32 @@ The same command resumes a run. Every start follows the order in the run skill (
 - One run has one orchestrator. The file `LOCK` says which session it is. If a heartbeat call says you do not hold the lock, change nothing more in `WORKLIST.md`, add one line to `STATE.md`, and end. Before you hand over to a new orchestrator session: write `WORKLIST.md` and the stop block, release the lock, and only then start the new session.
 - Each helper writes its own state file in `state/` at fixed moments (`RULES.md`, "Helper state"). You read them. You alone write `WORKLIST.md`.
 
+## Gate pause (a subagent builder)
+
+A subagent builder returns one line, `gate-ready: <branch> <head commit>`, before it opens the pull request. The head commit is the last word of the line. This is a pause, not a hand-back and not a partial result. Write no `runs.jsonl` line and do not use `record-missing`.
+
+1. Read the head of the branch on the remote: `git ls-remote origin <branch>`. If it is another commit than the line says, use the remote commit as the gate head and say so in the gate file.
+2. Start `reports/<group>-gate.md` with three lines: "Gate head: <commit>", "Gate model: <model>, effort <effort>" and "Status: reviewing". Take the model and the effort from your first `STATE.md` line of this session ("orchestrator model: ..."). Write `unknown` for a value that line does not give. Never copy them from the "Start command" line.
+3. Run `/ce-code-review` on the branch against its base branch, then `/fit-review mode:agent plan:<plan path>`, yourself, at the top level. Leave out a review that "Skipped review lenses" in `DECISIONS.md` lists. If a review cannot run, try it one time more.
+4. Add one line for each review to the gate file: "<review>: ran, <n> findings", "<review>: skipped: <reason from `DECISIONS.md`>" or "<review>: did not run: <message>". Then add each finding with its file and line. A review that did not run stays in `tools_skipped` with that reason at the hand-back, and gets one line in `STATE.md`. Then change the status line to "Status: done, builder resumed".
+5. Resume the same builder with `SendMessage`: "Gate done on <head commit>. Findings: `reports/<group>-gate.md`. Fix the real ones, run `/cubic-loop`, then go on with builder rule 6." This planned resume does not count as one of the two resumes in "How helpers run".
+6. If the resume fails, or the builder is over its cap, start a new builder with a copy of the brief (`briefs/<group>-builder-<n>.md`). Name `reports/<group>-gate.md` in it, and add "Continue from the pushed branch, after the gate pause. Do not pause again." Give it the path of the first builder's worktree: git refuses a second worktree on a branch that one worktree already holds.
+7. Keep the group at `building`. The gate head, the model and the effort are in the gate file. Read them from that file at the hand-back, not from memory.
+
+A second `gate-ready:` line from the same group: do not run the reviews again. Resume the builder with "The gate is done. Go on with builder rule 6."
+
+After a restart of this session: a group at `building` with a builder state of `branch-pushed` and no pull request is in a gate pause. With no gate file, or with "Status: reviewing", do this section from step 1 on the head of the remote branch. With "Status: done", the builder works on the findings: wait for its hand-back as for any helper. If you cannot reach a builder that an older session started, use step 6.
+
+A builder that runs as its own top-level session has no gate pause. It runs the two reviews itself.
+
 ## When a helper hands back
+
+A builder return that starts with `gate-ready:` is not a hand-back: do "Gate pause" first.
 
 Do these steps in order for every helper, before any other step.
 
 1. Read the helper's record: `<orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`.
-   - A finished builder record (`partial` is `false`) with `ce-code-review` or `fit-review` in `tools_skipped` and the reason "subagent: the orchestrator runs it": run that review yourself now, at the top level, on the head commit. Send the findings to the builder to fix, or note them in the group's report. Then move the name from `tools_skipped` to `tools_used` in the record file. Keep a skip whose reason comes from "Skipped review lenses" in `DECISIONS.md`. Step 3 refuses the record while a "subagent:" skip is left.
+   - A finished builder record (`partial` is `false`) with `ce-code-review` or `fit-review` in `tools_skipped` and the reason "subagent: the orchestrator runs it": the gate pause ran that review on the gate head (`reports/<group>-gate.md` gives it). If the record's `head` is another commit, run the review now on the new commits only, as builder rule 5 says for a head that moved. If `reports/<group>-gate.md` does not exist, no gate pause happened: run the review now on the head commit. Send the findings to the builder to fix, or note them in the group's report. Then move the name from `tools_skipped` to `tools_used` in the record file. Keep a skip whose reason comes from "Skipped review lenses" in `DECISIONS.md`. Step 3 refuses the record while a "subagent:" skip is left.
 2. Take the numbers from the `<usage>` part of the helper's notice: `subagent_tokens`, `tool_uses` and `duration_ms`. Take the task id from the same notice. A helper that ran as its own session has no notice: leave the number flags out, and give its session id as the helper id.
 3. Run: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py record <orchestration folder>/<project>/<run folder> <orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json --context-tokens <subagent_tokens> --tool-uses <tool_uses> --duration-ms <duration_ms> --helper-id <task id>`. For a verifier, add `--plan <orchestration folder>/<project>/<run folder>/plans/<group>-plan.md`: the script then refuses `verified` when the record leaves out a unit of the plan.
 4. Exit 0: the line is in `runs.jsonl`. Continue. (If the output starts with "already recorded" and you did not record this hand-back before, the file is an old record: do step 5.)

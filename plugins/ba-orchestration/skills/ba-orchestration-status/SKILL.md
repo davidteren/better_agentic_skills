@@ -85,6 +85,11 @@ Say it in the user's words: a `fresh` lock means the run is running. A `stale` l
    return nothing). Take from them what it does now and what it waits for.
 5. **Open pull requests of each run:** one `gh pr list` call for each project, with the checks. A group that
    says `building` in the worklist and has a pull request on GitHub is in review, not in build.
+   A group that says `building`, with a builder state of `branch-pushed` and no pull request, is at the review
+   gate or just after it. If `reports/<group>-gate.md` does not exist or says `Status: reviewing`, it waits for
+   the orchestrator's review gate. If the file says `Status: done`, the builder fixes the gate findings. A builder
+   that runs as its own session has no gate wait. Use the age of the state as for any helper: an old state with no
+   push can still be a stopped helper.
 
 Read the files with shell commands in one or two calls.
 

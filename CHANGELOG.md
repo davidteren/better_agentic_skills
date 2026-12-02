@@ -8,6 +8,7 @@ The status skill's cheap model applies when you ask in plain words. Part of #26.
 
 - `ba-orchestration-status` now sets `context: fork`. A skill's `model` applies only to a typed `/name`, except in a fork, where it is the subagent's model. The docs section "Skill model headers" says which skills' headers apply when.
 - A test pins the status skill's `context`, `model` and `effort`.
+- The detail view now comes from an argument (a fork cannot ask a question), and the "Back on" line is gone.
 - Not checked: a real session (the owner's check, left open in #26).
 
 ## 0.7.0 (2 Dec 2026)

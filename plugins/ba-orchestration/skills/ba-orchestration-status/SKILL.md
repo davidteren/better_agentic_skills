@@ -121,7 +121,7 @@ Outside the desktop app there is no session list. Use the rules above that need 
 
 - Skip the two rules that need a session ("waiting for the user", "session no longer exists").
 - Never say that a run has a problem because you cannot see its session.
-- End the answer with one line: "Sessions are not visible here. This status comes from the run files, the lock and the pull requests."
+- Put this line just before the closing line of section 5: "Sessions are not visible here. This status comes from the run files, the lock and the pull requests."
 
 ## Output
 
@@ -165,12 +165,13 @@ if it has one.
 
 ### 5. More detail
 
-A fork cannot ask a question and wait, so do not ask. End with one line: "For the detail of one run, ask for
-`orchestration status <project> <run>`." Name the run with a problem first.
+A fork cannot ask a question and wait, so do not ask. The last line is: "For the detail of one run, ask for `orchestration status <project> <run>`." Use the run with
+a problem as the example, or the first run if none has one.
 
 ## The detail view
 
-Show this when the argument names a run.
+When the argument names a run, show only this view in place of sections 1 to 5, and skip the "Do not list groups"
+and "one screen" limits for it.
 
 Read that run's `WORKLIST.md`, `DECISIONS.md`, `reports/SUMMARY.md`, `runs.jsonl` and its open pull requests
 (`gh pr list` for the project's repository). Then show:

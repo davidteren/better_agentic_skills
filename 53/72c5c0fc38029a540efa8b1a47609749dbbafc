@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_86a462b1b4a1b2::t_d5a49324476af7 10-21
+plugins/ba-orchestration/.claude-plugin/plugin.json
+  s_86a462b1b4a1b2::t_bdebb968ccc2a4 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5372c5c0fc38029a540efa8b1a47609749dbbafc",
+  "prompts": {},
+  "sessions": {
+    "s_86a462b1b4a1b2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "04d7b22d-2dd4-4637-bc8c-8ec42a24053d",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

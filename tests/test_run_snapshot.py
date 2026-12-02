@@ -1,0 +1,214 @@
+"""Check the run pane snapshot (plugins/ba-orchestration/scripts/run_snapshot.py)."""
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from script_loader import ROOT, SCRIPTS, load_script  # noqa: E402
+
+run_snapshot = load_script("run_snapshot")
+runstate = load_script("runstate")
+
+SCRIPT = SCRIPTS / "run_snapshot.py"
+SAMPLE = ROOT / "evals" / "orchestration" / "run-folders"
+NOW = "2026-02-01T12:00:00Z"
+
+WORKLIST = """# demo
+
+## Groups, in build order
+
+| Order | Group | Items | Status |
+|---|---|---|---|
+{rows}
+"""
+
+QUEUE = """# Orchestration queue
+
+| # | Project | Run | Status | Start after |
+|---|---|---|---|---|
+{rows}
+"""
+
+
+def snap(folder, now=NOW):
+    result = subprocess.run([sys.executable, str(SCRIPT), "--folder", str(folder), "--now", now],
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    return json.loads(result.stdout)
+
+
+class RunSnapshotTest(unittest.TestCase):
+    def temp(self):
+        folder = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, str(folder), True)
+        return folder
+
+    def make_run(self, folder, rows="| 1 | A Totals | #1 | building |", project="myapp", name="2026-02-01-demo"):
+        run = folder / project / name
+        (run / "state").mkdir(parents=True)
+        (run / "WORKLIST.md").write_text(WORKLIST.format(rows=rows), encoding="utf-8")
+        return run
+
+    def write_queue(self, folder, status, name="2026-02-01-demo"):
+        (folder / "QUEUE.md").write_text(QUEUE.format(rows="| 1 | myapp | `%s` | %s | |" % (name, status)),
+                                         encoding="utf-8")
+
+    def write_lock(self, run, heartbeat):
+        (run / "LOCK").write_text(json.dumps({"session": "abcdefgh", "started_at": heartbeat,
+                                              "heartbeat_at": heartbeat}), encoding="utf-8")
+
+    def write_state(self, run, group, role, moment, at, pr=None):
+        (run / "state" / ("%s-%s.json" % (group, role))).write_text(json.dumps(
+            {"group": group, "role": role, "moment": moment, "at": at, "pr": pr, "note": None}), encoding="utf-8")
+
+    def write_record(self, run, **record):
+        with (run / "runs.jsonl").open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(record) + "\n")
+
+    def only_run(self, folder):
+        data = snap(folder)
+        self.assertEqual(len(data["runs"]), 1, data)
+        return data["runs"][0]
+
+    # 1
+    def test_sample_run(self):
+        data = snap(SAMPLE)
+        self.assertEqual(data["schema_version"], 1)
+        self.assertEqual(data["errors"], [])
+        run = data["runs"][0]
+        self.assertEqual((run["project"], run["run"]), ("myapp", "2026-02-01-sample"))
+        group = run["groups"][0]
+        self.assertEqual((group["id"], group["title"], group["step"], group["pr"]), ("A", "Invoice totals", "pr", 1))
+        roles = {h["role"]: h for h in group["helpers"]}
+        self.assertEqual((roles["builder"]["model"], roles["builder"]["effort"]), ("Opus 5.5", "medium"))
+        self.assertEqual((roles["planner"]["model"], roles["planner"]["effort"]), ("Fable 5.2", "high"))
+        self.assertEqual(roles["builder"]["context_tokens"], 90000)
+        self.assertEqual(roles["builder"]["cap"], 250000)
+        self.assertEqual(run["budget"], {"used": 150000, "cap": 1875000})  # from the run's own Budget table
+        self.assertEqual(run["counts"], {"groups": 4, "merged": 0, "active": 0})
+        self.assertEqual(run["health"], "healthy")
+
+    # 2
+    def test_status_to_step(self):
+        table = {"todo": "todo", "planning (19:40)": "plan", "plan-go": "plan", "building": "build",
+                 "pr-open #4": "pr", "verified #4": "verify", "needs-fix #4": "verify", "merged (today)": "merged",
+                 "plan-no-go": "stopped", "blocked: review-loop": "stopped", "skipped": "stopped",
+                 "waiting": "stopped", "DONE 2026-12-02": None}
+        folder = self.temp()
+        rows = "\n".join("| %d | G%d x | #%d | %s |" % (n, n, n, status) for n, status in enumerate(table))
+        self.make_run(folder, rows)
+        groups = self.only_run(folder)["groups"]
+        self.assertEqual([g["step"] for g in groups], list(table.values()))
+        self.assertEqual(groups[4]["pr"], 4)
+
+    # 3
+    def test_stale_lock_is_a_problem_only_while_running(self):
+        for queue, expected in (("running (second pass)", True), ("done", False)):
+            folder = self.temp()
+            run = self.make_run(folder)
+            self.write_lock(run, "2026-02-01T08:00:00Z")
+            self.write_queue(folder, queue)
+            result = self.only_run(folder)
+            self.assertEqual(result["lock"]["state"], "stale")
+            self.assertEqual(any("lock is stale" in p for p in result["problems"]), expected, result["problems"])
+        self.assertEqual(result["queue"], "done")
+
+    def test_fresh_lock_and_queue_note(self):
+        folder = self.temp()
+        run = self.make_run(folder)
+        self.write_lock(run, "2026-02-01T11:50:00Z")
+        self.write_queue(folder, "running (third pass, started 18:20): planning A")
+        result = self.only_run(folder)
+        self.assertEqual(result["lock"]["state"], "fresh")
+        self.assertEqual(result["queue_note"], "third pass, started 18:20: planning A")
+        self.assertEqual(result["health"], "healthy")
+
+    # 4
+    def test_needs_you(self):
+        folder = self.temp()
+        run = self.make_run(folder, "| 1 | A x | #1 | building |\n| 2 | B y | #2 | blocked: a helper failed twice |")
+        (run / "DECISIONS.md").write_text(
+            "# d\n\n## Open (David)\n\nNo row blocks the run.\n\n| # | Question | Default | Group |\n|---|---|---|---|\n"
+            "| 1 | Pick the rounding rule | half up | A |\n\n## Made\n\n| # | Decision | Date |\n|---|---|---|\n"
+            "| 2 | Not open | today |\n", encoding="utf-8")
+        self.write_queue(folder, "needs David: merge #605")
+        result = self.only_run(folder)
+        self.assertEqual([(n["kind"], n["group"]) for n in result["needs_you"]],
+                         [("decision", "A"), ("blocked", "B"), ("queue", None)])
+        self.assertEqual(result["needs_you"][0]["text"], "Pick the rounding rule")
+        self.assertEqual(result["needs_you"][2]["text"], "merge #605")
+        self.assertEqual(result["health"], "needs-you")
+
+    def test_open_list_items_and_placeholders(self):
+        text = "## Open (David)\n\n- Pick a name\n- <question>\n\n## Made\n\n- Not open\n"
+        self.assertEqual(run_snapshot.open_decisions(text), [("Pick a name", None)])
+
+    # 5
+    def test_skipped_lens(self):
+        for listed, expected in (("", True), ("\n## Skipped review lenses\n\n- expectation-fit: gives fit-review.\n",
+                                              False)):
+            folder = self.temp()
+            run = self.make_run(folder)
+            (run / "DECISIONS.md").write_text("# d\n" + listed, encoding="utf-8")
+            self.write_record(run, group="A", role="builder", tools_skipped=[{"tool": "/expectation-fit:fit-review",
+                                                                             "reason": "none"}])
+            problems = self.only_run(folder)["problems"]
+            self.assertEqual(any("skipped fit-review" in p for p in problems), expected, problems)
+
+    # 6
+    def test_caps(self):
+        folder = self.temp()
+        run = self.make_run(folder)
+        self.write_state(run, "A", "builder", "done", "2026-02-01T11:00:00Z")
+        self.write_record(run, group="A", role="builder", context_tokens=300000)
+        self.write_record(run, group="A", role="planner", context_tokens=500000)
+        result = self.only_run(folder)
+        self.assertIn("A builder is over its cap: 300000 of 250000 context tokens.", result["problems"])
+        # No Budget table: (200,000 + 250,000) x 1 group x 1.5.
+        self.assertEqual(result["budget"], {"used": 800000, "cap": 675000})
+        self.assertIn("The run is over its cap: 800000 of 675000 context tokens.", result["problems"])
+        self.assertEqual(result["health"], "problem")
+
+    def test_silent_helper(self):
+        folder = self.temp()
+        run = self.make_run(folder)
+        self.write_state(run, "A", "builder", "branch-pushed", "2026-02-01T08:00:00Z", pr=7)
+        (run / "state" / "B-planner.json").write_text("{", encoding="utf-8")
+        result = self.only_run(folder)
+        self.assertIn("A builder has written no state for 4 h 0 min (last: branch-pushed).", result["problems"])
+        self.assertIn("state/B-planner.json cannot be read.", result["problems"])
+        self.assertEqual(result["groups"][0]["pr"], 7)
+        self.assertEqual(result["counts"]["active"], 1)
+
+    # 7
+    def test_bad_run_does_not_hide_the_others(self):
+        folder = self.temp()
+        self.make_run(folder)
+        bad = self.make_run(folder, name="2026-01-01-bad")
+        (bad / "WORKLIST.md").write_text("# no table\n", encoding="utf-8")
+        data = snap(folder)
+        self.assertEqual([r["run"] for r in data["runs"]], ["2026-02-01-demo"])
+        self.assertEqual(data["errors"], ["myapp/2026-01-01-bad: WORKLIST.md has no groups table"])
+
+    # 8
+    def test_no_folder(self):
+        data = snap(self.temp() / "missing")
+        self.assertEqual((data["runs"], data["errors"]), ([], []))
+
+    def test_done_health(self):
+        folder = self.temp()
+        self.make_run(folder, "| 1 | A x | #1 | merged |\n| 2 | B y | #2 | skipped |")
+        self.assertEqual(self.only_run(folder)["health"], "done")
+
+    def test_bad_now(self):
+        result = subprocess.run([sys.executable, str(SCRIPT), "--now", "yesterday"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

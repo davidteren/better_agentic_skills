@@ -9,7 +9,7 @@ effort: low
 # ba-orchestration-status
 
 Read-only. It changes no file, starts nothing and stops nothing. Run it on the fastest model at `low` effort.
-Optional argument: a project name, to show that project only. A single word is checked first against project folders, then against run folders. A run name is the full folder name or the part after the `YYYY-MM-DD-` date, and shows the detail view of that run (see "The detail view"). A second word is the run name after the project. If the word matches neither a project nor a run, say so, list the run names that exist, and show the overview.
+Optional argument: a project name, to show that project only. A single word is checked first against project folders, then against run folders. A run name is the full folder name or the part after the `YYYY-MM-DD-` date, and shows the detail view of that run (see "The detail view"). A second word is the run name after the project, looked up in that project only. If a run name matches more than one folder, show the newest one and say which folder you chose. If a word matches neither a project nor a run, or the second word matches no run of that project, say so, list the run names that exist, and show the overview.
 
 ## Requires
 

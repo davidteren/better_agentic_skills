@@ -32,7 +32,7 @@ Tracked in [issue #22](https://github.com/davidteren/better_agentic_skills/issue
 3. **Decisions the owner changed.**
    - What: of the choices a run took, how many did the owner change before the merge.
    - Why: it measures if "never ask" costs rework.
-4. **A fixed test run.** A small sample project with known items, to check the three skills after each change to them.
+4. **A fixed test run.** A small sample project with known items, to check the skills after each change to them.
    - Built: the sample project, the fixture run folder and the free checks are in `evals/orchestration/`. The paid run is not done yet.
 
 ## Tooling

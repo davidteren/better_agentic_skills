@@ -6,6 +6,7 @@ One go-ahead from you, one summary to read. An orchestrator session starts helpe
 
 A way to do a batch of work (a release, a set of issues, a stage) with little of your attention.
 
+0. **Set up** (`/ba-orchestration-setup`), once per computer and per project: choose the orchestration folder and which hard stops the project allows. This writes the config files.
 1. **Prepare** (`/ba-orchestration-prepare`): group the work by the code it changes, set the order, and give each group a model and effort. This writes a run folder.
 2. **Run** (`/ba-orchestration-run`): one orchestrator session starts a planner for each group, then a builder for each one. It never stops to ask.
 3. **Watch** (`/ba-orchestration-status`): a short overview of every run, from any folder.

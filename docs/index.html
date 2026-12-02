@@ -480,6 +480,7 @@
       </div>
       <div class="note">
         <p><strong>It is a guardrail, not a sandbox.</strong> It stops an honest agent's mistakes during a run. It does not stop an agent that tries to get around it. Keep deny rules in your Claude Code settings as the second layer.</p>
+        <p><strong>It also guards itself.</strong> During a run it blocks <code>gh api</code> writes that would do any of the above, and any edit of the run marker or the project config file.</p>
         <p><strong>A project can allow some stops.</strong> On a greenfield project you may want agents to push to main and merge their own pull requests. Set <code>allow_push_main</code> and <code>allow_merge_main</code> in the project's <code>.ba-orchestration.yml</code>. A run reads the switches once, when it starts, and the hook blocks changes to the file during the run.</p>
         <p>The full rule list, every switch and the known gaps are in the <a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/README.md#the-run-guard">plugin README</a>.</p>
       </div>

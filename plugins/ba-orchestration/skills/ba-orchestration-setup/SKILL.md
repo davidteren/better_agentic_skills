@@ -60,7 +60,7 @@ at most four choices): first `allow_push_main`, `allow_merge_main` and `allow_fo
 | `allow_merge_main` | merge a pull request into the main branch | a project where agents may merge their own pull requests. The main-branch run still leaves merges to the owner (issue #11) |
 | `allow_force_push` | force-push | rewriting a feature branch after a rebase |
 | `allow_tags` | create, change and push tags | a project that tags builds |
-| `allow_releases` | create, change and delete releases | a project where agents may publish releases (usually with `allow_tags`). No run template releases by itself |
+| `allow_releases` | create, change and delete releases | a project where agents may publish releases (usually with `allow_tags`). No run template releases by itself. Without `allow_tags`, a release must use an existing tag (`gh release create --verify-tag`) |
 | `allow_new_labels` | create new labels | a project where agents manage labels |
 
 Add one line: "Example: on a greenfield project, choose `allow_push_main` and `allow_merge_main`."

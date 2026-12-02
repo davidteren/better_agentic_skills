@@ -215,6 +215,11 @@ class LoadTest(ConfigTestCase):
         git("-C", str(self.repo), "add", "-f", other.name)
         # The check matches without case on every file system.
         self.assertTrue(ba_config.is_tracked(self.repo / ".ba-orchestration.yml"))
+        if not (self.repo / ".ba-orchestration.yml").exists():
+            return  # this file system tells the two names apart, so the file is not read at all
+        with self.assertRaises(ba_config.ConfigError) as caught:
+            ba_config.load(self.repo)
+        self.assertIn("git tracks this file", str(caught.exception))
 
     def test_is_tracked_fails_closed_when_git_fails(self):
         path = self.project_file("allow_tags: true\n")

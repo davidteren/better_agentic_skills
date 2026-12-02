@@ -30,7 +30,8 @@ allow_force_push: false
 # Agents may create, change, delete and push tags.
 allow_tags: false
 
-# Agents may create, change and delete releases.
+# Agents may create, change and delete releases. Without allow_tags, a release must use
+# an existing tag (gh release create --verify-tag).
 allow_releases: false
 
 # Agents may create new labels.

@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -40,11 +41,36 @@ EXPECTED = {
 }
 ROLES = ("planner", "builder", "verifier")
 GATE = ("--gate-model", "Opus 5.5", "--gate-effort", "medium")
+TRANSCRIPTS = ROOT / "tests" / "fixtures" / "transcripts"
+FIXTURE_ENV = None  # set in setUpModule: the environment with the synthetic transcripts
+USAGE_FIELDS = ("turns", "billed_input_tokens", "billed_cache_read_tokens", "billed_cache_write_tokens",
+                "billed_output_tokens", "child_agents")
+AAA111 = {"turns": 3, "billed_input_tokens": 126, "billed_cache_read_tokens": 12600,
+          "billed_cache_write_tokens": 1260, "billed_output_tokens": 630, "child_agents": 2}
+_saved_config = None
+_empty_config = None
 
 
-def run(*args, cwd=None):
+def setUpModule():
+    # Keep every record call away from the developer's own transcripts.
+    global FIXTURE_ENV, _saved_config, _empty_config
+    _saved_config = os.environ.get("CLAUDE_CONFIG_DIR")
+    _empty_config = tempfile.mkdtemp()
+    os.environ["CLAUDE_CONFIG_DIR"] = _empty_config
+    FIXTURE_ENV = dict(os.environ, CLAUDE_CONFIG_DIR=str(TRANSCRIPTS))
+
+
+def tearDownModule():
+    if _saved_config is None:
+        os.environ.pop("CLAUDE_CONFIG_DIR", None)
+    else:
+        os.environ["CLAUDE_CONFIG_DIR"] = _saved_config
+    shutil.rmtree(_empty_config, True)
+
+
+def run(*args, cwd=None, env=None):
     return subprocess.run([sys.executable, str(SCRIPT)] + [str(a) for a in args],
-                          capture_output=True, text=True, cwd=cwd)
+                          capture_output=True, text=True, cwd=cwd, env=env)
 
 
 def load(name):
@@ -421,6 +447,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertEqual(len(lines), 1)
         self.assertEqual(lines[0]["context_tokens"], 262000)
         self.assertIsNone(lines[0]["turns"])
+        self.assertIsNone(lines[0]["billed_input_tokens"])
         self.assertEqual(lines[0]["written_by"], "helper")
         order = list(handback.load_schema("builder")["properties"])
         self.assertEqual(list(lines[0]), [k for k in order if k in lines[0]])
@@ -454,10 +481,52 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
 
     def test_record_drops_a_helper_cost_guess(self):
         folder = self.make_run()
-        guess = self.returns_file(folder, context_tokens=5)
+        guess = self.returns_file(folder, context_tokens=5, billed_output_tokens=5, child_agents=9)
         result = run("record", folder, guess, *GATE)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIsNone(self.lines(folder)[0]["context_tokens"])
+        line = self.lines(folder)[0]
+        self.assertIsNone(line["context_tokens"])
+        self.assertIsNone(line["billed_output_tokens"])
+        self.assertIsNone(line["child_agents"])
+
+    def test_record_fills_turns_and_billed_tokens_from_the_transcript(self):
+        folder = self.make_run()
+        result = run("record", folder, self.returns_file(folder), "--helper-id", "aaa111", *GATE, env=FIXTURE_ENV)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("note:", result.stderr)
+        line = self.lines(folder)[0]
+        self.assertEqual({key: line[key] for key in USAGE_FIELDS}, AAA111)
+        order = list(handback.load_schema("builder")["properties"])
+        self.assertEqual(list(line), [k for k in order if k in line])
+        keys = list(line)
+        self.assertLess(keys.index("turns"), keys.index("duration_ms"))
+        self.assertLess(keys.index("duration_ms"), keys.index("billed_input_tokens"))
+
+    def test_record_without_numbers_keeps_the_line_and_prints_a_note(self):
+        cases = (("zzz999", "note: turns and billed tokens are not recorded: no transcript"),
+                 ("fff000", "note: turns and billed tokens are not recorded: the transcript for helper id fff000"),
+                 (None, "note: no helper id: turns and billed tokens are not recorded"))
+        for helper_id, note in cases:
+            folder = self.make_run()
+            args = ["record", folder, self.returns_file(folder), *GATE]
+            if helper_id:
+                args += ["--helper-id", helper_id]
+            result = run(*args, env=FIXTURE_ENV)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(note, result.stderr)
+            self.assertTrue(result.stdout.startswith("{"), helper_id)
+            line = self.lines(folder)[0]
+            for key in USAGE_FIELDS:
+                self.assertIsNone(line[key], (helper_id, key))
+
+    def test_record_missing_fills_the_numbers_and_stays_safe_to_repeat(self):
+        folder = self.make_run()
+        first = self.missing(folder, "--plan-path", "plans/C-plan.md", "--helper-id", "aaa111", env=FIXTURE_ENV)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        self.assertEqual({key: self.lines(folder)[0][key] for key in USAGE_FIELDS}, AAA111)
+        again = self.missing(folder, "--plan-path", "plans/C-plan.md", "--helper-id", "aaa111", env=FIXTURE_ENV)
+        self.assertIn("already recorded", again.stdout)
+        self.assertEqual(len(self.lines(folder)), 1)
 
     def test_record_adds_a_newline_to_an_old_file(self):
         folder = self.make_run()
@@ -502,9 +571,9 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertEqual(handback.recorded_state(folder / "runs.jsonl", record), ("same", "a1b2c3"))
         self.assertEqual(handback.recorded_state(folder / "nothing.jsonl", record), ("new", None))
 
-    def missing(self, folder, *extra):
+    def missing(self, folder, *extra, env=None):
         return run("record-missing", folder, "--group", "C", "--role", "planner", "--model", "Fable 5.2",
-                   "--effort", "high", "--outcome", "limit stop, plan complete", *extra)
+                   "--effort", "high", "--outcome", "limit stop, plan complete", *extra, env=env)
 
     def test_record_missing_planner(self):
         folder = self.make_run()

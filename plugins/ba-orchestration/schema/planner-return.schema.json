@@ -214,7 +214,7 @@
       "minimum": 0
     },
     "turns": {
-      "description": "Not known today. Always null.",
+      "description": "The helper's own model requests, counted from its transcript (child agents not counted). The orchestrator's command sets it. Null when the transcript lookup gave no numbers.",
       "type": [
         "integer",
         "null"
@@ -223,6 +223,46 @@
     },
     "duration_ms": {
       "description": "The wall time from the helper's notice, in milliseconds. The orchestrator sets it.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "billed_input_tokens": {
+      "description": "The sum of input_tokens over the model requests of the helper and of the child agents it started, from their transcripts. The orchestrator's command sets it. Null when the transcript lookup gave no numbers.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "billed_cache_read_tokens": {
+      "description": "The same sum of cache_read_input_tokens. The orchestrator's command sets it. Null when the transcript lookup gave no numbers.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "billed_cache_write_tokens": {
+      "description": "The same sum of cache_creation_input_tokens. The orchestrator's command sets it. Null when the transcript lookup gave no numbers.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "billed_output_tokens": {
+      "description": "The same sum of output_tokens. The orchestrator's command sets it. Null when the transcript lookup gave no numbers.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "child_agents": {
+      "description": "The number of child agents whose tokens are in the billed_ fields. The orchestrator's command sets it. Null when the transcript lookup gave no numbers.",
       "type": [
         "integer",
         "null"

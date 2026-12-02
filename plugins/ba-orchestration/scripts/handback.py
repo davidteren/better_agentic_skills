@@ -12,7 +12,11 @@ Commands:
   handback.py record <run-folder> <record.json> [--context-tokens N]
                      [--tool-uses N] [--duration-ms N] [--helper-id TEXT]
                      [--plan <plan.md>] [--gate-model M --gate-effort E]
-      Check the record, add the cost fields, and append the line. --plan is
+      Check the record, add the cost fields, and append the line. It also reads
+      the helper's transcript under the Claude Code config folder
+      ($CLAUDE_CONFIG_DIR/projects, else ~/.claude/projects; see helper_usage.py)
+      for turns and billed tokens. It reads token counts only. With no transcript
+      those fields stay null and a note goes to stderr. --plan is
       for a verifier record only: "verified" is refused unless the record has
       one row for each unit of the plan's "Units and files" table. The gate
       flags are for a builder record only: the model and effort of the session
@@ -60,6 +64,8 @@ REVIEW_LENSES = ("ce-code-review", "fit-review")  # enforced: a finished builder
 REVIEW_NAMES = REVIEW_LENSES + ("cubic-loop",)  # every review name; the documents list these
 SUBAGENT_REASON = "subagent: the orchestrator runs it"
 COST_FIELDS = ("helper_id", "context_tokens", "tool_uses", "turns", "duration_ms")
+USAGE_FIELDS = ("turns", "billed_input_tokens", "billed_cache_read_tokens", "billed_cache_write_tokens",
+                "billed_output_tokens", "child_agents")
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 VERDICT_LINE = re.compile(
     r"^[\s>*`_-]*(?:verdict\s*[:.]?\s*)?[*`_]*\s*"
@@ -265,12 +271,16 @@ def read_record(path):
 
 
 def with_cost(record, context_tokens, tool_uses, duration_ms, helper_id):
-    """Return a copy with the five orchestrator fields set. A helper's guess is dropped."""
+    """Return a copy with the orchestrator's cost fields set. A helper's guess is dropped.
+
+    The transcript fields (USAGE_FIELDS) start as None; look_up_usage fills them.
+    """
     result = dict(record)
     result["helper_id"] = helper_id
     result["context_tokens"] = context_tokens
     result["tool_uses"] = tool_uses
-    result["turns"] = None
+    for key in USAGE_FIELDS:
+        result[key] = None
     result["duration_ms"] = duration_ms
     return result
 
@@ -283,6 +293,27 @@ def with_gate(record, gate_model, gate_effort):
     result["gate_model"] = gate_model
     result["gate_effort"] = gate_effort
     return result
+
+
+def look_up_usage(record):
+    """Return (record copy, note). Reads the helper's transcript under the Claude Code config folder."""
+    result = dict(record)
+    helper_id = result.get("helper_id")
+    if helper_id is None:
+        return result, "no helper id: turns and billed tokens are not recorded"
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    try:
+        import helper_usage
+        usage, reason = helper_usage.usage_for(helper_id)
+    except Exception as error:  # a fault in the lookup must never block the line
+        usage, reason = None, "the transcript lookup failed (%s: %s)" % (type(error).__name__, error)
+    finally:
+        sys.path.pop(0)
+    if usage is None:
+        return result, "turns and billed tokens are not recorded: %s" % reason
+    for key in USAGE_FIELDS:
+        result[key] = usage[key]
+    return result, None
 
 
 def gate_errors(record):
@@ -585,6 +616,9 @@ def cmd_record(args):
     errors = gate_errors(record)
     if errors:
         return 2, "\n".join("%s: %s" % (path, error) for error in errors)
+    record, note = look_up_usage(record)
+    if note:
+        print("note: %s" % note, file=sys.stderr)
     line = line_for(record, load_schema(role))
     append_line(runs, line)
     return 0, line
@@ -625,6 +659,9 @@ def cmd_record_missing(args, now=None):
             if (line.get("group"), line.get("role"), line.get("helper_id"), line.get("context_tokens"),
                     line.get("tool_uses"), line.get("duration_ms")) == key:
                 return 0, "already recorded: %s %s %s" % (args.group, args.role, args.helper_id)
+    record, note = look_up_usage(record)
+    if note:
+        print("note: %s" % note, file=sys.stderr)
     line = line_for(record, load_schema(role))
     append_line(runs, line)
     return 0, line

@@ -4,3 +4,5 @@ __pycache__/
 !tests/fixtures/**/plans/
 !tests/fixtures/plans/
 !evals/**/plans/
+# The engine writes the mod API types here when it loads the mod from this folder.
+plugins/*/.claude-plugin/types/

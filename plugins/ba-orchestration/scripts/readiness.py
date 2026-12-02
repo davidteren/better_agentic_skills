@@ -59,16 +59,21 @@ def rows(lines):
     return table
 
 
+def unlink(text):
+    """Replace each Markdown link with its text: "[#9](https://...)" becomes "#9"."""
+    return re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
+
+
 def item_id(cell):
     """Return the id of an item: the first word of the cell, for example "#12" from "#12 (part 1)"."""
-    words = cell.strip("`* ").split()
+    words = unlink(cell).strip("`* ").split()
     return words[0].strip("`*,.:;") if words else ""
 
 
 def names(lines, item):
     """Say if a list line is about the item: the id is before the first colon. "#1" does not match "#12"."""
     pattern = re.compile(r"(?<![\w#])" + re.escape(item) + r"(?!\w)")
-    return any(line.strip().startswith("-") and pattern.search(line.split(":", 1)[0]) for line in lines)
+    return any(line.strip().startswith("-") and pattern.search(unlink(line).split(":", 1)[0]) for line in lines)
 
 
 def group_items(text):
@@ -83,7 +88,7 @@ def group_items(text):
         if len(cells) <= max(low.index("group"), low.index(items_name)):
             continue
         # A note in round brackets can hold a comma: "#12 (parts 1, 2)" is one item.
-        for part in re.sub(r"\([^)]*\)", "", cells[low.index(items_name)]).split(","):
+        for part in re.sub(r"\([^)]*\)", "", unlink(cells[low.index(items_name)])).split(","):
             if item_id(part):
                 found[item_id(part)] = item_id(cells[low.index("group")])
     return found

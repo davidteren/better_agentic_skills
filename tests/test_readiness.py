@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -84,6 +85,12 @@ class CheckTest(unittest.TestCase):
         for gaps in ("none", "", "-"):
             code, lines = self.changed(ROW_9, "| #9 | ready | %s |" % gaps)
             self.assertEqual(code, 0, (gaps, lines))
+
+    def test_linked_ids(self):
+        linked = re.sub(r"#(9|10|11)\b", r"[#\1](https://github.com/o/r/issues/\1)", WORKLIST)
+        code, lines = readiness.check(self.folder(linked, DECISIONS))
+        self.assertEqual(code, 0, lines)
+        self.assertIn("#9: ready", lines)
 
     def test_wrong_use_message(self):
         error = io.StringIO()

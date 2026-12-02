@@ -264,8 +264,10 @@ def snapshot_run(run, queue_row, now):
         elif "final, not verified" in low or (word == "needs-fix" and "final" in low):
             needs_you.append({"kind": "unverified", "text": cut("%s %s" % (group_id, status)), "group": group_id})
 
-    needs_you = [{"kind": "decision", "text": text, "group": group}
-                 for text, group in open_decisions(decisions_text)] + needs_you
+    closed = queue == "done" or all_closed
+    # A finished run took the default of each open decision, so they no longer need the owner.
+    decisions = [] if closed else open_decisions(decisions_text)
+    needs_you = [{"kind": "decision", "text": text, "group": group} for text, group in decisions] + needs_you
     if queue == "needs David":
         needs_you.append({"kind": "queue", "text": queue_note or "The queue says needs David.", "group": None})
 
@@ -277,7 +279,7 @@ def snapshot_run(run, queue_row, now):
         health = "needs-you"
     elif problems:
         health = "problem"
-    elif queue == "done" or all_closed:
+    elif closed:
         health = "done"
     else:
         health = "healthy"

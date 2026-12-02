@@ -308,7 +308,8 @@ function statusText(snap: Snapshot): string | undefined {
 const needsKeys = (snap: Snapshot): string[] =>
   snap.runs.flatMap(run => run.needs_you.map(item => `${runKey(run)}: ${item.group ?? ''} ${item.text}`))
 
-// What changed since the last snapshot this session saw, as [key, text]. The key names the change on this computer.
+// What changed since the last snapshot this session saw, as [key, text]. The key is the full status text, which
+// the run writes with a time, so a group that returns to a state is sent again and two sessions agree on the key.
 function changes(previous: Snapshot, snap: Snapshot): [string, string][] {
   const before = new Map(previous.runs.map(run => [runKey(run), run]))
   const out: [string, string][] = []
@@ -321,7 +322,7 @@ function changes(previous: Snapshot, snap: Snapshot): [string, string][] {
       const was = old.groups.find(g => g.id === group.id)
       if (!NOTIFY_WORDS.includes(word) || (was && was.word === word && was.pr === group.pr)) continue
       const pr = group.pr === null ? '' : ` #${group.pr}`
-      out.push([`${runKey(run)}/${group.id}/${word}${pr}`, `${name}: ${group.id} ${word}${pr}`])
+      out.push([`${runKey(run)}/${group.id}/${group.status}`, `${name}: ${group.id} ${word}${pr}`])
     }
     const oldNeeds = new Set(old.needs_you.map(item => item.text))
     for (const item of run.needs_you) {

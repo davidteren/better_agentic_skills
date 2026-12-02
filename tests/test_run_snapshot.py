@@ -223,6 +223,13 @@ class RunSnapshotTest(unittest.TestCase):
         data = snap(self.temp() / "missing")
         self.assertEqual((data["runs"], data["errors"]), ([], []))
 
+    def test_finished_run_drops_open_decisions(self):
+        folder = self.temp()
+        run = self.make_run(folder, "| 1 | A x | #1 | merged |")
+        (run / "DECISIONS.md").write_text("## Open (David)\n\n- Pick a name\n", encoding="utf-8")
+        result = self.only_run(folder)
+        self.assertEqual((result["needs_you"], result["health"]), ([], "done"))
+
     def test_done_health(self):
         folder = self.temp()
         self.make_run(folder, "| 1 | A x | #1 | merged |\n| 2 | B y | #2 | skipped |")

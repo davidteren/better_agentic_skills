@@ -56,9 +56,9 @@ class RunError(Exception):
     """A run folder cannot be read as the snapshot expects."""
 
 
-def cut(text, limit=NOTE_LIMIT):
+def cut(text):
     text = " ".join(text.split())
-    return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
+    return text if len(text) <= NOTE_LIMIT else text[:NOTE_LIMIT - 1].rstrip() + "…"
 
 
 def table_rows(lines):

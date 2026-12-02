@@ -235,3 +235,4 @@ Built by: Opus 5.5, effort `medium` (`high` for `run_snapshot.py`). The plan was
 7. **Notifications:** at most three per snapshot (two, then one "And N more changes"). A run folder that is new in a snapshot is not a change.
 8. **Each group also carries `word`**, the first word of its status in lower case, so the mod does not parse the status a second time.
 9. **Run tabs** show the project and the run name without its date.
+10. **Review wording.** The empty state says "No orchestrated runs in <folder>.", the band says "<n> run items need you" (it counts blocked groups and queue holds too), and the footer and needs-you buttons say "Copy folder path" and "Copy path", because they copy and do not open anything. The selected tab and the current step carry a mark (`◂`, `[build]`), so they read without colour.

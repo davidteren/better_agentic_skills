@@ -132,8 +132,7 @@ test('with no runs the pane says so', async ($, on) => {
   await clock.settle()
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...PANE, surface })
-    expect(await ui.find({ type: 'Text', text: 'No orchestrated runs on this computer.' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: '/orch' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'No orchestrated runs in /orch.' })).toBeDefined()
     await ui.unmount()
   }
 })
@@ -192,18 +191,18 @@ test('the band shows a new needs-you entry, hides after Dismiss, and returns for
   await clock.settle()
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...BAND, surface })
-    expect(await ui.find({ type: 'Text', text: '1 run decision needs you' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: '1 run item needs you' })).toBeDefined()
     await ui.unmount()
   }
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'band-dismiss' })
   expect(await ui.find({ type: 'Button', key: 'band-dismiss' })).toBeUndefined()
   await change(reply, clock, [run({ needs_you: [first, { kind: 'blocked', text: 'B blocked', group: 'B' }] })])
-  expect(await ui.find({ type: 'Text', text: '1 run decision needs you' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '1 run item needs you' })).toBeDefined()
   await ui.unmount()
 })
 
-test('a group change sends one notification, and a session with the same store sends none', async ($, on) => {
+test('a group change sends one notification, and the same state again sends none', async ($, on) => {
   const notes: string[] = []
   const before = [run()]
   const after = [run({ groups: [group('A', 'pr-open #42', 'pr', { pr: 42 }), group('B', 'merged', 'merged'), group('C', 'todo', 'todo')] })]

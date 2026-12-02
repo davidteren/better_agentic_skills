@@ -20,7 +20,6 @@ const MAX_QUIET_MS = 10 * 60_000 // a stale lock is a change of time, not of fil
 
 const snapshot = atom({ plugin: 'ba-orchestration', key: 'snapshot' } as const, null, { shape: 'snapshot-1' })
 const snapshotError = atom({ plugin: 'ba-orchestration', key: 'snapshotError' } as const, null)
-const updatedAt = atom({ plugin: 'ba-orchestration', key: 'updatedAt' } as const, null)
 const tab = atom({ plugin: 'ba-orchestration', key: 'tab' } as const, null)
 const openGroups = atom({ plugin: 'ba-orchestration', key: 'openGroups' } as const, [])
 const dismissed = atom({ plugin: 'ba-orchestration', key: 'dismissed' } as const, [])
@@ -134,7 +133,7 @@ function Track(ui: Ui, group: Group) {
     <Text>
       {TRACK.map(([, label], index) => (
         <Text color={index < reached ? 'success' : index === reached ? 'suggestion' : undefined} dimColor={index > reached}>
-          {label}{index < TRACK.length - 1 ? ' · ' : ''}
+          {index === reached ? `[${label}]` : label}{index < TRACK.length - 1 ? ' · ' : ''}
         </Text>
       ))}
     </Text>
@@ -186,7 +185,7 @@ async function copyText($: $, surface: string, text: string, what: string): Prom
   $.ui.toast(copied.isCopied ? `Copied ${what}.` : `Could not copy: ${text}`)
 }
 
-function RunView(ui: Ui, $: $, surface: string, snap: Snapshot, run: Run, open: readonly string[], now: number, updated: number | null) {
+function RunView(ui: Ui, $: $, surface: string, snap: Snapshot, run: Run, open: readonly string[], now: number) {
   const { Box, Text, Button } = ui
   const lock = run.lock
   const lockText = lock.state === 'none' ? 'no lock' : lock.state === 'unreadable' ? 'lock unreadable' : `${lock.state} ${ago(lock.last_sign_of_life, now)}`
@@ -207,7 +206,7 @@ function RunView(ui: Ui, $: $, surface: string, snap: Snapshot, run: Run, open: 
           {run.needs_you.slice(0, MAX_NEEDS).map((item, index) => (
             <Box flexDirection="row" gap={1}>
               <Box flexGrow={1} flexShrink={1}><Text>{item.group ? `${item.group}: ` : ''}{item.text}</Text></Box>
-              <Button key={`copy-${index}`} label="Copy" plain dimColor onPress={() => copyText($, surface, pointer(item.kind), 'the file path')} />
+              <Button key={`copy-${index}`} label="Copy path" plain dimColor onPress={() => copyText($, surface, pointer(item.kind), 'the file path')} />
             </Box>
           ))}
           {run.needs_you.length > MAX_NEEDS && <Text dimColor>and {run.needs_you.length - MAX_NEEDS} more in DECISIONS.md and WORKLIST.md</Text>}
@@ -220,9 +219,9 @@ function RunView(ui: Ui, $: $, surface: string, snap: Snapshot, run: Run, open: 
       )}
       {run.groups.map(group => GroupCard(ui, $, run, group, open.includes(`${runKey(run)}/${group.id}`), now))}
       <Box flexDirection="row" gap={2} flexWrap="wrap">
-        <Text dimColor>Updated {updated === null ? 'never' : ago(new Date(updated).toISOString(), now)}</Text>
+        <Text dimColor>Updated {ago(snap.generated_at, now)}</Text>
         <Button key="refresh" label="Refresh" plain dimColor onPress={() => refresh($)} />
-        <Button key="open-folder" label="Open folder" plain dimColor onPress={() => copyText($, surface, run.path, 'the run folder path')} />
+        <Button key="open-folder" label="Copy folder path" plain dimColor onPress={() => copyText($, surface, run.path, 'the run folder path')} />
       </Box>
     </Box>
   )
@@ -277,7 +276,6 @@ async function takeSnapshot($: $): Promise<void> {
   }
   await update($, snapshot, () => next)
   await update($, snapshotError, () => null)
-  await update($, updatedAt, () => loop.lastRunAt)
   loop.lastSignature = previous ? before : await signature($, next)
   await afterSnapshot($, previous, next)
 }
@@ -391,7 +389,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="row" gap={1}>
         <Text color="warning">◆</Text>
-        <Text>{count} run decision{count === 1 ? ' needs' : 's need'} you</Text>
+        <Text>{count} run item{count === 1 ? ' needs' : 's need'} you</Text>
         <Button key="band-open" label="Open" plain dimColor onPress={() => $.ui.open({ id: PANE, title: 'Runs' })} />
         <Button key="band-dismiss" label="Dismiss" plain dimColor onPress={() => dismissBand($)} />
       </Box>
@@ -417,8 +415,7 @@ export const register: Register = on => {
       return (
         <Box flexDirection="column" paddingX={1} paddingY={1}>
           {errorLine}
-          <Text>No orchestrated runs on this computer.</Text>
-          <Text dimColor>{snap.folder}</Text>
+          <Text>No orchestrated runs in {snap.folder}.</Text>
         </Box>
       )
     }
@@ -437,12 +434,12 @@ export const register: Register = on => {
         <Box flexDirection="row" flexWrap="wrap" gap={1}>
           {tabs.map(run => (
             <Button key={`tab-${runKey(run)}`} plain dimColor={run !== chosen || showDone} onPress={() => update($, tab, () => runKey(run))}>
-              <Text color={HEALTH[run.health].color}>{HEALTH[run.health].glyph}</Text> {run.project} {shortRun(run)}
+              <Text color={HEALTH[run.health].color}>{HEALTH[run.health].glyph}</Text> {run.project} {shortRun(run)}{run === chosen && !showDone ? ' ◂' : ''}
             </Button>
           ))}
           {done.length > 0 && (
             <Button key="tab-done" plain dimColor={!showDone} onPress={() => update($, tab, () => 'done')}>
-              <Text color="inactive">✓</Text> Done ({done.length})
+              <Text color="inactive">✓</Text> Done ({done.length}){showDone ? ' ◂' : ''}
             </Button>
           )}
         </Box>
@@ -452,7 +449,7 @@ export const register: Register = on => {
                 ✓ {run.project} {run.run} <Text dimColor>{run.counts.merged} of {run.counts.groups} merged</Text>
               </Button>
             ))
-          : RunView(ui, $, e.surface, snap, chosen, open, now, await read($, updatedAt))}
+          : RunView(ui, $, e.surface, snap, chosen, open, now)}
         {snap.errors.map(line => <Text dimColor>Not shown: {line}</Text>)}
       </Box>
     )

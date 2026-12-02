@@ -125,11 +125,11 @@ The plugin carries a mod: a live, read-only view of your runs beside the chat. I
 
 - **`/orch`** opens the pane "Runs". It has one tab per run that is not done, with a health mark (`●` healthy, `▲` problem, `◆` needs you, `✓` done), and a "Done" tab for the rest.
 - **Summary:** groups merged, active helpers, the context budget with a meter, and the orchestrator lock (`fresh 12m ago` or `stale 3h ago`).
-- **Needs you:** each open decision in `DECISIONS.md`, each blocked or not verified group, and a queue status of `needs David`. Copy puts the path of the file to read on the clipboard.
+- **Needs you:** each open decision in `DECISIONS.md`, each blocked or not verified group, and a queue status of `needs David`. Copy path puts the path of the file to read on the clipboard.
 - **Problems:** a stale lock while the queue says running, a silent helper, a skipped review lens, a helper or a run over its cap, an unreadable file.
 - **Groups:** one card per group in worklist order, with its status, a five-step track (plan, build, PR, verify, merged) and, opened, each helper with its model, effort, last moment and context meter.
 - **Status line:** shown only while a run is live (its queue says `running` or its lock is fresh): the run, groups merged, active helpers and the decisions that need you.
-- **Band above the prompt:** shown while a run decision needs you that you did not dismiss. Dismiss holds for every session until a new entry appears.
+- **Band above the prompt:** shown while a needs-you item (a decision, a blocked or not verified group, a queue hold) is not dismissed. Dismiss holds for every session until a new entry appears.
 - **Notifications:** one when a group reaches `pr-open`, `verified`, `needs-fix`, `merged` or `blocked`, when a new entry needs you, and when a run is done. Each change is sent once on this computer, however many sessions are open. The first snapshot of a session sends none.
 
 How it works: once a minute the mod checks the modification times of the run files. When one changed (or after 10 minutes), it runs `scripts/run_snapshot.py`, which reads every run folder and prints one JSON snapshot. The mod draws that snapshot. It never starts, stops or changes a run: the run files stay the only source of truth. It makes no GitHub calls, and it reads the budget caps from each run's Budget table in `WORKLIST.md`.

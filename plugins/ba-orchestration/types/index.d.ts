@@ -53,7 +53,6 @@ declare module 'claude-code' {
     'ba-orchestration': {
       snapshot: Shaped<Snapshot | null>
       snapshotError: string | null
-      updatedAt: number | null
       tab: string | null
       openGroups: string[]
       dismissed: string[]

@@ -11,8 +11,10 @@ Commands:
       Give the lock back.
   runstate.py helper <run-folder> <group> <role> <moment> [--pr N] [--branch NAME] [--note TEXT]
       Write state/<group>-<role>.json for one helper at one moment.
+  runstate.py limit <run-folder> --until TIME --model TEXT [--message TEXT]
+      Record a usage-limit stop: the LIMIT file, one STATE.md line and the QUEUE.md row.
   runstate.py status <run-folder>
-      Print the lock and one line per helper. A read: it writes nothing.
+      Print the lock, the usage limit while it holds, and one line per helper. A read: it writes nothing.
 
 A lock is fresh when its newest sign of life (the lock heartbeat or any
 helper state write) is at most 120 minutes old. Else it is stale, and a new
@@ -20,6 +22,7 @@ start may take it over.
 
 Exit codes: 0 done, or the answer is yes. 1 the answer is no (a refused lock,
 a lock you do not hold). 2 wrong use, or something is broken.
+`limit`: 1 means that LIMIT and STATE.md are written and the QUEUE.md row is not.
 
 Python 3.9 or later, standard library only.
 """
@@ -346,8 +349,104 @@ def lock_line(run, now):
     return "lock: held, last sign of life %s ago (%s), %s" % (age_text(age), source, word)
 
 
+def _cells(line):
+    return [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+
+def set_queue_row(queue_path, project, run_name, status, start_after):
+    """Set the Status and Start after cells of one run's row. Return None, or the reason it is not set."""
+    queue_path = Path(queue_path)
+    if not queue_path.is_file():
+        return "no QUEUE.md at %s" % queue_path
+    lines = queue_path.read_text(encoding="utf-8").splitlines(True)
+    header = None
+    for index, line in enumerate(lines):
+        if line.startswith("|"):
+            names = [cell.lower() for cell in _cells(line)]
+            if "status" in names and "start after" in names:
+                header = (index, names)
+                break
+    if header is None:
+        return "no table with the columns Status and Start after"
+    start, names = header
+    if "project" not in names or "run" not in names:
+        return "no table with the columns Status and Start after"
+    matches = []
+    for index in range(start + 1, len(lines)):
+        if not lines[index].startswith("|"):
+            break
+        cells = _cells(lines[index])
+        if len(cells) <= max(names.index("project"), names.index("run")):
+            continue
+        run_cell = cells[names.index("run")]
+        if cells[names.index("project")] == project and (
+                run_cell == run_name or "`%s`" % run_name in run_cell):
+            matches.append(index)
+    if not matches:
+        return "no row for %s %s" % (project, run_name)
+    if len(matches) > 1:
+        return "%d rows match %s %s" % (len(matches), project, run_name)
+    index = matches[0]
+    cells = _cells(lines[index])
+    if len(cells) != len(names):
+        return "the row has %d cells, the header has %d" % (len(cells), len(names))
+    cells[names.index("status")] = status
+    cells[names.index("start after")] = start_after
+    ending = "\n" if lines[index].endswith("\n") else ""
+    lines[index] = "| " + " | ".join(cells) + " |" + ending
+    tmp = queue_path.with_name(queue_path.name + ".tmp")
+    tmp.write_text("".join(lines), encoding="utf-8")
+    os.replace(str(tmp), str(queue_path))
+    return None
+
+
+def write_limit(run, until, model, message, now):
+    try:
+        until_time = parse_time(until or "")
+    except ValueError:
+        until_time = None
+    if until_time is None or until_time <= now:
+        raise UsageError("--until must be a UTC time after now, in the form 2026-12-07T08:00:00Z")
+    until = time_text(until_time)
+    message = " ".join((message or "").splitlines()).strip()[:200]
+    run = Path(run)
+    write_json(run / "LIMIT", {"model": model, "until": until, "message": message, "written_at": time_text(now)})
+    _append_state_line(run, ("- %s Usage limit: %s is limited until %s. %s" % (time_text(now), model, until,
+                                                                             message)).rstrip())
+    status = "waiting (limit until %s)" % until
+    why = set_queue_row(run.parent.parent / "QUEUE.md", run.parent.name, run.name, status,
+                        "%s (the usage limit resets)" % until)
+    if why is None:
+        return 0, "limit written: %s until %s. QUEUE.md row set to %s." % (model, until, status)
+    return 1, ("limit written to LIMIT and STATE.md, but the QUEUE.md row is not set: %s. Do not run this command "
+               "again. Set the row by hand: Status \"%s\", Start after \"%s\"." % (why, status, until))
+
+
+def limit_line(run, now):
+    path = Path(run) / "LIMIT"
+    if not os.path.lexists(str(path)):
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or not isinstance(data.get("model"), str) \
+                or not isinstance(data.get("until"), str):
+            raise ValueError("not a limit object")
+        until = parse_time(data["until"])
+    except (OSError, ValueError):
+        return "limit: unreadable (%s)" % path
+    if until <= now:
+        return None  # a passed limit prints nothing; the file stays as the record for the retro
+    text = "limit: %s until %s, resets in %s" % (data["model"], data["until"], age_text((until - now).total_seconds()))
+    if isinstance(data.get("message"), str) and data["message"]:
+        text += " (%s)" % data["message"]
+    return text + " -> wait"
+
+
 def status_lines(run, now):
     lines = [lock_line(run, now)]
+    limit = limit_line(run, now)
+    if limit is not None:
+        lines.append(limit)
     states = helper_states(run)
     for name, state in states:
         if state is None:
@@ -381,6 +480,11 @@ def build_parser():
     helper.add_argument("--pr", type=int)
     helper.add_argument("--branch")
     helper.add_argument("--note")
+    limit = sub.add_parser("limit")
+    limit.add_argument("run_folder")
+    limit.add_argument("--until", required=True)
+    limit.add_argument("--model", required=True)
+    limit.add_argument("--message")
     status = sub.add_parser("status")
     status.add_argument("run_folder")
     return parser
@@ -396,6 +500,8 @@ def dispatch(args, now):
         return release(run, check_session(args.session))
     if args.command == "helper":
         return write_helper(run, args.group, args.role, args.moment, now, args.pr, args.branch, args.note)
+    if args.command == "limit":
+        return write_limit(run, args.until, args.model, args.message, now)
     if args.command == "status":
         return 0, "\n".join(status_lines(run, now))
     raise UsageError("unknown command")

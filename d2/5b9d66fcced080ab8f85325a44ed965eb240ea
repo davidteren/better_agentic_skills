@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_5c66750da768c6::t_bc095d0600e932 9
+plugins/ba-orchestration/scripts/handback.py
+  s_5c66750da768c6::t_5552e040245841 585-587
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_5c66750da768c6::t_11b8459255833a 121
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_5c66750da768c6::t_0dbfe6adbc2987 113
+tests/test_handback.py
+  s_5c66750da768c6::t_b2c265e1ce11b6 436-437
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d25b9d66fcced080ab8f85325a44ed965eb240ea",
+  "prompts": {},
+  "sessions": {
+    "s_5c66750da768c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1131ae56-9088-48c0-818f-73611f6c42cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

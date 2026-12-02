@@ -51,5 +51,15 @@ class EndOfRunOrderTest(unittest.TestCase):
             self.assertIn("last write to the run folder", flat(path.read_text()), path.name)
 
 
+class HandOverTest(unittest.TestCase):
+    def test_each_hand_over_names_the_stop_block(self):
+        part = "`WORKLIST.md` and the stop block, release the lock, and only then start"
+        for name in RUN_FILES:
+            text = flat((T / name).read_text())
+            self.assertGreaterEqual(text.count(part), 2, name)
+            self.assertNotIn("write the state to `WORKLIST.md`, release the lock", text, name)
+        self.assertIn(part, flat(SKILL.read_text()))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -23,7 +23,11 @@ export type Group = {
   helpers: Helper[]
 }
 
-export type NeedsYou = { kind: 'decision' | 'blocked' | 'unverified' | 'queue'; text: string; group: string | null }
+// Only what stops a run or waits on the owner.
+export type NeedsYou = { kind: 'blocked' | 'unverified' | 'queue'; text: string; group: string | null }
+
+// An "## Open (David)" item of DECISIONS.md. The run goes on with its default, so it never stops the run.
+export type OpenDecision = { text: string; group: string | null }
 
 export type Run = {
   project: string
@@ -35,6 +39,7 @@ export type Run = {
   health: 'healthy' | 'problem' | 'needs-you' | 'done'
   groups: Group[]
   needs_you: NeedsYou[]
+  open_decisions: OpenDecision[]
   problems: string[]
   budget: { used: number; cap: number }
   counts: { groups: number; merged: number; active: number }
@@ -55,7 +60,6 @@ declare module 'claude-code' {
       snapshotError: string | null
       tab: string | null
       openGroups: string[]
-      dismissed: string[]
     }
   }
 }

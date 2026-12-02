@@ -138,11 +138,19 @@ class RunSnapshotTest(unittest.TestCase):
             "| 2 | Not open | today |\n", encoding="utf-8")
         self.write_queue(folder, "needs David: merge #605")
         result = self.only_run(folder)
-        self.assertEqual([(n["kind"], n["group"]) for n in result["needs_you"]],
-                         [("decision", "A"), ("blocked", "B"), ("queue", None)])
-        self.assertEqual(result["needs_you"][0]["text"], "Pick the rounding rule")
-        self.assertEqual(result["needs_you"][2]["text"], "merge #605")
+        self.assertEqual([(n["kind"], n["group"]) for n in result["needs_you"]], [("blocked", "B"), ("queue", None)])
+        self.assertEqual(result["needs_you"][1]["text"], "merge #605")
+        self.assertEqual(result["open_decisions"], [{"text": "Pick the rounding rule", "group": "A"}])
         self.assertEqual(result["health"], "needs-you")
+
+    def test_open_decisions_alone_do_not_need_you(self):
+        folder = self.temp()
+        run = self.make_run(folder, "| 1 | A x | #1 | building |")
+        (run / "DECISIONS.md").write_text("## Open (David)\n\n- Pick a name\n", encoding="utf-8")
+        result = self.only_run(folder)
+        self.assertEqual(result["needs_you"], [])
+        self.assertEqual(result["open_decisions"], [{"text": "Pick a name", "group": None}])
+        self.assertEqual(result["health"], "healthy")
 
     def test_open_list_items_and_placeholders(self):
         text = "## Open (David)\n\n- Pick a name\n- <question>\n\n## Made\n\n- Not open\n"
@@ -235,7 +243,7 @@ class RunSnapshotTest(unittest.TestCase):
         run = self.make_run(folder, "| 1 | A x | #1 | merged |")
         (run / "DECISIONS.md").write_text("## Open (David)\n\n- Pick a name\n", encoding="utf-8")
         result = self.only_run(folder)
-        self.assertEqual((result["needs_you"], result["health"]), ([], "done"))
+        self.assertEqual((result["needs_you"], result["open_decisions"], result["health"]), ([], [], "done"))
 
     def test_closed_run_with_old_problems_is_done(self):
         folder = self.temp()

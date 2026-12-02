@@ -123,13 +123,13 @@ David is the author of this plugin. In this version, the text stays the same on 
 
 The plugin carries a mod: a live, read-only view of your runs beside the chat. It needs a Claude Code version with mods (function hooks). Other tools ignore it, and the skills and scripts work without it.
 
-- **`/orch`** opens the pane "Runs". It has one tab per run that is not done, with a health mark (`●` healthy, `▲` problem, `◆` needs you, `✓` done), and a "Done" tab for the rest.
+- **`/orch`** opens the pane "Runs" where the app places panes (in the desktop app, the side pane), or brings it forward when it is already open. A session that starts while a run is active opens the pane by itself, without taking the keyboard. The pane has one tab per run that is not done, with a health mark (`●` healthy, `▲` problem, `◆` needs you, `✓` done), and a "Done" tab for the rest.
 - **Summary:** groups merged, active helpers, the context budget with a meter, and the orchestrator lock (`fresh 12m ago` or `stale 3h ago`).
-- **Needs you:** each open decision in `DECISIONS.md`, each blocked or not verified group, and a queue status of `needs David`. Copy path puts the path of the file to read on the clipboard.
+- **Needs you:** only what stops a run or waits on you: each blocked or `plan-no-go` group, each final PR that is not verified, and a queue status of `needs David`. Copy path puts the path of the file to read on the clipboard.
+- **Open decisions:** the `## Open (David)` items of `DECISIONS.md`, as one collapsed card, "N open decisions (the run goes on with its default)". They never stop the run, so they do not count as needs you.
 - **Problems:** a stale lock while the queue says running, a silent helper, a skipped review lens, a helper or a run over its cap, an unreadable file.
 - **Groups:** one card per group in worklist order, with its status, a five-step track (plan, build, PR, verify, merged) and, opened, each helper with its model, effort, last moment and context meter.
-- **Status line:** shown only while a run is live (its queue says `running` or its lock is fresh): the run, groups merged, active helpers and the decisions that need you.
-- **Band above the prompt:** shown while a needs-you item (a decision, a blocked or not verified group, a queue hold) is not dismissed. Dismiss holds for every session until a new entry appears.
+- **Status line:** shown only while a run is live (its queue says `running` or its lock is fresh): the run, groups merged, active helpers and the items that need you.
 - **Notifications:** one when a group reaches `pr-open`, `verified`, `needs-fix`, `merged` or `blocked`, when a new entry needs you, and when a run is done. Each change is sent once on this computer, however many sessions are open. The first snapshot of a session sends none.
 
 How it works: once a minute the mod checks the modification times of the run files. When one changed (or after 10 minutes), it runs `scripts/run_snapshot.py`, which reads every run folder and prints one JSON snapshot. The mod draws that snapshot. It never starts, stops or changes a run: the run files stay the only source of truth. It makes no GitHub calls, and it reads the budget caps from each run's Budget table in `WORKLIST.md`.

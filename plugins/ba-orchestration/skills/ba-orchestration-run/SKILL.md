@@ -240,6 +240,11 @@ older version: follow the order here. The lock release is the last write to the 
 what a session-end skill would write there (the state, the queue row, the sync). Before the end, stop each helper
 only after its work is committed and pushed.
 
+A session can also end before the run does: at a hand-over ("The lock", step 9) or when it lost the lock ("The
+lock", step 7). Leave the `QUEUE.md` row as it is: the run goes on. At a hand-over, write `WORKLIST.md` and the
+stop block, then release the lock. After a lost lock, do only what step 7 says, and release nothing: the lock is not
+yours. Then run the session-end skill.
+
 If this computer has a session-end skill, run it in this session as the last step. This plugin ships none. Do not
 archive the session from another session or from the sidebar: a plain archive skips the close-out.
 

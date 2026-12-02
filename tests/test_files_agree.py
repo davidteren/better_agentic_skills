@@ -39,7 +39,8 @@ class EndOfRunOrderTest(unittest.TestCase):
             close = flat(section_text((T / name).read_text(), "## Phase 3: close"))
             start = close.find("7. End the run in this order.")
             self.assertNotEqual(start, -1, name)
-            assert_in_order(self, close[start:], END_ORDER, name)
+            # The last part is the bullet itself, so that the "last message" bullet cannot stand in for it.
+            assert_in_order(self, close[start:], END_ORDER[:-1] + ("Run the session-end skill",), name)
         assert_in_order(self, flat(section_text(SKILL.read_text(), "## Ending the session")), END_ORDER,
                         "the run skill")
         lines = [line for line in FILES.read_text().splitlines() if line.startswith("- End of a run:")]
@@ -49,6 +50,11 @@ class EndOfRunOrderTest(unittest.TestCase):
     def test_the_release_is_the_last_write_to_the_run_folder(self):
         for path in [T / name for name in RUN_FILES] + [SKILL, FILES]:
             self.assertIn("last write to the run folder", flat(path.read_text()), path.name)
+
+    def test_the_skill_says_how_a_session_ends_before_the_run(self):
+        text = flat(section_text(SKILL.read_text(), "## Ending the session"))
+        for part in ("at a hand-over", "lost the lock", "Leave the `QUEUE.md` row as it is"):
+            self.assertIn(part, text)
 
 
 class HandOverTest(unittest.TestCase):

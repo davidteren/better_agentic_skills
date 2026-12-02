@@ -1,0 +1,37 @@
+CHANGELOG.md
+  s_5c66750da768c6::t_5ee239a5ae614a 13-20
+plans/2026-12-02-ba-orchestration-run-pane.md
+  s_5c66750da768c6::t_2672e97941f921 241-248
+plugins/ba-orchestration/.claude-plugin/plugin.json
+  s_5c66750da768c6::t_427674066d7963 4
+plugins/ba-orchestration/README.md
+  s_5c66750da768c6::t_df55a4dfcc7b7b 127,129-130,133
+plugins/ba-orchestration/docs/FILES.md
+  s_5c66750da768c6::t_7149dc083d33c0 311
+plugins/ba-orchestration/hooks/register.test.tsx
+  s_5c66750da768c6::t_9074faafbe94fa 46,63,65,86-87,93-94,167,181-200,203-220,222-229,277
+plugins/ba-orchestration/hooks/register.tsx
+  s_5c66750da768c6::t_1de028d63edb09 21,190-193,213-222,360-363,378-382,388
+plugins/ba-orchestration/scripts/run_snapshot.py
+  s_5c66750da768c6::t_0729abf7449e38 16-20,276-278,305
+plugins/ba-orchestration/types/index.d.ts
+  s_5c66750da768c6::t_723ac24796e22e 26-30,42
+tests/test_run_snapshot.py
+  s_5c66750da768c6::t_d73d446b4d2bb0 141-143,146-154,246
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "694ee282ccce4f40e921576f54ac5a4694ea3737",
+  "prompts": {},
+  "sessions": {
+    "s_5c66750da768c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1131ae56-9088-48c0-818f-73611f6c42cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

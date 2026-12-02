@@ -75,5 +75,12 @@ class HelperStatePointerTest(unittest.TestCase):
             self.assertIn(heading, rules)
 
 
+class QueueRowTest(unittest.TestCase):
+    def test_the_start_order_sets_the_queue_row_after_the_lock(self):
+        order = flat(section_text(SKILL.read_text(), "## Every start, in order"))
+        assert_in_order(self, order, ('2. The lock ("The lock").', "`QUEUE.md` row to `running`", "3. The tools"),
+                        "the run skill")
+
+
 if __name__ == "__main__":
     unittest.main()

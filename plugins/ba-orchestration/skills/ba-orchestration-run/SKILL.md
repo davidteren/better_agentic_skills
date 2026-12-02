@@ -209,7 +209,8 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/R
 
 `<orchestration folder>/QUEUE.md` lists every run and brief.
 
-1. At the start: set this run's row to `running`. Add the row if it is missing.
+1. At the start: set this run's row to `running`, right after you take the lock ("Every start, in order", step 2).
+   Add the row if it is missing.
 2. At the end ("Ending the session"): set the row to `done` or `needs David`, with a few words on why. A run that
    ends with a group that needs a fix or is not verified sets
    `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`.
@@ -256,7 +257,7 @@ The same call starts and resumes a run. A resumed run also needs a new session. 
 this order:
 
 1. The checks ("Checks before the run").
-2. The lock ("The lock").
+2. The lock ("The lock"). Then set this run's `QUEUE.md` row to `running` ("The queue", item 1).
 3. The tools ("The run tools").
 4. The state: `python3 <run folder>/tools/scripts/runstate.py status <run folder>`.
    - A `helper:` line that ends with `-> skip`: that helper finished its work. Do not start it again for the same

@@ -240,7 +240,7 @@ class RunSnapshotTest(unittest.TestCase):
     def test_closed_run_with_old_problems_is_done(self):
         folder = self.temp()
         run = self.make_run(folder, "| 1 | A x | #1 | merged |")
-        self.write_record(run, group="A", role="builder", context_tokens=300000)
+        self.write_record(run, group="A", role="builder", context_tokens=800000)  # over the run cap of 675,000
         result = self.only_run(folder)
         self.assertEqual(result["health"], "done")
         self.assertTrue(result["problems"])

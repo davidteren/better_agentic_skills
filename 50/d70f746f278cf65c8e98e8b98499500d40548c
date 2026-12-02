@@ -1,0 +1,29 @@
+CHANGELOG.md
+  s_5c66750da768c6::t_268fc9cd8e5dcf 9
+plugins/ba-orchestration/docs/FILES.md
+  s_5c66750da768c6::t_400ab2f7e61dda 148
+plugins/ba-orchestration/scripts/worktrees.py
+  s_5c66750da768c6::t_807b3f7adc5d0d 11,13-14,69,73,79,85,114-119,126-129,138-148,152,166-170,172-175,180-181,183-184,186-188,191-193,195-196,207-215,225-227
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_5c66750da768c6::t_28e1953f76b83f 197
+plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md
+  s_5c66750da768c6::t_f0a1fef3d3c8b7 88,94
+tests/test_worktrees.py
+  s_5c66750da768c6::t_be75b688cb282f 182-183,185,189,191-223,227-250,397-398
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "50d70f746f278cf65c8e98e8b98499500d40548c",
+  "prompts": {},
+  "sessions": {
+    "s_5c66750da768c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1131ae56-9088-48c0-818f-73611f6c42cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

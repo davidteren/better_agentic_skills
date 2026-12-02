@@ -1,6 +1,7 @@
 ---
 name: ba-orchestration-status
 description: Give a short, high-level status of all orchestrated work, from any folder. One line per run (healthy, has a problem, needs you, done), then what is queued and what it waits for, then a few lines of detail per run. It offers more detail on one run at the end. Use when the user says "orchestration status", "what is running", "what is left", "where are we", "what do I still need to start", or "/ba-orchestration-status". Read-only.
+context: fork
 model: haiku
 effort: low
 ---
@@ -30,7 +31,7 @@ The install commands are in "Requires" in the plugin's `README.md`.
 
 ## Model for this turn
 
-The header sets Haiku at `low` for this skill's turn only. The session's own model and effort do not change.
+The header sets Haiku at `low`. `context: fork` runs the skill in its own subagent, so the setting applies when the user types `/ba-orchestration-status` and when Claude starts the skill from plain words. The session's own model and effort do not change. The fork has no chat history, so the skill reads only files and tools.
 
 1. Before any other output, read the session's own settings (`mcp__ccd_session_mgmt__get_session` with
    `"self"`, loaded with ToolSearch; skip this outside the desktop app).

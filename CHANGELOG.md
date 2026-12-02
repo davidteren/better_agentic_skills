@@ -2,6 +2,14 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.0 (2 Dec 2026)
+
+The status skill's cheap model applies when you ask in plain words. Part of #26.
+
+- `ba-orchestration-status` now sets `context: fork`. A skill's `model` applies only to a typed `/name`, except in a fork, where it is the subagent's model. The docs section "Skill model headers" says which skills' headers apply when.
+- A test pins the status skill's `context`, `model` and `effort`.
+- Not checked: a real session (the owner's check, left open in #26).
+
 ## 0.7.0 (2 Dec 2026)
 
 Remove the run guard hook. The hard stops are soft rules now.

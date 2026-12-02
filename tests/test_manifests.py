@@ -50,6 +50,15 @@ class ReadmeTest(unittest.TestCase):
             self.assertIn("`%s`" % script.name, readme, script.name)
 
 
+class StatusSkillModelTest(unittest.TestCase):
+    def test_status_skill_forks_on_the_cheap_model(self):
+        path = ROOT / "plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md"
+        fields = frontmatter(path.read_text(encoding="utf-8"))
+        self.assertEqual(fields.get("context"), "fork")
+        self.assertEqual(fields.get("model"), "haiku")
+        self.assertEqual(fields.get("effort"), "low")
+
+
 class SkillTest(unittest.TestCase):
     def skill_files(self):
         return sorted(ROOT.glob("plugins/*/skills/*/SKILL.md"))

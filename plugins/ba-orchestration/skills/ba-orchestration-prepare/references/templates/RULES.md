@@ -23,7 +23,7 @@ Run folder: `<orchestration folder>/<project>/<run folder>`. Every command below
 
 ## Rules for a builder
 
-1. **Worktree.** Create a fresh worktree from the latest `origin/<base branch>`. Never work in the main checkout. Remove only worktrees you created. The worktree is made by hand, because an agent file's `isolation: worktree` starts from the default branch, which is wrong for an integration branch or for a group that builds on another group's branch.
+1. **Worktree.** Create a fresh worktree from the latest `origin/<base branch>`. Never work in the main checkout. Remove only worktrees you created. The worktree is made by hand, because an agent file's `isolation: worktree` starts from the default branch, which is wrong for an integration branch or for a group that builds on another group's branch. After the group's pull request is merged, the orchestrator removes this worktree with `worktree_cleanup.py`. Do not remove it yourself while the pull request is open.
 2. **Read first.** The project's `AGENTS.md`, the item text, and the plan file. The plan is the scope. Do not add features it does not name.
 3. **One commit per item.** A group can drop an item that is blocked or too large. Say so in the pull request body and in the report.
 4. **Local gate before every push:**

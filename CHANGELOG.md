@@ -2,6 +2,15 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.2 (3 Dec 2026)
+
+Remove a builder's worktree after its pull request is merged. Closes [issue #27](https://github.com/davidteren/better_agentic_skills/issues/27).
+
+- `scripts/worktree_cleanup.py` removes the worktree and the local branch only when the worktree is clean and every commit is already in the base. Dirty, unpushed and unmerged worktrees are kept. It never uses `--force`. `stale` lists merged worktrees and those whose branch is gone, with their size, and removes nothing.
+- A squash merge is kept, because those commits are not in the base. That is a default to revisit.
+- The run skill, the orchestrator templates and `RULES.md` call it after a merge and list anything still there in the summary. The status skill reports the stale list and does not remove anything.
+- Open problem 1 in `docs/IMPROVEMENTS.md` stays until a run has used this. Then it moves to `docs/LEARNINGS.md`.
+
 ## 0.8.1 (2 Dec 2026)
 
 Fix the run pane after first use.

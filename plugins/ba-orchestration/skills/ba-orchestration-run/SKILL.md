@@ -265,4 +265,4 @@ this order:
    - Start no helper in this step. Use these readings in step 6.
 5. Read `ORCHESTRATOR.md` in full, then the last stop block of `STATE.md`, `WORKLIST.md`, `RULES.md` and
    `DECISIONS.md`.
-6. Run the file's phases.
+6. Run the file's phases. When a group's pull request has merged, run the worktree command in `ORCHESTRATOR.md` ("When a pull request has merged"): `worktree_cleanup.py`. It removes a worktree only when that worktree is clean and its commits are already in the base. It never uses `--force`.

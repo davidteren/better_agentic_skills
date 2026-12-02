@@ -74,6 +74,7 @@ Say it in the user's words: a `fresh` lock means the run is running. A `stale` l
 1. `<orchestration folder>/QUEUE.md`: every run and brief, its status and its start command.
 2. For each run folder under `<orchestration folder>/<project>/`: the status column of
    `WORKLIST.md`, the newest change time of any file in the folder, and if `reports/SUMMARY.md` exists.
+   A folder whose name starts with `.` is not a run. Skip it.
 3. Sessions. In the desktop app, load `mcp__ccd_session_mgmt__list_sessions` with ToolSearch and call it. Match a
    session to a run by its title (`Orchestrator: <project> <run>`, `<project> <group>: plan` or `: build`,
    `ba-orchestration-run ...`) or its branch. If the session tool is missing, skip sources 3 and 4. The

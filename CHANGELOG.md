@@ -2,6 +2,14 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.2 (3 Dec 2026)
+
+Stop prepare on a stale checkout, and warn a run. Closes [issue #36](https://github.com/davidteren/better_agentic_skills/issues/36).
+
+- `scripts/check_checkout.py` fetches the remote and reports `behind:`, `ahead:` (unpushed commits on the main branch), `branch:` and `dirty:`. It asks the remote which branch is the default, so a stale `origin/HEAD` does not win. It does not pull or switch. Each git command stops after 120 seconds. SSH batch mode is added to an existing `GIT_SSH_COMMAND` or `core.sshCommand`. A `GIT_SSH` wrapper is left as it is. Exit 0 is clean and current. Exit 2 means the check did not run. The 120 second limit is a default to revisit.
+- Prepare runs it before anything else and stops on a finding. The owner updates the checkout, or the session reads only the remote main branch. The choice goes in `DECISIONS.md`. On a resume, prepare names each code-mapping helper whose output file is missing before it groups or writes the run folder. The scratch path `.prepare-scratch/maps/` is a default to revisit. Its name starts with a dot so it is not listed as a run, and prepare deletes it after the run folder is written. A helper brief repeats the checkout choice, so a helper does not search a stale checkout.
+- A run reports the same findings and continues. It builds in worktrees from the remote main branch, and planner briefs are told to read that branch rather than the stale checkout.
+
 ## 0.8.1 (2 Dec 2026)
 
 Fix the run pane after first use.

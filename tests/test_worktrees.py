@@ -1,0 +1,284 @@
+"""Check the worktree script (plugins/ba-orchestration/scripts/worktrees.py)."""
+
+import contextlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from script_loader import ROOT, SCRIPTS, load_script  # noqa: E402
+
+worktrees = load_script("worktrees")
+
+P = ROOT / "plugins" / "ba-orchestration"
+T = P / "skills" / "ba-orchestration-prepare" / "references" / "templates"
+SCRIPT = SCRIPTS / "worktrees.py"
+
+
+def git(*args):
+    done = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com"] + list(args),
+                          check=True, capture_output=True, text=True)
+    return done.stdout.strip()
+
+
+def run_script(*args, cwd=None, env=None):
+    return subprocess.run([sys.executable, str(SCRIPT)] + [str(a) for a in args],
+                          capture_output=True, text=True, cwd=cwd, env=env)
+
+
+class RepoMixin:
+    def setUp(self):
+        self.base = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, str(self.base), True)
+        self.repo = self.base / "project"
+        self.repo.mkdir()
+        git("-C", str(self.repo), "init", "-q")
+        git("-C", str(self.repo), "commit", "-q", "--allow-empty", "-m", "init")
+        self.run = self.base / "run"
+        (self.run / "state").mkdir(parents=True)
+        (self.run / "WORKLIST.md").write_text("# Worklist\n")
+        (self.run / "ORCHESTRATOR.md").write_text(
+            "Paste this into a new Claude Code session in `%s`.\n" % self.repo)
+
+    def write_state(self, group, branch, moment="done", pr=7):
+        state = {"group": group, "role": "builder", "moment": moment, "at": "2026-12-02T10:00:00Z", "pr": pr,
+                 "branch": branch}
+        (self.run / "state" / ("%s-builder.json" % group)).write_text(json.dumps(state))
+
+    def add_builder(self, group, branch, moment="done", pr=7):
+        path = self.base / ("wt-" + group)
+        git("-C", str(self.repo), "worktree", "add", "-q", str(path), "-b", branch)
+        (path / ("%s.txt" % group)).write_text("work\n")
+        git("-C", str(path), "add", ".")
+        git("-C", str(path), "commit", "-q", "-m", "work")
+        self.write_state(group, branch, moment, pr)
+        return path
+
+    def merged(self, path):
+        answer = {"number": 7, "state": "MERGED", "headRefOid": git("-C", str(path), "rev-parse", "HEAD")}
+        return lambda repo, ref: answer
+
+    def call(self, command, lookup, cwd=None):
+        args = worktrees.build_parser().parse_args([command, str(self.run)])
+        return worktrees.dispatch(args, pr_lookup=lookup, cwd=cwd or str(self.repo))
+
+
+class ScriptTest(RepoMixin, unittest.TestCase):
+    def test_remove_a_merged_clean_worktree(self):
+        path = self.add_builder("C", "feat/c")
+        code, out = self.call("remove", self.merged(path))
+        self.assertEqual(code, 0)
+        self.assertFalse(path.exists())
+        # The branch was never merged into the main branch here, so this also pins `branch -D`.
+        self.assertEqual(git("-C", str(self.repo), "branch", "--list", "feat/c"), "")
+        self.assertIn("C: removed", out)
+        self.assertIn("local branch deleted", out)
+
+    def test_list_removes_nothing(self):
+        path = self.add_builder("C", "feat/c")
+        code, out = self.call("list", self.merged(path))
+        self.assertEqual(code, 0)
+        self.assertTrue(path.exists())
+        self.assertNotEqual(git("-C", str(self.repo), "branch", "--list", "feat/c"), "")
+        self.assertIn("C: removable", out)
+        self.assertIn(" MB", out)
+        self.assertIn(str(path), out)
+        self.assertTrue(any(line.startswith("worktrees: found 1, removable 1") for line in out.splitlines()))
+
+    def test_untracked_file_keeps_it(self):
+        path = self.add_builder("C", "feat/c")
+        lookup = self.merged(path)
+        (path / "new.txt").write_text("x\n")
+        _code, out = self.call("remove", lookup)
+        self.assertTrue(path.exists())
+        self.assertIn("C: kept", out)
+        self.assertIn("uncommitted or untracked files: 1", out)
+
+    def test_changed_tracked_file_keeps_it(self):
+        path = self.add_builder("C", "feat/c")
+        lookup = self.merged(path)
+        (path / "C.txt").write_text("changed\n")
+        _code, out = self.call("remove", lookup)
+        self.assertTrue(path.exists())
+        self.assertIn("C: kept", out)
+
+    def test_commit_after_the_merge_keeps_it(self):
+        path = self.add_builder("C", "feat/c")
+        lookup = self.merged(path)
+        (path / "later.txt").write_text("x\n")
+        git("-C", str(path), "add", ".")
+        git("-C", str(path), "commit", "-q", "-m", "later")
+        _code, out = self.call("remove", lookup)
+        self.assertTrue(path.exists())
+        self.assertIn("HEAD is not the head of merged pull request #7", out)
+
+    def test_open_or_closed_pull_request_keeps_it(self):
+        path = self.add_builder("C", "feat/c")
+        for state, text in (("OPEN", "is open, not merged"), ("CLOSED", "is closed, not merged")):
+            with self.subTest(state=state):
+                answer = {"number": 7, "state": state, "headRefOid": git("-C", str(path), "rev-parse", "HEAD")}
+                _code, out = self.call("remove", lambda repo, ref: answer)
+                self.assertTrue(path.exists())
+                self.assertIn(text, out)
+
+    def test_unreadable_pull_request_is_not_checked(self):
+        path = self.add_builder("C", "feat/c")
+        _code, out = self.call("remove", lambda repo, ref: None)
+        self.assertTrue(path.exists())
+        self.assertIn("C: not checked", out)
+        self.assertIn("cannot read a pull request for 7", out)
+        self.assertIn("not checked 1 (", out.splitlines()[-1])
+
+    def test_unfinished_builder_keeps_it_without_asking_gh(self):
+        path = self.add_builder("C", "feat/c", moment="pr-opened")
+
+        def never(repo, ref):
+            self.fail("gh must not be asked")
+
+        _code, out = self.call("remove", never)
+        self.assertTrue(path.exists())
+        self.assertIn("the builder has not finished", out)
+
+    def test_main_checkout_is_kept(self):
+        branch = git("-C", str(self.repo), "branch", "--show-current")
+        self.write_state("C", branch)
+        _code, out = self.call("remove", lambda repo, ref: self.fail("gh must not be asked"))
+        self.assertTrue(self.repo.exists())
+        self.assertIn("the main checkout holds this branch", out)
+
+    def test_locked_worktree_is_kept(self):
+        path = self.add_builder("C", "feat/c")
+        git("-C", str(self.repo), "worktree", "lock", str(path))
+        self.addCleanup(subprocess.run, ["git", "-C", str(self.repo), "worktree", "unlock", str(path)],
+                        capture_output=True)
+        _code, out = self.call("remove", self.merged(path))
+        self.assertTrue(path.exists())
+        self.assertIn("locked", out)
+
+    def test_current_folder_inside_is_kept(self):
+        path = self.add_builder("C", "feat/c")
+        (path / "sub").mkdir()
+        _code, out = self.call("remove", self.merged(path), cwd=str(path / "sub"))
+        self.assertTrue(path.exists())
+        self.assertIn("the current folder is inside this worktree", out)
+
+    def test_ignored_files_do_not_block(self):
+        path = self.add_builder("C", "feat/c")
+        (path / ".gitignore").write_text("cache/\n")
+        git("-C", str(path), "add", ".gitignore")
+        git("-C", str(path), "commit", "-q", "-m", "ignore")
+        lookup = self.merged(path)
+        (path / "cache").mkdir()
+        (path / "cache" / "x").write_text("x\n")
+        _code, out = self.call("remove", lookup)
+        self.assertFalse(path.exists())
+        self.assertIn("C: removed", out)
+
+    def test_two_builders_in_name_order(self):
+        path_a = self.add_builder("A", "feat/a")
+        path_c = self.add_builder("C", "feat/c")
+        heads = {"feat/c": git("-C", str(path_c), "rev-parse", "HEAD")}
+
+        def lookup(repo, ref):
+            if ref == "7" or ref == "feat/c":
+                return {"number": 7, "state": "MERGED", "headRefOid": heads["feat/c"]}
+            return {"number": 5, "state": "OPEN", "headRefOid": "0" * 40}
+
+        self.write_state("A", "feat/a", pr=5)
+        _code, out = self.call("remove", lookup)
+        lines = out.splitlines()
+        self.assertTrue(path_a.exists())
+        self.assertFalse(path_c.exists())
+        a_line = next(i for i, line in enumerate(lines) if line.startswith("A: kept"))
+        c_line = next(i for i, line in enumerate(lines) if line.startswith("C: removed"))
+        self.assertLess(a_line, c_line)
+        self.assertIn("worktrees: found 2, removed 1 (", lines[-1])
+
+    def test_branch_without_worktree_gives_no_line(self):
+        self.write_state("C", "feat/none")
+        code, out = self.call("list", lambda repo, ref: self.fail("gh must not be asked"))
+        self.assertEqual(code, 0)
+        self.assertTrue(out.splitlines()[-1].startswith("worktrees: found 0"))
+        self.assertFalse(any(line.startswith("C") for line in out.splitlines()))
+
+    def test_unreadable_state_file_is_named(self):
+        (self.run / "state" / "B-builder.json").write_text("{")
+        code, out = self.call("list", lambda repo, ref: None)
+        lines = out.splitlines()
+        self.assertEqual(code, 0)
+        self.assertIn("B-builder.json: cannot read the state file, skipped", lines)
+        self.assertLess(lines.index("B-builder.json: cannot read the state file, skipped"), len(lines) - 1)
+
+    def test_no_project_line_needs_repo(self):
+        (self.run / "ORCHESTRATOR.md").write_text("# Orchestrator\n")
+        done = run_script("list", self.run, cwd=str(self.repo))
+        self.assertEqual(done.returncode, 2)
+        self.assertTrue(done.stderr.startswith("error: "))
+        self.assertIn("pass --repo", done.stderr)
+        done = run_script("list", self.run, "--repo", self.repo, cwd=str(self.base))
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_not_a_run_folder(self):
+        done = run_script("list", self.base)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("not a run folder", done.stderr)
+
+    def test_templates_keep_the_project_line(self):
+        for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
+            with self.subTest(template=name):
+                folder = self.base / name
+                folder.mkdir()
+                shutil.copy(str(T / name), str(folder / "ORCHESTRATOR.md"))
+                self.assertEqual(worktrees.project_folder(folder), "<project folder>")
+
+    def test_end_to_end_with_a_fake_gh(self):
+        path = self.add_builder("C", "feat/c")
+        head = git("-C", str(path), "rev-parse", "HEAD")
+        bin_folder = self.base / "bin"
+        bin_folder.mkdir()
+        fake = bin_folder / "gh"
+        fake.write_text("#!/bin/sh\necho '%s'\n" % json.dumps({"number": 7, "state": "MERGED", "headRefOid": head}))
+        fake.chmod(0o755)
+        env = dict(os.environ, PATH=str(bin_folder) + os.pathsep + os.environ.get("PATH", ""))
+        done = run_script("remove", self.run, cwd=str(self.repo), env=env)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertFalse(path.exists())
+
+    def test_list_changes_no_git_state(self):
+        path = self.add_builder("C", "feat/c")
+        before = (git("-C", str(self.repo), "worktree", "list", "--porcelain"), git("-C", str(self.repo), "branch"))
+        self.call("list", self.merged(path))
+        after = (git("-C", str(self.repo), "worktree", "list", "--porcelain"), git("-C", str(self.repo), "branch"))
+        self.assertEqual(before, after)
+
+    def test_wrong_repo_is_an_error_not_a_fallback(self):
+        path = self.add_builder("C", "feat/c")
+        other = self.base / "not-a-repo"
+        other.mkdir()
+        done = run_script("remove", self.run, "--repo", other, cwd=str(self.base))
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("not a git repository", done.stderr)
+        self.assertTrue(path.exists())
+
+    def test_unexpected_error_is_exit_2(self):
+        module = load_script("worktrees")
+
+        def broken(*_args, **_kwargs):
+            raise RuntimeError("disk full")
+
+        module.dispatch = broken
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            code = module.main(["list", str(self.run)])
+        self.assertEqual(code, 2)
+        self.assertIn("unexpected failure", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

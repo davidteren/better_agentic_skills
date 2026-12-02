@@ -116,6 +116,7 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - `runs_cost.py`: the cost report.
 - `run_snapshot.py`: one JSON snapshot of every run, for the run pane.
 - `plan_coverage.py`: the file check of the verify step.
+- `worktrees.py`: lists the worktrees of a run's builders, and removes a worktree and its local branch only when its pull request is merged and it holds no uncommitted or unpushed work.
 - `check_deps.py`: checks the plugins and tools a run needs.
 - `ba_config.py`: reads the user and project config files, prints the orchestration folder, and writes the config templates.
 

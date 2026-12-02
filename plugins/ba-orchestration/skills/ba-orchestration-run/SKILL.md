@@ -115,6 +115,9 @@ prepare skill already wrote the result into `RULES.md`. A helper that would need
 action. It notes the action in its report and continues. Never try another route around a hard stop. Where a
 repository wants real enforcement, the owner protects the branch on GitHub (branch protection or a ruleset).
 
+A run prepared with 0.6.0 or earlier may still name the run marker in `ORCHESTRATOR.md` (write it, or remove it
+at a hand-over). Skip those steps: the marker no longer exists. Do every other step as written.
+
 ## The lock
 
 One run has one orchestrator. The file `LOCK` in the run folder names the session that holds the run.

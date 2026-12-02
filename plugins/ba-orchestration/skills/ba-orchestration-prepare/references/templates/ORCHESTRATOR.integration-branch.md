@@ -26,7 +26,7 @@ claude --model <model alias> --effort medium "/ba-orchestration-run <project>/<r
 
 If the session opens and the run does not start, type the `/ba-orchestration-run` line there.
 
-The same command resumes a run. Every start follows the order in the run skill ("Every start, in order"): the checks, the lock, the run marker, the tools, the state (with the helper state files), then this file and `WORKLIST.md`. A helper that is done is not started again for the same work.
+The same command resumes a run. Every start follows the order in the run skill ("Every start, in order"): the checks, the lock, the tools, the state (with the helper state files), then this file and `WORKLIST.md`. A helper that is done is not started again for the same work.
 
 ## The no-questions rule
 
@@ -62,7 +62,7 @@ Skip this phase if `origin/<integration branch>` exists.
 3. Start one builder with the model and effort in the "Build" column. Its brief is the file `briefs/<group>-builder.md`. See "Briefs".
 4. The builder does all of it: the code or the rebase, the local gate, the pre-PR gate, the pull request, the wait for CI and the review bots, a reply on every thread, and the fixes. It returns when the pull request is green with no open thread.
 5. **One builder at a time.** Each group starts from the branch as the last merge left it, so each rebase happens once.
-6. Check the builder's result yourself: the checks on the head commit, the open threads and the labels. Then do the verify step. Merge only a group that is `verified #N`, or a group that got no planner. Then merge it (`RULES.md`, "Merge rules"). Set the status to `merged`.
+6. Check the builder's result yourself: the checks on the head commit, the open threads and the labels. Then do the verify step. Merge only a group that is `verified #N`, or a group that got no planner. Right before the merge, check that the pull request's base is still `<integration branch>` (`gh pr view <N> --json baseRefName`). If it is not, do not merge: note it and continue. Then merge it (`RULES.md`, "Merge rules"). Set the status to `merged`.
 7. A `waiting` group can start when its condition is true. Check before each group:
    - The condition is in the group's row in `WORKLIST.md`.
 8. When only `waiting` groups are left and no condition is true, go to phase 3. The summary says what each one waits for.
@@ -88,7 +88,7 @@ Skip this phase if `origin/<integration branch>` exists.
 - If the usage limit stops a helper, write the state in `WORKLIST.md`, wait for the limit to reset, and continue the same group from its report. Do not skip the group.
 - If a helper fails twice on the same group, set the group to `blocked`, leave its pull request open, write the cause in the summary, and go to the next group that does not depend on it.
 - If a builder returns `blocked: review-loop`, set that status in `WORKLIST.md`. Do not send the builder back. Write the open threads in the summary, and go to the next group that does not depend on it.
-- If your own context passes about 200,000 tokens, write the state to `WORKLIST.md`, remove the run marker, release the lock, and start one new orchestrator session with the start command above. Then end. Outside the desktop app you cannot start a session: follow the run skill ("Outside the desktop app", item 6) instead.
+- If your own context passes about 200,000 tokens, write the state to `WORKLIST.md`, release the lock, and start one new orchestrator session with the start command above. Then end. Outside the desktop app you cannot start a session: follow the run skill ("Outside the desktop app", item 6) instead.
 - One run has one orchestrator. The file `LOCK` says which session it is. If a heartbeat call says you do not hold the lock, change nothing more in `WORKLIST.md`, add one line to `STATE.md`, and end. Before you hand over to a new orchestrator session: write `WORKLIST.md` and the stop block, release the lock, and only then start the new session.
 - Each helper writes its own state file in `state/` at fixed moments (`RULES.md`, "Helper state"). You read them. You alone write `WORKLIST.md`.
 

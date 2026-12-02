@@ -15,9 +15,8 @@ Some names are fixed text that the scripts and skills look for: the heading "Dec
 | `<orchestration folder>/README.md` | The layout of the orchestration folder. |
 | `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` | One run folder. |
 | `~/.config/ba-orchestration/config.yml` | The user config file (`$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is an absolute path). It names the orchestration folder. Written by the setup skill. |
-| `<main checkout>/.ba-orchestration.yml` | The project config file, in `.gitignore`. Its own orchestration folder and the run guard switches. Written by the setup skill. |
+| `<main checkout>/.ba-orchestration.yml` | The project config file, in `.gitignore`. Its own orchestration folder and the run rule switches, which relax hard stops in the next run's `RULES.md`. Written by the setup skill. |
 | A copy in a record repository | Optional. A copy you make yourself, never in the project's own repository. This plugin makes no copy. |
-| `<repository>/.git/ba-orchestration-run.json` | The run marker. Written by the run skill at the start of an orchestrator session, removed at its end. It holds the project's guard switches from that start. The run guard reads it. |
 
 The orchestration folder is the path that `scripts/ba_config.py folder` prints: the project file's `orchestration_folder`, else the user file's, else `~/Projects/orchestration` (the default).
 
@@ -227,7 +226,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 
 The run skill copies the plugin's `scripts/` and `schema/` folders into `tools/` at each start, also on a resume. It also copies the retro form to `tools/RETRO.md`. Helpers read plain files, and a worktree or a side session cannot see the plugin folder.
 
-The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `run_marker.py`, `plan_coverage.py` (the file check of the verify step) and `check_deps.py`. The copy replaces older files, so a resumed run uses the installed version.
+The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `ba_config.py`, `plan_coverage.py` (the file check of the verify step) and `check_deps.py`. The copy replaces older files, so a resumed run uses the installed version.
 
 ## `runs.jsonl`
 
@@ -300,7 +299,6 @@ The run skill writes these status texts:
 - `needs David (missing: <items>)`: a required dependency is missing.
 - `needs David (dependency check failed)`: `check_deps.py` did not run.
 - `needs David (dependency check: config file unreadable)`: a settings file cannot be read.
-- `needs David (run guard: <message>)`: the run marker could not be written.
 - `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`: the run ended with groups that are not verified.
 - `waiting`, with "Start after" set to "now: the orchestrator's context was full": a run outside the desktop app that needs a new orchestrator session.
 

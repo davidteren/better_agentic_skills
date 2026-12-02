@@ -61,7 +61,7 @@ Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" show --cwd <project fo
 
 - **Exit 1:** a config file is not valid. Show the message (it names the file and the line) and stop.
 - **No user file and no project file** (both say `(none)`): offer the setup skill once:
-  "Run `/ba-orchestration-setup` first to choose the orchestration folder and this project's run guard
+  "Run `/ba-orchestration-setup` first to choose the orchestration folder and this project's run rule
   switches?" On yes, run the setup skill, then come back here. On no, use the default folder.
 - Then run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" folder --cwd <project folder>`. The path it
   prints is the **orchestration folder**. Below it is `<orchestration folder>`.
@@ -129,12 +129,13 @@ A copy of the run folders into version control is optional and is not part of th
      per head after `/ce-code-review` and before `/cubic-loop`, with `plan:<path>` and with `prior:<last report>`
      on fix rounds; never default interactive mode for those skills; no mid-build `/fit-review`, no per-group
      `/fit-audit`, and no `/fit-from-pr-learnings` in the run.
-   - Guard switches: if `ba_config.py show` printed a switch as `true (project)`, change only the clause of the
+   - Run rule switches: if `ba_config.py show` printed a switch as `true (project)`, change only the clause of the
      matching line in "Hard stops" of `RULES.md` that names it, to say what this project allows (for example
      "Pushes to the main branch are allowed in this project"). Keep the clauses of switches that print `false`,
-     and keep every other hard stop. Add one line per switch to `DECISIONS.md`. The run copies the switches
-     when it starts. `allow_merge_main` lets the guard pass a merge, but the main-branch workflow still leaves
-     merges to the owner (davidteren/better_agentic_skills#11): say so in `DECISIONS.md`.
+     and keep every other hard stop. Add one line per switch to `DECISIONS.md`. The hard stops are soft rules that agents
+     follow, so `RULES.md` is the only place a switch takes effect. With `allow_merge_main`, the main-branch
+     workflow still leaves merges to the owner unless the run's `ORCHESTRATOR.md` says otherwise
+     (davidteren/better_agentic_skills#11): say so in `DECISIONS.md`.
    - Put each open question in `DECISIONS.md` with a default, so the run does not need an answer.
 8. **Add the row** to `<orchestration folder>/QUEUE.md`, with the status `waiting`.
 9. **Do not start the run.**

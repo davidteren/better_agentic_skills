@@ -1,0 +1,45 @@
+plugins/ba-orchestration/agents/ba-builder.md
+  s_5c66750da768c6::t_12fedb60ee6da4 20
+plugins/ba-orchestration/docs/FILES.md
+  s_5c66750da768c6::t_e5205b85edf05b 95,158,257,309
+plugins/ba-orchestration/schema/builder-return.schema.json
+  s_5c66750da768c6::t_6abd171b71b659 157
+plugins/ba-orchestration/schema/planner-return.schema.json
+  s_5c66750da768c6::t_c1e05f6b823be1 145
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/BRIEF.md
+  s_5c66750da768c6::t_646680c7fc9b91 38
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/DECISIONS.md
+  s_5c66750da768c6::t_3ef8ffd9bbbfcd 10-16
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_5c66750da768c6::t_d7c234d6072fbc 34,57,93,119,142-156,160,165,176
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_5c66750da768c6::t_0d5ef2f06957e3 34,51,85,111,134-148,152,157,168
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_5c66750da768c6::t_be9f44ede20396 18,118-129,139
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/WORKLIST.md
+  s_5c66750da768c6::t_6aba8a7f13d7d2 5,15
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_5c66750da768c6::t_ffaac3609fb5a9 258-259,270-271
+plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md
+  s_5c66750da768c6::t_46cd0d998b8585 133-137,157,179-180,201
+tests/test_parked_status.py
+  s_5c66750da768c6::t_4cb09be9d42434 1-83
+tests/test_verify_step.py
+  s_5c66750da768c6::t_43f7eeaae95e26 64,112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4cc2c2f45f885f462fdf6dc4bfcafcbcf2579093",
+  "prompts": {},
+  "sessions": {
+    "s_5c66750da768c6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1131ae56-9088-48c0-818f-73611f6c42cf",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

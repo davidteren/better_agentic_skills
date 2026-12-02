@@ -145,6 +145,8 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 
 **Merge rules** (integration-branch mode only, and only when you allowed agent merges for this run): merge one pull request at a time. Merge only when the review gate, the checks, a reply on each thread and the labels are done. Merge the main branch forward with a merge commit, never a squash. Never merge the integration branch into the main branch.
 
+**Worktrees of the run:** the orchestrator runs `tools/scripts/worktrees.py remove <run folder>` at each start, after a merge and first in the last phase. The script removes a builder's worktree and local branch only when the builder has finished, the pull request is merged, no file is uncommitted or untracked, and `HEAD` is the head of the merged pull request. It keeps every other worktree and prints the reason. Nobody removes a kept worktree by hand with `--force`. The full rule is in the run skill, "The run's worktrees".
+
 **Hard stops:** a run never merges into or pushes to the main branch. It never tags, releases, force-pushes or creates a label. It never commits the run folder, and it never stops to ask. The full list is in [the plugin README](../README.md#hard-stops).
 
 ## `DECISIONS.md`
@@ -209,7 +211,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - `reports/<group>-verify.md`: the verifier's report. It holds the verifier's model, the head commit, the result, and one line per unit with the quoted line. It also holds the files outside the plan, the hard stops, and the claims it could not check. A second verify replaces it.
 - `reports/<group>-fit-validate-plan.md`: the plan validation report from `/fit-validate-plan mode:agent`.
 - `/fit-plan-assist` writes no report unless the planner asks it to. The planner may note that it ran in the plan or the hand-back.
-- `reports/SUMMARY.md`: one line per group, "Decisions for David", what still waits, a "Models used" table.
+- `reports/SUMMARY.md`: one line per group, "Decisions for David", what still waits, a "Models used" table, and "Worktrees left" (each worktree the run kept or could not check, with the reason).
 - `reports/<group>-triage.md`: the builder's triage file: open threads, what is fixed, what is next. Written at the end of review round 1, updated each round. A builder that continues the work starts from it.
 - `reports/RETRO.md`: in the form of `tools/RETRO.md`: what worked, what cost the most (from `runs_cost.py`), the hand-backs the orchestrator wrote, what to change next time. Its lessons also go to [LEARNINGS.md](LEARNINGS.md).
 
@@ -226,7 +228,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 
 The run skill copies the plugin's `scripts/` and `schema/` folders into `tools/` at each start, also on a resume. It also copies the retro form to `tools/RETRO.md`. Helpers read plain files, and a worktree or a side session cannot see the plugin folder.
 
-The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `ba_config.py`, `plan_coverage.py` (the file check of the verify step) and `check_deps.py`. The copy replaces older files, so a resumed run uses the installed version.
+The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `ba_config.py`, `plan_coverage.py` (the file check of the verify step), `worktrees.py` (removes the worktrees of merged builders) and `check_deps.py`. The copy replaces older files, so a resumed run uses the installed version.
 
 ## `runs.jsonl`
 

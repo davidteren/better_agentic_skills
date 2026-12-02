@@ -101,6 +101,7 @@ The fix is item 5 of [issue #5](https://github.com/davidteren/better_agentic_ski
 | Script | `scripts/runstate.py` | The run lock (`acquire`, `heartbeat`, `release`), the helper state files (`helper`) and a read-only `status`. |
 | Script | `scripts/handback.py` | Checks a helper's hand-back record (`check`). Writes the `runs.jsonl` line (`record`, `record-missing`). Checks that a plan is complete (`plan-ready`). |
 | Script | `scripts/plan_coverage.py` | The file check of the verify step. It compares the files of a pull request with the plan's "Units and files" table. |
+| Script | `scripts/worktrees.py` | Lists the worktrees of a run's builders with their size. Its `remove` command removes a worktree and its local branch only when its pull request is merged and it holds no uncommitted or unpushed work. |
 | Script | `scripts/runs_cost.py` | Prints the cost of one run or many, from their `runs.jsonl` files. It writes nothing. |
 | Script | `scripts/run_snapshot.py` | Prints one JSON snapshot of every run, for the run pane. It writes nothing. |
 | Mod | `hooks/register.tsx`, `types/index.d.ts` | The read-only run pane, its status line, band and notifications. See [Run pane](#run-pane). |

@@ -2,6 +2,18 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.5 (3 Dec 2026)
+
+The status skill's cheap model applies when you ask in plain words. Part of #26. `docs/TURNS.md` gains a current-rules index and leaves the November case study as it is. Part of #20.
+
+- `ba-orchestration-status` sets `context: fork` and `background: false`, with `model: haiku` and `effort: low`. A skill's `model` applies only to a typed `/name`, except in a fork, where it is the subagent's model. The fork waits in the same turn. The docs section "Skill model headers" says which skills' headers apply when, from the Claude Code skills docs read on 2026-12-03.
+- A fork cannot ask a question and wait, so the detail of one run comes from the argument. The "Back on" line is gone: the parent session never leaves its model.
+- If the fork cannot load the session tools, the answer says so. It does not treat a missing session list as a checked live state.
+- A test pins the status skill's `context`, `background`, `model` and `effort`.
+- Not checked: a real session. That check stays open in #26.
+- `docs/TURNS.md` now names the template sentences a reader should not take from the November case study. Part 1 and Part 2 are unchanged. The complete-plan rule after a usage limit is still not in this version.
+- Pull requests #37 and #38 claim 0.8.2, #39 claims 0.8.3, and #40 claims 0.8.4. This version is 0.8.5 so it stays ahead of them.
+
 ## 0.8.1 (2 Dec 2026)
 
 Fix the run pane after first use.

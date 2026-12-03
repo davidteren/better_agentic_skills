@@ -1,14 +1,16 @@
 ---
 name: ba-orchestration-status
-description: Give a short, high-level status of all orchestrated work, from any folder. One line per run (healthy, has a problem, needs you, done), then what is queued and what it waits for, then a few lines of detail per run. It offers more detail on one run at the end. Use when the user says "orchestration status", "what is running", "what is left", "where are we", "what do I still need to start", or "/ba-orchestration-status". Read-only.
+description: Give a short, high-level status of all orchestrated work, from any folder. One line per run (healthy, has a problem, needs you, done), then what is queued and what it waits for, then a few lines of detail per run. It ends by telling the user how to ask for one run's detail. Use when the user says "orchestration status", "what is running", "what is left", "where are we", "what do I still need to start", or "/ba-orchestration-status". Read-only.
+context: fork
 model: haiku
 effort: low
+background: false
 ---
 
 # ba-orchestration-status
 
 Read-only. It changes no file, starts nothing and stops nothing. Run it on the fastest model at `low` effort.
-Optional argument: a project name, to show that project only.
+Optional argument: a project name, to show that project only. A single word is checked first against project folders, then against run folders. A run name is the full folder name or the part after the `YYYY-MM-DD-` date, and shows the detail view of that run (see "The detail view"). A second word is the run name after the project, looked up in that project only. If a run name matches more than one folder, show the newest one and say which folder you chose. If a word matches neither a project nor a run, or the second word matches no run of that project, say so, list the run names that exist, and show the overview.
 
 ## Requires
 
@@ -30,19 +32,14 @@ The install commands are in "Requires" in the plugin's `README.md`.
 
 ## Model for this turn
 
-The header sets Haiku at `low` for this skill's turn only. The session's own model and effort do not change.
+The header sets Haiku at `low`. `context: fork` runs this skill in its own subagent, so the setting applies when the user types `/ba-orchestration-status` and when Claude starts the skill from plain words. `background: false` waits for that subagent in the same turn and keeps the full tool set. The session's own model and effort do not change. The fork has no chat history, so the skill reads only files and tools. `agent` is unset, so the fork uses `general-purpose`.
 
-1. Before any other output, read the session's own settings (`mcp__ccd_session_mgmt__get_session` with
-   `"self"`, loaded with ToolSearch; skip this outside the desktop app).
-2. Say one line: "Using Haiku at `low` for this status check. Your session stays on <model> at <effort>."
-   If the model that runs this turn is not Haiku, say the true one instead: "Running on <model>. The skill's
-   Haiku setting did not apply here."
-3. End the answer with one line: "Back on <model> at <effort> for your next message."
-
-If you cannot read the session's settings (no session tool), say "Using Haiku at `low` for this status check." in
-step 2, and skip step 3. The last line then comes from "With no session tool".
-
-Do not change the session's settings with a tool. The header does the switch, and it ends with the turn.
+1. Before any other output, say one line: "Using Haiku at `low` in a subagent for this status check. Your session
+   keeps its own model." If the model that runs this turn is not Haiku, say the true one instead: "Running on
+   <model>. The skill's Haiku setting did not apply here."
+2. Do not read this session's model, and do not change the session's settings. A fork's own session is the
+   subagent, not the user's session. `CLAUDE_CODE_EFFORT_LEVEL`, if set, overrides `effort: low`. Plan mode, auto
+   mode or a model restriction can ignore `model`; the line in step 1 then names the true model.
 
 The reader wants an overview they can take in at a glance. Do not list groups, issues or pull requests in the
 first answer. Those come only when they ask for detail on one run.
@@ -76,8 +73,9 @@ Say it in the user's words: a `fresh` lock means the run is running. A `stale` l
    `WORKLIST.md`, the newest change time of any file in the folder, and if `reports/SUMMARY.md` exists.
 3. Sessions. In the desktop app, load `mcp__ccd_session_mgmt__list_sessions` with ToolSearch and call it. Match a
    session to a run by its title (`Orchestrator: <project> <run>`, `<project> <group>: plan` or `: build`,
-   `ba-orchestration-run ...`) or its branch. If the session tool is missing, skip sources 3 and 4. The
-   other sources give a full answer: see "With no session tool".
+   `ba-orchestration-run ...`) or its branch. If the session tool is missing, including when this subagent
+   cannot load it, skip sources 3 and 4 and say so with the line in "With no session tool". Do not skip that
+   line. The other sources give a full answer.
 
 4. **The live state of each run.** The files are only as fresh as the last time the orchestrator wrote them, and
    a helper that runs inside the orchestrator session is not in the session list. So for each session that
@@ -126,7 +124,7 @@ Outside the desktop app there is no session list. Use the rules above that need 
 
 - Skip the two rules that need a session ("waiting for the user", "session no longer exists").
 - Never say that a run has a problem because you cannot see its session.
-- End the answer with one line, in place of the "Back on" line: "Sessions are not visible here. This status comes from the run files, the lock and the pull requests."
+- Put one line last in the overview, before the closing line of section 5, and in the detail view too. Outside the desktop app: "Sessions are not visible here. This status comes from the run files, the lock and the pull requests." In the desktop app, when this subagent could not load the session tools: "This status subagent could not load the session tools, so the live session state is missing. This status comes from the run files, the lock and the pull requests."
 
 ## Output
 
@@ -168,12 +166,15 @@ Only for rows that can start now: the folder to run it from, the model and effor
 fenced block. Outside the desktop app, give the terminal line from "Start command" in the run's `ORCHESTRATOR.md`,
 if it has one.
 
-### 5. Offer more detail
+### 5. More detail
 
-End by asking which run they want more detail on. Use the question tool when the session has one, with one option
-for each run, and put runs with a problem first. Otherwise ask in one line.
+A fork cannot ask a question and wait, so do not ask. The last line is: "For the detail of one run, ask for `orchestration status <project> <run>`." Use the run with
+a problem as the example, or the first run if none has one.
 
-## When they pick a run: the detail view
+## The detail view
+
+When the argument names a run, show only this view in place of sections 1 to 5, and skip the "Do not list groups"
+and "one screen" limits for it.
 
 Read that run's `WORKLIST.md`, `DECISIONS.md`, `reports/SUMMARY.md`, `runs.jsonl` and its open pull requests
 (`gh pr list` for the project's repository). Then show:

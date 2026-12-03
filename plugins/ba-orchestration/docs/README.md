@@ -1,6 +1,6 @@
 # Orchestrated runs
 
-One go-ahead from you, one summary to read. An orchestrator session starts helpers that plan a batch of work, build it, open the pull requests and answer the review bots.
+One go-ahead from you, one summary to read. An orchestrator session starts helpers that plan a batch of work and build it. The orchestrator runs the review gate and opens the pull requests. The builders answer the review bots.
 
 ## What it is
 
@@ -37,10 +37,11 @@ Some names are fixed text that the scripts and skills look for: the plan heading
 - **Hard stops:** by default, a run never merges into or pushes to the main branch. It never tags, releases, force-pushes or creates a label. It never commits the run folder, and it never stops to ask you. These are rules in `RULES.md` that every helper follows, not a technical block. A project can relax some of them with run rule switches. To enforce the branch and tag stops for real, use GitHub branch protection or a ruleset. Releases and labels have no such control; limit them through the account's permissions. The full list is in [the plugin README](../README.md#hard-stops).
 - **Agent files:** planners start as the plugin's `ba-planner` agent, builders as `ba-builder` and verifiers as `ba-run-verifier`. A helper that reaches `maxTurns` returns a partial result and is resumed with `SendMessage`. Plugin agents ignore `hooks`, `mcpServers` and `permissionMode`.
   - Precedence, as read in the Claude Code docs on 2026-11-30 (not tested in a run): the model comes from the call, then the agent file, then `CLAUDE_CODE_SUBAGENT_MODEL`, then the session model. The effort comes from `CLAUDE_CODE_EFFORT_LEVEL`, then the call, then the agent file.
+  - Do not set `CLAUDE_CODE_SUBAGENT_MODEL` to a cheaper model. The review-gate lenses follow the session that starts them, so that variable would move the judges onto the cheap model. Set `model:` on the call or in the agent file instead.
   - `omitClaudeMd` is `false` for all three agents, so each helper still loads your `CLAUDE.md` files.
   - `autoCompactWindow` is 200000 for all three, a starting guess until turns and tokens are recorded. `experimental` is not set yet.
 - **Expectation Fit:** a planner runs `/fit-plan-assist` once before the plan, then `/fit-validate-plan mode:agent`. A builder runs `/fit-review mode:agent` once per head, after `/ce-code-review` and before `/cubic-loop`.
-  - A builder that runs as a subagent leaves `/ce-code-review` and `/fit-review` to the orchestrator. The orchestrator runs them at the top level on the builder's head.
+  - A builder that runs as a subagent pushes the branch and returns. It does not open the pull request. The orchestrator runs `/ce-code-review`, `/fit-review` and `/cubic-loop`, in that order, on the strongest model at `high`, then opens the pull request. The builder's `runs.jsonl` line records that model and effort as `gate_model` and `gate_effort`.
   - `/fit-review` takes `plan:<path>`. On a fix round it also takes `prior:<last report>`.
   - Never default interactive mode. No mid-build review, no per-group `/fit-audit`, and no `/fit-from-pr-learnings` in the run. The contract is in the `RULES.md` template of this plugin.
 

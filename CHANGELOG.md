@@ -2,6 +2,17 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.4 (3 Dec 2026)
+
+The plugin's own files agree on the review gate, the end of a run, and the names a hand-back records.
+
+- A builder subagent pushes the branch and returns. It does not open the pull request. The orchestrator runs `/ce-code-review`, then `/fit-review`, then `/cubic-loop`, on the strongest model at `high`, and then opens the pull request. This is option (a) of issue #18. The paid replay in that issue is not done.
+- Do not set `CLAUDE_CODE_SUBAGENT_MODEL` to a cheaper model. The judging lenses follow the session that starts them.
+- A builder line in `runs.jsonl` can carry `gate_model` and `gate_effort`. `handback.py record` takes `--gate-model` and `--gate-effort`. A finished builder record must name `cubic-loop` as well as the two reviews.
+- The end of a run releases the lock, then runs the session-end skill. The release is the last write. The skill is the last step and writes nothing in the run folder.
+- Every start sets the `QUEUE.md` row to `running` after the lock. Planner and builder briefs name "Helper state". The planner example record includes `tools_used` and `tools_skipped`.
+- Pull requests #37 and #38 claim 0.8.2, and #39 claims 0.8.3. This version is 0.8.4 so it stays ahead of them.
+
 ## 0.8.1 (2 Dec 2026)
 
 Fix the run pane after first use.

@@ -128,7 +128,8 @@ A copy of the run folders into version control is optional and is not part of th
      mode:agent` after the plan (and after a second opinion if the run uses one); `/fit-review mode:agent` once
      per head after `/ce-code-review` and before `/cubic-loop`, with `plan:<path>` and with `prior:<last report>`
      on fix rounds; never default interactive mode for those skills; no mid-build `/fit-review`, no per-group
-     `/fit-audit`, and no `/fit-from-pr-learnings` in the run.
+     `/fit-audit`, and no `/fit-from-pr-learnings` in the run. A builder subagent does not run that gate and does
+     not open the pull request: the orchestrator runs the three on the strongest model at `high`, then opens it.
    - Run rule switches: if `ba_config.py show` printed a switch as `true (project)`, change only the clause of the
      matching line in "Hard stops" of `RULES.md` that names it, to say what this project allows (for example
      "Pushes to the main branch are allowed in this project"). Keep the clauses of switches that print `false`,

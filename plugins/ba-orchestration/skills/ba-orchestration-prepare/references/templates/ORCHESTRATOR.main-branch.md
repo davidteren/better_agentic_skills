@@ -26,7 +26,7 @@ claude --model <model alias> --effort medium "/ba-orchestration-run <project>/<r
 
 If the session opens and the run does not start, type the `/ba-orchestration-run` line there.
 
-The same command resumes a run. Every start follows the order in the run skill ("Every start, in order"): the checks, the lock, the tools, the state (with the helper state files), then this file and `WORKLIST.md`. A helper that is done is not started again for the same work.
+The same command resumes a run. Every start follows the order in the run skill ("Every start, in order"): the checks, the lock, the queue row, the tools, the state (with the helper state files), then this file and `WORKLIST.md`. A helper that is done is not started again for the same work.
 
 ## The no-questions rule
 
@@ -53,7 +53,7 @@ The same command resumes a run. Every start follows the order in the run skill (
 
 1. Take the first `plan-go` group in the worklist order.
 2. Start one builder with the model and effort in the "Build" column. Its brief is the file `briefs/<group>-builder.md`. See "Briefs".
-3. The builder does all of it: the code, the local gate, the pre-PR gate, the pull request, the wait for CI and the review bots (the ones the project uses), a reply on every thread, and the fixes. It returns when the pull request is green with no open thread.
+3. The builder does the code, the local gate and the push, then returns. You run the review gate and open the pull request ("When a helper hands back"). The builder then waits for CI and the review bots (the ones the project uses), replies on every thread, and makes the fixes. It returns when the pull request is green with no open thread.
 4. Run at most two builders at the same time, and only for a safe pair in `WORKLIST.md`. Check the pair against the file lists the planners returned.
 5. Update the "Status" column after each change: `building`, then `pr-open #N`. Then `verified #N` or `needs-fix #N` ("Verify step").
 6. Build a group that the worklist marks "last and alone" after every other group.
@@ -89,13 +89,13 @@ The same command resumes a run. Every start follows the order in the run skill (
 Do these steps in order for every helper, before any other step.
 
 1. Read the helper's record: `<orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`.
-   - A finished builder record (`partial` is `false`) with `ce-code-review` or `fit-review` in `tools_skipped` and the reason "subagent: the orchestrator runs it": run that review yourself now, at the top level, on the head commit. Send the findings to the builder to fix, or note them in the group's report. Then move the name from `tools_skipped` to `tools_used` in the record file. Keep a skip whose reason comes from "Skipped review lenses" in `DECISIONS.md`. Step 3 refuses the record while a "subagent:" skip is left.
+   - A finished builder record (`partial` is `false`) with `ce-code-review`, `fit-review` or `cubic-loop` in `tools_skipped` and the reason "subagent: the orchestrator runs it": the builder pushed and did not open a pull request. Run the three yourself, in that order, on the head commit, from a session on the strongest model at `high`. Do not run them in this session when this session is one tier lower. Send the findings to the builder to fix, then open the pull request. Move each name from `tools_skipped` to `tools_used` in the record file. Keep a skip whose reason comes from "Skipped review lenses" in `DECISIONS.md`. Step 3 refuses the record while a "subagent:" skip is left. On the `record` command add `--gate-model "<the model that ran the gate>" --gate-effort high`.
 2. Take the numbers from the `<usage>` part of the helper's notice: `subagent_tokens`, `tool_uses` and `duration_ms`. Take the task id from the same notice. A helper that ran as its own session has no notice: leave the number flags out, and give its session id as the helper id.
 3. Run: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py record <orchestration folder>/<project>/<run folder> <orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json --context-tokens <subagent_tokens> --tool-uses <tool_uses> --duration-ms <duration_ms> --helper-id <task id>`. For a verifier, add `--plan <orchestration folder>/<project>/<run folder>/plans/<group>-plan.md`: the script then refuses `verified` when the record leaves out a unit of the plan.
 4. Exit 0: the line is in `runs.jsonl`. Continue. (If the output starts with "already recorded" and you did not record this hand-back before, the file is an old record: do step 5.)
 5. Exit 1, or no record file: do not send the helper back for this. Write the line yourself: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py record-missing <orchestration folder>/<project>/<run folder> --group <group> --role <role> --model "<model>" --effort <effort> --outcome "<what you know, and why the record was not valid>"`, with the same number flags and the helper id.
    - For a planner, add `--plan-path <path>`. Run `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py plan-ready <plan path> --validate-report <orchestration folder>/<project>/<run folder>/reports/<group>-fit-validate-plan.md`. If it exits 0, add `--verdict "<the text after `ready: `>"` and `--complete`.
-   - For a builder, add `--pr <number>` if a pull request is open. Add `--complete` only if the pull request is open, its checks are green, and `/ce-code-review` and `/fit-review` ran on its head commit (run them yourself at the top level if you cannot tell). Then also add `--tool-used ce-code-review --tool-used fit-review`. The check refuses `--complete` without both.
+   - For a builder, add `--pr <number>` after you have opened the pull request. Add `--complete` only if the pull request is open, its checks are green, and `/ce-code-review`, `/fit-review` and `/cubic-loop` ran on its head commit, on the strongest model at `high`. Then also add `--tool-used ce-code-review --tool-used fit-review --tool-used cubic-loop --gate-model "<that model>" --gate-effort high`. The check refuses `--complete` without the three.
    - For a verifier, add `--pr <number>`, and no `--complete`. The line gets the result `unknown`.
 6. Step 3 exits 2, or step 5 does not exit 0: read the message, correct the flag or the file it names, and run the same step once more. If it fails again, add one line to `STATE.md` with the command and its message, and continue. Name this helper under "Hand-backs" in the retro.
 7. **Make no change to `WORKLIST.md` for this helper before step 4, step 5 or step 6 is done.**
@@ -135,7 +135,7 @@ A builder's report is a claim. Before a group counts as done, a verifier with a 
 4. Add one row to "Run log" in `WORKLIST.md`.
 5. Update the three status lines at the top of `README.md`.
 6. Write `reports/RETRO.md` in the form of `tools/RETRO.md`. Take the cost tables from `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py <orchestration folder>/<project>/<run folder>`.
-7. Run the session-end skill, if this computer has one. Then stop. Do not leave a polling loop running.
+7. Release the lock (`runstate.py release`). That is the last write in the run folder. Then run the session-end skill, if this computer has one. It writes nothing in the run folder. Then stop. Do not leave a polling loop running.
 
 ## After the run (David)
 

@@ -62,6 +62,21 @@
         "max"
       ]
     },
+    "gate_model": {
+      "description": "The model that ran the review gate. The orchestrator sets it when it records the line. Absent on a line written before this field existed.",
+      "type": "string",
+      "minLength": 1
+    },
+    "gate_effort": {
+      "description": "The effort of that gate. The orchestrator sets it with gate_model.",
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
+    },
     "skills": {
       "description": "The skills the helper ran. The helper fills it.",
       "type": "array",
@@ -71,7 +86,7 @@
       }
     },
     "tools_used": {
-      "description": "The review skills, commands and MCP tools the helper used, for example ce-code-review, fit-review, cubic-loop, cubic and codebase-retrieval. A finished builder record must name ce-code-review and fit-review here, or in tools_skipped with a reason. The helper fills it; the orchestrator adds a review it ran itself for the helper.",
+      "description": "The review skills, commands and MCP tools the helper used, for example ce-code-review, fit-review, cubic-loop, cubic and codebase-retrieval. A finished builder record must name ce-code-review, fit-review and cubic-loop here, or in tools_skipped with a reason. The helper fills it; the orchestrator adds a review it ran itself for the helper.",
       "type": "array",
       "items": {
         "type": "string",

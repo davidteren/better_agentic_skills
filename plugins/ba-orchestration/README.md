@@ -1,6 +1,6 @@
 # ba-orchestration
 
-Orchestrated runs for Claude Code. One orchestrator session starts planner helpers for a batch of work, then builder helpers that build it and open the pull requests. You review and merge. How a run works is in [docs/README.md](docs/README.md).
+Orchestrated runs for Claude Code. One orchestrator session starts planner helpers for a batch of work, then builder helpers that build it. The orchestrator runs the review gate and opens the pull requests. You review and merge. How a run works is in [docs/README.md](docs/README.md).
 
 Install it from the `better-agentic-skills` marketplace:
 
@@ -14,6 +14,8 @@ The basics a run needs (operating system, Python, git, gh, models) and a first-r
 ## Built for Claude Code
 
 A run sets a model and an effort level for each helper, starts helpers from agent files, and resumes them. These are Claude Code features, so the orchestrator runs only in Claude Code. The scripts and the run folder are plain Python and Markdown, and another agent can read them. See [Built for Claude Code](../../README.md#built-for-claude-code) in the root README.
+
+Do not set `CLAUDE_CODE_SUBAGENT_MODEL` to a cheaper model. The review-gate lenses follow the session that starts them, so that variable would move the judges onto the cheap model. Set `model:` on the call or in the agent file instead. The gate itself runs on the strongest model at `high`.
 
 ## Set up
 
@@ -136,7 +138,7 @@ How it works: once a minute the mod checks the modification times of the run fil
 
 ## Hard stops
 
-The `RULES.md` template of every run holds this list. Every planner, builder and verifier follows it.
+The `RULES.md` template of every run holds this list. Every planner, builder and verifier follows it. `hooks.json` registers the run pane only. It blocks nothing.
 
 - Never merge a pull request into the main branch. Never push to it.
 - Never tag, publish or release.

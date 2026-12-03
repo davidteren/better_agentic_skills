@@ -6,7 +6,7 @@ Website: [davidteren.github.io/better_agentic_skills](https://davidteren.github.
 
 ## What
 
-The first plugin is `ba-orchestration`. It runs a batch of work (a release, a set of issues, a stage) with one orchestrator session. The orchestrator starts planner helpers on the strongest model and builder helpers on a cheaper one. The builders open the pull requests. You review and merge them.
+The first plugin is `ba-orchestration`. It runs a batch of work (a release, a set of issues, a stage) with one orchestrator session. The orchestrator starts planner helpers on the strongest model and builder helpers on a cheaper one. The orchestrator runs the review gate on the strongest model and opens the pull requests. You review and merge them.
 
 | Skill | What it does |
 |---|---|

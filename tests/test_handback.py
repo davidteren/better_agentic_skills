@@ -116,13 +116,13 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
 
     def test_builder_lens_names_are_normalised(self):
         record = dict(load("builder-valid-1"), skills=[],
-                      tools_used=["/compound-engineering:ce-code-review", "FIT-REVIEW"])
+                      tools_used=["/compound-engineering:ce-code-review", "FIT-REVIEW", "cubic-loop"])
         self.assertEqual(handback.check_record(record)[1], [])
 
     def test_builder_skipped_lens_needs_a_reason(self):
         skipped = [{"tool": "ce-code-review", "reason": "subagent: the orchestrator runs it"},
                    {"tool": "fit-review", "reason": "  "}]
-        record = dict(load("builder-valid-1"), skills=[], tools_used=[], tools_skipped=skipped)
+        record = dict(load("builder-valid-1"), skills=[], tools_used=["cubic-loop"], tools_skipped=skipped)
         errors = handback.check_record(record)[1]
         self.assertEqual(len(errors), 1)
         self.assertTrue(errors[0].startswith('record.tools_used: must name "fit-review"'))
@@ -299,9 +299,16 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertEqual(refused.returncode, 1)
         self.assertIn("--tool-used", refused.stderr)
         self.assertFalse((folder / "runs.jsonl").exists())
-        result = run(*(base + ["--tool-used", "ce-code-review", "--tool-used", "fit-review"]))
+        result = run(*(base + ["--tool-used", "ce-code-review", "--tool-used", "fit-review",
+                               "--tool-used", "cubic-loop", "--gate-model", "Fable 5.2", "--gate-effort", "high"]))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.lines(folder)[0]["tools_used"], ["ce-code-review", "fit-review"])
+        line = self.lines(folder)[0]
+        self.assertEqual(line["tools_used"], ["ce-code-review", "fit-review", "cubic-loop"])
+        self.assertEqual((line["gate_model"], line["gate_effort"]), ("Fable 5.2", "high"))
+        half = run(*(base + ["--tool-used", "ce-code-review", "--tool-used", "fit-review",
+                             "--tool-used", "cubic-loop", "--gate-model", "Fable 5.2"]))
+        self.assertEqual(half.returncode, 2)
+        self.assertIn("pass both --gate-model and --gate-effort", half.stderr)
 
     def test_record_a_verifier_hand_back(self):
         folder = self.make_run()

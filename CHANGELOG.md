@@ -2,6 +2,14 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.6 (3 Dec 2026)
+
+A helper transcript can fill turns and billed tokens on its `runs.jsonl` line. Part of #14.
+
+- `transcript_cost.py` counts one assistant response once, even when the transcript repeats it on several lines, and sums input, cache read, cache write and output tokens. `apply` writes the new part onto the last line with that `helper_id`, and replaces `runs.jsonl` in one step. A fixture transcript covers the count. No real run was read.
+- The builder cache lifetime is unchanged. `cacheTtl` is not set. `runs_cost.py` still reports `context_tokens`, not the billed fields.
+- Pull requests #37 and #38 claim 0.8.2, #39 claims 0.8.3, #40 claims 0.8.4, and #41 claims 0.8.5. This version is 0.8.6 so it stays ahead of them.
+
 ## 0.8.1 (2 Dec 2026)
 
 Fix the run pane after first use.

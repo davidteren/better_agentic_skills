@@ -182,6 +182,19 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertEqual(list(line)[5:8], ["skills", "tools_used", "pr"])
         self.assertIn("fit-review", line["tools_used"])
 
+    def test_record_drops_billed_fields_a_helper_wrote(self):
+        folder = self.make_run()
+        (folder / "returns").mkdir()
+        path = folder / "returns" / "A-builder.json"
+        record = dict(load("builder-valid-1"), billed_input=9, cache_read_tokens=8,
+                      cache_write_tokens=7, output_tokens=6, turns=4)
+        path.write_text(json.dumps(record))
+        self.assertEqual(run("record", folder, path, "--helper-id", "h1").returncode, 0)
+        line = json.loads((folder / "runs.jsonl").read_text().splitlines()[0])
+        self.assertIsNone(line["turns"])
+        for key in ("billed_input", "cache_read_tokens", "cache_write_tokens", "output_tokens"):
+            self.assertNotIn(key, line)
+
     def test_true_is_not_an_integer(self):
         self.assertEqual(len(handback.check_value(True, {"type": ["integer", "null"]})), 1)
         record = dict(load("planner-valid-1"), schema_version=True)

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Builder hand-back record",
-  "description": "What a builder leaves in returns/<group>-builder.json. The same shape is one line of runs.jsonl. The orchestrator sets helper_id, context_tokens, tool_uses, turns and duration_ms.",
+  "description": "What a builder leaves in returns/<group>-builder.json. The same shape is one line of runs.jsonl. The orchestrator sets helper_id, context_tokens, tool_uses, turns and duration_ms from the helper's notice. turns is null until transcript_cost.py reads the transcript. That script also sets billed_input, cache_read_tokens, cache_write_tokens and output_tokens.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -226,7 +226,7 @@
       "minimum": 0
     },
     "turns": {
-      "description": "Not known today. Always null.",
+      "description": "Assistant messages in the helper's transcript, counted by transcript_cost.py. Null until that script has run.",
       "type": [
         "integer",
         "null"
@@ -235,6 +235,38 @@
     },
     "duration_ms": {
       "description": "The wall time from the helper's notice, in milliseconds. The orchestrator sets it.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "billed_input": {
+      "description": "Sum of input_tokens from the helper transcript. It excludes cache reads and cache writes. transcript_cost.py sets it. Null when that script has not run.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "cache_read_tokens": {
+      "description": "Sum of cache_read_input_tokens from the helper transcript. transcript_cost.py sets it.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "cache_write_tokens": {
+      "description": "Sum of cache writes from the helper transcript. transcript_cost.py sets it. cache_creation_input_tokens is used when present. Otherwise the ephemeral 5-minute and 1-hour counts are summed.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "output_tokens": {
+      "description": "Sum of output_tokens from the helper transcript. transcript_cost.py sets it.",
       "type": [
         "integer",
         "null"

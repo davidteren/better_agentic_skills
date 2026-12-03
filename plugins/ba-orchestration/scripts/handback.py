@@ -55,6 +55,7 @@ ROLES = ("planner", "builder", "verifier")
 REVIEW_LENSES = ("ce-code-review", "fit-review")
 SUBAGENT_REASON = "subagent: the orchestrator runs it"
 COST_FIELDS = ("helper_id", "context_tokens", "tool_uses", "turns", "duration_ms")
+BILLED_FIELDS = ("billed_input", "cache_read_tokens", "cache_write_tokens", "output_tokens")
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 VERDICT_LINE = re.compile(
     r"^[\s>*`_-]*(?:verdict\s*[:.]?\s*)?[*`_]*\s*"
@@ -262,6 +263,8 @@ def read_record(path):
 def with_cost(record, context_tokens, tool_uses, duration_ms, helper_id):
     """Return a copy with the five orchestrator fields set. A helper's guess is dropped."""
     result = dict(record)
+    for key in BILLED_FIELDS:
+        result.pop(key, None)
     result["helper_id"] = helper_id
     result["context_tokens"] = context_tokens
     result["tool_uses"] = tool_uses

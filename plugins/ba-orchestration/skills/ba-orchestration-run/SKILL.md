@@ -23,11 +23,13 @@ The install commands are in "Requires" in the plugin's `README.md`.
 
 **Review gate.** A builder subagent pushes the branch and returns. It does not open the pull request, and it
 does not run `/ce-code-review`, `/fit-review` or `/cubic-loop` (the first two hang inside a helper). It lists
-the three in `tools_skipped` with the reason "subagent: the orchestrator runs it". You run them, in that
-order, on the head commit, from a session on the strongest model at `high`, then you open the pull request.
-Do not run them in this session when this session is one tier lower, and do not lower the gate's model to
-save cost. Do not set `CLAUDE_CODE_SUBAGENT_MODEL`. Move the three names to `tools_used` in
-`returns/<group>-builder.json` before you record the hand-back, and pass `--gate-model` and `--gate-effort`.
+the three in `tools_skipped` with the reason "subagent: the orchestrator runs it". Do not record that line yet.
+Switch this session to the strongest model at `high` with the session tools, run the three in that order on
+the head commit, send the findings back, open the pull request, then switch this session back to one tier
+below the strongest at `medium`. If the session tools are missing, do not run the gate on the cheaper model:
+set the group to `blocked` and write "review gate needs the strongest model". Do not set
+`CLAUDE_CODE_SUBAGENT_MODEL`. Move the three names to `tools_used` and set `pr` before you record the
+hand-back, and pass `--gate-model` and `--gate-effort`. Then resume the builder for CI and the review threads.
 A builder that runs as its own side session runs the gate itself, on the strongest model at `high`, and then
 opens the pull request. This is option (a) of davidteren/better_agentic_skills#18.
 

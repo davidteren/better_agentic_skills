@@ -528,6 +528,8 @@ def cmd_record(args):
     if error:
         return 1, error
     record = with_cost(record, args.context_tokens, args.tool_uses, args.duration_ms, args.helper_id)
+    record.pop("gate_model", None)
+    record.pop("gate_effort", None)
     gate_error = apply_gate(record, record.get("role"), args.gate_model, args.gate_effort)
     if gate_error:
         return 2, "record: %s" % gate_error

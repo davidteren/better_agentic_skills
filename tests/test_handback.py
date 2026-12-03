@@ -310,6 +310,17 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertEqual(half.returncode, 2)
         self.assertIn("pass both --gate-model and --gate-effort", half.stderr)
 
+    def test_a_helper_cannot_set_the_gate_model(self):
+        folder = self.make_run()
+        (folder / "returns").mkdir()
+        path = folder / "returns" / "A-builder.json"
+        path.write_text(json.dumps(dict(load("builder-valid-1"), gate_model="Haiku", gate_effort="low")))
+        result = run("record", folder, path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        line = self.lines(folder)[0]
+        self.assertNotIn("gate_model", line)
+        self.assertNotIn("gate_effort", line)
+
     def test_record_a_verifier_hand_back(self):
         folder = self.make_run()
         result = run("record", folder, self.returns_file(folder, "verifier-valid-1"), "--context-tokens", "41000")

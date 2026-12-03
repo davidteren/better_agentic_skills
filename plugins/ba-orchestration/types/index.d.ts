@@ -24,7 +24,7 @@ export type Group = {
 }
 
 // Only what stops a run or waits on the owner.
-export type NeedsYou = { kind: 'blocked' | 'unverified' | 'queue'; text: string; group: string | null }
+export type NeedsYou = { kind: 'blocked' | 'parked' | 'unverified' | 'queue'; text: string; group: string | null }
 
 // An "## Open (David)" item of DECISIONS.md. The run goes on with its default, so it never stops the run.
 export type OpenDecision = { text: string; group: string | null }

@@ -98,7 +98,7 @@ The fix is item 5 of [issue #5](https://github.com/davidteren/better_agentic_ski
 | Skill | `skills/ba-orchestration-status/` | Shows the state of every run. |
 | Script | `scripts/ba_config.py` | Reads the config files. Prints the orchestration folder (`folder`) and every setting with its source (`show`). Writes the config templates and the folder (`write-user`, `write-project`, `init-folder`). |
 | Script | `scripts/check_deps.py` | Checks the plugins and tools a run needs. The prepare and run skills call it first. |
-| Script | `scripts/runstate.py` | The run lock (`acquire`, `heartbeat`, `release`), the helper state files (`helper`) and a read-only `status`. |
+| Script | `scripts/runstate.py` | The run lock (`acquire`, `heartbeat`, `release`), the helper state files (`helper`), the usage-limit stop (`limit`) and a read-only `status`. |
 | Script | `scripts/handback.py` | Checks a helper's hand-back record (`check`). Writes the `runs.jsonl` line (`record`, `record-missing`). Checks that a plan is complete (`plan-ready`). |
 | Script | `scripts/plan_coverage.py` | The file check of the verify step. It compares the files of a pull request with the plan's "Units and files" table. |
 | Script | `scripts/runs_cost.py` | Prints the cost of one run or many, from their `runs.jsonl` files. It writes nothing. |
@@ -125,7 +125,7 @@ The plugin carries a mod: a live, read-only view of your runs beside the chat. I
 
 - **`/orch`** opens the pane "Runs" where the app places panes (in the desktop app, the side pane), or brings it forward when it is already open. A session that starts while a run is active opens the pane by itself, without taking the keyboard. The pane has one tab per run that is not done, with a health mark (`●` healthy, `▲` problem, `◆` needs you, `✓` done), and a "Done" tab for the rest.
 - **Summary:** groups merged, active helpers, the context budget with a meter, and the orchestrator lock (`fresh 12m ago` or `stale 3h ago`).
-- **Needs you:** only what stops a run or waits on you: each blocked or `plan-no-go` group, each final PR that is not verified, and a queue status of `needs David`. Copy path puts the path of the file to read on the clipboard.
+- **Needs you:** only what stops a run or waits on you: each blocked or `plan-no-go` group, each `parked` group, each unanswered row in "Parked", each final PR that is not verified, and a queue status of `needs David`. Copy path puts the path of the file to read on the clipboard: `DECISIONS.md` for a parked row, `QUEUE.md` for the queue, and `WORKLIST.md` otherwise.
 - **Open decisions:** the `## Open (David)` items of `DECISIONS.md`, as one collapsed card, "N open decisions (the run goes on with its default)". They never stop the run, so they do not count as needs you.
 - **Problems:** a stale lock while the queue says running, a silent helper, a skipped review lens, a helper or a run over its cap, an unreadable file.
 - **Groups:** one card per group in worklist order, with its status, a five-step track (plan, build, PR, verify, merged) and, opened, each helper with its model, effort, last moment and context meter.

@@ -142,7 +142,7 @@
       }
     },
     "parked_choices": {
-      "description": "Choices that cannot be undone or that touch money, data or a public contract, left for the owner. Empty when there is none.",
+      "description": "Choices from \"What cannot be undone\" in RULES.md, left for the owner. Empty when there is none.",
       "type": "array",
       "items": {
         "type": "string",

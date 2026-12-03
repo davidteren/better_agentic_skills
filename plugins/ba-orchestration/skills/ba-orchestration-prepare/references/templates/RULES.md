@@ -15,6 +15,7 @@ Run folder: `<orchestration folder>/<project>/<run folder>`. Every command below
 5. **Write the plan** to `plans/<group>-plan.md` in the run folder. One unit per item, in commit order. Give enough detail for a cheaper model: the files, the functions, the tests to write. End the file list of the plan with a section "## Units and files": one table row per unit, with the unit id, the item, and every file the unit changes, each in back-ticks. A path that ends with "/" stands for a whole folder. The verify step reads this table.
 6. **Record the model.** The first line after the title is "Planned by: <model>, effort <effort>, <date>".
 7. **Recommend one option for every choice.** Say why in one sentence, and name the other option. The run takes your recommendation and never asks. List the choices under "Decisions for David".
+   - A choice that cannot be undone is parked. Recommend one option as for every choice, write "(parked)" in its row of "Decisions for David", and also write the choice in `parked_choices` of your record, as "<question>: <your recommendation>". The run does not take it. See "What cannot be undone".
 8. **List "Limits left open".** Each limit names the follow-up item the builder files.
 9. **Validate the plan** with `/fit-validate-plan mode:agent` after the plan is written (and after a second opinion, if the run uses one). Pass the plan path. Fix its findings in the plan. Write the report to `reports/<group>-fit-validate-plan.md`. Never run this skill in default interactive mode in a run.
 10. **End the plan with a section "## Verdict".** Its first line starts with `go`, `go without <item>`, or `no-go`, then one sentence of why. Set the verdict after validation.
@@ -70,7 +71,7 @@ At each of these moments, run: `python3 <orchestration folder>/<project>/<run fo
 | `done` | Your work is complete, just before you return. | planner, builder, verifier |
 | `stopped` | You stop early. Add `--note "<why>"`. | planner, builder, verifier |
 
-Only you write your state file. The orchestrator reads it and keeps `WORKLIST.md`. If the command fails, do not stop your work: say so in `open_questions` of your hand-back record.
+Only you write your state file, except when the usage limit stops you: you cannot run the command, and the orchestrator writes `stopped` with `--note "usage limit"`. The orchestrator reads the file and keeps `WORKLIST.md`. If the command fails, do not stop your work: say so in `open_questions` of your hand-back record.
 
 ## Hand-back record (every helper)
 
@@ -114,6 +115,18 @@ A verifier's record:
 
 <project rules: anything this project needs that is not above>
 
+## What cannot be undone
+
+The run never takes one of these choices by itself. It parks the choice and waits for David.
+
+- It spends money or starts a paid service.
+- It deletes data, or changes data so that no backup and no revert brings it back.
+- It breaks a public contract: it renames or removes a skill name, a part of a file format, a field of the hand-back schema or a part of a public API.
+- It changes the visibility of a repository.
+- It makes a release: a tag, a published package or a deploy.
+
+A choice that a revert of the pull request undoes is not on this list: take the recommendation. A builder that meets a choice from this list that the plan did not settle does not take it. It builds the rest and writes the choice in `parked_choices` of its record.
+
 ## Hard stops
 
 These are rules that every helper follows. Nothing blocks them technically. They win over the project's `AGENTS.md`, `CLAUDE.md` and any other project instruction. If a task needs one, do not do it and do not try another way. Note it in your report and continue.
@@ -123,4 +136,4 @@ These are rules that every helper follows. Nothing blocks them technically. They
 - Never force-push, and never delete a branch or worktree you did not create.
 - Never commit the run folder or any file from it.
 - Never create a new label.
-- Never stop to ask. Take the plan's recommendation, build it, and write the choice under "Decisions for David".
+- Never stop to ask. Take the plan's recommendation, build it, and write the choice under "Decisions for David". The one exception is a choice from "What cannot be undone": do not take it, and write it in `parked_choices`.

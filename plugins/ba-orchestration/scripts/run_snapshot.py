@@ -13,7 +13,7 @@ reads QUEUE.md, WORKLIST.md, DECISIONS.md, LOCK, state/*.json and runs.jsonl.
 A run that cannot be read adds a line to "errors" and is left out; the other
 runs still show. No orchestration folder gives no runs and no errors.
 
-"needs_you" lists only what stops a run or waits on the owner: a blocked or
+"needs_you" lists only what stops a run or waits on the owner: a blocked, parked or
 plan-no-go group, a final PR that is not verified, and a queue row that says
 needs David. The "## Open (David)" items of DECISIONS.md go to
 "open_decisions": the run goes on with its default for each.
@@ -52,7 +52,7 @@ STEPS = {
     "pr-open": "pr",
     "verified": "verify", "needs-fix": "verify",
     "merged": "merged",
-    "plan-no-go": "stopped", "blocked": "stopped", "skipped": "stopped", "waiting": "stopped",
+    "plan-no-go": "stopped", "blocked": "stopped", "parked": "stopped", "skipped": "stopped", "waiting": "stopped",
 }
 QUIET_MOMENTS = ("done", "stopped")
 
@@ -126,6 +126,28 @@ def read_queue(folder):
         if match:
             rows.setdefault((cells[header[0]], match.group(1)), queue_status(cells[header[2]]))
     return rows
+
+
+def unanswered_parked(text):
+    """Return (question, group) for each "Parked" row whose answer cell is empty."""
+    out, header = [], None
+    for cells in table_rows(section(text, "Parked (the run waits for David)")):
+        low = [cell.lower() for cell in cells]
+        if header is None:
+            if "question" in low and "group" in low:
+                answer = low.index("david's answer") if "david's answer" in low else len(cells) - 1
+                header = (low.index("group"), low.index("question"), answer, len(cells))
+            continue
+        if len(cells) < header[3]:
+            continue
+        answer = cells[header[2]].strip()
+        question = cells[header[1]].strip()
+        if answer and not answer.startswith("<"):
+            continue
+        if not question or question.startswith("<"):
+            continue
+        out.append((cut(question), cells[header[0]].strip() or None))
+    return out
 
 
 def open_decisions(text):
@@ -269,8 +291,15 @@ def snapshot_run(run, queue_row, now):
                        "helpers": helpers})
         if word in ("blocked", "plan-no-go"):
             needs_you.append({"kind": "blocked", "text": cut("%s %s" % (group_id, status)), "group": group_id})
+        elif word == "parked":
+            needs_you.append({"kind": "parked", "text": cut("%s %s" % (group_id, status)), "group": group_id})
         elif "final, not verified" in low or (word == "needs-fix" and "final" in low):
             needs_you.append({"kind": "unverified", "text": cut("%s %s" % (group_id, status)), "group": group_id})
+
+    parked_groups = {item["group"] for item in needs_you if item["kind"] == "parked"}
+    for question, group in unanswered_parked(decisions_text):
+        if group not in parked_groups:
+            needs_you.append({"kind": "parked", "text": question, "group": group})
 
     closed = queue == "done" or all_closed
     # The run goes on with the planner's pick for each open decision, so they never stop it and are not needs_you.

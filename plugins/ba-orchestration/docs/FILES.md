@@ -32,6 +32,7 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 | `STATE.md` | The orchestrator: one line at each state moment, and a stop block before it stops. `runstate.py` adds a line when a lock is taken over. | The next orchestrator session |
 | `LOCK` | `runstate.py`, for the orchestrator. | A second start, the status skill |
 | `LOCK.mutex` | `runstate.py`. It is empty. | The operating system lock |
+| `LIMIT` | `runstate.py limit`, for the orchestrator. | The orchestrator, the status skill |
 | `state/<group>-<role>.json` | `runstate.py`, for that helper only. | The orchestrator, the status skill |
 | `briefs/<group>-<role>.md` | The prepare skill. The orchestrator adds late facts before it sends it. | That helper |
 | `plans/<group>-plan.md` | One planner per group. | The builder and the verifier of that group |
@@ -59,7 +60,8 @@ The program of the run. Its sections:
 - **Phases:** 0 setup (for example, cut an integration branch), 1 plan, 2 build (and, in integration-branch mode, merge), 3 close.
 - **Briefs:** each helper's brief is a saved file in `briefs/`. Save it before you send it.
 - **How helpers run:** as a subagent or as a side session, and the limits below. It also says what to do on a usage limit or after two failures. And it says when to start a new orchestrator session (at about 200,000 tokens).
-  - At most three planners at the same time.
+  - At most two planners at the same time, and never while another run plans.
+  - A usage-limit stop: `runstate.py limit` writes the state, a finished plan stands, and the run ends its turn until the reset.
   - In main-branch mode, at most two builders at the same time, and only for a safe pair: two groups that share no file.
   - In integration-branch mode, one builder at a time.
 - **When a helper hands back:** read the record, and run any review the builder left for the orchestrator. Record the line with `handback.py record` (or `record-missing`). Only then change `WORKLIST.md`. Then check the budget with `runs_cost.py`.
@@ -80,6 +82,7 @@ The one status table. If it is not in this file, the run does not know it.
 | Plan file | The plan path, or "none" when the issue already states the fix. |
 | Plan: model and effort | For example `Fable 5.2, high`. |
 | Build: model and effort | For example `Opus 5.5, medium`. |
+| Plan fallback | The model that plans the group at `high` when the usage limit stops the strongest model. `wait`: the group waits for the reset. `-`: the group has no planner. |
 | Status | One of the values below, plus a short note and a time. |
 
 Status values:
@@ -90,6 +93,7 @@ Status values:
 | `planning` | A planner works on it. | Wait for the plan. |
 | `plan-go` | The plan's verdict is go. | Start a builder when its turn comes. |
 | `plan-no-go` | The plan says do not build. | Report it in the summary. |
+| `parked` | The plan holds a choice that cannot be undone. The question is in "Parked" in `DECISIONS.md`. | David answers; a new start sets `plan-go` or `skipped`. |
 | `building` | A builder works on it. | Wait for the builder. |
 | `pr-open #N` | The pull request is open and not merged. | The verify step. Then the merge. With "final, not verified" in the row: you read the pull request, then merge it or have it verified again. |
 | `verified #N` | A verifier checked the pull request against the plan: the diff holds every unit, and no hard stop is broken. It did not run the tests. | The merge: by you, or by the orchestrator on an integration branch. |
@@ -152,8 +156,10 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 | Section | Holds |
 |---|---|
 | Open (David) | Questions with a default. The run takes the default and never waits. |
+| Parked (the run waits for David) | Choices that cannot be undone. The run does not take this default: a planner's row stops its group. The answer is `default`, `skip` or David's own words. |
 | Made | Decisions you made before the run, with dates. |
-| Taken by the run | Each choice the run took: the group, the choice, the other option, the pull request. |
+| Taken by the run | Each choice the run took: the group, the choice, the other option, the pull request, and the outcome. |
+| (column) Outcome | `kept`, `changed` or `not read`: what David did with the choice. The retro copies the count. |
 | Skipped review lenses | Added by the prepare skill or by you. One line per missing dependency you accept: the item, the reviews it gives, the reason. The run reads it. |
 | (a line) Dependency check did not run: <reason> | Added by the prepare skill or by you. It lets the run start when `check_deps.py` could not run. |
 | Facts | Not in the template. A helper adds it when needed, for example "does CI run on pull requests into this branch". |
@@ -186,6 +192,8 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - `state/<group>-<role>.json` is written only by that helper, through `runstate.py helper`, at six moments: `started`, `branch-pushed`, `pr-opened`, `ci-ended`, `done`, `stopped`. Fields: `group`, `role`, `moment`, `at`, `pr`, `branch`, `note`, and a `history` of every moment.
 - `runstate.py status` prints one line per helper. `-> skip`: the helper is done; a restart does not start it again for the same work. `-> continue`: it has not finished; a restart checks the worklist row and whether the helper still runs.
 - Hand-over: the old orchestrator writes `WORKLIST.md` and the stop block, releases the lock, and only then starts the new session.
+
+`LIMIT` is written by `runstate.py limit` when the usage limit stops a helper. It holds one entry for each model. An entry holds the model, the reset time (`until`, UTC), the limit message and the time it was written. While a limit holds, `runstate.py status` prints a `limit:` line for that model that ends with `-> wait`. After the reset time it prints no `limit:` line for that model, and the entry stays as a record. A new limit on the same model replaces that entry only, so a limit on the fallback model does not hide the limit on the first model. To end a wait early, delete the file.
 
 ## `plans/`
 
@@ -248,7 +256,7 @@ One JSON object per line, one line per helper hand-back. `handback.py record` or
 | `items_closed`, `items_dropped` | list of text | builder only | The items the pull request covers, and the items dropped. |
 | `files` | list of text | planner and builder only | Planner: the files the group will change. Builder: the files the pull request changes. |
 | `open_questions` | list of text | helper | What the helper could not settle or did not check. |
-| `parked_choices` | list of text | planner and builder only | Choices that cannot be undone or that touch money, data or a public contract. |
+| `parked_choices` | list of text | planner and builder only | Choices from "What cannot be undone" in `RULES.md`. |
 | `review_findings`, `fix_rounds` | integer or null | planner and builder only | Review findings, and fix rounds after the pull request opened. |
 | `result` | text | verifier only | `verified`, `needs-fix`, or `unknown` when the verifier stopped early. |
 | `units`, `out_of_scope` | list | verifier only | Each plan unit with `done`, `partly` or `not done` and a quoted line. Each changed file outside the plan, with `noted` and the quoted reason when the builder's report gives one. |
@@ -300,13 +308,15 @@ The run skill writes these status texts:
 - `needs David (dependency check failed)`: `check_deps.py` did not run.
 - `needs David (dependency check: config file unreadable)`: a settings file cannot be read.
 - `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`: the run ended with groups that are not verified.
+- `needs David (<p> parked: answer in DECISIONS.md, then start the run again)`: the run ended with a parked group or a parked question.
 - `waiting`, with "Start after" set to "now: the orchestrator's context was full": a run outside the desktop app that needs a new orchestrator session.
+- `waiting (limit until <date>)`: the usage limit stopped the run. "Start after" holds the reset time. The command `runstate.py limit` writes it.
 
 A session that ends lists every row that can start now. A session never starts another row by itself.
 
 ## Run pane
 
-The run pane mod (`/orch`) reads the files above and writes none of them. `scripts/run_snapshot.py` reads `QUEUE.md`, and in each run folder `WORKLIST.md` (the groups table and the Budget table), `DECISIONS.md` ("Open (David)" and "Skipped review lenses"), `LOCK`, `state/*.json` and `runs.jsonl`. A run folder it cannot read, such as one whose `WORKLIST.md` has no groups table, is left out and named under "Not shown". The snapshot splits what needs the owner: `needs_you` holds only blocked or `plan-no-go` groups, final PRs that are not verified, and a queue `needs David`; `open_decisions` holds the "Open (David)" items, which never stop a run, and is empty once the run is closed (queue `done`, or every group merged or skipped). The mod keeps one value in its own store (`~/.claude`): the keys of the notifications already sent. See "Run pane" in [the plugin README](../README.md#run-pane).
+The run pane mod (`/orch`) reads the files above and writes none of them. `scripts/run_snapshot.py` reads `QUEUE.md`, and in each run folder `WORKLIST.md` (the groups table and the Budget table), `DECISIONS.md` ("Open (David)" and "Skipped review lenses"), `LOCK`, `state/*.json` and `runs.jsonl`. A run folder it cannot read, such as one whose `WORKLIST.md` has no groups table, is left out and named under "Not shown". The snapshot splits what needs the owner: `needs_you` holds blocked or `plan-no-go` groups, a `parked` group, an unanswered row in "Parked", final PRs that are not verified, and a queue `needs David`; `open_decisions` holds the "Open (David)" items, which never stop a run, and is empty once the run is closed (queue `done`, or every group merged or skipped). The mod keeps one value in its own store (`~/.claude`): the keys of the notifications already sent. See "Run pane" in [the plugin README](../README.md#run-pane).
 
 ## The helpers and the session files
 

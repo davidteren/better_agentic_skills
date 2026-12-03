@@ -187,7 +187,11 @@ function RunView(ui: Ui, $: $, surface: string, snap: Snapshot, run: Run, open: 
   const { Box, Text, Button } = ui
   const lock = run.lock
   const lockText = lock.state === 'none' ? 'no lock' : lock.state === 'unreadable' ? 'lock unreadable' : `${lock.state} ${ago(lock.last_sign_of_life, now)}`
-  const pointer = (kind: NeedsYou['kind']): string => (kind === 'queue' ? `${snap.folder}/QUEUE.md` : `${run.path}/WORKLIST.md`)
+  const pointer = (kind: NeedsYou['kind']): string => {
+    if (kind === 'queue') return `${snap.folder}/QUEUE.md`
+    if (kind === 'parked') return `${run.path}/DECISIONS.md`
+    return `${run.path}/WORKLIST.md`
+  }
   const decisionsKey = `${runKey(run)}/decisions`
   const decisionsOpen = open.includes(decisionsKey)
   const decisionCount = run.open_decisions.length

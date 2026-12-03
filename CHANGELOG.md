@@ -2,6 +2,23 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.3 (3 Dec 2026)
+
+A run survives a usage limit, parks a choice that cannot be undone, and counts what the owner did with its choices.
+
+- Usage limit: at most two planners, never two runs that plan at the same time, risky groups first, a "Plan fallback" column in `WORKLIST.md`, and a finished plan stands after a limit stop.
+- `runstate.py limit` writes the `LIMIT` file, a `STATE.md` line and the `QUEUE.md` row `waiting (limit until <date>)`. `runstate.py status` shows the limit while it holds. The status skill shows the wait with the reset date.
+- A second run reads that queue row before it starts a planner. The run that hit the limit releases its lock, so a fresh lock is not the signal that the limit is still on.
+- The orchestrator writes `stopped` on each helper the limit stopped, so a wait of days is not a stale helper in the run pane.
+- A second run also reads the other run's `limit:` line. A restart sets the queue row back to `running`, which would hide the wait.
+- A resume that finds a finished plan follows step 4, including a parked choice. It does not set that group to `plan-go`.
+- The queue row's "Start after" names the limited model. An unanswered row in "Parked" shows under "Needs you" even when the group itself stays `building`.
+- Copy path on a parked group copies `DECISIONS.md`, where the answer goes. Two parked questions in one group each get their own "answer sent" line.
+- A `parked` status for a choice that cannot be undone, with the list in `RULES.md` and a "Parked" table in `DECISIONS.md`. The summary lists parked groups first. The run pane lists a parked group under "Needs you".
+- "Taken by the run" in `DECISIONS.md` has an "Outcome" column (`kept`, `changed`, `not read`), and the retro has the count.
+- A note for a run folder that was prepared before this version: it has no "Plan fallback" column (read as `wait`) and no "Parked" table (add it when a group parks).
+- Pull requests #37 and #38 also claim 0.8.2 from 0.8.1. This version is 0.8.3 so it stays ahead of both until they merge.
+
 ## 0.8.1 (2 Dec 2026)
 
 Fix the run pane after first use.

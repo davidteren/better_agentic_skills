@@ -58,6 +58,7 @@ The rules a run follows are the templates in this plugin: `RULES.md` and the two
 | `STATE.md` | A log, with a stop block before each stop |
 | `LOCK` | The session that runs this run now |
 | `LOCK.mutex` | An empty file for the operating system lock |
+| `LIMIT` | The usage limit of each model and its reset time, written by `runstate.py limit` |
 | `plans/` | One plan per group |
 | `reports/` | Group reports, verify reports, `SUMMARY.md` and `RETRO.md` |
 | `briefs/` | One brief per helper: objective, output, tools and sources, limits, stop rule |

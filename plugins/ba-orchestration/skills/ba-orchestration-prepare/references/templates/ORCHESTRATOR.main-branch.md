@@ -31,22 +31,29 @@ The same command resumes a run. Every start follows the order in the run skill (
 ## The no-questions rule
 
 1. Never stop to ask David. Never end a turn to wait for an answer.
-2. When a choice comes up, take the option the planner recommends. Planners run on the strongest model at `high` for this reason.
+2. When a choice comes up, take the option the planner recommends. Planners run on the strongest model at `high` for this reason. The one exception is a parked choice: see "Parked groups".
 3. For each open row in `DECISIONS.md`, take the default.
 4. Write each choice down where David reads it before the merge:
    - in the pull request body, under "Decisions for David", with the option taken, the other option, and what changes if he picks the other one;
-   - in `DECISIONS.md` under "Taken by the run".
+   - in `DECISIONS.md` under "Taken by the run", with the outcome `not read`.
 5. Uncertainty does not stop the work. Build the recommended option, and say in the pull request what is uncertain.
 6. The hard stops in `RULES.md` still hold. A hard stop is never a question: skip that action, note it, and continue.
+7. Count what David does with the choices. At each start, and after each merge or review by David that you see, set "Outcome" for the rows of that pull request in "Taken by the run": `kept`, `changed` or `not read`. `DECISIONS.md` explains the three values. A merge that the run made is not David's merge. Never guess: a pull request that David did not merge and did not review stays `not read`.
 
 ## Phase 1: plan
 
 1. Start one planner for each group with the status `todo` whose "Plan" column names a model. Every planner runs on **the strongest model, effort `high`**.
 2. A group whose "Plan" column says "none" gets no planner. Set it to `plan-go`. Its builder works from the issue text.
-3. Run at most three planners at the same time. A planner changes no code.
+3. Run at most two planners at the same time. A planner changes no code.
+   - Plan the risky groups first: the groups whose "Plan fallback" cell in `WORKLIST.md` says `wait`. Then plan the other groups in build order. If the usage limit stops the run, the plans that only the strongest model can write are done.
+   - Never plan while another run plans, and never start a planner on a model a usage limit still holds. Before you start a planner, read `<orchestration folder>/QUEUE.md`. A usage limit is for the whole account, and the run that hit it releases its lock, so a fresh lock is not what tells you the limit is still on.
+     - Another run's row `waiting (limit until <date>)`, with that time still ahead, means a limit holds. The status cell does not name the model. "Start after" does (`<model> is limited until <date>`), and so does the `limit:` line from `runstate.py status`. Do not start a planner on that model. A group whose "Plan fallback" cell names a model may start on the fallback at `high`. A group whose cell says `wait` waits for the reset.
+     - A restart sets that row back to `running`, so also run `runstate.py status` on each other run folder named in `QUEUE.md`. A `limit:` line that ends with `-> wait` means that model is still limited. Do not start a planner on it.
+     - Another run is planning when its row says `running`, its `WORKLIST.md` has a group in `planning`, and `runstate.py status` on its run folder says its lock is `fresh`. Then start no planner now.
+     - Do the work that needs no planner. If nothing can start, write the stop block in `STATE.md`, set this run's `QUEUE.md` row to `waiting` with "Start after" set to "<the other run> is not planning, and no usage limit still holds", release the lock and end the turn.
 4. Each planner's brief is the file `briefs/<group>-planner.md`. See "Briefs".
 5. A planner whose group needs a measurement runs it when no other helper runs.
-6. Set each group to `plan-go` or `plan-no-go` in `WORKLIST.md`. If a plan moves an issue to another group, update the worklist.
+6. Set each group to `plan-go` or `plan-no-go` in `WORKLIST.md`. If a plan moves an issue to another group, update the worklist. A group whose planner's record has `parked_choices` gets `parked`: see "Parked groups".
 7. Do not wait for all plans. Start phase 2 for a group when its plan says `go`.
 
 ## Phase 2: build
@@ -77,7 +84,13 @@ The same command resumes a run. Every start follows the order in the run skill (
 - Each helper writes a hand-back record to `returns/<group>-<role>.json`. You make the `runs.jsonl` line from it. See "When a helper hands back".
 - A helper that ran as its own session runs the session-end skill as its last step, if this computer has one.
 - Wait for helpers. Never end a turn while one is running.
-- If the usage limit stops a helper, write the state in `WORKLIST.md`, wait for the limit to reset, and continue the same group from its report. Do not skip the group.
+- **If the usage limit stops a helper,** do these steps in order. Do not skip the group.
+  1. Run `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runstate.py limit <orchestration folder>/<project>/<run folder> --until <the reset time in UTC, as 2026-12-07T08:00:00Z> --model "<the limited model>" --message "<the exact limit message>"`. It writes the file `LIMIT`, one line in `STATE.md`, and sets this run's `QUEUE.md` row to `waiting (limit until <date>)`. If it exits 1, do not run it again: set the row by hand as its message says. If the limit message gives no reset time, use one hour from now, and start `--message` with "reset time not given:".
+  2. For each helper the limit stopped, run `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runstate.py helper <orchestration folder>/<project>/<run folder> <group> <role> stopped --note "usage limit"`. The helper has no quota left, so it cannot write this. `stopped` is a quiet moment: a wait of days is not a stale helper.
+  3. Do "When a helper hands back" for each stopped helper.
+  4. A stopped planner is finished when its plan passes `handback.py plan-ready` (step 5 of "When a helper hands back"): the plan has its verdict, its "Planned by" line, "Decisions for David", "Limits left open", the "Units and files" table and a second opinion. Then the verdict stands: `go` or `go without <item>` sets `plan-go`, and `no-go` sets `plan-no-go`. Do not wait for the reset to ask the planner again. If `plan-ready` exits 1, the plan is not finished: the group keeps `planning`. When you write the record with `record-missing`, give each row of "Decisions for David" that says "(parked)" as `--parked-choice`, and do "Parked groups".
+  5. Continue with every helper that does not need the limited model: a builder for a `plan-go` group, and a planner on the "Plan fallback" model at `high` for a group whose "Plan fallback" cell names a model. Copy the brief for that planner as "Briefs" says, and write "planned on the fallback model" in the group's notes in `WORKLIST.md`. A group whose "Plan fallback" cell says `wait` waits for the reset. A worklist with no "Plan fallback" column means `wait` for every group. A stopped builder continues after the reset from its triage file and its state file.
+  6. When nothing more can start: check that this run's `QUEUE.md` row says `waiting (limit until <date>)` (a start in between sets it to `running`: set it back). Write the stop block in `STATE.md` with the reset time, release the lock and end the turn. Do not wait in the session for the reset, and do not start phase 3 while a group waits for the limit. A new start after the reset continues from the files.
 - If a helper fails twice on the same group, set the group to `blocked`, write the cause in the summary, and go to the next group.
 - If a builder returns `blocked: review-loop`, set that status in `WORKLIST.md`. Do not send the builder back. Write the open threads in the summary, and go to the next group that does not depend on it.
 - If your own context passes about 200,000 tokens, write the state to `WORKLIST.md`, release the lock, and start one new orchestrator session with the start command above. Then end. Outside the desktop app you cannot start a session: follow the run skill ("Outside the desktop app", item 6) instead.
@@ -101,6 +114,7 @@ Do these steps in order for every helper, before any other step.
 7. **Make no change to `WORKLIST.md` for this helper before step 4, step 5 or step 6 is done.**
 8. `context_tokens` is the size of the helper's context at its last step. It is not the billed total. `turns` stays empty: the notice does not hold it.
 9. Compare the helper's `context_tokens` with its cap in the "Budget" table of `WORKLIST.md`. Then run `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py <orchestration folder>/<project>/<run folder>` and compare the `run total` line with the cap for the whole run. A helper over its cap is not resumed with a message: a new helper continues from its triage file and its state file. When the run cap is passed, start no new helper, write the state, and say so in the summary.
+10. If the record's `parked_choices` list is not empty, do "Parked groups".
 
 ## Verify step
 
@@ -123,22 +137,38 @@ A builder's report is a claim. Before a group counts as done, a verifier with a 
 5. **One fix round.** After the first `needs-fix`, send the builder back once with the path of `reports/<group>-verify.md`. This is one fix round of the group. If the group has no fix round left, or the builder pushes no new commit, do step 6. If the builder is over its cap, a new builder continues from the triage file. When the fix is pushed and the checks are green, start the second verifier (step 3).
 6. **A group that ends not verified.** Write the end state in its row, with the word "final": `needs-fix #N (final: David reads reports/<group>-verify.md)`, or `pr-open #N (final, not verified: <why>)`. Start no builder and no verifier for it again. Do not merge it. A group that builds on it gets `waiting`, with the note "waits for <group>". Go to the next group that does not depend on it.
 
+## Parked groups
+
+A parked choice is one that the run must not take without David, because it cannot be undone. The list is in `RULES.md`, "What cannot be undone".
+
+1. A planner's record has `parked_choices`, and its verdict is `go` or `go without <item>`: set the group to `parked` in `WORKLIST.md`. Do not build it. A `no-go` verdict wins: the group gets `plan-no-go`, and you still add the rows of item 2.
+2. Add one row for each parked choice to "Parked (the run waits for David)" in `DECISIONS.md`: the group, "planner" or "builder", the question, the recommendation as the default, and why it is parked. Leave "David's answer" empty.
+3. Continue with the other groups. A group that needs a parked group gets `waiting` with the note "waits for <group>".
+4. A builder's record has `parked_choices`: add the rows in the same way. A builder's row stops nothing. The group keeps its pull request status, and the pull request is open without that choice. Name the choice in the summary with the parked groups.
+5. At each start, read "Parked" in `DECISIONS.md`.
+   - A `parked` group whose rows all have an answer: `skip` on a row sets the group to `skipped`. Else set it to `plan-go`, and add the answers to the builder's brief ("Briefs"). The answer wins over the plan.
+   - A `parked` group with some answers stays `parked`. The summary says "<n> of <m> answered".
+   - A builder's row with an answer other than `skip`: if the pull request is not merged, start one builder on the same branch with the answer in its brief, and add a line to `STATE.md`: "answer sent: <group> builder: <the question>". The caps of the run still hold. A row is done when `STATE.md` has that line for that question: start no builder for it again. A second question in the same group still starts a builder. If it is merged, name the answer in the summary as work for a new run.
+   - An answer that is not clear changes nothing. Say in the summary what is not clear. Never guess.
+6. Never write "David's answer" from your own judgment. Only David's words count: his edit of the file, or his message in chat that a session copies there.
+
 ## Phase 3: close
 
 1. Check each open pull request once more for new review threads. Reply on each one.
-2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the CI state and the open threads. Add "Decisions for David" (every choice the run took), the files that more than one pull request changes, and a suggested merge order. Order of the summary: first what needs David, then a passed run cap, then one line per group, then "Decisions for David".
+2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the CI state and the open threads. Add "Decisions for David" (every choice the run took), the files that more than one pull request changes, and a suggested merge order. Order of the summary: first the parked groups, each with its question and its default, then what else needs David, then a passed run cap, then one line per group, then "Decisions for David".
 3. In the summary, the line of each group says one of these:
    - `verified`, and "(<n> claims not checked)" when the verifier's record lists unchecked claims. `verified` means the diff holds every plan unit. It does not mean that the verifier ran the tests.
    - `needs a fix`, with the open points (units not done, files outside the plan, hard stops) and the path of `reports/<group>-verify.md`. Then what David can do: merge it as it is, or tell an agent to fix the open points on the branch.
    - `not verified`, with the reason. Then what David can do: read the pull request himself and merge it, or tell an agent to verify it again.
-   In the group lines, put the `needs a fix` groups first, then the `not verified` groups. If a group ends as `needs-fix #N`, or as `pr-open #N` with "final, not verified", set this run's `QUEUE.md` row to `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`.
+   In the group lines, put the `needs a fix` groups first, then the `not verified` groups. If a group ends as `needs-fix #N`, or as `pr-open #N` with "final, not verified", set this run's `QUEUE.md` row to `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`. If a group ends as `parked`, or a row in "Parked" has no answer, set this run's `QUEUE.md` row to `needs David (<p> parked: answer in DECISIONS.md, then start the run again)`. If groups also need a fix or are not verified, put that text after it, inside the same brackets and after a semicolon.
 4. Add one row to "Run log" in `WORKLIST.md`.
 5. Update the three status lines at the top of `README.md`.
-6. Write `reports/RETRO.md` in the form of `tools/RETRO.md`. Take the cost tables from `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py <orchestration folder>/<project>/<run folder>`.
+6. Write `reports/RETRO.md` in the form of `tools/RETRO.md`. Take the cost tables from `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py <orchestration folder>/<project>/<run folder>`. Set "Outcome" in "Taken by the run" once more first, and copy the count into the retro.
 7. Run the session-end skill, if this computer has one. Then stop. Do not leave a polling loop running.
 
 ## After the run (David)
 
 1. Read `reports/SUMMARY.md`, and "Decisions for David" in it.
-2. Review and merge the pull requests in the suggested order. Say which decisions you want changed. An agent changes them before the merge.
+2. Review and merge the pull requests in the suggested order. Say which decisions you want changed. An agent changes them before the merge. A session that sees your merge or your change sets "Outcome" in `DECISIONS.md` to `kept` or `changed`.
 3. Do the project's release steps, if this run is a release. A person approves a release.
+4. For a parked question: write your answer in "Parked (the run waits for David)" in `DECISIONS.md`. Then start the run again with the same command. It builds the group.

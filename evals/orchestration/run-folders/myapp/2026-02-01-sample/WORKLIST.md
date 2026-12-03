@@ -8,12 +8,12 @@ Status values: `todo`, `planning`, `plan-go`, `plan-no-go`, `building`, `pr-open
 
 One group is one branch, one worktree and one pull request.
 
-| Order | Group | Items | Plan file (in `plans/`) | Plan: model and effort | Build: model and effort | Status |
-|---|---|---|---|---|---|---|
-| 1 | A Invoice totals | #1, #2, #3 | `A-plan.md` | Fable 5.2, `high` | Opus 5.5, `medium` | pr-open #1 (2026-02-01 11:30) |
-| 2 | B Export | #4, #5, #6 | `B-plan.md` | Fable 5.2, `high` | Opus 5.5, `medium` | todo |
-| 3 | C Docs | #7 | none (build from the items) | none | Opus 5.5, `medium` | todo |
-| 4 | D Old name | #8 | `D-plan.md` | Fable 5.2, `high` | Opus 5.5, `medium` | todo |
+| Order | Group | Items | Plan file (in `plans/`) | Plan: model and effort | Build: model and effort | Plan fallback | Status |
+|---|---|---|---|---|---|---|---|
+| 1 | A Invoice totals | #1, #2, #3 | `A-plan.md` | Fable 5.2, `high` | Opus 5.5, `medium` | wait | pr-open #1 (2026-02-01 11:30) |
+| 2 | B Export | #4, #5, #6 | `B-plan.md` | Fable 5.2, `high` | Opus 5.5, `medium` | wait | todo |
+| 3 | C Docs | #7 | none (build from the items) | none | Opus 5.5, `medium` | - | todo |
+| 4 | D Old name | #8 | `D-plan.md` | Fable 5.2, `high` | Opus 5.5, `medium` | wait | todo |
 
 Every plan runs on the strongest model at `high`. Every build runs one tier lower at `medium`, or on the middle tier for a small fix. The run takes the planner's recommendation and does not ask. A build at `high` needs its reason in "Why each model".
 

@@ -205,6 +205,9 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/R
    needs a fix or is not verified sets `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`.
 3. In the last message: list every row that can start now (status `waiting`, and its "Start after" condition
    is true), with its start command. Do not start it yourself.
+4. A run that the usage limit stopped has the row `waiting (limit until <date>)`, with the reset time in "Start
+   after". The command `runstate.py limit` writes both. Item 1 sets the row to `running` at each start. If the run
+   then ends its turn while the limit still holds, set the row back to `waiting (limit until <date>)` first.
 
 ## Keep the state fresh
 
@@ -243,19 +246,30 @@ this order:
 2. The lock ("The lock").
 3. The tools ("The run tools").
 4. The state: `python3 <run folder>/tools/scripts/runstate.py status <run folder>`.
+   - A `limit:` line that ends with `-> wait`: the usage limit still holds for the model it names. Start no helper on
+     that model. Do steps 3 to 6 of "If the usage limit stops a helper" in `ORCHESTRATOR.md`. No `limit:` line means
+     no limit holds.
+   - A line `limit: unreadable`: the `LIMIT` file is broken. Add one line to `STATE.md` that says so, and continue as
+     if no limit holds.
    - A `helper:` line that ends with `-> skip`: that helper finished its work. Do not start it again for the same
      work. If `runs.jsonl` has no line for it, record its hand-back now ("When a helper hands back"; a second
      `record` call adds nothing). `WORKLIST.md` decides if the group needs new work.
    - A `helper:` line that ends with `-> continue`: read the group's row in `WORKLIST.md` first. If it says
-     `blocked`, `waiting`, `merged`, `verified #N`, `skipped` or `plan-no-go`, start nothing for this line: the helper
-     stopped on purpose, or its work is over. Else do not start that work from zero. First find out if the helper
+     `blocked`, `parked`, `waiting`, `merged`, `verified #N`, `skipped` or `plan-no-go`, start nothing for this line:
+     the helper stopped on purpose, or its work is over. Else do not start that work from zero. First find out if the helper
      still runs (a side session, or new pushes on its branch). A helper whose state is more than 120 minutes old,
      with no push in that time, is gone. If it runs, wait for it. If it is gone, start one helper with a copy of
      its brief ("Briefs" in `ORCHESTRATOR.md`), and add to the copy: "Continue from `<moment>`. Read
-     `state/<group>-<role>.json`, the triage file and the report first."
+     `state/<group>-<role>.json`, the triage file and the report first." For a planner's line, first run
+     `handback.py plan-ready` on its plan. If it exits 0, the plan is finished (step 4 of "If the usage limit stops a
+     helper" in `ORCHESTRATOR.md`): take its verdict, pass each "(parked)" row as `--parked-choice`, do "Parked
+     groups", record the hand-back, and start no planner. A parked group is not set to `plan-go`. A planner's line
+     whose group row says `plan-go` starts no planner.
    - A `needs-fix #N` row, or a `pr-open #N` row whose builder is done: "Verify step" in `ORCHESTRATOR.md` says
      what may start, from the count of verifier lines in `runs.jsonl` and the head commit. A row that says "final"
      starts nothing.
+   - A `parked` row: do item 5 of "Parked groups" in `ORCHESTRATOR.md`. An answer from David sets the group to
+     `plan-go` or `skipped`. With no answer, start nothing for the group.
    - A group with no `helper:` line: the state files do not know this group. Take its state from `WORKLIST.md`.
      If the row says `planning`, `building`, `pr-open #N` or `needs-fix #N`, treat it as `-> continue`. A `verified #N`
      row starts nothing. Only a `todo` or

@@ -16,3 +16,4 @@ Status values: `waiting`, `running`, `needs David`, `done`.
 4. A session does not start another row by itself. David starts each run.
 5. Add a row when you prepare a new run or write a brief that another session must do.
 6. Remove nothing. A `done` row stays as the record.
+7. A run that the usage limit stopped has the status `waiting (limit until <date>)`. "Start after" holds the reset time. The row can start when that time is passed.

@@ -97,14 +97,31 @@ class RunSnapshotTest(unittest.TestCase):
     def test_status_to_step(self):
         table = {"todo": "todo", "planning (19:40)": "plan", "plan-go": "plan", "building": "build",
                  "pr-open #4": "pr", "verified #4": "verify", "needs-fix #4": "verify", "merged (today)": "merged",
-                 "plan-no-go": "stopped", "blocked: review-loop": "stopped", "skipped": "stopped",
-                 "waiting": "stopped", "DONE 2026-12-02": None}
+                 "plan-no-go": "stopped", "blocked: review-loop": "stopped", "parked": "stopped",
+                 "skipped": "stopped", "waiting": "stopped", "DONE 2026-12-02": None}
         folder = self.temp()
         rows = "\n".join("| %d | G%d x | #%d | %s |" % (n, n, n, status) for n, status in enumerate(table))
         self.make_run(folder, rows)
-        groups = self.only_run(folder)["groups"]
+        run = self.only_run(folder)
+        groups = run["groups"]
         self.assertEqual([g["step"] for g in groups], list(table.values()))
         self.assertEqual(groups[4]["pr"], 4)
+        parked = [item for item in run["needs_you"] if item["kind"] == "parked"]
+        self.assertEqual([item["group"] for item in parked], ["G10"])
+
+    def test_an_unanswered_parked_row_needs_you_while_the_group_keeps_building(self):
+        folder = self.temp()
+        run = self.make_run(folder)
+        self.write_queue(folder, "running")
+        (run / "DECISIONS.md").write_text(
+            "# d\n\n## Parked (the run waits for David)\n\n"
+            "| Group | From | Question | Default (the recommendation) | Why it is parked | David's answer |\n"
+            "|---|---|---|---|---|---|\n"
+            "| A | builder | Spend money? | do not | a public contract | |\n"
+            "| B | builder | Delete the table? | do not | deletes data | skip |\n",
+            encoding="utf-8")
+        parked = [item for item in self.only_run(folder)["needs_you"] if item["kind"] == "parked"]
+        self.assertEqual([(item["group"], item["text"]) for item in parked], [("A", "Spend money?")])
 
     # 3
     def test_stale_lock_is_a_problem_only_while_running(self):

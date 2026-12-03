@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Planner hand-back record",
-  "description": "What a planner leaves in returns/<group>-planner.json. The same shape is one line of runs.jsonl. The orchestrator sets helper_id, context_tokens, tool_uses and duration_ms from the helper's notice, and sets turns to null. transcript_cost.py then sets turns, billed_input, cache_read_tokens, cache_write_tokens and output_tokens from the transcript. Until that script runs, the billed fields are absent.",
+  "description": "What a planner leaves in returns/<group>-planner.json. The same shape is one line of runs.jsonl. On that line, the orchestrator sets helper_id, context_tokens, tool_uses and duration_ms from the helper's notice, and sets turns to null. transcript_cost.py then sets turns, billed_input, cache_read_tokens, cache_write_tokens and output_tokens on the runs.jsonl line only. It does not change the return file. Until that script runs, those billed fields are absent from the line.",
   "type": "object",
   "additionalProperties": false,
   "required": [

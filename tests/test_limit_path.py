@@ -179,7 +179,8 @@ class LimitRuleTextTest(unittest.TestCase):
     def test_the_limit_stop_steps_are_the_same_in_both_run_files(self):
         main, integration = (limit_steps(path) for path in RUN_FILES)
         self.assertEqual(main, integration)
-        for phrase in ("runstate.py limit", "waiting (limit until <date>)", "plan-ready", "end the turn"):
+        for phrase in ("runstate.py limit", "waiting (limit until <date>)", "plan-ready", "end the turn",
+                       'stopped --note "usage limit"'):
             self.assertIn(phrase, main)
 
     def test_the_worklist_has_the_fallback_column(self):

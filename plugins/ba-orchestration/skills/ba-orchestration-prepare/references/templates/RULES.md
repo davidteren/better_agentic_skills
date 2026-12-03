@@ -71,7 +71,7 @@ At each of these moments, run: `python3 <orchestration folder>/<project>/<run fo
 | `done` | Your work is complete, just before you return. | planner, builder, verifier |
 | `stopped` | You stop early. Add `--note "<why>"`. | planner, builder, verifier |
 
-Only you write your state file. The orchestrator reads it and keeps `WORKLIST.md`. If the command fails, do not stop your work: say so in `open_questions` of your hand-back record.
+Only you write your state file, except when the usage limit stops you: you cannot run the command, and the orchestrator writes `stopped` with `--note "usage limit"`. The orchestrator reads the file and keeps `WORKLIST.md`. If the command fails, do not stop your work: say so in `open_questions` of your hand-back record.
 
 ## Hand-back record (every helper)
 

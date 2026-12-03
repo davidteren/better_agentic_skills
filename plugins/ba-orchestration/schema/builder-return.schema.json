@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Builder hand-back record",
-  "description": "What a builder leaves in returns/<group>-builder.json. The same shape is one line of runs.jsonl. The orchestrator sets helper_id, context_tokens, tool_uses, turns and duration_ms from the helper's notice. turns is null until transcript_cost.py reads the transcript. That script also sets billed_input, cache_read_tokens, cache_write_tokens and output_tokens.",
+  "description": "What a builder leaves in returns/<group>-builder.json. The same shape is one line of runs.jsonl. The orchestrator sets helper_id, context_tokens, tool_uses and duration_ms from the helper's notice, and sets turns to null. transcript_cost.py then sets turns, billed_input, cache_read_tokens, cache_write_tokens and output_tokens from the transcript. Until that script runs, the billed fields are absent.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -226,7 +226,7 @@
       "minimum": 0
     },
     "turns": {
-      "description": "Assistant messages in the helper's transcript, counted by transcript_cost.py. Null until that script has run.",
+      "description": "Assistant messages in this hand-back, counted by transcript_cost.py. For a resumed helper this line holds only the turns that earlier lines for that helper do not already store. The sum of those lines is the transcript total. Null until that script has run.",
       "type": [
         "integer",
         "null"
@@ -242,7 +242,7 @@
       "minimum": 0
     },
     "billed_input": {
-      "description": "Sum of input_tokens from the helper transcript. It excludes cache reads and cache writes. transcript_cost.py sets it. Null when that script has not run.",
+      "description": "input_tokens for this hand-back. It excludes cache reads and cache writes. For a resumed helper this line holds only the tokens that earlier lines for that helper do not already store. The sum of those lines is the transcript total. transcript_cost.py sets it. Absent until that script has run.",
       "type": [
         "integer",
         "null"
@@ -250,7 +250,7 @@
       "minimum": 0
     },
     "cache_read_tokens": {
-      "description": "Sum of cache_read_input_tokens from the helper transcript. transcript_cost.py sets it.",
+      "description": "cache_read_input_tokens for this hand-back. For a resumed helper this line holds only the tokens that earlier lines for that helper do not already store. The sum of those lines is the transcript total. transcript_cost.py sets it. Absent until that script has run.",
       "type": [
         "integer",
         "null"
@@ -258,7 +258,7 @@
       "minimum": 0
     },
     "cache_write_tokens": {
-      "description": "Sum of cache writes from the helper transcript. transcript_cost.py sets it. cache_creation_input_tokens is used when present. Otherwise the ephemeral 5-minute and 1-hour counts are summed.",
+      "description": "Cache writes for this hand-back. cache_creation_input_tokens is used when present. Otherwise the ephemeral 5-minute and 1-hour counts are summed. For a resumed helper this line holds only the tokens that earlier lines for that helper do not already store. The sum of those lines is the transcript total. transcript_cost.py sets it. Absent until that script has run.",
       "type": [
         "integer",
         "null"
@@ -266,7 +266,7 @@
       "minimum": 0
     },
     "output_tokens": {
-      "description": "Sum of output_tokens from the helper transcript. transcript_cost.py sets it.",
+      "description": "output_tokens for this hand-back. For a resumed helper this line holds only the tokens that earlier lines for that helper do not already store. The sum of those lines is the transcript total. transcript_cost.py sets it. Absent until that script has run.",
       "type": [
         "integer",
         "null"

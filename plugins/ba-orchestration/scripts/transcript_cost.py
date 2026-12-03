@@ -34,9 +34,13 @@ to apply. If a line does contain helper_id or agentId and it differs, apply
 writes nothing. This command reads only the file you pass. A side session also
 writes each subagent transcript in its own file. Those files are not included.
 
+apply and handback.py share the lock file runs.jsonl.lock, held from the
+read through the write. A hand-back that arrives while apply is replacing
+runs.jsonl is kept.
+
 Exit codes: 0 done. 1 apply found no line with that helper id. 2 bad use, a
-missing file, a usage value that is not an integer, or a transcript that names
-a different helper.
+missing file, a usage value that is not an integer, a transcript that names
+a different helper, or a runs file that cannot be read or written.
 
 Python 3.9 or later, standard library only.
 """
@@ -44,9 +48,12 @@ Python 3.9 or later, standard library only.
 import argparse
 import json
 import os
+import stat
 import sys
 import tempfile
 from pathlib import Path
+
+import handback
 
 FIELDS = ("turns", "billed_input", "cache_read_tokens", "cache_write_tokens", "output_tokens")
 ID_KEYS = ("helper_id", "agentId")
@@ -126,7 +133,11 @@ def read_transcript(path):
     skipped = []
     seen_ids = set()
     seen_turns = set()
-    for number, text in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), start=1):
+    # Split on the JSONL newline only. splitlines() also breaks on U+2028
+    # and U+2029, which a JSON string may contain, and then both pieces are skipped.
+    for number, text in enumerate(Path(path).read_text(encoding="utf-8").split("\n"), start=1):
+        if text.endswith("\r"):
+            text = text[:-1]
         if not text.strip():
             continue
         try:
@@ -173,6 +184,11 @@ def _stored(record):
 def apply_counts(runs_path, helper_id, counts):
     """Store the new part on the last matching line. Return an error, or None."""
     path = Path(runs_path)
+    with handback.runs_lock(path):
+        return _apply_counts(path, helper_id, counts)
+
+
+def _apply_counts(path, helper_id, counts):
     text = path.read_text(encoding="utf-8")
     lines = text.split("\n")
     if text.endswith("\n") and lines:
@@ -203,12 +219,14 @@ def apply_counts(runs_path, helper_id, counts):
     record.update(delta)
     lines[index] = json.dumps(record, separators=(",", ":"), ensure_ascii=False)
     payload = "\n".join(lines) + ("\n" if lines else "")
+    mode = stat.S_IMODE(path.stat().st_mode)
     handle = tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=str(path.parent),
                                          prefix=".runs.jsonl.", delete=False)
     tmp_name = handle.name
     try:
         handle.write(payload)
         handle.close()
+        os.chmod(tmp_name, mode)
         os.replace(tmp_name, str(path))
     except Exception:
         handle.close()
@@ -245,7 +263,10 @@ def main(argv):
         runs = Path(args.runs)
         if not runs.is_file():
             return 2, "%s: no such file" % runs
-        error = apply_counts(runs, args.helper_id, counts)
+        try:
+            error = apply_counts(runs, args.helper_id, counts)
+        except (OSError, UnicodeError) as error:
+            return 2, "%s: %s" % (runs, error)
         if error:
             return (1 if error.startswith("no line") else 2), error
     payload = dict(counts)

@@ -2,9 +2,11 @@
 
 import json
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -89,6 +91,9 @@ class TranscriptCostTest(unittest.TestCase):
         self.assertEqual(lines[0]["turns"], 1)
         self.assertEqual(lines[1]["turns"], 2)
         self.assertEqual(lines[1]["billed_input"], 2)
+        self.assertEqual(lines[1]["cache_read_tokens"], 10)
+        self.assertEqual(lines[1]["cache_write_tokens"], 42)
+        self.assertEqual(lines[1]["output_tokens"], 6)
         self.assertEqual(lines[0]["billed_input"] + lines[1]["billed_input"], 12)
 
     def test_a_smaller_transcript_is_not_written(self):
@@ -113,6 +118,87 @@ class TranscriptCostTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("no line with helper_id h1", result.stderr)
         self.assertEqual(runs.read_text(), '{"helper_id":"other"}\n')
+
+    def test_a_line_separator_inside_json_stays_one_record(self):
+        folder = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, str(folder), True)
+        path = folder / "one.jsonl"
+        path.write_text(
+            '{"type":"assistant","message":{"role":"assistant","content":"a\u2028b",'
+            '"usage":{"input_tokens":3,"output_tokens":1}}}\r\n'
+        )
+        counts, skipped, seen = transcript_cost.read_transcript(path)
+        self.assertEqual(skipped, [])
+        self.assertEqual(seen, set())
+        self.assertEqual(counts["turns"], 1)
+        self.assertEqual(counts["billed_input"], 3)
+        self.assertEqual(counts["output_tokens"], 1)
+
+    def test_apply_keeps_the_file_mode(self):
+        folder = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, str(folder), True)
+        runs = folder / "runs.jsonl"
+        runs.write_text('{"helper_id":"h1"}\n')
+        runs.chmod(0o640)
+        result = run("apply", runs, FIXTURE, "--helper-id", "h1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(stat.S_IMODE(runs.stat().st_mode), 0o640)
+
+    def test_a_runs_file_that_cannot_be_read_exits_2(self):
+        folder = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, str(folder), True)
+        runs = folder / "runs.jsonl"
+        runs.write_text('{"helper_id":"h1"}\n')
+        runs.chmod(0)
+        self.addCleanup(runs.chmod, 0o644)
+        result = run("apply", runs, FIXTURE, "--helper-id", "h1")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(str(runs), result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        runs.chmod(0o644)
+        self.assertEqual(runs.read_text(), '{"helper_id":"h1"}\n')
+
+    def test_apply_waits_while_the_handback_lock_is_held(self):
+        import handback
+        folder = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, str(folder), True)
+        runs = folder / "runs.jsonl"
+        original = json.dumps({"helper_id": "h1"}) + "\n"
+        runs.write_text(original)
+        started = threading.Event()
+        release = threading.Event()
+
+        def hold():
+            with handback.runs_lock(runs):
+                started.set()
+                release.wait(5)
+
+        holder = threading.Thread(target=hold)
+        holder.start()
+        self.assertTrue(started.wait(2))
+        done = threading.Event()
+
+        def apply():
+            transcript_cost.apply_counts(runs, "h1", {key: 1 for key in transcript_cost.FIELDS})
+            done.set()
+
+        worker = threading.Thread(target=apply)
+        worker.start()
+        blocked = False
+        for _ in range(20):
+            if done.is_set():
+                break
+            worker.join(0.05)
+            if worker.is_alive():
+                blocked = True
+                break
+        self.assertTrue(blocked)
+        self.assertEqual(runs.read_text(), original)
+        release.set()
+        self.assertTrue(done.wait(2))
+        holder.join(2)
+        worker.join(2)
+        self.assertEqual(json.loads(runs.read_text())["turns"], 1)
 
     def test_bad_usage_exits_2(self):
         folder = Path(tempfile.mkdtemp()).resolve()

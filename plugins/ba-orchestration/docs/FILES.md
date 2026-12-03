@@ -39,6 +39,7 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 | `reports/<group>-verify.md` | The verifier of that group. | The orchestrator, you |
 | `reports/SUMMARY.md`, `reports/RETRO.md` | The orchestrator, in the last phase. | You, the next run |
 | `runs.jsonl` | The orchestrator, one line per helper hand-back, made by `handback.py` from the helper's record. | The retro, the cost report |
+| `runs.jsonl.lock` | `handback.py` and `transcript_cost.py`. It is empty. | The operating system lock |
 | `returns/<group>-<role>.json` | That helper, when it ends. | The orchestrator |
 | `tools/` | The run skill, at each start. | Every helper |
 | `QUEUE.md` (root) | Any session that prepares, starts or ends a run. | You, the status skill |
@@ -230,7 +231,7 @@ The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `transcript_cost.p
 
 ## `runs.jsonl`
 
-One JSON object per line, one line per helper hand-back. `handback.py record` or `handback.py record-missing` writes it. Nobody types a line by hand. Helpers never write to it.
+One JSON object per line, one line per helper hand-back. `handback.py record` or `handback.py record-missing` writes it. Nobody types a line by hand. Helpers never write to it. `handback.py` and `transcript_cost.py` hold an operating system lock on `runs.jsonl.lock` from the read through the write, so a late hand-back and a transcript update cannot erase each other. The lock file stays beside `runs.jsonl` and holds no data.
 
 | Field | Type | Filled by | Meaning |
 |---|---|---|---|
@@ -260,11 +261,11 @@ One JSON object per line, one line per helper hand-back. `handback.py record` or
 | `helper_id` | text or null | orchestrator | The task id from the helper's notice, or the session id of a helper that ran as its own session. |
 | `context_tokens` | integer or null | orchestrator | The helper's context size at its last step (`subagent_tokens`). It is not the billed total. |
 | `tool_uses`, `duration_ms` | integer or null | orchestrator | Tool calls and wall time from the helper's notice. |
-| `turns` | integer or null | `transcript_cost.py` | Assistant messages in the helper's transcript. Null until that script has run. The notice does not hold it. |
-| `billed_input` | integer or null | `transcript_cost.py` | Sum of `input_tokens`. It excludes cache reads and cache writes. |
-| `cache_read_tokens` | integer or null | `transcript_cost.py` | Sum of `cache_read_input_tokens`. |
-| `cache_write_tokens` | integer or null | `transcript_cost.py` | Sum of cache writes. `cache_creation_input_tokens` is used when present. Otherwise the ephemeral 5-minute and 1-hour counts are summed, and not added on top. |
-| `output_tokens` | integer or null | `transcript_cost.py` | Sum of `output_tokens`. |
+| `turns` | integer or null | `transcript_cost.py` | Assistant messages in this hand-back. Null until that script has run. The notice does not hold it. A resumed helper's line holds only the turns earlier lines do not already store. |
+| `billed_input` | integer or null | `transcript_cost.py` | This hand-back's `input_tokens`. It excludes cache reads and cache writes. Absent until the script has run. |
+| `cache_read_tokens` | integer or null | `transcript_cost.py` | This hand-back's `cache_read_input_tokens`. Absent until the script has run. |
+| `cache_write_tokens` | integer or null | `transcript_cost.py` | This hand-back's cache writes. `cache_creation_input_tokens` is used when present. Otherwise the ephemeral 5-minute and 1-hour counts are summed, and not added on top. Absent until the script has run. |
+| `output_tokens` | integer or null | `transcript_cost.py` | This hand-back's `output_tokens`. Absent until the script has run. |
 
 ```json
 {"schema_version":1,"group":"A","role":"builder","model":"Opus 5.5","effort":"medium","skills":["ce-code-review","fit-review","cubic-loop"],"tools_used":["ce-code-review","fit-review","cubic-loop","cubic","codebase-retrieval"],"tools_skipped":[],"pr":12,"head":"0a1b2c3","items_closed":["#101","#102"],"items_dropped":[],"files":["lib/billing.py","tests/test_billing.py"],"open_questions":[],"parked_choices":[],"review_findings":5,"fix_rounds":2,"outcome":"pr-open, checks green","partial":false,"written_by":"helper","ended_at":"2026-01-15T14:05:00Z","helper_id":"a1b2c3d4e5f6a7b8c","context_tokens":262000,"tool_uses":140,"turns":18,"duration_ms":5400000,"billed_input":1200,"cache_read_tokens":80000,"cache_write_tokens":40000,"output_tokens":9000}

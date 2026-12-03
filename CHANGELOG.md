@@ -12,6 +12,7 @@ A run survives a usage limit, parks a choice that cannot be undone, and counts w
 - The orchestrator writes `stopped` on each helper the limit stopped, so a wait of days is not a stale helper in the run pane.
 - A second run also reads the other run's `limit:` line. A restart sets the queue row back to `running`, which would hide the wait.
 - A resume that finds a finished plan follows step 4, including a parked choice. It does not set that group to `plan-go`.
+- The queue row's "Start after" names the limited model. An unanswered row in "Parked" shows under "Needs you" even when the group itself stays `building`.
 - Copy path on a parked group copies `DECISIONS.md`, where the answer goes. Two parked questions in one group each get their own "answer sent" line.
 - A `parked` status for a choice that cannot be undone, with the list in `RULES.md` and a "Parked" table in `DECISIONS.md`. The summary lists parked groups first. The run pane lists a parked group under "Needs you".
 - "Taken by the run" in `DECISIONS.md` has an "Outcome" column (`kept`, `changed`, `not read`), and the retro has the count.

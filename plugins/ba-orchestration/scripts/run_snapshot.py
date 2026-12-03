@@ -128,6 +128,28 @@ def read_queue(folder):
     return rows
 
 
+def unanswered_parked(text):
+    """Return (question, group) for each "Parked" row whose answer cell is empty."""
+    out, header = [], None
+    for cells in table_rows(section(text, "Parked (the run waits for David)")):
+        low = [cell.lower() for cell in cells]
+        if header is None:
+            if "question" in low and "group" in low:
+                answer = low.index("david's answer") if "david's answer" in low else len(cells) - 1
+                header = (low.index("group"), low.index("question"), answer, len(cells))
+            continue
+        if len(cells) < header[3]:
+            continue
+        answer = cells[header[2]].strip()
+        question = cells[header[1]].strip()
+        if answer and not answer.startswith("<"):
+            continue
+        if not question or question.startswith("<"):
+            continue
+        out.append((cut(question), cells[header[0]].strip() or None))
+    return out
+
+
 def open_decisions(text):
     """Return (text, group) for each table row or list item under '## Open (David)'."""
     out, header = [], None
@@ -273,6 +295,11 @@ def snapshot_run(run, queue_row, now):
             needs_you.append({"kind": "parked", "text": cut("%s %s" % (group_id, status)), "group": group_id})
         elif "final, not verified" in low or (word == "needs-fix" and "final" in low):
             needs_you.append({"kind": "unverified", "text": cut("%s %s" % (group_id, status)), "group": group_id})
+
+    parked_groups = {item["group"] for item in needs_you if item["kind"] == "parked"}
+    for question, group in unanswered_parked(decisions_text):
+        if group not in parked_groups:
+            needs_you.append({"kind": "parked", "text": question, "group": group})
 
     closed = queue == "done" or all_closed
     # The run goes on with the planner's pick for each open decision, so they never stop it and are not needs_you.

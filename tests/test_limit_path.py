@@ -54,7 +54,7 @@ class LimitPathTest(unittest.TestCase):
         after = self.queue.read_text().splitlines()
         row = self.row(RUN_NAME)[0]
         self.assertIn("waiting (limit until 2026-03-07T08:00:00Z)", row)
-        self.assertIn("2026-03-07T08:00:00Z (the usage limit resets)", row)
+        self.assertIn("Fable 5.2 is limited until 2026-03-07T08:00:00Z", row)
         self.assertIn("(three groups)", row)
         changed = [i for i, (old, new) in enumerate(zip(before, after)) if old != new]
         self.assertEqual(len(before), len(after))

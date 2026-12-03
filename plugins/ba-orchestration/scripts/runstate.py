@@ -419,7 +419,7 @@ def write_limit(run, until, model, message, now):
                                                                              message)).rstrip())
     status = "waiting (limit until %s)" % until
     why = set_queue_row(run.parent.parent / "QUEUE.md", run.parent.name, run.name, status,
-                        "%s (the usage limit resets)" % until)
+                        "%s is limited until %s" % (model, until))
     if why is None:
         return 0, "limit written: %s until %s. QUEUE.md row set to %s." % (model, until, status)
     return 1, ("limit written to LIMIT and STATE.md, but the QUEUE.md row is not set: %s. Do not run this command "

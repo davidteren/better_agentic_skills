@@ -16,7 +16,6 @@ def flat(path):
 class FileAgreementsTest(unittest.TestCase):
     def test_the_gate_place_is_the_same_everywhere(self):
         needles = (
-            "open the pull request",
             "strongest model at `high`",
             "subagent: the orchestrator runs it",
         )
@@ -31,6 +30,7 @@ class FileAgreementsTest(unittest.TestCase):
             text = flat(path)
             for needle in needles:
                 self.assertIn(needle, text, "%s missing %s" % (path.name, needle))
+            self.assertTrue("open the pull request" in text or "opens the pull request" in text, path.name)
 
     def test_the_end_of_a_run_releases_the_lock_before_the_session_end_skill(self):
         sentence = "Release the lock (`runstate.py release`). That is the last write in the run folder. Then run the session-end skill"

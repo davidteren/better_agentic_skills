@@ -21,17 +21,22 @@ The helpers of a run call these. Check 4 of "Checks before the run" checks them 
 
 The install commands are in "Requires" in the plugin's `README.md`.
 
-**Review gate.** A builder subagent pushes the branch and returns. It does not open the pull request, and it
-does not run `/ce-code-review`, `/fit-review` or `/cubic-loop` (the first two hang inside a helper). It lists
-the three in `tools_skipped` with the reason "subagent: the orchestrator runs it". Do not record that line yet.
-Switch this session to the strongest model at `high` with the session tools, run the three in that order on
-the head commit, send the findings back, open the pull request, then switch this session back to one tier
-below the strongest at `medium`. If the session tools are missing, do not run the gate on the cheaper model:
-set the group to `blocked` and write "review gate needs the strongest model". Do not set
-`CLAUDE_CODE_SUBAGENT_MODEL`. Move the three names to `tools_used` and set `pr` before you record the
-hand-back, and pass `--gate-model` and `--gate-effort`. Then resume the builder for CI and the review threads.
-A builder that runs as its own side session runs the gate itself, on the strongest model at `high`, and then
-opens the pull request. This is option (a) of davidteren/better_agentic_skills#18.
+**Review gate.** A builder subagent pushes the branch and returns. It does not open the pull request. It does
+not run `/ce-code-review` or `/fit-review` (they hang inside a helper) and lists them in `tools_skipped` with
+the reason "subagent: the orchestrator runs it". Its helper state for this return is `branch-pushed`, not
+`done`. Do not record that line yet. Load `mcp__ccd_session_mgmt__set_session_model` and
+`mcp__ccd_session_mgmt__set_session_effort` with ToolSearch, switch this session to the strongest model at
+`high`, and run those two on the head commit. Do not run `/cubic-loop` yourself: it edits and commits, and
+the builder owns every commit. Send the findings back. The builder applies them in its worktree, runs
+`/cubic-loop` there, and returns. You open the pull request, then switch this session back to one tier below
+the strongest at `medium`. If the session tools are missing and this session is already the strongest model
+at `high`, run the two reviews here. If the tools are missing and this session is cheaper, do not judge on
+it: set the group to `blocked` and write the terminal line `claude --model <strongest alias> --effort high`.
+A terminal run that must open pull requests starts on that line. Do not set `CLAUDE_CODE_SUBAGENT_MODEL`.
+Before you record, put the three gate skills in `tools_used`, set `pr`, and pass `--gate-model` and
+`--gate-effort`. Pass the same two flags on the builder's later hand-back, after CI. A builder that runs as
+its own side session runs the whole gate itself, on the strongest model at `high`, and then opens the pull
+request. This is option (a) of davidteren/better_agentic_skills#18.
 
 ## Input
 
@@ -102,7 +107,7 @@ Never fix checks 1 and 2 by yourself, and do not start another session.
 
 The session tools (`mcp__ccd_session_mgmt__*`) exist only in the desktop app. A run does not depend on them. When they are missing:
 
-1. **Do not stop for the model.** Helpers get their model and effort from their agent file or from your call. Only your own model is not pinned.
+1. **Do not stop for the model.** Helpers get their model and effort from their agent file or from your call. Only your own model is not pinned. A run that opens pull requests needs the review gate on the strongest model at `high`. With no session tools, start this session on that model (`claude --model <strongest alias> --effort high`). A cheaper session cannot switch up, so it cannot open those pull requests.
 2. **Say what you know, in one line.** If the harness names the model of this session: "No session tools here. Running on <model>. I cannot read or change the effort." If it names none: "No session tools here. I cannot read the model or the effort of this session."
 3. **If the model is the one the run file names:** continue. **If it differs, or you do not know it:** print the terminal line from "Start command" in `ORCHESTRATOR.md`, in its own fenced block, with the words "To start on the right model next time, use this in a terminal." Then continue. Ask nothing. If the file has no terminal line (an older run folder), build it:
 

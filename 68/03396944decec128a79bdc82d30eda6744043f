@@ -1,0 +1,31 @@
+CHANGELOG.md
+  s_485888e4f24789::t_3ec2dec1e291be 11-12
+plugins/ba-orchestration/docs/FILES.md
+  s_485888e4f24789::t_dc82a4ea123cb7 223
+plugins/ba-orchestration/scripts/handback.py
+  s_485888e4f24789::t_e2e4a61635839c 531-532
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_485888e4f24789::t_f58b587f29b413 63,100
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_485888e4f24789::t_73b3dd18252263 56,92
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_485888e4f24789::t_76ee826dcba3ab 26-32
+tests/test_handback.py
+  s_485888e4f24789::t_1bd094b67581c8 313-323
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6803396944decec128a79bdc82d30eda6744043f",
+  "prompts": {},
+  "sessions": {
+    "s_485888e4f24789": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "s_485888e4f24789",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,53 @@
+CHANGELOG.md
+  s_ca23abe26ce5be::t_4dcedc0808c9f7 5-15
+README.md
+  s_ca23abe26ce5be::t_b2b51668601991 9
+plugins/ba-orchestration/.claude-plugin/plugin.json
+  s_ca23abe26ce5be::t_8bdc943b14412c 3
+plugins/ba-orchestration/README.md
+  s_ca23abe26ce5be::t_508c7379d632d4 3,18-19,141
+plugins/ba-orchestration/agents/ba-builder.md
+  s_ca23abe26ce5be::t_3c6961a453d81d 3,15-22
+plugins/ba-orchestration/agents/ba-planner.md
+  s_ca23abe26ce5be::t_53d9aa046ba87e 16
+plugins/ba-orchestration/docs/FILES.md
+  s_ca23abe26ce5be::t_726663cf923cf2 131,223,240-241,244
+plugins/ba-orchestration/docs/README.md
+  s_ca23abe26ce5be::t_67b8c7092ec7a6 3,40,44
+plugins/ba-orchestration/schema/builder-return.schema.json
+  s_ca23abe26ce5be::t_93e463c818d08e 65-79,89
+plugins/ba-orchestration/scripts/handback.py
+  s_ca23abe26ce5be::t_93d496e4c38b55 55-56,263-277,531-533,578-580,633-634,649-650
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_ca23abe26ce5be::t_eb217698ea48f2 131-132
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/BRIEF.md
+  s_ca23abe26ce5be::t_c8a02b25770875 3,24
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_ca23abe26ce5be::t_7585ce5591f1de 29,63,100,106,146
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_ca23abe26ce5be::t_05aa82a4308941 29,56,92,98,138
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_ca23abe26ce5be::t_43ff744afbd347 33-34,39,86-87,93
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_ca23abe26ce5be::t_c14396330b14ad 24-32,77-81,190,209,231-233,235,252-254,274-275,277
+tests/test_file_agreements.py
+  s_ca23abe26ce5be::t_cc0b754165af14 1-76
+tests/test_handback.py
+  s_ca23abe26ce5be::t_8620d79c7e8223 119,125,302-303,305-311
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f98a5d60bc576fec613e4fb037f32dc482b2be41",
+  "prompts": {},
+  "sessions": {
+    "s_ca23abe26ce5be": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "s_ca23abe26ce5be",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

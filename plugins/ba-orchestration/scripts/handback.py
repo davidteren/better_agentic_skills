@@ -52,7 +52,8 @@ TYPES = {
     "null": lambda v: v is None,
 }
 ROLES = ("planner", "builder", "verifier")
-REVIEW_LENSES = ("ce-code-review", "fit-review")
+REVIEW_LENSES = ("ce-code-review", "fit-review", "cubic-loop")
+GATE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 SUBAGENT_REASON = "subagent: the orchestrator runs it"
 COST_FIELDS = ("helper_id", "context_tokens", "tool_uses", "turns", "duration_ms")
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
@@ -257,6 +258,21 @@ def read_record(path):
     if not isinstance(record, dict):
         return None, "%s: not a JSON object" % path
     return record, None
+
+
+def apply_gate(record, role, model, effort):
+    """Set the gate model on a builder record. Return an error string, or None."""
+    if model is None and effort is None:
+        return None
+    if role != "builder":
+        return "--gate-model and --gate-effort are for a builder record only"
+    if not (model and model.strip()) or not effort:
+        return "pass both --gate-model and --gate-effort, or neither"
+    if effort not in GATE_EFFORTS:
+        return "--gate-effort must be one of %s" % ", ".join(GATE_EFFORTS)
+    record["gate_model"] = model.strip()
+    record["gate_effort"] = effort
+    return None
 
 
 def with_cost(record, context_tokens, tool_uses, duration_ms, helper_id):
@@ -512,6 +528,11 @@ def cmd_record(args):
     if error:
         return 1, error
     record = with_cost(record, args.context_tokens, args.tool_uses, args.duration_ms, args.helper_id)
+    record.pop("gate_model", None)
+    record.pop("gate_effort", None)
+    gate_error = apply_gate(record, record.get("role"), args.gate_model, args.gate_effort)
+    if gate_error:
+        return 2, "record: %s" % gate_error
     role, errors = check_record(record)
     if args.plan and role != "verifier":
         return 2, "record: --plan is for a verifier record only (this record is a %s)." % role
@@ -556,6 +577,9 @@ def cmd_record_missing(args, now=None):
     if args.role == "planner" and args.complete and not args.verdict:
         return 2, "record-missing: --complete for a planner needs --verdict (the verdict line of the plan)."
     record = missing_record(args, now)
+    gate_error = apply_gate(record, args.role, args.gate_model, args.gate_effort)
+    if gate_error:
+        return 2, "record-missing: %s" % gate_error
     role, errors = check_record(record)
     if errors:
         text = "\n".join("record-missing: %s" % error for error in errors)
@@ -608,6 +632,8 @@ def build_parser():
     record.add_argument("record")
     _add_cost(record)
     record.add_argument("--plan")
+    record.add_argument("--gate-model")
+    record.add_argument("--gate-effort")
     missing = sub.add_parser("record-missing")
     missing.add_argument("run_folder")
     missing.add_argument("--group", required=True)
@@ -622,6 +648,8 @@ def build_parser():
     missing.add_argument("--complete", action="store_true")
     missing.add_argument("--tool-used", action="append",
                          help="a review lens that ran on the head commit (builder; repeat for each)")
+    missing.add_argument("--gate-model")
+    missing.add_argument("--gate-effort")
     _add_cost(missing)
     ready = sub.add_parser("plan-ready")
     ready.add_argument("plan")

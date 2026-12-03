@@ -1,6 +1,6 @@
 # Brief: <group id and name>, <planner or builder>
 
-Run folder: `<orchestration folder>/<project>/<run folder>`. Read `RULES.md` there first: "Rules for a <planner or builder>", "Hand-back record" and "Hard stops".
+Run folder: `<orchestration folder>/<project>/<run folder>`. Read `RULES.md` there first: "Rules for a <planner or builder>", "Helper state", "Hand-back record" and "Hard stops".
 Model and effort for this helper: <model>, `<effort>`. The orchestrator sets them when it starts you.
 Agent file: <`ba-planner` or `ba-builder`>.
 
@@ -21,7 +21,7 @@ Agent file: <`ba-planner` or `ba-builder`>.
 - The code: `<project folder>`. Use context retrieval first, then exact search.
 - Notes from the worklist: <the group's notes>.
 - <Builder: the plan file `plans/<group>-plan.md`, or "build from the items".>
-- The Expectation Fit calls, as `RULES.md` says. <Planner: `/fit-plan-assist` once before the plan, then `/fit-validate-plan mode:agent`. Builder: `/fit-review mode:agent` once per head with `plan:` set to the plan file, and on a fix round also `prior:` set to the last report. A builder that runs as a subagent does not run `/ce-code-review` or `/fit-review` itself: it records them in `tools_skipped` with the reason "subagent: the orchestrator runs it", and the orchestrator runs them.>
+- The Expectation Fit calls, as `RULES.md` says. <Planner: `/fit-plan-assist` once before the plan, then `/fit-validate-plan mode:agent`. List each in `tools_used`, or in `tools_skipped` with the reason. Builder: the review gate is `/ce-code-review`, then `/fit-review mode:agent` once per head with `plan:` set to the plan file, then `/cubic-loop`. On a fix round also pass `prior:` set to the last report. A builder that runs as a subagent does not run the gate and does not open the pull request: it records `ce-code-review`, `fit-review` and `cubic-loop` in `tools_skipped` with the reason "subagent: the orchestrator runs it". The orchestrator runs them on the strongest model at `high`, then opens the pull request.>
 
 ## 4. Limits
 

@@ -21,11 +21,22 @@ The helpers of a run call these. Check 4 of "Checks before the run" checks them 
 
 The install commands are in "Requires" in the plugin's `README.md`.
 
-**Known limit.** `/ce-code-review` and `/fit-review` start their own reviewer agents, so they hang inside a
-helper subagent. Run these two reviews yourself, at the top level, on the builder's head commit, after the
-builder returns. The builder lists them in `tools_skipped` with the reason "subagent: the orchestrator runs
-it". Move both names to `tools_used` in `returns/<group>-builder.json` before you record the hand-back. A builder that runs as its own side session runs them itself. The fix is item 5 of
-davidteren/better_agentic_skills#5.
+**Review gate.** A builder subagent pushes the branch and returns. It does not open the pull request. It does
+not run `/ce-code-review` or `/fit-review` (they hang inside a helper) and lists them in `tools_skipped` with
+the reason "subagent: the orchestrator runs it". Its helper state for this return is `branch-pushed`, not
+`done`. Do not record that line yet. Load `mcp__ccd_session_mgmt__set_session_model` and
+`mcp__ccd_session_mgmt__set_session_effort` with ToolSearch, switch this session to the strongest model at
+`high`, and run those two on the head commit. Do not run `/cubic-loop` yourself: it edits and commits, and
+the builder owns every commit. Send the findings back. The builder applies them in its worktree, runs
+`/cubic-loop` there, and returns. You open the pull request, then switch this session back to one tier below
+the strongest at `medium`. If the session tools are missing and this session is already the strongest model
+at `high`, run the two reviews here. If the tools are missing and this session is cheaper, do not judge on
+it: set the group to `blocked` and write the terminal line `claude --model <strongest alias> --effort high`.
+A terminal run that must open pull requests starts on that line. Do not set `CLAUDE_CODE_SUBAGENT_MODEL`.
+Before you record, put the three gate skills in `tools_used`, set `pr`, and pass `--gate-model` and
+`--gate-effort`. Pass the same two flags on the builder's later hand-back, after CI. A builder that runs as
+its own side session runs the whole gate itself, on the strongest model at `high`, and then opens the pull
+request. This is option (a) of davidteren/better_agentic_skills#18.
 
 ## Input
 
@@ -70,9 +81,11 @@ and ask which one. This is the only question the skill may ask.
      "Fix the file named above, start a new session, and run `/ba-orchestration-run <path>` again."
    - Exit 1: read the section "Skipped review lenses" in `DECISIONS.md`. If it names every missing item with a
      reason, say one line per item and continue. Add to every planner and builder brief: "Record `<lens>` in
-     `tools_skipped` with the reason: <reason>." `<lens>` is the review the item gives, not the plugin name:
-     `ce-code-review` for compound-engineering, `fit-review` for expectation-fit, `cubic-loop` for cubic and
-     cubic-loop. The hand-back check knows only these names. Else stop: set this run's `QUEUE.md` row to
+     `tools_skipped` with the reason: <reason>." `<lens>` is the review the item gives, not the plugin name.
+     compound-engineering gives `ce-code-review`. expectation-fit gives `fit-plan-assist` and
+     `fit-validate-plan` (a planner records these) and `fit-review` (a builder records this). cubic and
+     cubic-loop give `cubic-loop`. The hand-back check requires `ce-code-review`, `fit-review` and
+     `cubic-loop` on a finished builder record. Else stop: set this run's `QUEUE.md` row to
      `needs David (missing: <items>)` (the one write this stop makes), and show each `missing:` line with its
      `install:` or `enable:` line. Line 2 of the stop names both ways on: install or enable each item, start a
      new session and run `/ba-orchestration-run <path>` again; or add a section "Skipped review lenses" to
@@ -94,7 +107,7 @@ Never fix checks 1 and 2 by yourself, and do not start another session.
 
 The session tools (`mcp__ccd_session_mgmt__*`) exist only in the desktop app. A run does not depend on them. When they are missing:
 
-1. **Do not stop for the model.** Helpers get their model and effort from their agent file or from your call. Only your own model is not pinned.
+1. **Do not stop for the model.** Helpers get their model and effort from their agent file or from your call. Only your own model is not pinned. A run that opens pull requests needs the review gate on the strongest model at `high`. With no session tools, start this session on that model (`claude --model <strongest alias> --effort high`). A cheaper session cannot switch up, so it cannot open those pull requests.
 2. **Say what you know, in one line.** If the harness names the model of this session: "No session tools here. Running on <model>. I cannot read or change the effort." If it names none: "No session tools here. I cannot read the model or the effort of this session."
 3. **If the model is the one the run file names:** continue. **If it differs, or you do not know it:** print the terminal line from "Start command" in `ORCHESTRATOR.md`, in its own fenced block, with the words "To start on the right model next time, use this in a terminal." Then continue. Ask nothing. If the file has no terminal line (an older run folder), build it:
 
@@ -181,7 +194,7 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/R
    (`mcp__ccd_session_mgmt__set_session_title`, load it with ToolSearch). Elsewhere, print the `/rename` command.
    A session you start for a helper gets the name `<project> <group id>: plan` or `<project> <group id>: build`,
    for example `myapp A1: build`.
-2. Do the steps of "Every start, in order": the lock, the tools, the state, then read
+2. Do the steps of "Every start, in order": the lock, the queue row, the tools, the state, then read
    `ORCHESTRATOR.md` and the files it names. The order is written there once.
 3. Run it to the end. Treat this as the user's words: "This is my go-ahead. Do not stop to ask me anything."
 4. Follow the file's own rules for helpers: planners and builders get the model and effort in `WORKLIST.md`.
@@ -200,7 +213,7 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/R
 
 `<orchestration folder>/QUEUE.md` lists every run and brief.
 
-1. At the start: set this run's row to `running`. Add the row if it is missing.
+1. At the start ("Every start, in order", step 3): set this run's row to `running`. Add the row if it is missing.
 2. At the end: set the row to `done` or `needs David`, with a few words on why. A run that ends with a group that
    needs a fix or is not verified sets `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`.
 3. In the last message: list every row that can start now (status `waiting`, and its "Start after" condition
@@ -222,9 +235,11 @@ first. Write `WORKLIST.md` first, then the stop block, then release the lock.
 
 ## Ending the session
 
-If this computer has a session-end skill, run it in this session as the last step. This plugin ships none. Do not
+Release the lock before the session-end skill. The release is the last write in the run folder ("The lock"). If
+this computer has a session-end skill, run it after that release: it is the last step, and it writes nothing in
+the run folder. This plugin ships none. Do not
 archive the session from another session or from the sidebar: a plain archive skips the close-out. Before the end, stop each helper only after its work is committed and pushed, and write the
-state as "Keep the state fresh" says. Release the lock as the last write ("The lock").
+state as "Keep the state fresh" says.
 
 ## Version control
 
@@ -241,8 +256,9 @@ this order:
 
 1. The checks ("Checks before the run").
 2. The lock ("The lock").
-3. The tools ("The run tools").
-4. The state: `python3 <run folder>/tools/scripts/runstate.py status <run folder>`.
+3. The queue row: set this run's row in `<orchestration folder>/QUEUE.md` to `running`. Add the row if it is missing.
+4. The tools ("The run tools").
+5. The state: `python3 <run folder>/tools/scripts/runstate.py status <run folder>`.
    - A `helper:` line that ends with `-> skip`: that helper finished its work. Do not start it again for the same
      work. If `runs.jsonl` has no line for it, record its hand-back now ("When a helper hands back"; a second
      `record` call adds nothing). `WORKLIST.md` decides if the group needs new work.
@@ -262,7 +278,7 @@ this order:
      `plan-go` row has not started.
    - A run folder whose `RULES.md` has no section "Helper state" was prepared with an older version: its helpers
      write no state files. Use `WORKLIST.md` for every group.
-   - Start no helper in this step. Use these readings in step 6.
-5. Read `ORCHESTRATOR.md` in full, then the last stop block of `STATE.md`, `WORKLIST.md`, `RULES.md` and
+   - Start no helper in this step. Use these readings in step 7.
+6. Read `ORCHESTRATOR.md` in full, then the last stop block of `STATE.md`, `WORKLIST.md`, `RULES.md` and
    `DECISIONS.md`.
-6. Run the file's phases.
+7. Run the file's phases.

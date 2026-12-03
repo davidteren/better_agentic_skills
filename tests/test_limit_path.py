@@ -167,8 +167,8 @@ class LimitRuleTextTest(unittest.TestCase):
         for path in RUN_FILES:
             text = flat(path)
             for phrase in ("Run at most two planners at the same time", "Never plan while another run plans",
-                           "Plan the risky groups first", "A usage limit is for the whole account",
-                           "releases its lock"):
+                           "Plan the risky groups first",                            "A usage limit is for the whole account",
+                           "releases its lock", "-> wait"):
                 self.assertIn(phrase, text, path.name)
         paths = list(TEMPLATES.rglob("*.md")) + [SKILLS / "ba-orchestration-prepare" / "SKILL.md", FILES_DOC]
         for path in paths:
@@ -198,6 +198,9 @@ class LimitRuleTextTest(unittest.TestCase):
         self.assertIn("waits for the usage limit until <date>", status)
         self.assertIn("A fresh lock wins", status)
         self.assertIn("limit: unreadable", run)
+        self.assertIn("step 4 of", run)
+        self.assertIn('pass each "(parked)" row', run)
+        self.assertIn("steps 3 to 6", run)
         self.assertIn("it prints no `limit:` line", flat(FILES_DOC))
 
 

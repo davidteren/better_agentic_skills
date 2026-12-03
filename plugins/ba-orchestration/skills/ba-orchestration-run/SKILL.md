@@ -247,7 +247,7 @@ this order:
 3. The tools ("The run tools").
 4. The state: `python3 <run folder>/tools/scripts/runstate.py status <run folder>`.
    - A `limit:` line that ends with `-> wait`: the usage limit still holds for the model it names. Start no helper on
-     that model. Do steps 3 to 5 of "If the usage limit stops a helper" in `ORCHESTRATOR.md`. No `limit:` line means
+     that model. Do steps 3 to 6 of "If the usage limit stops a helper" in `ORCHESTRATOR.md`. No `limit:` line means
      no limit holds.
    - A line `limit: unreadable`: the `LIMIT` file is broken. Add one line to `STATE.md` that says so, and continue as
      if no limit holds.
@@ -261,8 +261,9 @@ this order:
      with no push in that time, is gone. If it runs, wait for it. If it is gone, start one helper with a copy of
      its brief ("Briefs" in `ORCHESTRATOR.md`), and add to the copy: "Continue from `<moment>`. Read
      `state/<group>-<role>.json`, the triage file and the report first." For a planner's line, first run
-     `handback.py plan-ready` on its plan. If it exits 0, the plan is finished (step 3 of "If the usage limit stops a
-     helper" in `ORCHESTRATOR.md`): take its verdict, record the hand-back, and start no planner. A planner's line
+     `handback.py plan-ready` on its plan. If it exits 0, the plan is finished (step 4 of "If the usage limit stops a
+     helper" in `ORCHESTRATOR.md`): take its verdict, pass each "(parked)" row as `--parked-choice`, do "Parked
+     groups", record the hand-back, and start no planner. A parked group is not set to `plan-go`. A planner's line
      whose group row says `plan-go` starts no planner.
    - A `needs-fix #N` row, or a `pr-open #N` row whose builder is done: "Verify step" in `ORCHESTRATOR.md` says
      what may start, from the count of verifier lines in `runs.jsonl` and the head commit. A row that says "final"

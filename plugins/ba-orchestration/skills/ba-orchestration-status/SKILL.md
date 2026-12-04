@@ -162,8 +162,16 @@ For each line in the overview, two to four short lines:
 
 Leave out group names, issue numbers and pull request numbers, unless one is the thing the user must act on.
 
-Then, once for each project and not for each run, the stale worktrees, read-only:
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/worktree_cleanup.py" stale --repo <project folder> --base origin/<base branch>`.
+Then, once for each project and not for each run, the stale worktrees, read-only. Fetch first, so the list uses
+the current remote base and not the last fetch. The fetch changes only the remote-tracking refs, no worktree and no
+branch:
+
+```
+git -C "<project folder>" fetch origin
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/worktree_cleanup.py" stale --repo "<project folder>" --base "origin/<base branch>"
+```
+
+- If the fetch fails (no network), run the stale check anyway and say that it compares against the last fetch.
 
 - `<project folder>` is the folder in the "Start command" of a run's `ORCHESTRATOR.md` ("Paste this into a new
   Claude Code session in ..."). It is not the folder under the orchestration folder.

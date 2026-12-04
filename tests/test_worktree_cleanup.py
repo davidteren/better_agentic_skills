@@ -171,6 +171,15 @@ class WorktreeCleanupTest(unittest.TestCase):
         self.assertEqual(result.stdout, "")
         self.assertIn("the base does not exist", result.stderr)
 
+    def test_check_and_remove_with_a_missing_base_exit_2(self):
+        repo = self.repo()
+        path = repo.add_worktree("feature")
+        for command in ("check", "remove"):
+            result = self.run_script(command, "--repo", str(repo.repo), "--branch", "feature", "--base", "origin/nope")
+            self.assertEqual(result.returncode, 2, command + result.stdout)
+            self.assertIn("the base does not exist", result.stderr)
+        self.assertTrue(path.is_dir())
+
     def test_missing_branch_exits_2(self):
         repo = self.repo()
         result = self.run_script("check", "--repo", str(repo.repo), "--base", "main")
@@ -184,19 +193,26 @@ class WorktreeSkillTextTest(unittest.TestCase):
         rules = (templates / "RULES.md").read_text()
         status = (PLUGIN / "skills" / "ba-orchestration-status" / "SKILL.md").read_text()
         run = (PLUGIN / "skills" / "ba-orchestration-run" / "SKILL.md").read_text()
-        tool = "python3 <orchestration folder>/<project>/<run folder>/tools/scripts/worktree_cleanup.py"
-        self.assertIn(tool + " remove --repo <project folder> --branch <group branch> --base origin/<base branch>", rules)
-        self.assertIn("worktree_cleanup.py\" stale --repo <project folder>", status)
+        tool = 'python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/worktree_cleanup.py"'
+        fetch = 'git -C "<project folder>" fetch origin'
+        args = ' --repo "<project folder>" --branch "<group branch>" --base "%s"'
+        self.assertIn(fetch, rules)
+        self.assertIn(tool + " remove" + args % "origin/<base branch>", rules)
+        self.assertIn(fetch, status)
+        self.assertIn('worktree_cleanup.py" stale --repo "<project folder>" --base "origin/<base branch>"', status)
         self.assertIn("once for each project and not for each run", status)
-        self.assertIn("python3 <run folder>/tools/scripts/worktree_cleanup.py remove", run)
+        self.assertIn('python3 "<run folder>/tools/scripts/worktree_cleanup.py" remove' + args % "origin/<base branch>", run)
         for name, base in (("ORCHESTRATOR.main-branch.md", "origin/<base branch>"),
                            ("ORCHESTRATOR.integration-branch.md", "origin/<integration branch>")):
             text = (templates / name).read_text()
             merged = text.split("## When a pull request has merged", 1)[1].split("\n## ", 1)[0]
-            self.assertIn("git -C <project folder> fetch origin", merged, name)
-            self.assertIn(tool + " remove --repo <project folder> --branch <group branch> --base " + base, merged, name)
+            self.assertIn(fetch, merged, name)
+            self.assertIn(tool + " remove" + args % base, merged, name)
+            self.assertIn("branch kept", merged, name)
+            self.assertIn("Exit 2: the check did not run", merged, name)
             close = text.split("## Phase 3: close", 1)[1].split("\n## ", 1)[0]
-            self.assertIn(tool + " check --repo <project folder> --branch <group branch> --base " + base, close, name)
+            self.assertIn(fetch, close, name)
+            self.assertIn(tool + " check" + args % base, close, name)
             self.assertNotIn("<main checkout>", text, name)
         main = (templates / "ORCHESTRATOR.main-branch.md").read_text()
         after = main.split("## After the run (David)", 1)[1]

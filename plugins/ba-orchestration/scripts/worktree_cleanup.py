@@ -18,8 +18,10 @@ stale lists worktrees whose commit is contained in REF, or that have no branch
 deleted is not detected. It removes nothing.
 
 Exit 0: check says remove, remove did, stale listed (even if the list is
-empty), or the branch has no worktree. Exit 1: kept, with one reason line.
-Exit 2: the check did not run, or REF does not exist.
+empty), or the branch has no worktree. Exit 1: kept, with one reason line, or
+remove took the worktree away but kept the branch ("branch kept"). Exit 2: the
+check did not run, or REF does not exist (all three commands). Nothing is
+removed on exit 2.
 
 Python 3.9 or later, standard library only.
 """
@@ -151,7 +153,9 @@ def verdict(repo, branch, base):
         return "keep", "keep: cannot read HEAD of %s" % path, None, None
     commit = head.stdout.strip()
     inside = contained(repo, base, commit)
-    if inside is None or inside == "missing":
+    if inside == "missing":
+        return "the base does not exist: %s" % base, "", None, None
+    if inside is None:
         return "keep", "keep: cannot tell if %s is in %s" % (branch, base), None, None
     if not inside:
         on_remote = contained(repo, "origin/%s" % branch, commit)

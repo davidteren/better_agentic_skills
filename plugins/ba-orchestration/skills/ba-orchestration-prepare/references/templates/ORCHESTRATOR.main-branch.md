@@ -128,11 +128,16 @@ A builder's report is a claim. Before a group counts as done, a verifier with a 
 When you see a group's pull request is merged, remove that group's worktree. Do not remove it earlier. Fetch first: a merge on GitHub does not move the local `origin/<base branch>`.
 
 ```
-git -C <project folder> fetch origin
-python3 <orchestration folder>/<project>/<run folder>/tools/scripts/worktree_cleanup.py remove --repo <project folder> --branch <group branch> --base origin/<base branch>
+git -C "<project folder>" fetch origin
+python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/worktree_cleanup.py" remove --repo "<project folder>" --branch "<group branch>" --base "origin/<base branch>"
 ```
 
-Exit 0: it was removed, or there was no worktree. Exit 1: it was kept. The line says why (`dirty`, `ignored files`, `unpushed`, `not merged`). Write that path and the line under "Limits left open" in `reports/SUMMARY.md`. Never pass `--force`. A squash merge is kept, because the branch commits are not in the base. That is a default to revisit.
+- Exit 0: it was removed, or there was no worktree.
+- Exit 1 with a `keep:` line: it was kept. The line says why (`dirty`, `ignored files`, `unpushed`, `not merged`, `cannot tell`). Write that path and the line under "Limits left open" in `reports/SUMMARY.md`.
+- Exit 1 with `remove: worktree gone, branch kept`: the worktree was removed and only the local branch is left. Write that line under "Limits left open".
+- Exit 2: the check did not run (the base does not exist, or git failed), and nothing was removed. Add one line to `STATE.md` with the message, write "cleanup did not run: <message>" for the group under "Limits left open", and continue.
+
+Never pass `--force`. A squash merge is kept, because the branch commits are not in the base. That is a default to revisit.
 
 David merges after the run has stopped, so most merges happen when no orchestrator runs. "After the run (David)" covers those.
 
@@ -140,7 +145,7 @@ David merges after the run has stopped, so most merges happen when no orchestrat
 
 1. Check each open pull request once more for new review threads. Reply on each one. For each group whose pull request has merged, run the worktree commands above.
 2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the CI state and the open threads. Add "Decisions for David" (every choice the run took), the files that more than one pull request changes, and a suggested merge order. Order of the summary: first what needs David, then a passed run cap, then one line per group, then "Decisions for David".
-   - List each worktree of this run that is still there, with its reason. For each group, run `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/worktree_cleanup.py check --repo <project folder> --branch <group branch> --base origin/<base branch>`. Put each `keep:` and `remove:` line in the summary. An `absent:` line means the worktree is gone: leave it out.
+   - List each worktree of this run that is still there, with its reason. Run `git -C "<project folder>" fetch origin` once, then for each group `python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/worktree_cleanup.py" check --repo "<project folder>" --branch "<group branch>" --base "origin/<base branch>"`. Put each `keep:` and `remove:` line in the summary. An `absent:` line means the worktree is gone: leave it out.
    - Add a section "After you merge" with the two worktree commands above, once for each group whose worktree is still there, with the group branch filled in.
 3. In the summary, the line of each group says one of these:
    - `verified`, and "(<n> claims not checked)" when the verifier's record lists unchecked claims. `verified` means the diff holds every plan unit. It does not mean that the verifier ran the tests.

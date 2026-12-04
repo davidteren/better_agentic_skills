@@ -13,6 +13,7 @@ The status skill's cheap model applies when you ask in plain words. Part of #26.
 - Not checked: a real session. That check stays open in #26.
 - The fork gets the user's request through `$ARGUMENTS`, and the description tells Claude to pass the project and run when it starts the skill from plain words. Without that, the fork had no way to pick the detail view.
 - A run name is all the text after the project, spaces included, not only the next word. The overview's closing example writes the full run folder name.
+- The project is the longest project folder name that starts the argument, so a project name with spaces also resolves a run. Before, only the first word was taken as the project.
 - The model line names its source: the fork's own system prompt. Before, the skill asked for the model name and forbade reading it.
 - `plugins/ba-orchestration/docs/TURNS.md` now names the template sentences a reader should not take from the November case study. Part 1 and Part 2 are unchanged. The complete-plan rule after a usage limit is still not in this version.
 - Its merges point no longer says a run rule switch alone allows a merge. It names the owner's approval and the integration-branch gates, and says main-branch mode leaves merges to David.

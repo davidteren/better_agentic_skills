@@ -15,7 +15,8 @@ The request the user made: $ARGUMENTS
 Optional argument: a project name, to show that project only. The fork has no chat history, so this argument is the only place the project and run come from. If it is empty, show the overview.
 
 - The whole argument is first checked against project folders, then against run folders. A run name is the full folder name or the part after the `YYYY-MM-DD-` date, and shows the detail view of that run (see "The detail view").
-- Otherwise, if the first word is a project, all the text after it is the run name, spaces included, looked up in that project only. Remove one pair of quotes around it if it has them. Never take only the next word as the run name.
+- Otherwise, list the project folders under the orchestration folder and find the longest one whose name, followed by a space, starts the argument. A project name can have spaces too. That folder is the project. All the text after it is the run name, spaces included, looked up in that project only. Remove one pair of quotes around the run name if it has them. Never take only the first word as the project or only the next word as the run name.
+- Example: with project folders `My App` and `My`, the argument `My App 2026-12-03-Billing cleanup` is project `My App` and run `2026-12-03-Billing cleanup`.
 - If a run name matches more than one folder, show the newest one and say which folder you chose.
 - If the argument matches neither a project nor a run, or the run name matches no run of that project, say so, list the run names that exist, and show the overview.
 

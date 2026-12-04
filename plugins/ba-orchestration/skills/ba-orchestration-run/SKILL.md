@@ -72,7 +72,7 @@ Check 4 only warns. A stale checkout does not stop a run.
      every planner brief: read the run's base ref with `git show` and `git grep`, not the working files and not
      context retrieval, until the checkout is current. The base ref is the ref on the `main:` line in
      main-branch mode, and `origin/<integration branch>` in integration-branch mode once that branch exists.
-   - Any other exit: the check did not run. Say the `error:` line and continue.
+   - Any other exit: the check did not run. Say the `error:` line. There is no `main:` line. Add the same line to every planner brief as exit 1, and take the base ref from `RULES.md`: `origin/<base branch>` in main-branch mode, and `origin/<integration branch>` in integration-branch mode once that branch exists. If that ref is not in this clone, stop: set this run's `QUEUE.md` row to `needs David (checkout check did not run)` and start no planner. Otherwise continue.
 
 5. **The plugins and tools are there.** Run
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_deps.py" --cwd <repository>`. A missing prerequisite is not a

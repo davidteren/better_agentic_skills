@@ -1,0 +1,29 @@
+CHANGELOG.md
+  s_fe25da5932baa0::t_79b58e3fa25593 9-11
+plugins/ba-orchestration/README.md
+  s_fe25da5932baa0::t_c8fa08a40d4420 101
+plugins/ba-orchestration/scripts/check_checkout.py
+  s_fe25da5932baa0::t_2bdb61fadb722f 14,16-22,29,39-41,63-65,71-73,76-77,140-143,152-162,195-196,246-247
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_fe25da5932baa0::t_58ebd348948ce1 16,47-50,96-109,115-118,123-124,182-187
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_fe25da5932baa0::t_1d46988f1aaf7c 12,44,46,65-77,99
+tests/test_check_checkout.py
+  s_fe25da5932baa0::t_7b0a4c27cbee79 84,101-116,124,133-139,152,160,170,179,201,234-250
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b1db576c66a2a384498ad1c55d0fbf083458006c",
+  "prompts": {},
+  "sessions": {
+    "s_fe25da5932baa0": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "s_fe25da5932baa0",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

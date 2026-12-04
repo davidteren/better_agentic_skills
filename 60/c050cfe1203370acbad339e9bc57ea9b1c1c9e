@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_aeb412f35b1787::t_0e6d02de157a38 7,14-19
+plugins/ba-orchestration/docs/TURNS.md
+  s_aeb412f35b1787::t_378f9ad5eb1652 28
+plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md
+  s_aeb412f35b1787::t_176fbadad4a805 3,13-20,45-48,180-181
+tests/test_manifests.py
+  s_aeb412f35b1787::t_3ace8994f70084 72-77
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "60c050cfe1203370acbad339e9bc57ea9b1c1c9e",
+  "prompts": {},
+  "sessions": {
+    "s_aeb412f35b1787": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "s_aeb412f35b1787",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -25,6 +25,14 @@
     "written_by",
     "ended_at"
   ],
+  "dependentRequired": {
+    "gate_model": [
+      "gate_effort"
+    ],
+    "gate_effort": [
+      "gate_model"
+    ]
+  },
   "properties": {
     "schema_version": {
       "description": "The version of this record form. Always 1.",
@@ -63,12 +71,12 @@
       ]
     },
     "gate_model": {
-      "description": "The model that ran the review gate. The orchestrator sets it when it records the line. Absent on a line written before this field existed.",
+      "description": "The model that ran ce-code-review and fit-review, the two judging reviews of the gate. The orchestrator sets it when it records the line. Absent on a line written before this field existed.",
       "type": "string",
       "minLength": 1
     },
     "gate_effort": {
-      "description": "The effort of that gate. The orchestrator sets it with gate_model.",
+      "description": "The effort of that gate. The orchestrator sets it with gate_model. The two are set together or not at all.",
       "enum": [
         "low",
         "medium",
@@ -94,7 +102,7 @@
       }
     },
     "tools_skipped": {
-      "description": "Each review skill or tool the helper did not run, with the reason. Empty when there is none.",
+      "description": "Each review skill or tool the helper did not run, with the reason. Empty when there is none. A subagent's first return skips ce-code-review and fit-review with the reason \"subagent: the orchestrator runs it\", and cubic-loop with the reason \"builder: runs after the orchestrator's findings\".",
       "type": "array",
       "items": {
         "type": "object",

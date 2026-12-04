@@ -42,7 +42,7 @@ from pathlib import Path
 
 SUPPORTED = {"$schema", "title", "description", "examples", "type", "properties", "required",
              "additionalProperties", "enum", "const", "items", "minLength", "maxLength",
-             "minimum", "pattern"}
+             "minimum", "pattern", "dependentRequired"}
 TYPES = {
     "object": lambda v: isinstance(v, dict),
     "array": lambda v: isinstance(v, list),
@@ -53,8 +53,10 @@ TYPES = {
 }
 ROLES = ("planner", "builder", "verifier")
 REVIEW_LENSES = ("ce-code-review", "fit-review", "cubic-loop")
+ORCHESTRATOR_LENSES = ("ce-code-review", "fit-review")
 GATE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 SUBAGENT_REASON = "subagent: the orchestrator runs it"
+CUBIC_FIRST_RETURN_REASON = "builder: runs after the orchestrator's findings"
 COST_FIELDS = ("helper_id", "context_tokens", "tool_uses", "turns", "duration_ms")
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 VERDICT_LINE = re.compile(
@@ -122,6 +124,11 @@ def check_value(value, schema, path="record"):
         for key in schema.get("required", []):
             if key not in value:
                 errors.append("%s.%s: is required" % (path, key))
+        for key, needed in schema.get("dependentRequired", {}).items():
+            if key in value:
+                for other in needed:
+                    if other not in value:
+                        errors.append("%s.%s: is required when %s is set" % (path, other, key))
         for key, item in value.items():
             if key in props:
                 errors.extend(check_value(item, props[key], "%s.%s" % (path, key)))
@@ -153,27 +160,49 @@ def builder_review_errors(record):
 
     A partial record (the builder stopped before the review gate) is not checked. A complete line
     that the orchestrator writes (record-missing --complete) needs the lenses too: it names them
-    with --tool-used after it ran them or saw them run on the head commit.
+    with --tool-used after it ran them or saw them run. cubic-loop is the builder's own step, so
+    the subagent reason is not a reason to skip it.
     """
     if record["partial"]:
         return []
     used = {tool_name(name) for name in record.get("tools_used", []) + record["skills"]}
-    skipped = {tool_name(row["tool"]) for row in record.get("tools_skipped", []) if row["reason"].strip()}
+    skipped = {}
+    for row in record.get("tools_skipped", []):
+        if row["reason"].strip():
+            skipped[tool_name(row["tool"])] = row["reason"].strip().lower()
     errors = []
     for lens in REVIEW_LENSES:
         if lens not in used and lens not in skipped:
+            reason = SUBAGENT_REASON if lens in ORCHESTRATOR_LENSES else CUBIC_FIRST_RETURN_REASON
             errors.append('record.tools_used: must name "%s", or record.tools_skipped must name it with a reason. '
                           'A builder that runs as a subagent writes {"tool": "%s", "reason": "%s"}'
-                          % (lens, lens, SUBAGENT_REASON))
+                          % (lens, lens, reason))
+        elif lens not in ORCHESTRATOR_LENSES and lens not in used and skipped[lens].startswith("subagent:"):
+            errors.append('record.tools_skipped: "%s" runs in the builder\'s own worktree, not in the orchestrator. '
+                          'Run it, or skip it with the reason "%s" or the reason from "Skipped review lenses"'
+                          % (lens, CUBIC_FIRST_RETURN_REASON))
     return errors
 
 
 def lenses_left_to_run(record):
-    """The review lenses a subagent builder left for the orchestrator to run (reason "subagent: ...")."""
+    """The judging reviews a subagent builder left for the orchestrator to run (reason "subagent: ...").
+
+    cubic-loop is never in this list: it edits and commits, and the builder owns every commit.
+    """
     if record.get("role") != "builder" or record.get("partial") or record.get("written_by") != "helper":
         return []
     return [tool_name(row["tool"]) for row in record.get("tools_skipped", [])
-            if tool_name(row["tool"]) in REVIEW_LENSES and row["reason"].strip().lower().startswith("subagent:")]
+            if tool_name(row["tool"]) in ORCHESTRATOR_LENSES
+            and row["reason"].strip().lower().startswith("subagent:")]
+
+
+def cubic_loop_pending(record):
+    """True when a helper builder record says cubic-loop waits for the orchestrator's findings."""
+    if record.get("role") != "builder" or record.get("partial") or record.get("written_by") != "helper":
+        return False
+    return any(tool_name(row["tool"]) == "cubic-loop"
+               and row["reason"].strip().lower() == CUBIC_FIRST_RETURN_REASON
+               for row in record.get("tools_skipped", []))
 
 
 def verifier_rule_errors(record):
@@ -540,18 +569,27 @@ def cmd_record(args):
         errors, fault = verifier_plan_errors(record, Path(args.plan).expanduser().resolve())
         if fault:
             return 2, "record: %s" % fault
+    runs = folder / "runs.jsonl"
     if errors:
+        # A line recorded under older rules stays recorded, even if today's check would refuse its file.
+        if isinstance(record, dict) and recorded_state(runs, record)[0] == "same":
+            return 0, "already recorded: %s %s %s" % (record.get("group"), record.get("role"), record.get("ended_at"))
         return 1, _errors_message(path, errors, USE_MISSING)
     left = lenses_left_to_run(record)
     if left:
         return 1, ("%s: the builder left %s for the orchestrator (reason \"subagent: ...\"). Run %s yourself at "
-                   "the top level on the head commit, move %s from tools_skipped to tools_used in this file, and "
-                   "record again." % (path, ", ".join(left), " and ".join(left), "them" if len(left) > 1 else "it"))
+                   "the top level on the head commit, then send the findings to the builder: it applies them and "
+                   "runs cubic-loop in its own worktree. Move %s from tools_skipped to tools_used in this file, "
+                   "and record again." % (path, ", ".join(left), " and ".join(left),
+                                          "them" if len(left) > 1 else "it"))
+    if cubic_loop_pending(record):
+        return 1, ("%s: the builder has not run cubic-loop yet (reason \"%s\"). Resume the builder to apply the "
+                   "findings and run cubic-loop in its worktree, move cubic-loop to tools_used in this file, and "
+                   "record again." % (path, CUBIC_FIRST_RETURN_REASON))
     wanted = "%s-%s.json" % (record["group"], record["role"])
     if path.name != wanted:
         return 1, ("%s: the record says group %s, role %s, so its file must be named %s. %s"
                    % (path, record["group"], record["role"], wanted, USE_MISSING))
-    runs = folder / "runs.jsonl"
     state, old_id = recorded_state(runs, record)
     if state == "same":
         return 0, "already recorded: %s %s %s" % (record["group"], record["role"], record["ended_at"])
@@ -584,7 +622,8 @@ def cmd_record_missing(args, now=None):
     if errors:
         text = "\n".join("record-missing: %s" % error for error in errors)
         if args.role == "builder" and args.complete:
-            text += ("\nrecord-missing: add --tool-used <lens> for each review that ran on the head commit, "
+            text += ("\nrecord-missing: add --tool-used <lens> for each review that ran (ce-code-review and "
+                     "fit-review on the builder's pushed head, cubic-loop in its worktree after the findings), "
                      "or leave out --complete.")
         return 1, text
     runs = folder / "runs.jsonl"
@@ -647,7 +686,7 @@ def build_parser():
     missing.add_argument("--parked-choice", action="append")
     missing.add_argument("--complete", action="store_true")
     missing.add_argument("--tool-used", action="append",
-                         help="a review lens that ran on the head commit (builder; repeat for each)")
+                         help="a review lens that ran for this builder (repeat for each)")
     missing.add_argument("--gate-model")
     missing.add_argument("--gate-effort")
     _add_cost(missing)

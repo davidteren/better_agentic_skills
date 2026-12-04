@@ -32,20 +32,42 @@ class FileAgreementsTest(unittest.TestCase):
                 self.assertIn(needle, text, "%s missing %s" % (path.name, needle))
             self.assertTrue("open the pull request" in text or "opens the pull request" in text, path.name)
 
+    def test_the_gate_order_is_the_same_everywhere(self):
+        for path in (TEMPLATES / "RULES.md", PLUGIN / "agents" / "ba-builder.md", PLUGIN / "docs" / "FILES.md"):
+            text = flat(path)
+            start = text.index("the project's author self-check if it has one, then `/ce-code-review`")
+            fit = text.index("then `/fit-review mode:agent`", start)
+            self.assertLess(fit, text.index("then `/cubic-loop`", fit), path.name)
+
+    def test_the_orchestrator_never_runs_cubic_loop(self):
+        for path in (TEMPLATES / "ORCHESTRATOR.main-branch.md", TEMPLATES / "ORCHESTRATOR.integration-branch.md", RUN):
+            text = flat(path)
+            self.assertIn("Do not run `/cubic-loop` yourself", text, path.name)
+            self.assertNotIn("then `/cubic-loop`, on the strongest model", text, path.name)
+        for path in (TEMPLATES / "BRIEF.md", TEMPLATES / "RULES.md", PLUGIN / "agents" / "ba-builder.md"):
+            text = flat(path)
+            self.assertIn("builder: runs after the orchestrator's findings", text, path.name)
+            self.assertNotIn("`cubic-loop` in `tools_skipped` with the reason \"subagent", text, path.name)
+
     def test_the_end_of_a_run_releases_the_lock_before_the_session_end_skill(self):
         sentence = "Release the lock (`runstate.py release`). That is the last write in the run folder. Then run the session-end skill"
         for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
             text = flat(TEMPLATES / name)
             self.assertIn(sentence, text)
             self.assertNotIn("run marker", text)
-        self.assertIn("The release is the last write", flat(RUN))
-        self.assertIn("it is the last step", flat(RUN))
+        text = flat(RUN)
+        ending = text.index("## Ending the session")
+        state = text.index("write the state", ending)
+        release = text.index("The release is the last write", ending)
+        self.assertLess(state, release)
+        self.assertLess(release, text.index("it is the last step", release))
 
     def test_every_start_sets_the_queue_row(self):
         text = flat(RUN)
-        self.assertIn("The queue row: set this run's row", text)
-        self.assertLess(text.find("The lock (\"The lock\")"), text.find("The queue row:"))
-        self.assertLess(text.find("The queue row:"), text.find("The tools (\"The run tools\")"))
+        lock = text.index("The lock (\"The lock\")")
+        queue = text.index("The queue row: set this run's row")
+        self.assertLess(lock, queue)
+        self.assertLess(queue, text.index("The tools (\"The run tools\")"))
 
     def test_briefs_name_helper_state(self):
         self.assertIn("Helper state", (TEMPLATES / "BRIEF.md").read_text(encoding="utf-8"))

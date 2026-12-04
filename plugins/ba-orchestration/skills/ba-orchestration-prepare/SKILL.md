@@ -112,9 +112,10 @@ A copy of the run folders into version control is optional and is not part of th
    - Leave every other angle-bracket word in `RULES.md` and `ORCHESTRATOR.md` as it is: it names a value that a
      helper or the orchestrator fills during the run, for example `<group>`, `<role>`, `<moment>` or `<number>`.
      `README.md`, `WORKLIST.md`, `DECISIONS.md` and the briefs keep none.
-   - In "Start command", fill `<model alias>` with the family name of the orchestrator model in lower case (`opus`
-     for Opus 5.5; also `sonnet`, `fable`, `haiku`). The alias starts the newest model of that family. To pin one
-     version, write its full model name.
+   - In "Start command", fill `<model alias>` with the family name of the strongest model in lower case (`opus`
+     for Opus 5.5; also `sonnet`, `fable`, `haiku`). The terminal line starts on that model at `high`, because a
+     terminal session cannot switch models for the review gate. The alias starts the newest model of that family.
+     To pin one version, write its full model name.
    - Fill the "Budget" table in `WORKLIST.md`: 200,000 context tokens for a planner, 250,000 for a builder and
      60,000 for a verifier, unless the project's rules give other values. The whole run gets
      (planners x 200,000 + builders x 250,000) x 1.5. Do not copy `RETRO.md`: it is the one template that the run
@@ -128,8 +129,10 @@ A copy of the run folders into version control is optional and is not part of th
      mode:agent` after the plan (and after a second opinion if the run uses one); `/fit-review mode:agent` once
      per head after `/ce-code-review` and before `/cubic-loop`, with `plan:<path>` and with `prior:<last report>`
      on fix rounds; never default interactive mode for those skills; no mid-build `/fit-review`, no per-group
-     `/fit-audit`, and no `/fit-from-pr-learnings` in the run. A builder subagent does not run that gate and does
-     not open the pull request: the orchestrator runs the three on the strongest model at `high`, then opens it.
+     `/fit-audit`, and no `/fit-from-pr-learnings` in the run. A builder subagent does not open the pull request:
+     the orchestrator runs `/ce-code-review` and `/fit-review` on the strongest model at `high` and sends the
+     findings back, the builder applies them and runs `/cubic-loop` in its own worktree, and then the orchestrator
+     opens the pull request.
    - Run rule switches: if `ba_config.py show` printed a switch as `true (project)`, change only the clause of the
      matching line in "Hard stops" of `RULES.md` that names it, to say what this project allows (for example
      "Pushes to the main branch are allowed in this project"). Keep the clauses of switches that print `false`,

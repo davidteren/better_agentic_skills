@@ -54,7 +54,7 @@ def schema_keys(value):
     if isinstance(value, dict):
         for key, item in value.items():
             yield key
-            if key not in ("properties", "examples", "enum", "const", "required"):
+            if key not in ("properties", "examples", "enum", "const", "required", "dependentRequired"):
                 yield from schema_keys(item)
             elif key == "properties":
                 for prop in item.values():
@@ -153,6 +153,55 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
                        tools_skipped=[{"tool": "ce-code-review", "reason": "owner skip (DECISIONS.md)"},
                                       {"tool": "fit-review", "reason": "owner skip (DECISIONS.md)"}])
         self.assertEqual(handback.lenses_left_to_run(decided), [])
+
+    def test_cubic_loop_is_never_left_for_the_orchestrator(self):
+        skipped = [{"tool": "ce-code-review", "reason": "subagent: the orchestrator runs it"},
+                   {"tool": "fit-review", "reason": "subagent: the orchestrator runs it"},
+                   {"tool": "cubic-loop", "reason": "subagent: the orchestrator runs it"}]
+        record = dict(load("builder-valid-1"), skills=[], tools_used=[], tools_skipped=skipped)
+        self.assertEqual(handback.lenses_left_to_run(record), ["ce-code-review", "fit-review"])
+        errors = handback.check_record(record)[1]
+        self.assertEqual(len(errors), 1)
+        self.assertTrue(errors[0].startswith('record.tools_skipped: "cubic-loop" runs in the builder\'s own worktree'))
+        waived = dict(record, tools_skipped=skipped[:2] + [{"tool": "cubic-loop", "reason": "no cubic account"}])
+        self.assertEqual(handback.check_record(waived)[1], [])
+
+    def test_a_first_return_waits_for_cubic_loop(self):
+        folder = self.make_run()
+        skipped = [{"tool": "ce-code-review", "reason": "subagent: the orchestrator runs it"},
+                   {"tool": "fit-review", "reason": "subagent: the orchestrator runs it"},
+                   {"tool": "cubic-loop", "reason": handback.CUBIC_FIRST_RETURN_REASON}]
+        path = self.returns_file(folder, skills=[], tools_used=[], tools_skipped=skipped)
+        self.assertEqual(run("check", path).returncode, 0)
+        first = run("record", folder, path)
+        self.assertEqual(first.returncode, 1)
+        self.assertIn("Run ce-code-review and fit-review yourself", first.stderr)
+        self.assertNotIn("Run cubic-loop", first.stderr)
+        path.write_text(json.dumps(dict(load("builder-valid-1"), skills=[], tools_used=["ce-code-review", "fit-review"],
+                                        tools_skipped=skipped[2:])))
+        pending = run("record", folder, path)
+        self.assertEqual(pending.returncode, 1)
+        self.assertIn("the builder has not run cubic-loop yet", pending.stderr)
+        self.assertFalse((folder / "runs.jsonl").exists())
+
+    def test_an_older_recorded_line_is_still_already_recorded(self):
+        folder = self.make_run()
+        old = dict(load("builder-valid-1"), skills=[], tools_used=["ce-code-review", "fit-review"])
+        (folder / "runs.jsonl").write_text(json.dumps(old) + "\n")
+        path = self.returns_file(folder, skills=[], tools_used=["ce-code-review", "fit-review"])
+        self.assertEqual(run("check", path).returncode, 1)
+        result = run("record", folder, path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(result.stdout.startswith("already recorded"))
+        self.assertEqual(len(self.lines(folder)), 1)
+
+    def test_the_gate_pair_is_both_or_neither(self):
+        record = dict(load("builder-valid-1"), gate_model="Fable 5.2")
+        self.assertIn("record.gate_effort: is required when gate_model is set", handback.check_record(record)[1])
+        record = dict(load("builder-valid-1"), gate_effort="high")
+        self.assertIn("record.gate_model: is required when gate_effort is set", handback.check_record(record)[1])
+        both = dict(load("builder-valid-1"), gate_model="Fable 5.2", gate_effort="high")
+        self.assertEqual(handback.check_record(both)[1], [])
 
     def test_lens_rule_skips_partial_and_orchestrator_records(self):
         partial = dict(load("builder-valid-1"), tools_used=[], partial=True)

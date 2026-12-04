@@ -54,7 +54,7 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 The program of the run. Its sections:
 
 - **Goal:** what the run produces, and what it never does (merge to the main branch, tag, release).
-- **Start command:** the folder to start in, the model and effort of the orchestrator session, and the text to paste. The same command resumes a run. It also gives the one line for a terminal: `claude --model <model alias> --effort <effort> "/ba-orchestration-run ..."`.
+- **Start command:** the folder to start in, the model and effort of the orchestrator session, and the text to paste. The same command resumes a run. It also gives the one line for a terminal: `claude --model <model alias> --effort high "/ba-orchestration-run ..."`. That line starts on the strongest model, because a terminal session cannot switch models for the review gate.
 - **The no-questions rule:** take the planner's recommendation and write each choice down.
 - **Phases:** 0 setup (for example, cut an integration branch), 1 plan, 2 build (and, in integration-branch mode, merge), 3 close.
 - **Briefs:** each helper's brief is a saved file in `briefs/`. Save it before you send it.
@@ -128,7 +128,7 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 **Rules for a builder:**
 
 - Work in your own worktree. Make one commit per issue. Run the local gate before every push.
-- Run the review gate once per head, on the strongest model at `high`: the project's author self-check if it has one, then `/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>`, then `/cubic-loop`. Pass `prior:<last report>` on fix rounds. Never use default interactive mode. A builder that runs as a subagent pushes the branch and returns. It does not open the pull request. The orchestrator runs the three, then opens the pull request.
+- Run the review gate once per head: the project's author self-check if it has one, then `/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>`, then `/cubic-loop`. Pass `prior:<last report>` on fix rounds. Never use default interactive mode. The two judging reviews run on the strongest model at `high`. A builder that runs as a subagent pushes the branch and returns. It does not open the pull request. The orchestrator runs `/ce-code-review` and `/fit-review` and sends the findings back. The builder applies them and runs `/cubic-loop` in its own worktree. Then the orchestrator opens the pull request.
 - Write the pull request body: What/Why/How, "Decisions for David", and the "Planned by" and "Built by" lines.
 - Wait for CI and the bots. Reply on every thread with the agent name in bold. Fix, or file a tracking item.
 - Write a report, the triage file at the end of review round 1, and the hand-back record.

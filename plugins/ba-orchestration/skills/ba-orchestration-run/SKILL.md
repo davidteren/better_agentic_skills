@@ -23,20 +23,25 @@ The install commands are in "Requires" in the plugin's `README.md`.
 
 **Review gate.** A builder subagent pushes the branch and returns. It does not open the pull request. It does
 not run `/ce-code-review` or `/fit-review` (they hang inside a helper) and lists them in `tools_skipped` with
-the reason "subagent: the orchestrator runs it". Its helper state for this return is `branch-pushed`, not
-`done`. Do not record that line yet. Load `mcp__ccd_session_mgmt__set_session_model` and
-`mcp__ccd_session_mgmt__set_session_effort` with ToolSearch, switch this session to the strongest model at
-`high`, and run those two on the head commit. Do not run `/cubic-loop` yourself: it edits and commits, and
-the builder owns every commit. Send the findings back. The builder applies them in its worktree, runs
-`/cubic-loop` there, and returns. You open the pull request, then switch this session back to one tier below
-the strongest at `medium`. If the session tools are missing and this session is already the strongest model
-at `high`, run the two reviews here. If the tools are missing and this session is cheaper, do not judge on
-it: set the group to `blocked` and write the terminal line `claude --model <strongest alias> --effort high`.
-A terminal run that must open pull requests starts on that line. Do not set `CLAUDE_CODE_SUBAGENT_MODEL`.
-Before you record, put the three gate skills in `tools_used`, set `pr`, and pass `--gate-model` and
-`--gate-effort`. Pass the same two flags on the builder's later hand-back, after CI. A builder that runs as
-its own side session runs the whole gate itself, on the strongest model at `high`, and then opens the pull
-request. This is option (a) of davidteren/better_agentic_skills#18.
+the reason "subagent: the orchestrator runs it". It lists `cubic-loop` there too, with the reason "builder:
+runs after the orchestrator's findings". Its helper state for this return is `branch-pushed`, not `done`. Do
+not record that line yet. Run only the reviews that carry the subagent reason. A review that "Skipped review
+lenses" in `DECISIONS.md` waives keeps its skip and is not run. Load `mcp__ccd_session_mgmt__set_session_model`
+and `mcp__ccd_session_mgmt__set_session_effort` with ToolSearch, switch this session to the strongest model at
+`high`, and run those reviews on the builder's pushed head. Do not run `/cubic-loop` yourself: it edits and
+commits, and the builder owns every commit. Send the findings back. The builder applies them in its worktree,
+runs `/cubic-loop` there, and returns. The commits that apply the findings are reviewed by `/cubic-loop` only.
+You open the pull request, then switch this session back to the model and effort that check 3 set (the one in
+"Start command", or one tier below the strongest at `medium` when it names none). If the session tools are
+missing and this session is already the strongest model at `high`, run the two reviews here. The terminal line
+in "Start command" starts on that model for this reason. If the tools are missing and this session is
+cheaper, do not judge on it: record the builder's line first with `record-missing`, without `--complete`
+("When a helper hands back", step 5), then set the group to `blocked` and write the terminal line `claude
+--model <strongest alias> --effort high`. Do not set `CLAUDE_CODE_SUBAGENT_MODEL`. Before you record, put the
+three gate skills in `tools_used`, set `pr`, and pass `--gate-model` and `--gate-effort`. Pass the same two
+flags on the builder's later hand-back, after CI. A builder that runs as its own side session runs the whole
+gate itself, on the strongest model at `high`, and then opens the pull request. This is option (a) of
+davidteren/better_agentic_skills#18.
 
 ## Input
 
@@ -66,7 +71,9 @@ and ask which one. This is the only question the skill may ask.
      - They differ: do not stop and do not ask. Switch this session with
        `mcp__ccd_session_mgmt__set_session_model` and `mcp__ccd_session_mgmt__set_session_effort`. Say one line:
        "Changing this session from <old model> at <old effort> to <new model> at <new effort> for the run. It
-       stays there, because the whole session is the run." Then continue.
+       stays there, because the whole session is the run." Then continue. The one exception is the review
+       gate ("Review gate" above): the session switches to the strongest model at `high` for the two judging
+       reviews, then back to the model and effort this check set.
      - They differ, and the tool refuses the switch: stop.
    - **The tool is not there** (a terminal, an editor, any place outside the desktop app). This check does not
      stop the run. Follow "Outside the desktop app".
@@ -107,9 +114,9 @@ Never fix checks 1 and 2 by yourself, and do not start another session.
 
 The session tools (`mcp__ccd_session_mgmt__*`) exist only in the desktop app. A run does not depend on them. When they are missing:
 
-1. **Do not stop for the model.** Helpers get their model and effort from their agent file or from your call. Only your own model is not pinned. A run that opens pull requests needs the review gate on the strongest model at `high`. With no session tools, start this session on that model (`claude --model <strongest alias> --effort high`). A cheaper session cannot switch up, so it cannot open those pull requests.
+1. **Do not stop for the model.** Helpers get their model and effort from their agent file or from your call. Only your own model is not pinned. A run that opens pull requests needs the review gate on the strongest model at `high`. With no session tools, start this session on that model (`claude --model <strongest alias> --effort high`). The terminal line in "Start command" does this. A cheaper session cannot switch up, so it cannot open those pull requests.
 2. **Say what you know, in one line.** If the harness names the model of this session: "No session tools here. Running on <model>. I cannot read or change the effort." If it names none: "No session tools here. I cannot read the model or the effort of this session."
-3. **If the model is the one the run file names:** continue. **If it differs, or you do not know it:** print the terminal line from "Start command" in `ORCHESTRATOR.md`, in its own fenced block, with the words "To start on the right model next time, use this in a terminal." Then continue. Ask nothing. If the file has no terminal line (an older run folder), build it:
+3. **If the model is the one the terminal line in "Start command" names:** continue. **If it differs, or you do not know it:** print the terminal line from "Start command" in `ORCHESTRATOR.md`, in its own fenced block, with the words "To start on the right model next time, use this in a terminal." Then continue. Ask nothing. If the file has no terminal line (an older run folder), or its line starts below the strongest model at `high`, build it with the strongest model's alias and the effort `high`:
 
 ```
 claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/<run folder>"
@@ -235,11 +242,11 @@ first. Write `WORKLIST.md` first, then the stop block, then release the lock.
 
 ## Ending the session
 
-Release the lock before the session-end skill. The release is the last write in the run folder ("The lock"). If
-this computer has a session-end skill, run it after that release: it is the last step, and it writes nothing in
-the run folder. This plugin ships none. Do not
-archive the session from another session or from the sidebar: a plain archive skips the close-out. Before the end, stop each helper only after its work is committed and pushed, and write the
-state as "Keep the state fresh" says.
+First stop each helper, only after its work is committed and pushed, and write the state as "Keep the state
+fresh" says. Then release the lock. The release is the last write in the run folder ("The lock"). If this
+computer has a session-end skill, run it after that release: it is the last step, and it writes nothing in the
+run folder. This plugin ships none. Do not archive the session from another session or from the sidebar: a
+plain archive skips the close-out.
 
 ## Version control
 

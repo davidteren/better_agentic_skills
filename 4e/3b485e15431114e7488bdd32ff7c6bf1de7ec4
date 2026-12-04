@@ -1,0 +1,51 @@
+CHANGELOG.md
+  s_c16ad5e3359ce7::t_064cd055f87f90 9,12-16
+README.md
+  s_c16ad5e3359ce7::t_2bb4bd3981ba49 9
+plugins/ba-orchestration/README.md
+  s_c16ad5e3359ce7::t_6f8c5de2f06939 3,18,81
+plugins/ba-orchestration/agents/ba-builder.md
+  s_c16ad5e3359ce7::t_821f7d45751f4f 3,18
+plugins/ba-orchestration/docs/FILES.md
+  s_c16ad5e3359ce7::t_57135bf4ccc995 57,131
+plugins/ba-orchestration/docs/README.md
+  s_c16ad5e3359ce7::t_d87bbcccbfb855 3,40,44
+plugins/ba-orchestration/schema/builder-return.schema.json
+  s_c16ad5e3359ce7::t_0b83a501594e13 28-35,74,79,105
+plugins/ba-orchestration/scripts/handback.py
+  s_c16ad5e3359ce7::t_e331f9e43a7a7a 45,56,59,127-131,163-164,169-172,176,179-183,188-191,195-205,572,574-576,581-588,625-626,689
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_c16ad5e3359ce7::t_38af7f1a09e262 115-118,132-135
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/BRIEF.md
+  s_c16ad5e3359ce7::t_29ab46bc2b98f5 24
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_c16ad5e3359ce7::t_4ff13f4494c750 15,21,24,63,100,106
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_c16ad5e3359ce7::t_7d0bf12853b765 15,21,24,56,92,98
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_c16ad5e3359ce7::t_41c4c2a9d07b0a 33,87
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_c16ad5e3359ce7::t_c067670e9574a4 26-44,74-76,117,119,245-249
+tests/test_file_agreements.py
+  s_c16ad5e3359ce7::t_fe6713ede17441 35-51,58-63,67-70
+tests/test_handback.py
+  s_c16ad5e3359ce7::t_781dc7daa3f24c 57,157-205
+tests/test_terminal_use.py
+  s_c16ad5e3359ce7::t_7070d08139dcf6 49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4e3b485e15431114e7488bdd32ff7c6bf1de7ec4",
+  "prompts": {},
+  "sessions": {
+    "s_c16ad5e3359ce7": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "s_c16ad5e3359ce7",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

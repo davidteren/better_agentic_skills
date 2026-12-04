@@ -25,7 +25,7 @@ Part 1 and Part 2 stay as the November case study. They are not edited to match 
 
 - **How many planners.** Both orchestrator templates say "Run at most three planners at the same time." Part 1's "up to three" matches this version.
 - **A usage limit.** Both orchestrator templates say: write the state in `WORKLIST.md`, wait for the limit to reset, and continue the same group from its report. Do not skip the group. Treating a complete plan file as `go` after a limit stop is still not a template rule (the Part 2 row, and Part 3 item 6). That rule is tracked in issue #15.
-- **Merges.** The hard stops say a run does not merge into or push to the main branch unless a run rule switch allows it. `RULES.md` is the only place a switch takes effect. Part 1's squash-merge was into `integration/v2.0`, which that run allowed.
+- **Merges.** A run rule switch alone does not let an agent merge. In main-branch mode the orchestrator template never merges into the main branch: David merges. In integration-branch mode an agent merges into the integration branch only when the owner allowed agent merges for that run, and, on the head commit, the review gate is done, every check is green, every review thread has a reply, the labels are set, and the group is `verified #N` (or got no planner). No mode merges the integration branch into the main branch. Part 1's squash-merge was into `integration/v2.0`, which that run allowed.
 - **Who writes `runs.jsonl`.** The helper writes a hand-back record. The orchestrator makes the line. Part 1's parentheticals already say this.
 - **The run guard.** Removed in 0.7.0. Hard stops are rules in `RULES.md`, not a hook. The Sources table still names the old hook because that run had it.
 

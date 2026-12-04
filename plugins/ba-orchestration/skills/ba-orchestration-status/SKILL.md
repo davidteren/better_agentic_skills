@@ -1,6 +1,6 @@
 ---
 name: ba-orchestration-status
-description: Give a short, high-level status of all orchestrated work, from any folder. One line per run (healthy, has a problem, needs you, done), then what is queued and what it waits for, then a few lines of detail per run. It ends by telling the user how to ask for one run's detail. Use when the user says "orchestration status", "what is running", "what is left", "where are we", "what do I still need to start", or "/ba-orchestration-status". Read-only.
+description: Give a short, high-level status of all orchestrated work, from any folder. One line per run (healthy, has a problem, needs you, done), then what is queued and what it waits for, then a few lines of detail per run. It ends by telling the user how to ask for one run's detail. When you start it from plain words, pass the project and run name the user gave, word for word, as the argument. Use when the user says "orchestration status", "what is running", "what is left", "where are we", "what do I still need to start", or "/ba-orchestration-status". Read-only.
 context: fork
 model: haiku
 effort: low
@@ -10,7 +10,14 @@ background: false
 # ba-orchestration-status
 
 Read-only. It changes no file, starts nothing and stops nothing. Run it on the fastest model at `low` effort.
-Optional argument: a project name, to show that project only. A single word is checked first against project folders, then against run folders. A run name is the full folder name or the part after the `YYYY-MM-DD-` date, and shows the detail view of that run (see "The detail view"). A second word is the run name after the project, looked up in that project only. If a run name matches more than one folder, show the newest one and say which folder you chose. If a word matches neither a project nor a run, or the second word matches no run of that project, say so, list the run names that exist, and show the overview.
+The request the user made: $ARGUMENTS
+
+Optional argument: a project name, to show that project only. The fork has no chat history, so this argument is the only place the project and run come from. If it is empty, show the overview.
+
+- The whole argument is first checked against project folders, then against run folders. A run name is the full folder name or the part after the `YYYY-MM-DD-` date, and shows the detail view of that run (see "The detail view").
+- Otherwise, if the first word is a project, all the text after it is the run name, spaces included, looked up in that project only. Remove one pair of quotes around it if it has them. Never take only the next word as the run name.
+- If a run name matches more than one folder, show the newest one and say which folder you chose.
+- If the argument matches neither a project nor a run, or the run name matches no run of that project, say so, list the run names that exist, and show the overview.
 
 ## Requires
 
@@ -35,9 +42,10 @@ The install commands are in "Requires" in the plugin's `README.md`.
 The header sets Haiku at `low`. `context: fork` runs this skill in its own subagent, so the setting applies when the user types `/ba-orchestration-status` and when Claude starts the skill from plain words. `background: false` waits for that subagent in the same turn and keeps the full tool set. The session's own model and effort do not change. The fork has no chat history, so the skill reads only files and tools. `agent` is unset, so the fork uses `general-purpose`.
 
 1. Before any other output, say one line: "Using Haiku at `low` in a subagent for this status check. Your session
-   keeps its own model." If the model that runs this turn is not Haiku, say the true one instead: "Running on
-   <model>. The skill's Haiku setting did not apply here."
-2. Do not read this session's model, and do not change the session's settings. A fork's own session is the
+   keeps its own model." Take the model that runs this turn from your own system prompt, which names it. If it is
+   not Haiku, say the true one instead: "Running on <model>. The skill's Haiku setting did not apply here." If your
+   system prompt names no model, say only the Haiku line.
+2. Do not look up the user's session model with a tool, and do not change the session's settings. A fork's own session is the
    subagent, not the user's session. `CLAUDE_CODE_EFFORT_LEVEL`, if set, overrides `effort: low`. Plan mode, auto
    mode or a model restriction can ignore `model`; the line in step 1 then names the true model.
 
@@ -169,7 +177,8 @@ if it has one.
 ### 5. More detail
 
 A fork cannot ask a question and wait, so do not ask. The last line is: "For the detail of one run, ask for `orchestration status <project> <run>`." Use the run with
-a problem as the example, or the first run if none has one.
+a problem as the example, or the first run if none has one. Write the project and the run's full folder name, with
+every space in it, so the lookup above finds it.
 
 ## The detail view
 

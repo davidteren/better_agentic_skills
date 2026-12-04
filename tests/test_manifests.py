@@ -69,7 +69,12 @@ class StatusSkillModelTest(unittest.TestCase):
         turns = (ROOT / "plugins/ba-orchestration/docs/TURNS.md").read_text(encoding="utf-8")
         self.assertIn("not the current rules", turns)
         self.assertIn("## Current rules in this version", turns)
-        self.assertIn("Start planners at the same time, up to three", turns)
+        planners = "Run at most three planners at the same time."
+        self.assertIn(planners, turns)
+        templates = ROOT / "plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates"
+        for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
+            self.assertIn(planners, (templates / name).read_text(encoding="utf-8"))
+        self.assertIn("A run rule switch alone does not let an agent merge.", turns)
 
 
 class SkillTest(unittest.TestCase):

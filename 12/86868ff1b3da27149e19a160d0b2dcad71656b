@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_9494cbc9a6b74d::t_fc38f63212b0cb 16
+plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md
+  s_9494cbc9a6b74d::t_af2b414718b7ec 18-19
+tests/test_manifests.py
+  s_9494cbc9a6b74d::t_bb8e734b253f52 65-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1286868ff1b3da27149e19a160d0b2dcad71656b",
+  "prompts": {},
+  "sessions": {
+    "s_9494cbc9a6b74d": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "s_9494cbc9a6b74d",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

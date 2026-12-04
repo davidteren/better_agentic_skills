@@ -10,10 +10,10 @@ Agent file: <`ba-planner` or `ba-builder`>.
 
 ## 2. Output
 
-- <Planner: the plan file `plans/<group>-plan.md`. Builder: one pull request against `<base branch>`, and the report `reports/<group>.md`.>
+- <Planner: the plan file `plans/<group>-plan.md`. Builder: the report `reports/<group>.md`. A builder that runs as a subagent pushes the branch and returns before any pull request. The orchestrator opens the pull request against `<base branch>` after `/cubic-loop`.>
 - <Planner only: a section "Key files" in the plan, with the 5 to 10 files a builder must read first, and a section "Units and files".>
 - The hand-back record `<orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`, in the form of `<orchestration folder>/<project>/<run folder>/tools/schema/<role>-return.schema.json`. Check it with `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py check <orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`.
-- Return only these lines: <planner: the plan path, the verdict, the files the group changes, the open questions. Builder: the pull request, the items closed, the items dropped, the open questions.>
+- Return only these lines: <planner: the plan path, the verdict, the files the group changes, the open questions. Builder, first return: the branch, the head commit, `pr: none`, the items closed, the items dropped, the open questions. After the pull request is open: the pull request number, the items closed, the items dropped, the open questions.>
 
 ## 3. Tools and sources
 

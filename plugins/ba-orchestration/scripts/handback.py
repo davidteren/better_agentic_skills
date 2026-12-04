@@ -18,9 +18,12 @@ Commands:
   handback.py record-missing <run-folder> --group G --role planner|builder|verifier
                      --model M --effort E --outcome TEXT [--verdict V]
                      [--plan-path P] [--pr N] [--parked-choice TEXT]...
-                     [--complete] [--context-tokens N] [--tool-uses N]
+                     [--complete] [--tool-used LENS]... [--tool-skipped LENS=REASON]...
+                     [--context-tokens N] [--tool-uses N]
                      [--duration-ms N] [--helper-id TEXT]
-      Write the line for a helper that left no valid record. A verifier needs
+      Write the line for a helper that left no valid record. A complete builder
+      line names each review lens with --tool-used (it ran) or --tool-skipped
+      (DECISIONS.md waives it). A verifier needs
       --pr and takes no --complete; its line gets the result "unknown".
   handback.py plan-ready <plan.md> [--validate-report <path>]
       Say whether a plan is complete, and print its verdict. A read. Complete means:
@@ -495,7 +498,7 @@ def missing_record(args, now):
         "effort": args.effort,
         "skills": [],
         "tools_used": list(args.tool_used or []),
-        "tools_skipped": [],
+        "tools_skipped": [{"tool": tool, "reason": reason} for tool, reason in skipped_pairs(args.tool_skipped)],
     }
     if args.role == "planner":
         record["verdict"] = args.verdict or "unknown"
@@ -601,10 +604,26 @@ def cmd_record(args):
     return 0, line
 
 
+def skipped_pairs(values):
+    """Split each --tool-skipped "LENS=REASON" into (lens, reason). A value with no "=" or no reason is dropped."""
+    pairs = []
+    for value in values or []:
+        tool, _, reason = value.partition("=")
+        if tool.strip() and reason.strip():
+            pairs.append((tool.strip(), reason.strip()))
+    return pairs
+
+
 def cmd_record_missing(args, now=None):
     folder, message = run_folder(args.run_folder)
     if message:
         return 2, message
+    if len(skipped_pairs(args.tool_skipped)) != len(args.tool_skipped or []):
+        return 2, ('record-missing: --tool-skipped takes "LENS=REASON", for example '
+                   '"fit-review=<the reason from Skipped review lenses in DECISIONS.md>".')
+    if any(reason.lower().startswith("subagent:") for _, reason in skipped_pairs(args.tool_skipped)):
+        return 2, ("record-missing: --tool-skipped is for a review that DECISIONS.md waives. A review with the "
+                   "subagent reason did not run: run it, or leave out --complete.")
     if args.role == "planner" and not args.plan_path:
         return 2, "record-missing: a planner needs --plan-path (the plan file in the run folder)."
     if args.role == "verifier" and args.pr is None:
@@ -624,6 +643,7 @@ def cmd_record_missing(args, now=None):
         if args.role == "builder" and args.complete:
             text += ("\nrecord-missing: add --tool-used <lens> for each review that ran (ce-code-review and "
                      "fit-review on the builder's pushed head, cubic-loop in its worktree after the findings), "
+                     "--tool-skipped <lens>=<reason> for each review that DECISIONS.md waives, "
                      "or leave out --complete.")
         return 1, text
     runs = folder / "runs.jsonl"
@@ -687,6 +707,8 @@ def build_parser():
     missing.add_argument("--complete", action="store_true")
     missing.add_argument("--tool-used", action="append",
                          help="a review lens that ran for this builder (repeat for each)")
+    missing.add_argument("--tool-skipped", action="append",
+                         help='LENS=REASON for a review that DECISIONS.md waives (builder; repeat for each)')
     missing.add_argument("--gate-model")
     missing.add_argument("--gate-effort")
     _add_cost(missing)

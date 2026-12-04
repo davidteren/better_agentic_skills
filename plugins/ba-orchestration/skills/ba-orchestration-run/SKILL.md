@@ -33,7 +33,7 @@ commits, and the builder owns every commit. Send the findings back. The builder 
 runs `/cubic-loop` there, and returns. The commits that apply the findings are reviewed by `/cubic-loop` only.
 You open the pull request, then switch this session back to the model and effort that check 3 set (the one in
 "Start command", or one tier below the strongest at `medium` when it names none). If the session tools are
-missing and this session is already the strongest model at `high`, run the two reviews here. The terminal line
+missing and this session is already the strongest model at `high`, run the reviews that are not waived here. The terminal line
 in "Start command" starts on that model for this reason. If the tools are missing and this session is
 cheaper, do not judge on it: record the builder's line first with `record-missing`, without `--complete`
 ("When a helper hands back", step 5), then set the group to `blocked` and write the terminal line `claude

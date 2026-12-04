@@ -40,10 +40,21 @@ class FileAgreementsTest(unittest.TestCase):
             self.assertLess(fit, text.index("then `/cubic-loop`", fit), path.name)
 
     def test_the_orchestrator_never_runs_cubic_loop(self):
+        allowed = ("Do not run `/cubic-loop` yourself", "run `/cubic-loop` there")
         for path in (TEMPLATES / "ORCHESTRATOR.main-branch.md", TEMPLATES / "ORCHESTRATOR.integration-branch.md", RUN):
             text = flat(path)
-            self.assertIn("Do not run `/cubic-loop` yourself", text, path.name)
-            self.assertNotIn("then `/cubic-loop`, on the strongest model", text, path.name)
+            hits = []
+            start = 0
+            needle = "run `/cubic-loop`"
+            while True:
+                found = text.find(needle, start)
+                if found < 0:
+                    break
+                hits.append(text[max(0, found - 7):found + len(needle) + len(" yourself")])
+                start = found + len(needle)
+            self.assertTrue(hits, path.name)
+            for hit in hits:
+                self.assertTrue(any(phrase in hit for phrase in allowed), "%s: %s" % (path.name, hit))
         for path in (TEMPLATES / "BRIEF.md", TEMPLATES / "RULES.md", PLUGIN / "agents" / "ba-builder.md"):
             text = flat(path)
             self.assertIn("builder: runs after the orchestrator's findings", text, path.name)

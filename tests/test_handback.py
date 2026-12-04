@@ -358,6 +358,23 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
                              "--tool-used", "cubic-loop", "--gate-model", "Fable 5.2"]))
         self.assertEqual(half.returncode, 2)
         self.assertIn("pass both --gate-model and --gate-effort", half.stderr)
+        waived_folder = self.make_run()
+        waived_base = ["record-missing", waived_folder, "--group", "A", "--role", "builder",
+                       "--model", "Opus 5.5", "--effort", "medium", "--outcome", "no record",
+                       "--pr", "12", "--complete"]
+        waived = run(*(waived_base + ["--tool-used", "ce-code-review", "--tool-used", "cubic-loop",
+                                      "--tool-skipped", "fit-review=owner skip (DECISIONS.md)",
+                                      "--gate-model", "Fable 5.2", "--gate-effort", "high"]))
+        self.assertEqual(waived.returncode, 0, waived.stderr)
+        waived_line = self.lines(waived_folder)[0]
+        self.assertEqual(waived_line["tools_used"], ["ce-code-review", "cubic-loop"])
+        self.assertEqual(waived_line["tools_skipped"],
+                         [{"tool": "fit-review", "reason": "owner skip (DECISIONS.md)"}])
+        refused_skip = run(*(waived_base + ["--tool-used", "ce-code-review", "--tool-used", "cubic-loop",
+                                            "--tool-skipped", "fit-review=subagent: the orchestrator runs it",
+                                            "--gate-model", "Fable 5.2", "--gate-effort", "high"]))
+        self.assertEqual(refused_skip.returncode, 2)
+        self.assertIn("subagent reason", refused_skip.stderr)
 
     def test_a_helper_cannot_set_the_gate_model(self):
         folder = self.make_run()

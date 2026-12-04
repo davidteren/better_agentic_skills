@@ -12,7 +12,7 @@ One group is one branch, one worktree and one pull request.
 |---|---|---|---|---|---|---|---|
 | 1 | <id and name> | <items> | <file, or "none (build from the items)"> | <strongest, `high`, or "none"> | <one tier lower, `medium`> | <a model one tier lower, or "wait"> | todo |
 
-Every plan runs on the strongest model at `high`. Every build runs one tier lower at `medium`, or on the middle tier for a small fix. The run takes the planner's recommendation and does not ask. A choice that cannot be undone is the exception: its group gets `parked`. A build at `high` needs its reason in "Why each model".
+Every plan runs on the strongest model at `high`. Every build runs one tier lower at `medium`, or on the middle tier for a small fix. The run takes the planner's recommendation and does not ask. A choice that cannot be undone is the exception: when a planner parks it, its group gets `parked`. A builder's parked choice does not stop its group. A build at `high` needs its reason in "Why each model".
 
 "Plan fallback" names the model that plans the group at `high` when the usage limit stops the strongest model. The cell holds a model name only. `wait` means that the group waits for the reset: use it for a risky group (a design with a real choice, a scoring or data risk, a public contract, a hard bug with an unknown cause). A group with no planner gets `-`.
 

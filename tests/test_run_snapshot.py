@@ -123,6 +123,19 @@ class RunSnapshotTest(unittest.TestCase):
         parked = [item for item in self.only_run(folder)["needs_you"] if item["kind"] == "parked"]
         self.assertEqual([(item["group"], item["text"]) for item in parked], [("A", "Spend money?")])
 
+    def test_a_parked_group_still_shows_its_unanswered_question(self):
+        folder = self.temp()
+        run = self.make_run(folder, "| 1 | A Billing | #1 | parked |")
+        self.write_queue(folder, "running")
+        (run / "DECISIONS.md").write_text(
+            "# d\n\n## Parked (the run waits for David)\n\n"
+            "| Group | From | Question | Default (the recommendation) | Why it is parked | David's answer |\n"
+            "|---|---|---|---|---|---|\n"
+            "| A | planner | Drop the column? | do not | deletes data | |\n",
+            encoding="utf-8")
+        parked = [item for item in self.only_run(folder)["needs_you"] if item["kind"] == "parked"]
+        self.assertIn(("A", "Drop the column?"), [(item["group"], item["text"]) for item in parked])
+
     # 3
     def test_stale_lock_is_a_problem_only_while_running(self):
         for queue, expected in (("running (second pass)", True), ("done", False)):

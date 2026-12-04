@@ -125,23 +125,48 @@ class LimitPathTest(unittest.TestCase):
         self.assertEqual(self.limit()[0], 0)
         lines = runstate.status_lines(self.run_folder, AFTER)
         self.assertFalse([line for line in lines if line.startswith("limit:")])
-        helpers = [line for line in lines if line.startswith("helper: ")]
-        self.assertEqual(len(helpers), 2)
-        self.assertTrue(all(line.endswith("-> continue") for line in helpers), helpers)
+        helpers = [line.split() for line in lines if line.startswith("helper: ")]
+        self.assertEqual([(words[1], words[2], words[-1]) for words in helpers],
+                         [("A", "planner", "continue"), ("B", "planner", "continue")])
         plans, reports = self.run_folder / "plans", self.run_folder / "reports"
-        ready = script("handback.py", "plan-ready", plans / "A-plan.md",
-                       "--validate-report", reports / "A-fit-validate-plan.md")
-        self.assertEqual(ready.returncode, 0, ready.stderr)
-        self.assertTrue(ready.stdout.strip().startswith("ready: go"), ready.stdout)
-        self.assertEqual(script("handback.py", "plan-ready", plans / "B-plan.md").returncode, 1)
-        record = script("handback.py", "record-missing", self.run_folder, "--group", "A", "--role", "planner",
-                        "--model", "Fable 5.2", "--effort", "high",
-                        "--outcome", "plan finished before the limit stop",
-                        "--plan-path", "plans/A-plan.md", "--verdict", "go", "--complete")
-        self.assertEqual(record.returncode, 0, record.stderr)
+        to_plan = []
+        for _helper, group, _role, *_rest in helpers:
+            args = [plans / ("%s-plan.md" % group)]
+            report = reports / ("%s-fit-validate-plan.md" % group)
+            if report.exists():
+                args += ["--validate-report", report]
+            ready = script("handback.py", "plan-ready", *args)
+            if ready.returncode != 0:
+                self.assertEqual(ready.returncode, 1, ready.stderr)
+                to_plan.append(group)
+                continue
+            verdict = ready.stdout.strip()
+            self.assertTrue(verdict.startswith("ready: "), verdict)
+            record = script("handback.py", "record-missing", self.run_folder, "--group", group, "--role", "planner",
+                            "--model", "Fable 5.2", "--effort", "high",
+                            "--outcome", "plan finished before the limit stop",
+                            "--plan-path", "plans/%s-plan.md" % group,
+                            "--verdict", verdict[len("ready: "):], "--complete")
+            self.assertEqual(record.returncode, 0, record.stderr)
         runs = [json.loads(line) for line in (self.run_folder / "runs.jsonl").read_text().splitlines() if line]
-        self.assertEqual([line["group"] for line in runs], ["A"])
-        # So the finished plan (A) stands after the limit stop, and B (no verdict) is the next group to plan.
+        self.assertEqual([(line["group"], line["verdict"], line["partial"]) for line in runs],
+                         [("A", "go without #204", False)])
+        self.assertEqual(to_plan, ["B"])
+
+    def test_the_full_limit_message_is_kept(self):
+        message = "You have reached the usage limit. " * 12
+        self.assertEqual(self.limit(message)[0], 0)
+        data = json.loads((self.run_folder / "LIMIT").read_text())["Fable 5.2"]
+        self.assertEqual(data["message"], message.strip())
+        self.assertGreater(len(data["message"]), 200)
+
+    def test_a_queue_that_cannot_be_read_gives_the_hand_set_path(self):
+        self.queue.write_bytes(b"\xff\xfe not text")
+        code, message = self.limit()
+        self.assertEqual(code, 1, message)
+        self.assertIn("QUEUE.md cannot be read", message)
+        self.assertIn('Start after "Fable 5.2 is limited until %s"' % UNTIL, message)
+        self.assertTrue((self.run_folder / "LIMIT").exists())
 
 
 PLUGIN = ROOT / "plugins" / "ba-orchestration"

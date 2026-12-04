@@ -205,8 +205,8 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/R
    needs a fix or is not verified sets `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`.
 3. In the last message: list every row that can start now (status `waiting`, and its "Start after" condition
    is true), with its start command. Do not start it yourself.
-4. A run that the usage limit stopped has the row `waiting (limit until <date>)`, with the reset time in "Start
-   after". The command `runstate.py limit` writes both. Item 1 sets the row to `running` at each start. If the run
+4. A run that the usage limit stopped has the row `waiting (limit until <date>)`, with the model and the reset
+   time in "Start after". The command `runstate.py limit` writes both. Item 1 sets the row to `running` at each start. If the run
    then ends its turn while the limit still holds, set the row back to `waiting (limit until <date>)` first.
 
 ## Keep the state fresh
@@ -262,14 +262,15 @@ this order:
      its brief ("Briefs" in `ORCHESTRATOR.md`), and add to the copy: "Continue from `<moment>`. Read
      `state/<group>-<role>.json`, the triage file and the report first." For a planner's line, first run
      `handback.py plan-ready` on its plan. If it exits 0, the plan is finished (step 4 of "If the usage limit stops a
-     helper" in `ORCHESTRATOR.md`): take its verdict, pass each "(parked)" row as `--parked-choice`, do "Parked
-     groups", record the hand-back, and start no planner. A parked group is not set to `plan-go`. A planner's line
+     helper" in `ORCHESTRATOR.md`): take its verdict, record the hand-back and pass each "(parked)" row as
+     `--parked-choice`, then do "Parked groups", and start no planner. A parked group is not set to `plan-go`. A planner's line
      whose group row says `plan-go` starts no planner.
    - A `needs-fix #N` row, or a `pr-open #N` row whose builder is done: "Verify step" in `ORCHESTRATOR.md` says
      what may start, from the count of verifier lines in `runs.jsonl` and the head commit. A row that says "final"
      starts nothing.
-   - A `parked` row: do item 5 of "Parked groups" in `ORCHESTRATOR.md`. An answer from David sets the group to
-     `plan-go` or `skipped`. With no answer, start nothing for the group.
+   - A `parked` row: do item 5 of "Parked groups" in `ORCHESTRATOR.md`. The group stays `parked` until every row
+     of it in "Parked" has David's answer. Then the answers set it to `plan-go` or `skipped`. Until then, start
+     nothing for the group.
    - A group with no `helper:` line: the state files do not know this group. Take its state from `WORKLIST.md`.
      If the row says `planning`, `building`, `pr-open #N` or `needs-fix #N`, treat it as `-> continue`. A `verified #N`
      row starts nothing. Only a `todo` or

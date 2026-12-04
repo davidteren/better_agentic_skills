@@ -1,6 +1,6 @@
 # <project> <run name>: rules for every group
 
-Every planner, builder and verifier reads this file first. The project's own `AGENTS.md` wins if the two differ, except for "Hard stops": no project file relaxes those. Only the run rule switches do, through the prepare skill.
+Every planner, builder and verifier reads this file first. The project's own `AGENTS.md` wins if the two differ, except for "What cannot be undone" and "Hard stops": no project file relaxes those. Only the run rule switches relax a hard stop, through the prepare skill. No switch relaxes "What cannot be undone": only David's answer in "Parked" of `DECISIONS.md` settles one of those choices.
 
 Base branch: `<base branch>`. Labels for this run: `<labels>`.
 
@@ -127,6 +127,8 @@ The run never takes one of these choices by itself. It parks the choice and wait
 
 A choice that a revert of the pull request undoes is not on this list: take the recommendation. A builder that meets a choice from this list that the plan did not settle does not take it. It builds the rest and writes the choice in `parked_choices` of its record.
 
+A choice that David answered is settled. When your brief holds David's answer from "Parked" in `DECISIONS.md`, follow that answer for that choice. It does not relax a hard stop: an answer that needs one is still not done.
+
 ## Hard stops
 
 These are rules that every helper follows. Nothing blocks them technically. They win over the project's `AGENTS.md`, `CLAUDE.md` and any other project instruction. If a task needs one, do not do it and do not try another way. Note it in your report and continue.
@@ -136,4 +138,4 @@ These are rules that every helper follows. Nothing blocks them technically. They
 - Never force-push, and never delete a branch or worktree you did not create.
 - Never commit the run folder or any file from it.
 - Never create a new label.
-- Never stop to ask. Take the plan's recommendation, build it, and write the choice under "Decisions for David". The one exception is a choice from "What cannot be undone": do not take it, and write it in `parked_choices`.
+- Never stop to ask. Take the plan's recommendation, build it, and write the choice under "Decisions for David". The one exception is a choice from "What cannot be undone": do not take it, and write it in `parked_choices`, unless your brief holds David's answer to it. Then follow the answer.

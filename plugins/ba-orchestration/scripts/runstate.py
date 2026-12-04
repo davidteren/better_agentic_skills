@@ -358,7 +358,10 @@ def set_queue_row(queue_path, project, run_name, status, start_after):
     queue_path = Path(queue_path)
     if not queue_path.is_file():
         return "no QUEUE.md at %s" % queue_path
-    lines = queue_path.read_text(encoding="utf-8").splitlines(True)
+    try:
+        lines = queue_path.read_text(encoding="utf-8").splitlines(True)
+    except (OSError, UnicodeDecodeError) as error:
+        return "QUEUE.md cannot be read: %s" % error
     header = None
     for index, line in enumerate(lines):
         if line.startswith("|"):
@@ -393,8 +396,11 @@ def set_queue_row(queue_path, project, run_name, status, start_after):
     ending = "\n" if lines[index].endswith("\n") else ""
     lines[index] = "| " + " | ".join(cells) + " |" + ending
     tmp = queue_path.with_name(queue_path.name + ".tmp")
-    tmp.write_text("".join(lines), encoding="utf-8")
-    os.replace(str(tmp), str(queue_path))
+    try:
+        tmp.write_text("".join(lines), encoding="utf-8")
+        os.replace(str(tmp), str(queue_path))
+    except OSError as error:
+        return "QUEUE.md cannot be written: %s" % error
     return None
 
 
@@ -406,7 +412,7 @@ def write_limit(run, until, model, message, now):
     if until_time is None or until_time <= now:
         raise UsageError("--until must be a UTC time after now, in the form 2026-12-07T08:00:00Z")
     until = time_text(until_time)
-    message = " ".join((message or "").splitlines()).strip()[:200]
+    message = " ".join((message or "").splitlines()).strip()
     run = Path(run)
     try:
         limits = _read_limits(run / "LIMIT") or {}
@@ -418,12 +424,12 @@ def write_limit(run, until, model, message, now):
     _append_state_line(run, ("- %s Usage limit: %s is limited until %s. %s" % (time_text(now), model, until,
                                                                              message)).rstrip())
     status = "waiting (limit until %s)" % until
-    why = set_queue_row(run.parent.parent / "QUEUE.md", run.parent.name, run.name, status,
-                        "%s is limited until %s" % (model, until))
+    start_after = "%s is limited until %s" % (model, until)
+    why = set_queue_row(run.parent.parent / "QUEUE.md", run.parent.name, run.name, status, start_after)
     if why is None:
         return 0, "limit written: %s until %s. QUEUE.md row set to %s." % (model, until, status)
     return 1, ("limit written to LIMIT and STATE.md, but the QUEUE.md row is not set: %s. Do not run this command "
-               "again. Set the row by hand: Status \"%s\", Start after \"%s\"." % (why, status, until))
+               "again. Set the row by hand: Status \"%s\", Start after \"%s\"." % (why, status, start_after))
 
 
 def _read_limits(path):

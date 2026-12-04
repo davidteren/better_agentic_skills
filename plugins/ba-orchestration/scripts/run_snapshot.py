@@ -14,8 +14,8 @@ A run that cannot be read adds a line to "errors" and is left out; the other
 runs still show. No orchestration folder gives no runs and no errors.
 
 "needs_you" lists only what stops a run or waits on the owner: a blocked, parked or
-plan-no-go group, a final PR that is not verified, and a queue row that says
-needs David. The "## Open (David)" items of DECISIONS.md go to
+plan-no-go group, each unanswered row in "Parked" of DECISIONS.md, a final PR
+that is not verified, and a queue row that says needs David. The "## Open (David)" items of DECISIONS.md go to
 "open_decisions": the run goes on with its default for each.
 
 It writes nothing. Exit codes: 0 the snapshot is printed. 2 wrong use or a
@@ -296,10 +296,8 @@ def snapshot_run(run, queue_row, now):
         elif "final, not verified" in low or (word == "needs-fix" and "final" in low):
             needs_you.append({"kind": "unverified", "text": cut("%s %s" % (group_id, status)), "group": group_id})
 
-    parked_groups = {item["group"] for item in needs_you if item["kind"] == "parked"}
     for question, group in unanswered_parked(decisions_text):
-        if group not in parked_groups:
-            needs_you.append({"kind": "parked", "text": question, "group": group})
+        needs_you.append({"kind": "parked", "text": question, "group": group})
 
     closed = queue == "done" or all_closed
     # The run goes on with the planner's pick for each open decision, so they never stop it and are not needs_you.

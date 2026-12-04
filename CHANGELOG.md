@@ -16,6 +16,12 @@ A run survives a usage limit, parks a choice that cannot be undone, and counts w
 - Copy path on a parked group copies `DECISIONS.md`, where the answer goes. Two parked questions in one group each get their own "answer sent" line.
 - A `parked` status for a choice that cannot be undone, with the list in `RULES.md` and a "Parked" table in `DECISIONS.md`. The summary lists parked groups first. The run pane lists a parked group under "Needs you".
 - "Taken by the run" in `DECISIONS.md` has an "Outcome" column (`kept`, `changed`, `not read`), and the retro has the count.
+- A run that plans on the fallback model counts as planning for a second run, whatever its queue row says. A run that only another run's limit holds keeps `waiting (limit until <date>)` in its row.
+- A verifier that the limit stopped gets a line whose outcome starts with "usage limit:". The verify step leaves that line out, so the verifier runs again for the same head after the reset.
+- An answered parked choice is settled: the builder follows David's answer, as far as the hard stops allow. A group stays `parked` until every row has an answer, and the groups that waited for it are freed. A `no-go` verdict wins over parking.
+- No project instruction relaxes "What cannot be undone". The run rule switches relax only the hard stops they name.
+- `runstate.py limit` keeps the full limit message, and a `QUEUE.md` that cannot be read or written gives exit 1 with the row to set by hand. The run pane shows an unanswered parked question also for a group that is `parked`.
+- `FILES.md` no longer says to delete `LIMIT` to end one model's wait: deleting it ends every wait.
 - A note for a run folder that was prepared before this version: it has no "Plan fallback" column (read as `wait`) and no "Parked" table (add it when a group parks).
 - Pull requests #37 and #38 also claim 0.8.2 from 0.8.1. This version is 0.8.3 so it stays ahead of both until they merge.
 

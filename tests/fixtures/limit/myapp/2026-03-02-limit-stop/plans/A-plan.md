@@ -1,8 +1,8 @@
-# Group A plan: billing fixes
+# Group A plan: scoring fixes
 
 Planned by: Fable 5.2, effort high, 2026-01-15
 
-## U1: fix the rounding in the invoice total
+## U1: fix the rounding in the score total
 
 Round once, at the end.
 
@@ -10,7 +10,7 @@ Round once, at the end.
 
 | Unit | Item | Files |
 |---|---|---|
-| U1 | #101 | `lib/billing.py`, `tests/test_billing.py` |
+| U1 | #201 | `lib/scoring.py`, `tests/test_scoring.py` |
 
 ## Decisions for David
 
@@ -20,8 +20,8 @@ Round once, at the end.
 
 ## Limits left open
 
-- The old invoices keep their totals.
+- The old scores keep their totals.
 
 ## Verdict
 
-`go without #104`. The item needs data we do not have.
+`go without #204`. The item needs data we do not have.

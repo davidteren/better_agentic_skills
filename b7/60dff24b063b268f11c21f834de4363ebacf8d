@@ -1,0 +1,53 @@
+CHANGELOG.md
+  s_368a00a0f8cdef::t_f09219db335bd2 19-24
+plugins/ba-orchestration/agents/ba-builder.md
+  s_368a00a0f8cdef::t_45993a63435816 20
+plugins/ba-orchestration/docs/FILES.md
+  s_368a00a0f8cdef::t_f3902f91f77635 196,319
+plugins/ba-orchestration/scripts/run_snapshot.py
+  s_368a00a0f8cdef::t_6325f69ddf2f3b 17-18,300
+plugins/ba-orchestration/scripts/runstate.py
+  s_368a00a0f8cdef::t_51803a2b0528e3 361-364,399-403,415,427-428,432
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/QUEUE-template.md
+  s_368a00a0f8cdef::t_796162941e1fcc 19
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/BRIEF.md
+  s_368a00a0f8cdef::t_3d5538dd095824 38
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/DECISIONS.md
+  s_368a00a0f8cdef::t_6d7420e6a641da 24
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_368a00a0f8cdef::t_e8b58d32592902 59-60,62,98,132,159
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_368a00a0f8cdef::t_9e1996433db6a1 52-53,56,90,124,151
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_368a00a0f8cdef::t_dc8bc47c9a3d8e 3,130-131,141
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/WORKLIST.md
+  s_368a00a0f8cdef::t_c61c1cd65e7435 15
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_368a00a0f8cdef::t_6113b50e74eba6 208-209,265-266,271-273
+tests/fixtures/limit/myapp/2026-03-02-limit-stop/WORKLIST.md
+  s_368a00a0f8cdef::t_c4d3356521be9e 3,9
+tests/fixtures/limit/myapp/2026-03-02-limit-stop/plans/A-plan.md
+  s_368a00a0f8cdef::t_d229b5bbbb831b 1,5,13,23,27
+tests/fixtures/limit/myapp/2026-03-02-limit-stop/plans/B-plan.md
+  s_368a00a0f8cdef::t_6e1a8d6d770bbd 1,5,11
+tests/test_limit_path.py
+  s_368a00a0f8cdef::t_6f3694a6d520ee 128-130,132-150,152-169
+tests/test_run_snapshot.py
+  s_368a00a0f8cdef::t_c6ce66e9699e7c 126-138
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b760dff24b063b268f11c21f834de4363ebacf8d",
+  "prompts": {},
+  "sessions": {
+    "s_368a00a0f8cdef": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "s_368a00a0f8cdef",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

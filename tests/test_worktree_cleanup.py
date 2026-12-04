@@ -112,32 +112,95 @@ class WorktreeCleanupTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("keep: not merged", result.stdout)
 
-    def test_stale_lists_a_merged_worktree_and_removes_nothing(self):
+    def test_ignored_files_are_kept(self):
+        repo = self.repo()
+        path = repo.add_worktree("feature")
+        (path / ".gitignore").write_text("build/\n", encoding="utf-8")
+        git(path, "add", ".gitignore")
+        git(path, "commit", "-m", "feature")
+        git(repo.repo, "merge", "feature")
+        (path / "build").mkdir()
+        (path / "build" / "out.bin").write_text("x\n", encoding="utf-8")
+        result = self.run_script("remove", "--repo", str(repo.repo), "--branch", "feature", "--base", "main")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("keep: ignored files", result.stdout)
+        self.assertTrue((path / "build" / "out.bin").is_file())
+
+    def test_branch_is_deleted_when_the_local_base_is_stale(self):
         repo = self.repo()
         path = repo.add_worktree("feature")
         (path / "readme.txt").write_text("two\n", encoding="utf-8")
         git(path, "add", "readme.txt")
         git(path, "commit", "-m", "feature")
+        git(path, "push", "origin", "feature")
+        git(repo.origin, "merge", "feature")
+        git(repo.repo, "fetch", "origin")
+        result = self.run_script("remove", "--repo", str(repo.repo), "--branch", "feature", "--base", "origin/main")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertFalse(path.exists())
+        self.assertEqual(git(repo.repo, "branch", "--list", "feature").stdout.strip(), "")
+
+    def test_stale_lists_merged_and_detached_and_removes_nothing(self):
+        repo = self.repo()
+        merged = repo.add_worktree("feature")
+        (merged / "readme.txt").write_text("two\n", encoding="utf-8")
+        git(merged, "add", "readme.txt")
+        git(merged, "commit", "-m", "feature")
         git(repo.repo, "merge", "feature")
+        open_work = repo.add_worktree("other")
+        (open_work / "other.txt").write_text("x\n", encoding="utf-8")
+        git(open_work, "add", "other.txt")
+        git(open_work, "commit", "-m", "other")
+        detached = repo.add_worktree("gone")
+        git(detached, "checkout", "--detach")
+        git(detached, "commit", "--allow-empty", "-m", "not in main")
         result = self.run_script("stale", "--repo", str(repo.repo), "--base", "main")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("stale:", result.stdout)
-        self.assertIn("merged", result.stdout)
-        self.assertTrue(path.is_dir())
+        lines = result.stdout.splitlines()
+        self.assertEqual(len(lines), 2, result.stdout)
+        self.assertRegex(lines[0] + "\n" + lines[1], r"stale: %s \d+ merged" % merged)
+        self.assertRegex(lines[0] + "\n" + lines[1], r"stale: %s \d+ branch gone" % detached)
+        self.assertNotIn(str(open_work), result.stdout)
+        self.assertTrue(merged.is_dir())
 
-    def test_wrong_use_exits_2(self):
-        result = subprocess.run([sys.executable, str(SCRIPT), "check"], capture_output=True, text=True)
+    def test_stale_with_a_missing_base_exits_2(self):
+        repo = self.repo()
+        repo.add_worktree("feature")
+        result = self.run_script("stale", "--repo", str(repo.repo), "--base", "origin/nope")
+        self.assertEqual(result.returncode, 2, result.stdout)
+        self.assertEqual(result.stdout, "")
+        self.assertIn("the base does not exist", result.stderr)
+
+    def test_missing_branch_exits_2(self):
+        repo = self.repo()
+        result = self.run_script("check", "--repo", str(repo.repo), "--base", "main")
         self.assertEqual(result.returncode, 2)
+        self.assertIn("check and remove need --branch", result.stderr)
 
 
 class WorktreeSkillTextTest(unittest.TestCase):
     def test_skills_call_the_script(self):
-        rules = (PLUGIN / "skills" / "ba-orchestration-prepare" / "references" / "templates" / "RULES.md").read_text()
+        templates = PLUGIN / "skills" / "ba-orchestration-prepare" / "references" / "templates"
+        rules = (templates / "RULES.md").read_text()
         status = (PLUGIN / "skills" / "ba-orchestration-status" / "SKILL.md").read_text()
         run = (PLUGIN / "skills" / "ba-orchestration-run" / "SKILL.md").read_text()
-        self.assertIn("worktree_cleanup.py", rules)
-        self.assertIn("worktree_cleanup.py", status)
-        self.assertIn("worktree_cleanup.py", run)
+        tool = "python3 <orchestration folder>/<project>/<run folder>/tools/scripts/worktree_cleanup.py"
+        self.assertIn(tool + " remove --repo <project folder> --branch <group branch> --base origin/<base branch>", rules)
+        self.assertIn("worktree_cleanup.py\" stale --repo <project folder>", status)
+        self.assertIn("once for each project and not for each run", status)
+        self.assertIn("python3 <run folder>/tools/scripts/worktree_cleanup.py remove", run)
+        for name, base in (("ORCHESTRATOR.main-branch.md", "origin/<base branch>"),
+                           ("ORCHESTRATOR.integration-branch.md", "origin/<integration branch>")):
+            text = (templates / name).read_text()
+            merged = text.split("## When a pull request has merged", 1)[1].split("\n## ", 1)[0]
+            self.assertIn("git -C <project folder> fetch origin", merged, name)
+            self.assertIn(tool + " remove --repo <project folder> --branch <group branch> --base " + base, merged, name)
+            close = text.split("## Phase 3: close", 1)[1].split("\n## ", 1)[0]
+            self.assertIn(tool + " check --repo <project folder> --branch <group branch> --base " + base, close, name)
+            self.assertNotIn("<main checkout>", text, name)
+        main = (templates / "ORCHESTRATOR.main-branch.md").read_text()
+        after = main.split("## After the run (David)", 1)[1]
+        self.assertIn('"After you merge"', after)
 
 
 if __name__ == "__main__":

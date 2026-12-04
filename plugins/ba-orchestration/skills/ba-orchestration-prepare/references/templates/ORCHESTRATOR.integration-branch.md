@@ -133,12 +133,19 @@ A builder's report is a claim. Before a group counts as done, a verifier with a 
 
 ## When a pull request has merged
 
-When a group's pull request is merged into the integration branch, remove that group's worktree with `worktree_cleanup.py remove --repo <main checkout> --branch <group branch> --base <integration branch>`. Exit 1 means it was kept: write the line under "Limits left open" in `reports/SUMMARY.md`. Never pass `--force`. A squash merge is kept. That is a default to revisit.
+When a group's pull request is merged into the integration branch, remove that group's worktree. Fetch first: the merge happens on GitHub, so the local branch can be missing or behind.
+
+```
+git -C <project folder> fetch origin
+python3 <orchestration folder>/<project>/<run folder>/tools/scripts/worktree_cleanup.py remove --repo <project folder> --branch <group branch> --base origin/<integration branch>
+```
+
+Exit 1 means it was kept. The line says why (`dirty`, `ignored files`, `unpushed`, `not merged`): write the path and the line under "Limits left open" in `reports/SUMMARY.md`. Never pass `--force`. A squash merge is kept. That is a default to revisit.
 
 ## Phase 3: close
 
 1. Run the project's full local gate once on the head of `<integration branch>`. Write the result in the summary.
-2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the merge commit and the CI state. Also list worktrees still there: `worktree_cleanup.py stale --repo <main checkout> --base <integration branch>`, each line with its reason. Add "Decisions for David" (every choice the run took), the groups that still wait and for what, and the commits on `<main branch>` that are not merged forward. Order of the summary: first what needs David, then a passed run cap, then one line per group, then "Decisions for David".
+2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the merge commit and the CI state. Also list each worktree of this run that is still there, with its reason: after `git -C <project folder> fetch origin`, run `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/worktree_cleanup.py check --repo <project folder> --branch <group branch> --base origin/<integration branch>` for each group, and put each `keep:` and `remove:` line in the summary (leave out `absent:`). Add "Decisions for David" (every choice the run took), the groups that still wait and for what, and the commits on `<main branch>` that are not merged forward. Order of the summary: first what needs David, then a passed run cap, then one line per group, then "Decisions for David".
 3. In the summary, the line of each group says one of these:
    - `verified`, and "(<n> claims not checked)" when the verifier's record lists unchecked claims. `verified` means the diff holds every plan unit. It does not mean that the verifier ran the tests.
    - `needs a fix`, with the open points (units not done, files outside the plan, hard stops) and the path of `reports/<group>-verify.md`. Then what David can do: merge it as it is, or tell an agent to fix the open points on the branch.

@@ -226,7 +226,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 
 The run skill copies the plugin's `scripts/` and `schema/` folders into `tools/` at each start, also on a resume. It also copies the retro form to `tools/RETRO.md`. Helpers read plain files, and a worktree or a side session cannot see the plugin folder.
 
-The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `ba_config.py`, `plan_coverage.py` (the file check of the verify step), `check_deps.py` and `worktree_cleanup.py` (removes a merged builder worktree only when it is clean). The copy replaces older files, so a resumed run uses the installed version.
+The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `ba_config.py`, `plan_coverage.py` (the file check of the verify step), `check_deps.py` and `worktree_cleanup.py` (removes a builder worktree only when it is clean and its commits are in the base). The copy replaces older files, so a resumed run uses the installed version.
 
 ## `runs.jsonl`
 

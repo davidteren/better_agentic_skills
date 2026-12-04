@@ -7,16 +7,19 @@
 
 check and remove look at the one worktree whose branch is NAME. remove deletes
 that worktree and the local branch only when the worktree is clean and every
-commit is already in REF. It never uses --force, and it never deletes the main
-checkout. A squash merge does not count: those commits are not in REF, so the
-worktree is kept. That is a default to revisit.
+commit is already in REF. Clean means no changed, untracked or ignored file:
+git worktree remove deletes ignored files with the folder, so a worktree that
+holds any (build output too) is kept. It never uses --force, and it never
+deletes the main checkout. A squash merge does not count: those commits are not
+in REF, so the worktree is kept. That is a default to revisit.
 
-stale lists worktrees whose branch is contained in REF, or whose branch is
-gone, with the size of the directory in bytes. It removes nothing.
+stale lists worktrees whose commit is contained in REF, or that have no branch
+(detached), with the size of the directory in bytes. A branch whose remote was
+deleted is not detected. It removes nothing.
 
 Exit 0: check says remove, remove did, stale listed (even if the list is
 empty), or the branch has no worktree. Exit 1: kept, with one reason line.
-Exit 2: the check did not run.
+Exit 2: the check did not run, or REF does not exist.
 
 Python 3.9 or later, standard library only.
 """
@@ -117,44 +120,49 @@ def contained(repo, base, commit):
 
 
 def verdict(repo, branch, base):
-    """Return (action, line). action is 'remove', 'keep', 'absent', or an error string."""
+    """Return (action, line, path, commit). action is 'remove', 'keep', 'absent',
+    or an error string. path and commit are set only for 'remove'."""
     listed = worktrees(repo)
     if isinstance(listed, str):
-        return listed, ""
+        return listed, "", None, None
     matches = [item for item in listed if item["branch"] == branch]
     if not matches:
-        return "absent", "absent: no worktree for %s" % branch
+        return "absent", "absent: no worktree for %s" % branch, None, None
     if len(matches) > 1:
-        return "keep", "keep: more than one worktree for %s" % branch
+        return "keep", "keep: more than one worktree for %s" % branch, None, None
     item = matches[0]
     path = item["path"]
     if is_main_checkout(repo, path):
-        return "keep", "keep: main checkout"
-    status = git_ok(run_git(path, ["status", "--porcelain", "--untracked-files=all"]))
+        return "keep", "keep: main checkout", None, None
+    status = git_ok(run_git(path, ["status", "--porcelain", "--untracked-files=all", "--ignored=matching"]))
     if isinstance(status, str):
-        return status, ""
+        return status, "", None, None
     if status is None:
-        return "keep", "keep: cannot read status of %s" % path
-    dirty = [line for line in status.stdout.splitlines() if line.strip()]
+        return "keep", "keep: cannot read status of %s" % path, None, None
+    lines = [line for line in status.stdout.splitlines() if line.strip()]
+    ignored = [line for line in lines if line.startswith("!!")]
+    dirty = [line for line in lines if not line.startswith("!!")]
     if dirty:
-        return "keep", "keep: dirty (%d files) %s" % (len(dirty), path)
+        return "keep", "keep: dirty (%d files) %s" % (len(dirty), path), None, None
+    if ignored:
+        return "keep", "keep: ignored files (%d) %s" % (len(ignored), path), None, None
     head = git_ok(run_git(path, ["rev-parse", "HEAD"]))
     if isinstance(head, str) or head is None:
-        return "keep", "keep: cannot read HEAD of %s" % path
+        return "keep", "keep: cannot read HEAD of %s" % path, None, None
     commit = head.stdout.strip()
     inside = contained(repo, base, commit)
     if inside is None or inside == "missing":
-        return "keep", "keep: cannot tell if %s is in %s" % (branch, base)
+        return "keep", "keep: cannot tell if %s is in %s" % (branch, base), None, None
     if not inside:
         on_remote = contained(repo, "origin/%s" % branch, commit)
         if on_remote is True:
-            return "keep", "keep: not merged %s" % path
-        return "keep", "keep: unpushed %s" % path
-    return "remove", "remove: clean and merged %s" % path
+            return "keep", "keep: not merged %s" % path, None, None
+        return "keep", "keep: unpushed %s" % path, None, None
+    return "remove", "remove: clean and merged %s" % path, path, commit
 
 
 def remove_worktree(repo, branch, base):
-    action, line = verdict(repo, branch, base)
+    action, line, path, commit = verdict(repo, branch, base)
     if action in ("absent",):
         print(line)
         return 0
@@ -164,8 +172,6 @@ def remove_worktree(repo, branch, base):
         else:
             return fail(action)
         return 1 if action == "keep" else 2
-    listed = worktrees(repo)
-    path = next(item["path"] for item in listed if item["branch"] == branch)
     removed = run_git(repo, ["worktree", "remove", str(path)])
     if removed is None or removed == "timeout" or removed.returncode != 0:
         detail = ""
@@ -173,7 +179,8 @@ def remove_worktree(repo, branch, base):
             detail = (removed.stderr or removed.stdout).strip().splitlines()
             detail = detail[0][:200] if detail else ""
         return fail("worktree remove failed%s" % (": " + detail if detail else ""))
-    deleted = run_git(repo, ["branch", "-d", branch])
+    # Not git branch -d: it checks HEAD or the upstream, not REF. The old value guards against a moved branch.
+    deleted = run_git(repo, ["update-ref", "-d", "refs/heads/%s" % branch, commit])
     if deleted is None or deleted == "timeout" or deleted.returncode != 0:
         print("remove: worktree gone, branch kept %s" % branch)
         return 1
@@ -198,6 +205,8 @@ def stale(repo, base):
                 reason = "branch gone"
             else:
                 inside = contained(repo, base, head.stdout.strip())
+                if inside == "missing":
+                    return fail("the base does not exist: %s" % base)
                 if inside is None:
                     continue
                 if not inside:
@@ -239,7 +248,7 @@ def main(argv=None):
     try:
         if args.command == "stale":
             return stale(repo, args.base)
-        action, line = verdict(repo, args.branch, args.base)
+        action, line, _, _ = verdict(repo, args.branch, args.base)
         if args.command == "check":
             if action in ("remove", "absent", "keep"):
                 print(line)

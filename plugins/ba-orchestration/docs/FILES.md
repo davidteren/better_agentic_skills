@@ -310,7 +310,7 @@ The run skill writes these status texts:
 - `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`: the run ended with groups that are not verified.
 - `needs David (<p> parked: answer in DECISIONS.md, then start the run again)`: the run ended with a parked group or a parked question.
 - `waiting`, with "Start after" set to "now: the orchestrator's context was full": a run outside the desktop app that needs a new orchestrator session.
-- `waiting (limit until <date>)`: the usage limit stopped the run. "Start after" holds the reset time. The command `runstate.py limit` writes it.
+- `waiting (limit until <date>)`: the usage limit stopped the run. "Start after" names the model and the reset time: `<model> is limited until <date>`. The command `runstate.py limit` writes it. The row can start before that time when its next work needs no limited model, such as a group on a "Plan fallback" model that no limit holds.
 
 A session that ends lists every row that can start now. A session never starts another row by itself.
 

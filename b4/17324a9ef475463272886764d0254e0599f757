@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_62285bcbbb7281::t_aa55058adf77e9 21
+plugins/ba-orchestration/docs/FILES.md
+  s_62285bcbbb7281::t_89220425220bae 313
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/QUEUE-template.md
+  s_62285bcbbb7281::t_68a3770a2d6258 19
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_62285bcbbb7281::t_69d11b9f223380 159
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_62285bcbbb7281::t_df38a93a9dca54 151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b417324a9ef475463272886764d0254e0599f757",
+  "prompts": {},
+  "sessions": {
+    "s_62285bcbbb7281": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "s_62285bcbbb7281",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

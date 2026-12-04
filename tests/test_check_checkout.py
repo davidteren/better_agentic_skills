@@ -81,7 +81,7 @@ class CheckCheckoutTest(unittest.TestCase):
         self.assertEqual(git(fix.work, "rev-list", "--count", "HEAD..origin/main").stdout.strip(), "0")
         result = self.run_check(fix.work)
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertEqual(result.stdout.strip(), "behind: 1")
+        self.assertEqual(result.stdout.splitlines(), ["behind: 1", "main: origin/main"])
         self.assertEqual(git(fix.work, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip(), "main")
 
     def test_ls_remote_line_is_split_on_the_tab(self):
@@ -98,6 +98,22 @@ class CheckCheckoutTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(result.stdout, "")
 
+    def test_single_branch_clone_reads_the_new_default(self):
+        fix = self.fixture()
+        single = fix.root / "single"
+        cloned = subprocess.run(
+            ["git", "-c", "init.templateDir=", "clone", "--single-branch", "--branch", "main",
+             str(fix.origin), str(single)],
+            capture_output=True, text=True,
+        )
+        self.assertEqual(cloned.returncode, 0, cloned.stderr)
+        git(fix.origin, "checkout", "-b", "develop")
+        fix.commit_on_origin()
+        result = self.run_check(single)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.splitlines(),
+                         ["behind: 1", "branch: main", "main: origin/develop"])
+
     def test_unpushed_commits_on_main_are_ahead(self):
         work = self.fixture().work
         (work / "readme.txt").write_text("local\n", encoding="utf-8")
@@ -105,7 +121,7 @@ class CheckCheckoutTest(unittest.TestCase):
         git(work, "commit", "-m", "local only")
         result = self.run_check(work)
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertEqual(result.stdout.strip(), "ahead: 1")
+        self.assertEqual(result.stdout.splitlines(), ["ahead: 1", "main: origin/main"])
 
     def test_ssh_command_keeps_the_configured_key(self):
         mod = load_script("check_checkout")
@@ -113,6 +129,13 @@ class CheckCheckoutTest(unittest.TestCase):
         git(work, "config", "core.sshCommand", "ssh -i /tmp/id_work")
         env = mod.ssh_env(work, {"PATH": os.environ.get("PATH", "")}, 5)
         self.assertEqual(env["GIT_SSH_COMMAND"], "ssh -i /tmp/id_work -o BatchMode=yes")
+
+    def test_ssh_command_batch_mode_no_is_turned_on(self):
+        mod = load_script("check_checkout")
+        work = self.fixture().work
+        base = {"PATH": os.environ.get("PATH", ""), "GIT_SSH_COMMAND": "ssh -o BatchMode=no -i /tmp/k"}
+        env = mod.ssh_env(work, base, 5)
+        self.assertEqual(env["GIT_SSH_COMMAND"], "ssh -o BatchMode=yes -i /tmp/k")
 
     def test_git_ssh_wrapper_is_left_alone(self):
         mod = load_script("check_checkout")
@@ -126,7 +149,7 @@ class CheckCheckoutTest(unittest.TestCase):
         git(work, "checkout", "-b", "feature")
         result = self.run_check(work)
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(result.stdout.strip(), "branch: feature")
+        self.assertEqual(result.stdout.splitlines(), ["branch: feature", "main: origin/main"])
 
     def test_dirty_counts_files(self):
         work = self.fixture().work
@@ -134,7 +157,7 @@ class CheckCheckoutTest(unittest.TestCase):
         (work / "new.txt").write_text("x\n", encoding="utf-8")
         result = self.run_check(work)
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(result.stdout.strip(), "dirty: 2 files")
+        self.assertEqual(result.stdout.splitlines(), ["dirty: 2 files", "main: origin/main"])
 
     def test_dirty_counts_files_inside_a_new_folder(self):
         work = self.fixture().work
@@ -144,7 +167,7 @@ class CheckCheckoutTest(unittest.TestCase):
         (folder / "b.txt").write_text("b\n", encoding="utf-8")
         result = self.run_check(work)
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(result.stdout.strip(), "dirty: 2 files")
+        self.assertEqual(result.stdout.splitlines(), ["dirty: 2 files", "main: origin/main"])
 
     def test_behind_other_branch_and_dirty_together(self):
         fix = self.fixture()
@@ -153,7 +176,7 @@ class CheckCheckoutTest(unittest.TestCase):
         (fix.work / "new.txt").write_text("x\n", encoding="utf-8")
         result = self.run_check(fix.work)
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(result.stdout.splitlines(), ["behind: 1", "branch: feature", "dirty: 1 files"])
+        self.assertEqual(result.stdout.splitlines(), ["behind: 1", "branch: feature", "dirty: 1 files", "main: origin/main"])
 
     def test_no_remote(self):
         work = self.fixture().work
@@ -175,7 +198,7 @@ class CheckCheckoutTest(unittest.TestCase):
         git(work, "checkout", "--detach")
         result = self.run_check(work)
         self.assertEqual(result.returncode, 1)
-        self.assertEqual(result.stdout.strip(), "branch: detached")
+        self.assertEqual(result.stdout.splitlines(), ["branch: detached", "main: origin/main"])
 
     def test_wrong_use_exits_2(self):
         result = subprocess.run([sys.executable, str(SCRIPT), "--no-such-flag"],
@@ -205,12 +228,25 @@ class CheckoutSkillTextTest(unittest.TestCase):
     def test_prepare_stops_and_run_warns(self):
         prepare = (P / "skills" / "ba-orchestration-prepare" / "SKILL.md").read_text(encoding="utf-8")
         run = (P / "skills" / "ba-orchestration-run" / "SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("scripts/check_checkout.py", prepare)
-        self.assertIn("scripts/check_checkout.py", run)
         self.assertIn("DECISIONS.md", prepare)
-        self.assertIn("helpers.txt", prepare)
-        self.assertIn("does not stop", run)
         self.assertIn("stale", prepare.lower())
+
+        # Prepare: the checkout check comes before the dependency check, and exit 1 stops.
+        self.assertLess(prepare.index("scripts/check_checkout.py"), prepare.index("scripts/check_deps.py"))
+        checkout = prepare[prepare.index("scripts/check_checkout.py"):prepare.index("scripts/check_deps.py")]
+        self.assertIn("**Exit 1:** stop.", checkout)
+        self.assertIn("`main:`", checkout)
+
+        # Prepare: the helper check comes before the steps that read the project and group.
+        self.assertLess(prepare.index("helpers.txt"), prepare.index("## Steps"))
+        self.assertLess(prepare.index("each missing id"), prepare.index("**Group.**"))
+        self.assertIn("source:", prepare)
+
+        # Run: the checkout check comes before the dependency check, and exit 1 does not stop.
+        self.assertLess(run.index("scripts/check_checkout.py"), run.index("scripts/check_deps.py"))
+        run_checkout = run[run.index("**The checkout.**"):run.index("scripts/check_deps.py")]
+        self.assertIn("Exit 1: do not stop.", run_checkout)
+        self.assertIn("integration branch", run_checkout)
 
 
 if __name__ == "__main__":

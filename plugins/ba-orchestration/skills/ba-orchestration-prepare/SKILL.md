@@ -13,7 +13,7 @@ group costs a whole run. Say the model in one line when you start.
 
 ## Requires
 
-The run that this skill prepares calls these. "First: check the dependencies" checks them.
+The run that this skill prepares calls these. "First: check the checkout, then the dependencies" checks them.
 
 | Dependency | Kind | Used for |
 |---|---|---|
@@ -44,10 +44,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_checkout.py" --cwd <project folder>
 The script fetches the remote and does not pull, switch or commit.
 
 - **Exit 0:** say "The checkout is on the main branch, clean and current."
-- **Exit 1:** stop. Show each line (`behind:`, `ahead:`, `branch:`, `dirty:`). Say that a code search over the working files can return old results on a stale checkout. Offer two choices and wait. Do not pick one yourself, and do not update the checkout:
-  1. The owner updates the checkout, then prepare starts again.
-  2. This session reads only from the remote main branch (`git show origin/<branch>:<path>`), not from the working files, and writes the run from that.
-  When the run folder is written, record the choice under "Made" in `DECISIONS.md`: "Checkout: the owner updated it." or "Checkout: read only from the remote main branch." Also name the `behind:` and `branch:` lines.
+- **Exit 1:** stop. Show each finding line (`behind:`, `ahead:`, `branch:`, `dirty:`). The last line, `main:`, is not a finding: it names the remote ref of the main branch, for example `origin/main`. It is the remote's default branch, not the local branch on the `branch:` line. Say that a code search over the working files can return old results on a stale checkout. Offer two choices and wait. Do not pick one yourself, and do not update the checkout:
+  1. The owner updates the checkout and says so. Run the check again in this session. On exit 0, go on; on exit 1, offer the choices again.
+  2. This session reads every project file only from the ref on the `main:` line (`git show <main ref>:<path>`, `git grep <pattern> <main ref>`), not from the working files, and writes the run from that. This covers the project's rules, its board, the code and every helper brief, not only the code search.
+  Keep the choice and the finding lines in this session. When the run folder is written, record the choice under "Made" in `DECISIONS.md`: "Checkout: the owner updated it." or "Checkout: read only from <main ref>." Also name the `behind:` and `branch:` lines.
 - **Any other exit:** the check did not run. Say the `error:` line and stop. Go on only when the owner says so, and then write "Checkout check did not run: <message>" under "Made" in `DECISIONS.md`.
 
 Run the dependency check after the checkout check. The helper-file check comes once the orchestration folder is known, in the next section, and it comes before you read the project or group the work.
@@ -93,27 +93,35 @@ orchestration folder is known and before you read the project, group, or write t
 output files. If one is missing, that is the first thing you say about the work. The name starts with a dot so it is not a run folder. A folder whose name starts with `.` is not a run.
 
 Before the first helper starts, make `<orchestration folder>/<project>/.prepare-scratch/maps/` and write
-`maps/helpers.txt`. The first line is `goal: <the prepare goal>`. Each later line is `<id> <output path>`.
-The output path is `maps/<id>.md` in that folder. This scratch folder is not the run folder. One scratch per
-project, so only one prepare for that project uses it at a time. This path is a default; the owner can revisit it.
+`maps/helpers.txt`. The first line is `goal: <the prepare goal>`. The second line is
+`source: <checkout or main ref> <commit>`: `checkout` and the commit of `HEAD` when the helpers read the working
+files, or the ref on the `main:` line and its commit when they read only from the remote. Each later line is
+`<id> <output path>`. The output path is `maps/<id>.md` in that folder. This scratch folder is not the run folder.
+One scratch per project, so only one prepare for that project uses it at a time. This path is a default; the owner
+can revisit it.
 
-If `helpers.txt` exists and its goal line is this prepare, each output path must exist and be non-empty. Name
-each missing id, then resume or restart that helper. Do not group or write the run folder until every listed
-file exists. If the goal line is a different prepare, say that goal, delete `maps/`, write a new `helpers.txt`, and do
-not resume those helpers. Deleting the maps stops an old `maps/<id>.md` from being read as this prepare's. Run one prepare per project at a time: replacing the list drops the other prepare's map. If
-there is no `helpers.txt`, no code-mapping helper was started.
+If `helpers.txt` exists and both its goal line and its source line match this prepare (same goal, same source,
+same commit now), each output path must exist and be non-empty. Name each missing id, then resume or restart that
+helper. Do not group or write the run folder until every listed file exists. If the goal or the source differs,
+the maps are from another prepare or from other code. Say the old goal and source, and do not resume those
+helpers. Do not delete the old maps: move `maps/` intact to `.prepare-scratch/set-aside-<YYYY-MM-DD-HHMM>/`,
+then write a new `maps/helpers.txt`. Delete a set-aside folder only when the owner says so. If there is no
+`helpers.txt`, no code-mapping helper was started.
 
 A copy of the run folders into version control is optional and is not part of this plugin.
 
 ## Steps
 
+If the checkout choice was to read only from the remote, steps 1 to 3 read every project file with
+`git show <main ref>:<path>` and `git grep <pattern> <main ref>`, where `<main ref>` is the ref on the `main:`
+line. Do not use context retrieval or read the working files.
+
 1. **Read the project's rules.** `AGENTS.md` or `CLAUDE.md`: the local gate commands, the label rules, the merge
    policy, the review bots, the hard rules. The project's file wins over this skill.
 2. **Collect the work.** The issue tracker and the open pull requests for the goal. For a project with no
    tracker, use its board (`STATUS.md`, a roadmap). Read each item's text, not only its title.
-3. **Find the code each item changes.** Use context retrieval first, then exact search. If the checkout choice
-   was to read only from the remote main branch, do not use context retrieval or a search of the working files.
-   Use `git grep <pattern> origin/<main>` and `git show origin/<main>:<path>`.
+3. **Find the code each item changes.** Use context retrieval first, then exact search. With the remote-only
+   choice, use only `git grep` and `git show` on `<main ref>`.
 4. **Group.** Items that change the same code go in one group. One group is one branch and one pull request.
    Give each group a short id and a plain name. Write the ids in `WORKLIST.md` before you use them in chat.
 5. **Find the conflicts.** List the files that more than one group changes. Set the build order from that list,
@@ -171,11 +179,12 @@ A copy of the run folders into version control is optional and is not part of th
      workflow still leaves merges to the owner unless the run's `ORCHESTRATOR.md` says otherwise
      (davidteren/better_agentic_skills#11): say so in `DECISIONS.md`.
    - Put each open question in `DECISIONS.md` with a default, so the run does not need an answer.
-   - If code-mapping helpers wrote maps, copy the ones you used into the run folder under `maps/`, then delete
-     `<orchestration folder>/<project>/.prepare-scratch/`. A later prepare must not treat those files as current.
-   - A code-mapping helper's brief repeats the checkout choice. When the choice was to read only from the remote
-     main branch, the brief says to use `git grep` and `git show` on `origin/<main>` and not context retrieval
-     or the working files.
+   - If code-mapping helpers wrote maps, copy every file in `.prepare-scratch/maps/` into the run folder under
+     `maps/`, then delete `<orchestration folder>/<project>/.prepare-scratch/maps/`. A later prepare must not
+     treat those files as current. Leave any set-aside folder as it is.
+   - A code-mapping helper's brief repeats the checkout choice. When the choice was to read only from the remote,
+     the brief says to use `git grep` and `git show` on `<main ref>` and not context retrieval or the working
+     files.
 8. **Add the row** to `<orchestration folder>/QUEUE.md`, with the status `waiting`.
 9. **Do not start the run.**
 

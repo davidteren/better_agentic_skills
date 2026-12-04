@@ -11,17 +11,22 @@ no unpushed commits. Exit 1: one line per finding on stdout, in this order:
   ahead: <count>
   branch: <name>
   dirty: <count> files
+  main: <remote>/<name>
 
-`ahead:` is unpushed commits on the main branch only. Exit 2: the check did
-not run. The reason is one line on stderr, starting with "error:". A git
-command that takes longer than --timeout seconds is exit 2. SSH batch mode is
-added to GIT_SSH_COMMAND or core.sshCommand. A GIT_SSH wrapper is left as it is.
+`ahead:` is unpushed commits on the main branch only. The last line, `main:`,
+is not a finding: it names the remote ref of the main branch, to read instead
+of the working files. Exit 2: the check did not run. The reason is one line on
+stderr, starting with "error:". A git command that takes longer than --timeout
+seconds is exit 2. SSH batch mode is added to GIT_SSH_COMMAND or
+core.sshCommand, and an explicit BatchMode=no there is turned into yes. A
+GIT_SSH wrapper is left as it is.
 
 Python 3.9 or later, standard library only.
 """
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -30,6 +35,9 @@ from pathlib import Path
 # an ordinary fetch and short enough that a stalled remote cannot hold the session.
 # Revisit the number if a real repository needs longer.
 DEFAULT_TIMEOUT = 120
+
+BATCH_MODE = re.compile(r"batchmode", re.IGNORECASE)
+BATCH_MODE_OFF = re.compile(r"batchmode(\s*=\s*|\s+)no\b", re.IGNORECASE)
 
 
 class TimedOut:
@@ -52,17 +60,21 @@ def ssh_env(cwd, base, timeout):
     """Environment for a network git command.
 
     Git prefers GIT_SSH_COMMAND over core.sshCommand and over GIT_SSH. Leave a
-    command the user already set, and only add BatchMode so a prompt cannot
-    hang the check. A custom GIT_SSH wrapper is left untouched.
+    command the user already set, and only force BatchMode=yes so a prompt
+    cannot hang the check. A custom GIT_SSH wrapper is left untouched. Returns
+    an error string when the config lookup times out.
     """
     env = dict(base)
     current = env.get("GIT_SSH_COMMAND")
     if not current:
         shown = run_git(cwd, ["config", "--get", "core.sshCommand"], timeout, env)
-        if shown is not None and not isinstance(shown, TimedOut) and shown.returncode == 0:
+        if isinstance(shown, TimedOut):
+            return "config timed out"
+        if shown is not None and shown.returncode == 0:
             current = shown.stdout.strip()
     if current:
-        if "BatchMode" not in current:
+        current = BATCH_MODE_OFF.sub("BatchMode=yes", current)
+        if not BATCH_MODE.search(current):
             current = current + " -o BatchMode=yes"
         env["GIT_SSH_COMMAND"] = current
         return env
@@ -125,8 +137,10 @@ def main_branch(cwd, remote, timeout, env):
     """Return (short name, remote ref) for the remote's default branch, or an error string.
 
     Ask the remote which branch HEAD is, so a renamed default branch is not
-    read from a stale origin/HEAD. Fall back to the local remote HEAD, then
-    to main or master.
+    read from a stale origin/HEAD. Once the remote names it, that branch wins:
+    fetch it into its remote-tracking ref (a single-branch clone does not), or
+    fail. Only when the remote names none, fall back to the local remote HEAD,
+    then to main or master.
     """
     listed = run_git(cwd, ["ls-remote", "--symref", remote, "HEAD"], timeout, env)
     if isinstance(listed, TimedOut):
@@ -135,12 +149,17 @@ def main_branch(cwd, remote, timeout, env):
         found = branch_from_ls_remote(listed.stdout, remote)
         if found:
             name, ref = found
-            verify = git_ok(run_git(
-                cwd, ["show-ref", "--verify", "--quiet", "refs/remotes/%s/%s" % (remote, name)], timeout))
-            if isinstance(verify, str):
-                return verify
-            if verify is not None:
-                return name, ref
+            tracking = "refs/remotes/%s/%s" % (remote, name)
+            fetched = run_git(
+                cwd, ["fetch", "--no-tags", remote, "+refs/heads/%s:%s" % (name, tracking)], timeout, env)
+            if fetched is None:
+                return "git is not on PATH"
+            if isinstance(fetched, TimedOut):
+                return "fetch timed out"
+            if fetched.returncode != 0:
+                return "cannot fetch the default branch %s: %s" % (
+                    name, first_line(fetched.stderr + fetched.stdout))
+            return name, ref
     shown = git_ok(run_git(cwd, ["symbolic-ref", "--quiet", "refs/remotes/%s/HEAD" % remote], timeout))
     if isinstance(shown, str):
         return shown
@@ -173,6 +192,8 @@ def findings(cwd, remote, timeout):
     if remote_url is None:
         return "no remote"
     network = ssh_env(cwd, base_env(), timeout)
+    if isinstance(network, str):
+        return network
     fetched = run_git(cwd, ["fetch", "--no-tags", remote], timeout, network)
     if fetched is None:
         return "git is not on PATH"
@@ -222,6 +243,8 @@ def findings(cwd, remote, timeout):
     dirty = [line for line in status.stdout.splitlines() if line.strip()]
     if dirty:
         lines.append("dirty: %d files" % len(dirty))
+    if lines:
+        lines.append("main: %s" % main_ref)
     return lines
 
 

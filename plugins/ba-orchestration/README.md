@@ -102,6 +102,7 @@ The fix is item 5 of [issue #5](https://github.com/davidteren/better_agentic_ski
 | Script | `scripts/handback.py` | Checks a helper's hand-back record (`check`). Writes the `runs.jsonl` line (`record`, `record-missing`). Checks that a plan is complete (`plan-ready`). |
 | Script | `scripts/plan_coverage.py` | The file check of the verify step. It compares the files of a pull request with the plan's "Units and files" table. |
 | Script | `scripts/runs_cost.py` | Prints the cost of one run or many, from their `runs.jsonl` files. It writes nothing. |
+| Script | `scripts/transcript_cost.py` | Reads a helper transcript (`count`) and fills turns and billed tokens on the matching `runs.jsonl` line (`apply`). |
 | Script | `scripts/run_snapshot.py` | Prints one JSON snapshot of every run, for the run pane. It writes nothing. |
 | Mod | `hooks/register.tsx`, `types/index.d.ts` | The read-only run pane, its status line, band and notifications. See [Run pane](#run-pane). |
 | Schemas | `schema/*-return.schema.json` | The form of the hand-back record of each helper role. |

@@ -75,7 +75,7 @@ Only you write your state file. The orchestrator reads it and keeps `WORKLIST.md
 ## Hand-back record (every helper)
 
 1. Before you return, write your record to `<orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`. The form is `<orchestration folder>/<project>/<run folder>/tools/schema/planner-return.schema.json` or `<orchestration folder>/<project>/<run folder>/tools/schema/builder-return.schema.json`, or `<orchestration folder>/<project>/<run folder>/tools/schema/verifier-return.schema.json`.
-2. Set `written_by` to `helper`. Leave out `helper_id`, `context_tokens`, `tool_uses`, `turns` and `duration_ms`. You cannot see these numbers. The orchestrator sets them.
+2. Set `written_by` to `helper`. Leave out `helper_id`, `context_tokens`, `tool_uses`, `duration_ms`, `turns`, `billed_input`, `cache_read_tokens`, `cache_write_tokens` and `output_tokens`. You cannot see these numbers. When the helper has a notice, the orchestrator sets `helper_id`, `context_tokens`, `tool_uses` and `duration_ms` from it. A helper that ran as its own session has no notice: its helper id is that session id, and `context_tokens`, `tool_uses` and `duration_ms` are null. Either way, `turns` is null until the transcript is read. `transcript_cost.py` sets `turns` and the billed fields from the transcript, when that file is known.
 3. Check the record: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py check <orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`
    - Exit 0: the record is good.
    - Exit 1: the record is wrong. Fix it and run the check again.

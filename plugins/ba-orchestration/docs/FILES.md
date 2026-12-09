@@ -214,7 +214,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 
 ## `reports/`
 
-- `reports/<group>.md`: the builder's details: commits, gate results, findings and fixes, follow-up issues, deviations from the plan.
+- `reports/<group>.md`: the builder's details: commits, gate results, findings and fixes, a "Deferred" list (each deferred finding with its reason and its tracking item), deviations from the plan.
 - `reports/<group>-verify.md`: the verifier's report. It holds the verifier's model, the head commit, the result, and one line per unit with the quoted line. It also holds the files outside the plan, the hard stops, and the claims it could not check. A second verify replaces it.
 - `reports/<group>-fit-validate-plan.md`: the plan validation report from `/fit-validate-plan mode:agent`.
 - `/fit-plan-assist` writes no report unless the planner asks it to. The planner may note that it ran in the plan or the hand-back.

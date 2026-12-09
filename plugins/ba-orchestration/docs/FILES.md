@@ -148,7 +148,7 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 - List the files outside the plan and the broken hard stops. Change nothing.
 - Write the report and the hand-back record.
 
-**Merge rules** (integration-branch mode only, and only when you allowed agent merges for this run): merge one pull request at a time, with a merge commit and never a squash, so each item keeps its commit. Merge only when the review gate, the checks, a reply on each thread and the labels are done. Merge the main branch forward with a merge commit, never a squash. Never merge the integration branch into the main branch.
+**Merge rules** (integration-branch mode only, and only when you allowed agent merges for this run): merge one pull request at a time, with a merge commit and never a squash, so each item keeps its commit. Merge only when the review gate, the checks, a reply on each thread and the labels are done, and the group is `verified #N` or got no planner. Merge the main branch forward with a merge commit, never a squash. Never merge the integration branch into the main branch.
 
 **Hard stops:** a run never merges into or pushes to the main branch. It never tags, releases, force-pushes or creates a label. It never commits the run folder, and it never stops to ask. The full list is in [the plugin README](../README.md#hard-stops).
 
@@ -218,7 +218,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - `reports/<group>-verify.md`: the verifier's report. It holds the verifier's model, the head commit, the result, and one line per unit with the quoted line. It also holds the files outside the plan, the hard stops, and the claims it could not check. A second verify replaces it.
 - `reports/<group>-fit-validate-plan.md`: the plan validation report from `/fit-validate-plan mode:agent`.
 - `/fit-plan-assist` writes no report unless the planner asks it to. The planner may note that it ran in the plan or the hand-back.
-- `reports/SUMMARY.md`: one line per group, the deferred findings of each group, "Decisions for David", what still waits, a "Models used" table.
+- `reports/SUMMARY.md`: one line per group, the count of deferred findings for each group, "Decisions for David", what still waits, a "Models used" table.
 - `reports/<group>-triage.md`: the builder's triage file: open threads, what is fixed, what is next. Written at the end of review round 1, updated each round. A builder that continues the work starts from it.
 - `reports/RETRO.md`: in the form of `tools/RETRO.md`: what worked, what cost the most (from `runs_cost.py`), the hand-backs the orchestrator wrote, what to change next time. Its lessons also go to [LEARNINGS.md](LEARNINGS.md).
 

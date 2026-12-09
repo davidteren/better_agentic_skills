@@ -29,7 +29,9 @@ class FixFirstTest(unittest.TestCase):
         for path in TEMPLATES.iterdir():
             if path.is_file():
                 with self.subTest(file=path.name):
-                    self.assertNotIn("--squash", path.read_text(encoding="utf-8"))
+                    text = path.read_text(encoding="utf-8").lower()
+                    self.assertNotIn("--squash", text)
+                    self.assertNotIn("squash-merge", text)
 
 
 if __name__ == "__main__":

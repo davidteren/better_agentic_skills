@@ -663,9 +663,16 @@ def cmd_record_missing(args, now=None):
     if len(skipped_pairs(args.tool_skipped)) != len(args.tool_skipped or []):
         return 2, ('record-missing: --tool-skipped takes "LENS=REASON", for example '
                    '"fit-review=<the reason from Skipped review lenses in DECISIONS.md>".')
-    if any(reason.lower().startswith("subagent:") for _, reason in skipped_pairs(args.tool_skipped)):
+    if (args.tool_used or args.tool_skipped) and args.role != "builder":
+        return 2, "record-missing: --tool-used and --tool-skipped are for a builder line only."
+    if any(reason.lower().startswith("subagent:") or reason == CUBIC_FIRST_RETURN_REASON
+           for _, reason in skipped_pairs(args.tool_skipped)):
         return 2, ("record-missing: --tool-skipped is for a review that DECISIONS.md waives. A review with the "
-                   "subagent reason did not run: run it, or leave out --complete.")
+                   "subagent reason, or cubic-loop before the findings, did not run: run it, or leave out "
+                   "--complete.")
+    lenses = list(args.tool_used or []) + [tool for tool, _ in skipped_pairs(args.tool_skipped)]
+    if len(set(lenses)) != len(lenses):
+        return 2, "record-missing: name each review lens once, in --tool-used or in --tool-skipped, not both."
     if args.role == "planner" and not args.plan_path:
         return 2, "record-missing: a planner needs --plan-path (the plan file in the run folder)."
     if args.role == "verifier" and args.pr is None:

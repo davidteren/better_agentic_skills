@@ -17,6 +17,9 @@ The plugin's own files agree on the review gate, the end of a run, and the names
 - The end of a run releases the lock, then runs the session-end skill. The release is the last write. The skill is the last step and writes nothing in the run folder.
 - Every start sets the `QUEUE.md` row to `running` after the lock. Planner and builder briefs name "Helper state". The planner example record includes `tools_used` and `tools_skipped`.
 
+- `handback.py record-missing` refuses `--tool-used` or `--tool-skipped` on a planner or verifier line, a lens named twice (or in both lists), and the skip reason that means `cubic-loop` has not run yet.
+- The templates say the "put the reviews in `tools_used`" step is for the normal path only, not the blocked `record-missing` path. `docs/README.md` says `gate_model` and `gate_effort` are optional and set by the orchestrator.
+
 ## 0.8.10 (9 Dec 2026)
 
 A run survives a usage limit, parks a choice that cannot be undone, and counts what the owner did with its choices.

@@ -421,6 +421,20 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
                                             "--gate-model", "Fable 5.2", "--gate-effort", "high"]))
         self.assertEqual(refused_skip.returncode, 2)
         self.assertIn("subagent reason", refused_skip.stderr)
+        cubic_first = run(*(waived_base + ["--tool-used", "ce-code-review", "--tool-used", "fit-review",
+                                           "--tool-skipped", "cubic-loop=builder: runs after the orchestrator's findings"]))
+        self.assertEqual(cubic_first.returncode, 2)
+        self.assertIn("cubic-loop before the findings", cubic_first.stderr)
+        both = run(*(waived_base + ["--tool-used", "ce-code-review", "--tool-used", "cubic-loop",
+                                    "--tool-used", "fit-review", "--tool-skipped", "fit-review=owner skip"]))
+        self.assertEqual(both.returncode, 2)
+        self.assertIn("not both", both.stderr)
+        verifier = run("record-missing", waived_folder, "--group", "A", "--role", "verifier", "--model", "Opus 5.5",
+                       "--effort", "medium", "--outcome", "no record", "--pr", "12",
+                       "--tool-skipped", "fit-review=owner skip")
+        self.assertEqual(verifier.returncode, 2)
+        self.assertIn("for a builder line only", verifier.stderr)
+        self.assertEqual(len(self.lines(waived_folder)), 1)
 
     def test_a_helper_cannot_set_the_gate_model(self):
         folder = self.make_run()

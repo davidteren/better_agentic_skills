@@ -1,0 +1,21 @@
+plugins/ba-orchestration/.claude-plugin/plugin.json
+  s_17281b8928b594::t_487b0c57182efa 3
+CHANGELOG.md
+  s_17281b8928b594::t_487b0c57182efa 5-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "30bf800efa444f38470b0e343a6f794b17bec026",
+  "prompts": {},
+  "sessions": {
+    "s_17281b8928b594": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eea0407c-ad69-472f-8b2e-b190bebac589",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

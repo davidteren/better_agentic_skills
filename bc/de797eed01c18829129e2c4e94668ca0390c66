@@ -1,0 +1,49 @@
+CHANGELOG.md
+  s_b006c6e07444e8::t_fbb2af15f234e9 5,14-23
+README.md
+  s_b006c6e07444e8::t_f0be0d3bd1c9bf 117
+plugins/ba-orchestration/.claude-plugin/plugin.json
+  s_b006c6e07444e8::t_063a12b93695b3 3
+plugins/ba-orchestration/README.md
+  s_b006c6e07444e8::t_d3db6173d17c36 106
+plugins/ba-orchestration/docs/FILES.md
+  s_b006c6e07444e8::t_089b47cf0789db 42,230,234,264-268,271,278
+plugins/ba-orchestration/schema/builder-return.schema.json
+  s_b006c6e07444e8::t_06f39f796096a5 4,229,243-274
+plugins/ba-orchestration/schema/planner-return.schema.json
+  s_b006c6e07444e8::t_8d9d8e6e7c6960 4,217,231-262
+plugins/ba-orchestration/schema/verifier-return.schema.json
+  s_b006c6e07444e8::t_6cc9ec771cc50a 4,267,281-312
+plugins/ba-orchestration/scripts/handback.py
+  s_b006c6e07444e8::t_2ac9e5e7388f7f 37-38,42,61,269-270,321-354,357-364,575-583,609-618
+plugins/ba-orchestration/scripts/transcript_cost.py
+  s_b006c6e07444e8::t_942f9ff00b437e 1-281
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_b006c6e07444e8::t_b518af3cc2d6f5 110
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_b006c6e07444e8::t_445400f467c56f 102
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_b006c6e07444e8::t_a7984402f59c5b 78
+tests/fixtures/transcripts/helper.jsonl
+  s_b006c6e07444e8::t_ac8e5d6f90c730 1-8
+tests/test_handback.py
+  s_b006c6e07444e8::t_9b04446ad34355 3,5,8,188-230
+tests/test_transcript_cost.py
+  s_b006c6e07444e8::t_fda5adee82e6a1 1-214
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bcde797eed01c18829129e2c4e94668ca0390c66",
+  "prompts": {},
+  "sessions": {
+    "s_b006c6e07444e8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cac02427-72c2-402e-9e19-78171981a812",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

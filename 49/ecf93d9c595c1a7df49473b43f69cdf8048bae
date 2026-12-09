@@ -1,0 +1,59 @@
+CHANGELOG.md
+  s_b006c6e07444e8::t_81effa28dbe831 5,22-40
+README.md
+  s_b006c6e07444e8::t_d6f41037171824 117,121
+plugins/ba-orchestration/.claude-plugin/plugin.json
+  s_b006c6e07444e8::t_85054135554c8e 3-4
+plugins/ba-orchestration/README.md
+  s_b006c6e07444e8::t_bf91743e5e23f9 100-101,106,108
+plugins/ba-orchestration/docs/FILES.md
+  s_b006c6e07444e8::t_f910e99823aacb 42,230,234,264-268,271,278
+plugins/ba-orchestration/schema/builder-return.schema.json
+  s_b006c6e07444e8::t_a5beeb00173891 4,229,243-274
+plugins/ba-orchestration/schema/planner-return.schema.json
+  s_b006c6e07444e8::t_be363e99f675c4 4,217,231-262
+plugins/ba-orchestration/schema/verifier-return.schema.json
+  s_b006c6e07444e8::t_b12d13f634a3c8 4,267,281-312
+plugins/ba-orchestration/scripts/check_checkout.py
+  s_b006c6e07444e8::t_a4199776dc3d1c 1-288
+plugins/ba-orchestration/scripts/handback.py
+  s_b006c6e07444e8::t_52744b7f6544b9 37-38,42,61,269-270,321-354,357-364,575-583,609-618
+plugins/ba-orchestration/scripts/transcript_cost.py
+  s_b006c6e07444e8::t_0858430ebc14e0 1-281
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_b006c6e07444e8::t_81394ff155a38c 16,36,38-53,89-110,115-118,123-124,182-187
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_b006c6e07444e8::t_acecde2f73139f 110
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_b006c6e07444e8::t_bebfbe9178baab 102
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_b006c6e07444e8::t_16abec0f190d26 78
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_b006c6e07444e8::t_1e8e7e270bb703 12,42,44-46,65-77,99,256
+plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md
+  s_b006c6e07444e8::t_022d01927dfb95 83
+tests/fixtures/transcripts/helper.jsonl
+  s_b006c6e07444e8::t_4c38c2b79cc50a 1-8
+tests/test_check_checkout.py
+  s_b006c6e07444e8::t_46fd450a1002ac 1-253
+tests/test_handback.py
+  s_b006c6e07444e8::t_b19622e187fbe9 3,5,8,188-230
+tests/test_transcript_cost.py
+  s_b006c6e07444e8::t_89bb4d76fec2a1 1-214
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "49ecf93d9c595c1a7df49473b43f69cdf8048bae",
+  "prompts": {},
+  "sessions": {
+    "s_b006c6e07444e8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cac02427-72c2-402e-9e19-78171981a812",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,67 @@
+CHANGELOG.md
+  s_b006c6e07444e8::t_6a0195b7cd32b2 5,13,19-54
+README.md
+  s_b006c6e07444e8::t_0bc0d229d5c818 117,121
+plugins/ba-orchestration/.claude-plugin/plugin.json
+  s_b006c6e07444e8::t_8809f302cef7b1 3-4
+plugins/ba-orchestration/README.md
+  s_b006c6e07444e8::t_bd1acad274c9e2 100-101,107,109
+plugins/ba-orchestration/docs/FILES.md
+  s_b006c6e07444e8::t_4f036061b34794 42,230,234,264-268,271,278
+plugins/ba-orchestration/docs/README.md
+  s_b006c6e07444e8::t_1a94fdfb2585d2 42-44
+plugins/ba-orchestration/docs/TURNS.md
+  s_b006c6e07444e8::t_b651261fae3c52 22-33,162
+plugins/ba-orchestration/schema/builder-return.schema.json
+  s_b006c6e07444e8::t_177c9dd69fd2e1 4,229,243-274
+plugins/ba-orchestration/schema/planner-return.schema.json
+  s_b006c6e07444e8::t_25a17379a1a1f5 4,217,231-262
+plugins/ba-orchestration/schema/verifier-return.schema.json
+  s_b006c6e07444e8::t_a8df8f8bc037b8 4,267,281-312
+plugins/ba-orchestration/scripts/check_checkout.py
+  s_b006c6e07444e8::t_de58ed80e7d7e3 1-288
+plugins/ba-orchestration/scripts/handback.py
+  s_b006c6e07444e8::t_9b9da6f98bb1ab 37-38,42,61,269-270,321-354,357-364,575-583,609-618
+plugins/ba-orchestration/scripts/transcript_cost.py
+  s_b006c6e07444e8::t_2055002e8c52e7 1-281
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_b006c6e07444e8::t_b4bb5f0f3a1f66 16,36,38-53,89-110,115-118,123-124,182-187
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_b006c6e07444e8::t_1279e3d2bd86f0 110
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_b006c6e07444e8::t_79ddb0d8d60014 102
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_b006c6e07444e8::t_f807fe6a283e2e 78
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_b006c6e07444e8::t_5ac44c8d7d9db9 12,42,44-46,65-77,99,256
+plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md
+  s_b006c6e07444e8::t_95337f80ad75d6 3-4,7,13-21,43,45-51,83,86-88,137,197-201,203,205-206
+tests/fixtures/transcripts/helper.jsonl
+  s_b006c6e07444e8::t_fd9dd8915f35c6 1-8
+tests/test_check_checkout.py
+  s_b006c6e07444e8::t_193f9146f04231 1-253
+tests/test_handback.py
+  s_b006c6e07444e8::t_837a6365e258fe 3,5,8,188-230
+tests/test_manifests.py
+  s_b006c6e07444e8::t_42bdea653ec109 53-82
+tests/test_terminal_use.py
+  s_b006c6e07444e8::t_01fbf1b45d4678 68-72
+tests/test_transcript_cost.py
+  s_b006c6e07444e8::t_ac7e1cb64b9e2d 1-214
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "45492d74cee2d0289960ca0373351fc23c1d6388",
+  "prompts": {},
+  "sessions": {
+    "s_b006c6e07444e8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cac02427-72c2-402e-9e19-78171981a812",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

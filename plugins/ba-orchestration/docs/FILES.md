@@ -135,7 +135,7 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 - Work in your own worktree. Make one commit per issue. Run the local gate before every push.
 - Run the review gate once per head: the project's author self-check if it has one, then `/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>`, then `/cubic-loop`. Pass `prior:<last report>` on fix rounds. Never use default interactive mode. The two judging reviews run on the strongest model at `high`. A builder that runs as a subagent pushes the branch and returns. It does not open the pull request. The orchestrator runs `/ce-code-review` and `/fit-review` and sends the findings back. The builder applies them and runs `/cubic-loop` in its own worktree. Then the orchestrator opens the pull request.
 - Write the pull request body: What/Why/How, "Decisions for David", and the "Planned by" and "Built by" lines.
-- Wait for CI and the bots. Reply on every thread with the agent name in bold. Fix, or file a tracking item.
+- Wait for CI and the bots. Reply on every thread with the agent name in bold. Fix a finding in the pull request by default. Defer only an older defect in a file the pull request does not change, a large fix (more than about 50 code lines), a limit the plan left open or a parked choice. Each of the first three gets a tracking item that names the pull request and the commit. A parked choice goes in `parked_choices`.
 - Write a report, the triage file at the end of review round 1, and the hand-back record.
 - Do at most 3 fix rounds after the pull request opens. Stop when two rounds in a row make no progress.
 - No mid-build `/fit-review`, no per-group `/fit-audit`, and no `/fit-from-pr-learnings` in the run.
@@ -148,7 +148,7 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 - List the files outside the plan and the broken hard stops. Change nothing.
 - Write the report and the hand-back record.
 
-**Merge rules** (integration-branch mode only, and only when you allowed agent merges for this run): merge one pull request at a time. Merge only when the review gate, the checks, a reply on each thread and the labels are done. Merge the main branch forward with a merge commit, never a squash. Never merge the integration branch into the main branch.
+**Merge rules** (integration-branch mode only, and only when you allowed agent merges for this run): merge one pull request at a time, with a merge commit and never a squash, so each item keeps its commit. Merge only when the review gate, the checks, a reply on each thread and the labels are done, and the group is `verified #N` or got no planner. Merge the main branch forward with a merge commit, never a squash. Never merge the integration branch into the main branch.
 
 **Hard stops:** a run never merges into or pushes to the main branch. It never tags, releases, force-pushes or creates a label. It never commits the run folder, and it never stops to ask. The full list is in [the plugin README](../README.md#hard-stops).
 
@@ -214,11 +214,11 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 
 ## `reports/`
 
-- `reports/<group>.md`: the builder's details: commits, gate results, findings and fixes, follow-up issues, deviations from the plan.
+- `reports/<group>.md`: the builder's details: commits, gate results, findings and fixes, a "Deferred" list (each deferred finding with its reason and its tracking item), deviations from the plan.
 - `reports/<group>-verify.md`: the verifier's report. It holds the verifier's model, the head commit, the result, and one line per unit with the quoted line. It also holds the files outside the plan, the hard stops, and the claims it could not check. A second verify replaces it.
 - `reports/<group>-fit-validate-plan.md`: the plan validation report from `/fit-validate-plan mode:agent`.
 - `/fit-plan-assist` writes no report unless the planner asks it to. The planner may note that it ran in the plan or the hand-back.
-- `reports/SUMMARY.md`: one line per group, "Decisions for David", what still waits, a "Models used" table.
+- `reports/SUMMARY.md`: one line per group, the count of deferred findings for each group, "Decisions for David", what still waits, a "Models used" table.
 - `reports/<group>-triage.md`: the builder's triage file: open threads, what is fixed, what is next. Written at the end of review round 1, updated each round. A builder that continues the work starts from it.
 - `reports/RETRO.md`: in the form of `tools/RETRO.md`: what worked, what cost the most (from `runs_cost.py`), the hand-backs the orchestrator wrote, what to change next time. Its lessons also go to [LEARNINGS.md](LEARNINGS.md).
 
@@ -315,6 +315,7 @@ The run skill writes these status texts:
 - `needs David (dependency check: config file unreadable)`: a settings file cannot be read.
 - `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`: the run ended with groups that are not verified.
 - `needs David (<p> parked: answer in DECISIONS.md, then start the run again)`: the run ended with a parked group or a parked question.
+- `needs David (could not merge a group with a merge commit: read reports/SUMMARY.md, then start the run again)`: a run with an integration branch could not merge a group with a merge commit. It built no more groups.
 - `waiting`, with "Start after" set to "now: the orchestrator's context was full": a run outside the desktop app that needs a new orchestrator session.
 - `waiting (limit until <date>)`: the usage limit stopped the run. "Start after" names the model and the reset time: `<model> is limited until <date>`. The command `runstate.py limit` writes it. The row can start before that time when its next work needs no limited model, such as a builder for a `plan-go` group, or a group on a "Plan fallback" model that no limit holds. If that next work is planning, start it only once no other run is planning.
 

@@ -1,0 +1,21 @@
+plugins/ba-orchestration/docs/FILES.md
+  s_17281b8928b594::t_9ccaf66bddf36b 217
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_17281b8928b594::t_ffde5c8dbfcac0 43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d2e450994926f0c13c47f36311409a48572b5bad",
+  "prompts": {},
+  "sessions": {
+    "s_17281b8928b594": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eea0407c-ad69-472f-8b2e-b190bebac589",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

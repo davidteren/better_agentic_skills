@@ -56,7 +56,7 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 The program of the run. Its sections:
 
 - **Goal:** what the run produces, and what it never does (merge to the main branch, tag, release).
-- **Start command:** the folder to start in, the model and effort of the orchestrator session, and the text to paste. The same command resumes a run. It also gives the one line for a terminal: `claude --model <model alias> --effort <effort> "/ba-orchestration-run ..."`.
+- **Start command:** the folder to start in, the model and effort of the orchestrator session, and the text to paste. The same command resumes a run. It also gives the one line for a terminal: `claude --model <model alias> --effort high "/ba-orchestration-run ..."`. That line starts on the strongest model, because a terminal session cannot switch models for the review gate.
 - **The no-questions rule:** take the planner's recommendation and write each choice down.
 - **Phases:** 0 setup (for example, cut an integration branch), 1 plan, 2 build (and, in integration-branch mode, merge), 3 close.
 - **Briefs:** each helper's brief is a saved file in `briefs/`. Save it before you send it.
@@ -133,7 +133,7 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 **Rules for a builder:**
 
 - Work in your own worktree. Make one commit per issue. Run the local gate before every push.
-- Run the review gate once per head: the project's author self-check if it has one, then `/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>`, then `/cubic-loop`. Pass `prior:<last report>` on fix rounds. Never use default interactive mode. A builder that runs as a subagent leaves `/ce-code-review` and `/fit-review` to the orchestrator.
+- Run the review gate once per head: the project's author self-check if it has one, then `/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>`, then `/cubic-loop`. Pass `prior:<last report>` on fix rounds. Never use default interactive mode. The two judging reviews run on the strongest model at `high`. A builder that runs as a subagent pushes the branch and returns. It does not open the pull request. The orchestrator runs `/ce-code-review` and `/fit-review` and sends the findings back. The builder applies them and runs `/cubic-loop` in its own worktree. Then the orchestrator opens the pull request.
 - Write the pull request body: What/Why/How, "Decisions for David", and the "Planned by" and "Built by" lines.
 - Wait for CI and the bots. Reply on every thread with the agent name in bold. Fix, or file a tracking item.
 - Write a report, the triage file at the end of review round 1, and the hand-back record.
@@ -229,7 +229,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - The orchestrator makes the `runs.jsonl` line with `handback.py record`, and adds the cost numbers from the helper's notice. It changes no worklist row for that helper before the line is recorded.
 - For a verifier, the orchestrator adds `--plan <the group's plan>`. A `verified` record that leaves out a plan unit is then refused.
 - A missing or bad record, or the record of an earlier helper of the same group and role: the orchestrator writes the line itself with `handback.py record-missing`. The line is marked `written_by: orchestrator`. The orchestrator does not send the helper back.
-- `record-missing` flags: a planner line needs `--plan-path`, and a complete planner line also needs `--verdict`. A complete builder line needs `--tool-used` for both `ce-code-review` and `fit-review`. A verifier line needs `--pr`, is never complete, and gets the result `unknown`.
+- `record-missing` flags: a planner line needs `--plan-path`, and a complete planner line also needs `--verdict`. A complete builder line needs `--tool-used` for `ce-code-review`, `fit-review` and `cubic-loop`. The orchestrator also passes `--gate-model` and `--gate-effort` for the session that ran them. The script stores that pair when both are given, and a line without them stays valid. A verifier line needs `--pr`, is never complete, and gets the result `unknown`.
 
 ## `tools/`
 
@@ -246,10 +246,11 @@ One JSON object per line, one line per helper hand-back. `handback.py record` or
 | `schema_version` | integer | helper | Always 1. |
 | `group` | text | helper | The group id from `WORKLIST.md`. |
 | `role` | text | helper | `planner`, `builder` or `verifier`. |
-| `model`, `effort` | text | helper | The model and effort named in the brief. |
+| `model`, `effort` | text | helper | The model and effort named in the brief. | 
+| `gate_model`, `gate_effort` | text | orchestrator, builder lines only | The model and effort that ran the review gate. Absent on a line written before this field existed. |
 | `skills` | list of text | helper | The skills the helper ran. |
 | `tools_used` | list of text | helper, or the orchestrator for a review it ran for the helper | The review skills, commands and MCP tools the helper used, for example `ce-code-review`, `fit-review`, `cubic-loop`, `cubic`, `codebase-retrieval`. Optional in older records. |
-| `tools_skipped` | list of `{tool, reason}` | helper | Each review the helper did not run, and why. A finished builder record must name `ce-code-review` and `fit-review` in `tools_used` or here, with a reason. |
+| `tools_skipped` | list of `{tool, reason}` | helper | Each review the helper did not run, and why. A planner lists `fit-plan-assist` and `fit-validate-plan` in `tools_used` or here. A finished builder record must name `ce-code-review`, `fit-review` and `cubic-loop` in `tools_used` or here, with a reason. |
 | `verdict` | text | planner only | `go`, `go without <item>`, `no-go`, or `unknown` when no verdict was reached. |
 | `plan_path` | text | planner only | The plan file. |
 | `pr` | integer, or null for a planner or builder | helper | The pull request number. A verifier always has one. |

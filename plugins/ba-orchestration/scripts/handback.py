@@ -18,9 +18,12 @@ Commands:
   handback.py record-missing <run-folder> --group G --role planner|builder|verifier
                      --model M --effort E --outcome TEXT [--verdict V]
                      [--plan-path P] [--pr N] [--parked-choice TEXT]...
-                     [--complete] [--context-tokens N] [--tool-uses N]
+                     [--complete] [--tool-used LENS]... [--tool-skipped LENS=REASON]...
+                     [--context-tokens N] [--tool-uses N]
                      [--duration-ms N] [--helper-id TEXT]
-      Write the line for a helper that left no valid record. A verifier needs
+      Write the line for a helper that left no valid record. A complete builder
+      line names each review lens with --tool-used (it ran) or --tool-skipped
+      (DECISIONS.md waives it). A verifier needs
       --pr and takes no --complete; its line gets the result "unknown".
   handback.py plan-ready <plan.md> [--validate-report <path>]
       Say whether a plan is complete, and print its verdict. A read. Complete means:
@@ -45,7 +48,7 @@ from pathlib import Path
 
 SUPPORTED = {"$schema", "title", "description", "examples", "type", "properties", "required",
              "additionalProperties", "enum", "const", "items", "minLength", "maxLength",
-             "minimum", "pattern"}
+             "minimum", "pattern", "dependentRequired"}
 TYPES = {
     "object": lambda v: isinstance(v, dict),
     "array": lambda v: isinstance(v, list),
@@ -55,8 +58,11 @@ TYPES = {
     "null": lambda v: v is None,
 }
 ROLES = ("planner", "builder", "verifier")
-REVIEW_LENSES = ("ce-code-review", "fit-review")
+REVIEW_LENSES = ("ce-code-review", "fit-review", "cubic-loop")
+ORCHESTRATOR_LENSES = ("ce-code-review", "fit-review")
+GATE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 SUBAGENT_REASON = "subagent: the orchestrator runs it"
+CUBIC_FIRST_RETURN_REASON = "builder: runs after the orchestrator's findings"
 COST_FIELDS = ("helper_id", "context_tokens", "tool_uses", "turns", "duration_ms")
 BILLED_FIELDS = ("billed_input", "cache_read_tokens", "cache_write_tokens", "output_tokens")
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
@@ -125,6 +131,11 @@ def check_value(value, schema, path="record"):
         for key in schema.get("required", []):
             if key not in value:
                 errors.append("%s.%s: is required" % (path, key))
+        for key, needed in schema.get("dependentRequired", {}).items():
+            if key in value:
+                for other in needed:
+                    if other not in value:
+                        errors.append("%s.%s: is required when %s is set" % (path, other, key))
         for key, item in value.items():
             if key in props:
                 errors.extend(check_value(item, props[key], "%s.%s" % (path, key)))
@@ -156,27 +167,49 @@ def builder_review_errors(record):
 
     A partial record (the builder stopped before the review gate) is not checked. A complete line
     that the orchestrator writes (record-missing --complete) needs the lenses too: it names them
-    with --tool-used after it ran them or saw them run on the head commit.
+    with --tool-used after it ran them or saw them run. cubic-loop is the builder's own step, so
+    the subagent reason is not a reason to skip it.
     """
     if record["partial"]:
         return []
     used = {tool_name(name) for name in record.get("tools_used", []) + record["skills"]}
-    skipped = {tool_name(row["tool"]) for row in record.get("tools_skipped", []) if row["reason"].strip()}
+    skipped = {}
+    for row in record.get("tools_skipped", []):
+        if row["reason"].strip():
+            skipped[tool_name(row["tool"])] = row["reason"].strip().lower()
     errors = []
     for lens in REVIEW_LENSES:
         if lens not in used and lens not in skipped:
+            reason = SUBAGENT_REASON if lens in ORCHESTRATOR_LENSES else CUBIC_FIRST_RETURN_REASON
             errors.append('record.tools_used: must name "%s", or record.tools_skipped must name it with a reason. '
                           'A builder that runs as a subagent writes {"tool": "%s", "reason": "%s"}'
-                          % (lens, lens, SUBAGENT_REASON))
+                          % (lens, lens, reason))
+        elif lens not in ORCHESTRATOR_LENSES and lens not in used and skipped[lens].startswith("subagent:"):
+            errors.append('record.tools_skipped: "%s" runs in the builder\'s own worktree, not in the orchestrator. '
+                          'Run it, or skip it with the reason "%s" or the reason from "Skipped review lenses"'
+                          % (lens, CUBIC_FIRST_RETURN_REASON))
     return errors
 
 
 def lenses_left_to_run(record):
-    """The review lenses a subagent builder left for the orchestrator to run (reason "subagent: ...")."""
+    """The judging reviews a subagent builder left for the orchestrator to run (reason "subagent: ...").
+
+    cubic-loop is never in this list: it edits and commits, and the builder owns every commit.
+    """
     if record.get("role") != "builder" or record.get("partial") or record.get("written_by") != "helper":
         return []
     return [tool_name(row["tool"]) for row in record.get("tools_skipped", [])
-            if tool_name(row["tool"]) in REVIEW_LENSES and row["reason"].strip().lower().startswith("subagent:")]
+            if tool_name(row["tool"]) in ORCHESTRATOR_LENSES
+            and row["reason"].strip().lower().startswith("subagent:")]
+
+
+def cubic_loop_pending(record):
+    """True when a helper builder record says cubic-loop waits for the orchestrator's findings."""
+    if record.get("role") != "builder" or record.get("partial") or record.get("written_by") != "helper":
+        return False
+    return any(tool_name(row["tool"]) == "cubic-loop"
+               and row["reason"].strip().lower() == CUBIC_FIRST_RETURN_REASON
+               for row in record.get("tools_skipped", []))
 
 
 def verifier_rule_errors(record):
@@ -261,6 +294,21 @@ def read_record(path):
     if not isinstance(record, dict):
         return None, "%s: not a JSON object" % path
     return record, None
+
+
+def apply_gate(record, role, model, effort):
+    """Set the gate model on a builder record. Return an error string, or None."""
+    if model is None and effort is None:
+        return None
+    if role != "builder":
+        return "--gate-model and --gate-effort are for a builder record only"
+    if not (model and model.strip()) or not effort:
+        return "pass both --gate-model and --gate-effort, or neither"
+    if effort not in GATE_EFFORTS:
+        return "--gate-effort must be one of %s" % ", ".join(GATE_EFFORTS)
+    record["gate_model"] = model.strip()
+    record["gate_effort"] = effort
+    return None
 
 
 def with_cost(record, context_tokens, tool_uses, duration_ms, helper_id):
@@ -491,7 +539,7 @@ def missing_record(args, now):
         "effort": args.effort,
         "skills": [],
         "tools_used": list(args.tool_used or []),
-        "tools_skipped": [],
+        "tools_skipped": [{"tool": tool, "reason": reason} for tool, reason in skipped_pairs(args.tool_skipped)],
     }
     if args.role == "planner":
         record["verdict"] = args.verdict or "unknown"
@@ -553,6 +601,11 @@ def cmd_record(args):
     if error:
         return 1, error
     record = with_cost(record, args.context_tokens, args.tool_uses, args.duration_ms, args.helper_id)
+    record.pop("gate_model", None)
+    record.pop("gate_effort", None)
+    gate_error = apply_gate(record, record.get("role"), args.gate_model, args.gate_effort)
+    if gate_error:
+        return 2, "record: %s" % gate_error
     role, errors = check_record(record)
     if args.plan and role != "verifier":
         return 2, "record: --plan is for a verifier record only (this record is a %s)." % role
@@ -560,18 +613,27 @@ def cmd_record(args):
         errors, fault = verifier_plan_errors(record, Path(args.plan).expanduser().resolve())
         if fault:
             return 2, "record: %s" % fault
+    runs = folder / "runs.jsonl"
     if errors:
+        # A line recorded under older rules stays recorded, even if today's check would refuse its file.
+        if isinstance(record, dict) and recorded_state(runs, record)[0] == "same":
+            return 0, "already recorded: %s %s %s" % (record.get("group"), record.get("role"), record.get("ended_at"))
         return 1, _errors_message(path, errors, USE_MISSING)
     left = lenses_left_to_run(record)
     if left:
         return 1, ("%s: the builder left %s for the orchestrator (reason \"subagent: ...\"). Run %s yourself at "
-                   "the top level on the head commit, move %s from tools_skipped to tools_used in this file, and "
-                   "record again." % (path, ", ".join(left), " and ".join(left), "them" if len(left) > 1 else "it"))
+                   "the top level on the head commit, then send the findings to the builder: it applies them and "
+                   "runs cubic-loop in its own worktree. Move %s from tools_skipped to tools_used in this file, "
+                   "and record again." % (path, ", ".join(left), " and ".join(left),
+                                          "them" if len(left) > 1 else "it"))
+    if cubic_loop_pending(record):
+        return 1, ("%s: the builder has not run cubic-loop yet (reason \"%s\"). Resume the builder to apply the "
+                   "findings and run cubic-loop in its worktree, move cubic-loop to tools_used in this file, and "
+                   "record again." % (path, CUBIC_FIRST_RETURN_REASON))
     wanted = "%s-%s.json" % (record["group"], record["role"])
     if path.name != wanted:
         return 1, ("%s: the record says group %s, role %s, so its file must be named %s. %s"
                    % (path, record["group"], record["role"], wanted, USE_MISSING))
-    runs = folder / "runs.jsonl"
     with runs_lock(runs):
         state, old_id = recorded_state(runs, record)
         if state == "same":
@@ -584,10 +646,33 @@ def cmd_record(args):
     return 0, line
 
 
+def skipped_pairs(values):
+    """Split each --tool-skipped "LENS=REASON" into (lens, reason). A value with no "=" or no reason is dropped."""
+    pairs = []
+    for value in values or []:
+        tool, _, reason = value.partition("=")
+        if tool.strip() and reason.strip():
+            pairs.append((tool.strip(), reason.strip()))
+    return pairs
+
+
 def cmd_record_missing(args, now=None):
     folder, message = run_folder(args.run_folder)
     if message:
         return 2, message
+    if len(skipped_pairs(args.tool_skipped)) != len(args.tool_skipped or []):
+        return 2, ('record-missing: --tool-skipped takes "LENS=REASON", for example '
+                   '"fit-review=<the reason from Skipped review lenses in DECISIONS.md>".')
+    if (args.tool_used or args.tool_skipped) and args.role != "builder":
+        return 2, "record-missing: --tool-used and --tool-skipped are for a builder line only."
+    if any(reason.lower().startswith("subagent:") or reason == CUBIC_FIRST_RETURN_REASON
+           for _, reason in skipped_pairs(args.tool_skipped)):
+        return 2, ("record-missing: --tool-skipped is for a review that DECISIONS.md waives. A review with the "
+                   "subagent reason, or cubic-loop before the findings, did not run: run it, or leave out "
+                   "--complete.")
+    lenses = list(args.tool_used or []) + [tool for tool, _ in skipped_pairs(args.tool_skipped)]
+    if len(set(lenses)) != len(lenses):
+        return 2, "record-missing: name each review lens once, in --tool-used or in --tool-skipped, not both."
     if args.role == "planner" and not args.plan_path:
         return 2, "record-missing: a planner needs --plan-path (the plan file in the run folder)."
     if args.role == "verifier" and args.pr is None:
@@ -598,11 +683,16 @@ def cmd_record_missing(args, now=None):
     if args.role == "planner" and args.complete and not args.verdict:
         return 2, "record-missing: --complete for a planner needs --verdict (the verdict line of the plan)."
     record = missing_record(args, now)
+    gate_error = apply_gate(record, args.role, args.gate_model, args.gate_effort)
+    if gate_error:
+        return 2, "record-missing: %s" % gate_error
     role, errors = check_record(record)
     if errors:
         text = "\n".join("record-missing: %s" % error for error in errors)
         if args.role == "builder" and args.complete:
-            text += ("\nrecord-missing: add --tool-used <lens> for each review that ran on the head commit, "
+            text += ("\nrecord-missing: add --tool-used <lens> for each review that ran (ce-code-review and "
+                     "fit-review on the builder's pushed head, cubic-loop in its worktree after the findings), "
+                     "--tool-skipped <lens>=<reason> for each review that DECISIONS.md waives, "
                      "or leave out --complete.")
         return 1, text
     runs = folder / "runs.jsonl"
@@ -651,6 +741,8 @@ def build_parser():
     record.add_argument("record")
     _add_cost(record)
     record.add_argument("--plan")
+    record.add_argument("--gate-model")
+    record.add_argument("--gate-effort")
     missing = sub.add_parser("record-missing")
     missing.add_argument("run_folder")
     missing.add_argument("--group", required=True)
@@ -664,7 +756,11 @@ def build_parser():
     missing.add_argument("--parked-choice", action="append")
     missing.add_argument("--complete", action="store_true")
     missing.add_argument("--tool-used", action="append",
-                         help="a review lens that ran on the head commit (builder; repeat for each)")
+                         help="a review lens that ran for this builder (repeat for each)")
+    missing.add_argument("--tool-skipped", action="append",
+                         help='LENS=REASON for a review that DECISIONS.md waives (builder; repeat for each)')
+    missing.add_argument("--gate-model")
+    missing.add_argument("--gate-effort")
     _add_cost(missing)
     ready = sub.add_parser("plan-ready")
     ready.add_argument("plan")

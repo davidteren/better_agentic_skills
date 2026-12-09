@@ -2,6 +2,23 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.11 (9 Dec 2026)
+
+The plugin's own files agree on the review gate, the end of a run, and the names a hand-back records.
+
+- A builder subagent pushes the branch and returns. It does not open the pull request. The orchestrator runs `/ce-code-review`, then `/fit-review`, on the strongest model at `high`, and sends the findings back. The builder applies them and runs `/cubic-loop` in its own worktree. Then the orchestrator opens the pull request. This is option (a) of issue #18. The paid replay in that issue is not done.
+- Do not set `CLAUDE_CODE_SUBAGENT_MODEL` to a cheaper model. The judging lenses follow the session that starts them.
+- A builder line in `runs.jsonl` can carry `gate_model` and `gate_effort`. `handback.py record` takes `--gate-model` and `--gate-effort`, and drops a gate model the helper wrote itself. A finished builder record must name `cubic-loop` as well as the two reviews.
+- Before the two judging reviews, the orchestrator switches its own session to the strongest model at `high`, then back to the model and effort in "Start command". The builder runs `/cubic-loop` in its own worktree, so the orchestrator does not commit. The terminal line in both orchestrator templates starts on the strongest model at `high`, so a terminal run can pass the gate. The builder's first return is `branch-pushed`, not `done`.
+- `handback.py record` never tells the orchestrator to run `cubic-loop`. A subagent's first return skips `cubic-loop` with the reason "builder: runs after the orchestrator's findings", and `record` refuses that record until the builder has run it. The check refuses the subagent reason for `cubic-loop`.
+- `handback.py record` still answers "already recorded" for a line in `runs.jsonl` whose file today's check would refuse, such as an older builder record with no `cubic-loop`.
+- The builder schema rejects a record that sets only one of `gate_model` and `gate_effort`.
+- The orchestrator runs only the reviews that carry the subagent reason, never one that `DECISIONS.md` waives, including when the session tools are missing. A complete builder line records a waived review with `--tool-skipped`, not `--tool-used`. The builder pushes the commits that apply the findings before the pull request is opened. The orchestrator then resumes the builder for CI and the review replies. It records the builder's line before it sets a group `blocked`. A replacement builder starts from a copied brief file that names the old report. `--complete` says which review saw which commits: the two reviews see the pushed head, and `/cubic-loop` sees the commits that apply their findings.
+- The end of a run releases the lock, then runs the session-end skill. The release is the last write. The skill is the last step and writes nothing in the run folder.
+- Every start sets the `QUEUE.md` row to `running` after the lock. Planner and builder briefs name "Helper state". The planner example record includes `tools_used` and `tools_skipped`.
+- `handback.py record-missing` refuses `--tool-used` or `--tool-skipped` on a planner or verifier line, a lens named twice (or in both lists), and the skip reason that means `cubic-loop` has not run yet.
+- The templates say the "put the reviews in `tools_used`" step is for the normal path only, not the blocked `record-missing` path. `docs/README.md` says `gate_model` and `gate_effort` are optional and set by the orchestrator.
+
 ## 0.8.10 (9 Dec 2026)
 
 A run survives a usage limit, parks a choice that cannot be undone, and counts what the owner did with its choices.

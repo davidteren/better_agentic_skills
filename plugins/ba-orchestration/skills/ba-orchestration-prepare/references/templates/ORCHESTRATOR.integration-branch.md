@@ -12,21 +12,21 @@ It never merges into `<main branch>`, never tags and never releases.
 ## Start command
 
 Paste this into a new Claude Code session in `<project folder>`.
-Model for the orchestrator session: <one tier below the strongest>, effort `medium`. It only starts helpers and tracks state.
+Model for the orchestrator session: <one tier below the strongest>, effort `medium`. It only starts helpers and tracks state. For the two judging reviews of each builder it switches to the strongest model at `high`, then back to this model and effort.
 
 ```
 /ba-orchestration-run <project>/<run folder>
 ```
 
-From a terminal, outside the desktop app, use this one line in `<project folder>`:
+From a terminal, outside the desktop app, the session cannot switch models, and the review gate needs the strongest model at `high`. So this line starts on that model. Use it in `<project folder>`:
 
 ```
-claude --model <model alias> --effort medium "/ba-orchestration-run <project>/<run folder>"
+claude --model <model alias> --effort high "/ba-orchestration-run <project>/<run folder>"
 ```
 
 If the session opens and the run does not start, type the `/ba-orchestration-run` line there.
 
-The same command resumes a run. Every start follows the order in the run skill ("Every start, in order"): the checks, the lock, the tools, the state (with the helper state files), then this file and `WORKLIST.md`. A helper that is done is not started again for the same work.
+The same command resumes a run. Every start follows the order in the run skill ("Every start, in order"): the checks, the lock, the queue row, the tools, the state (with the helper state files), then this file and `WORKLIST.md`. A helper that is done is not started again for the same work.
 
 ## The no-questions rule
 
@@ -67,7 +67,7 @@ Skip this phase if `origin/<integration branch>` exists.
 1. **Merge `<main branch>` forward first** if `origin/<main branch>` has commits that `origin/<integration branch>` does not have (`RULES.md`, merge rule 5). Check this again before each group.
 2. Take the first `plan-go` group in the worklist order.
 3. Start one builder with the model and effort in the "Build" column. Its brief is the file `briefs/<group>-builder.md`. See "Briefs".
-4. The builder does all of it: the code or the rebase, the local gate, the pre-PR gate, the pull request, the wait for CI and the review bots, a reply on every thread, and the fixes. It returns when the pull request is green with no open thread.
+4. The builder does the code or the rebase, the local gate and the push, then returns. You run `/ce-code-review` and `/fit-review` ("When a helper hands back") and send the findings back. Resume the builder with `SendMessage`: "Apply the findings in your worktree, run `/cubic-loop` there, push the branch, move `cubic-loop` to `tools_used` in your record, and return. Do not open the pull request." You then open the pull request. Resume it again: "Pull request #N is open. Wait for CI and the review bots, reply on every thread, make the fixes, and push them. The review gate already ran. Put `ce-code-review`, `fit-review` and `cubic-loop` in `tools_used`. Do not put them in `tools_skipped`, except a review that `DECISIONS.md` waives." It returns when the pull request is green with no open thread. If `SendMessage` does not reach it, copy the brief to `briefs/<group>-builder-<n>.md` ("Briefs", item 5), add that sentence and the path of the old builder's report `reports/<group>.md`, save the file, and start the new builder from it.
 5. **One builder at a time.** Each group starts from the branch as the last merge left it, so each rebase happens once.
 6. Check the builder's result yourself: the checks on the head commit, the open threads and the labels. Then do the verify step. Merge only a group that is `verified #N`, or a group that got no planner. Right before the merge, check that the pull request's base is still `<integration branch>` (`gh pr view <N> --json baseRefName`). If it is not, do not merge: note it and continue. Then merge it (`RULES.md`, "Merge rules"). Set the status to `merged`.
 7. A `waiting` group can start when its condition is true. Check before each group:
@@ -110,13 +110,13 @@ Skip this phase if `origin/<integration branch>` exists.
 Do these steps in order for every helper, before any other step.
 
 1. Read the helper's record: `<orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`.
-   - A finished builder record (`partial` is `false`) with `ce-code-review` or `fit-review` in `tools_skipped` and the reason "subagent: the orchestrator runs it": run that review yourself now, at the top level, on the head commit. Send the findings to the builder to fix, or note them in the group's report. Then move the name from `tools_skipped` to `tools_used` in the record file. Keep a skip whose reason comes from "Skipped review lenses" in `DECISIONS.md`. Step 3 refuses the record while a "subagent:" skip is left.
+   - A finished builder record (`partial` is `false`) with `ce-code-review` or `fit-review` in `tools_skipped` and the reason "subagent: the orchestrator runs it": the builder pushed and did not open a pull request. Do not record the line yet. Run only the reviews that carry that reason. A review whose skip reason comes from "Skipped review lenses" in `DECISIONS.md` is waived: do not run it. Load `mcp__ccd_session_mgmt__set_session_model` and `mcp__ccd_session_mgmt__set_session_effort` with ToolSearch. Switch this session to the strongest model at `high`, say one line, and run those reviews yourself, `/ce-code-review` before `/fit-review`, on the builder's pushed head. Do not run `/cubic-loop` yourself: it edits and commits, and the builder owns every commit. Send the findings to the builder. It applies them in its worktree, runs `/cubic-loop` there, and returns. Then open the pull request. Switch the session back to the model and effort in "Start command". If the session tools are missing and this session is already the strongest model at `high`, run the reviews that are not waived here. If the tools are missing and this session is cheaper, do not judge on it: first record the builder's line with step 5 (`record-missing`, without `--complete`), then set the group to `blocked`, write the terminal line `claude --model <strongest alias> --effort high` in the summary, and go to the next group. On the normal path, after the reviews ran and the pull request is open: before you record, put `ce-code-review`, `fit-review` and `cubic-loop` in `tools_used` (except a review that `DECISIONS.md` waives), remove them from `tools_skipped`, and set `pr` to the new number. Keep a skip whose reason comes from "Skipped review lenses" in `DECISIONS.md`. Step 3 refuses the record while a "subagent:" skip is left. On the `record` command add `--gate-model "<the model that ran the two reviews>" --gate-effort high`. Then resume the builder for CI, as phase 2 says. The same `--gate-model` and `--gate-effort` go on that later record too.
 2. Take the numbers from the `<usage>` part of the helper's notice: `subagent_tokens`, `tool_uses` and `duration_ms`. Take the task id from the same notice. A helper that ran as its own session has no notice: leave the number flags out, and give its session id as the helper id.
 3. Run: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py record <orchestration folder>/<project>/<run folder> <orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json --context-tokens <subagent_tokens> --tool-uses <tool_uses> --duration-ms <duration_ms> --helper-id <task id>`. For a verifier, add `--plan <orchestration folder>/<project>/<run folder>/plans/<group>-plan.md`: the script then refuses `verified` when the record leaves out a unit of the plan.
 4. Exit 0: the line is in `runs.jsonl`. Continue. (If the output starts with "already recorded" and you did not record this hand-back before, the file is an old record: do step 5.)
 5. Exit 1, or no record file: do not send the helper back for this. Write the line yourself: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py record-missing <orchestration folder>/<project>/<run folder> --group <group> --role <role> --model "<model>" --effort <effort> --outcome "<what you know, and why the record was not valid>"`, with the same number flags and the helper id.
    - For a planner, add `--plan-path <path>`. Run `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py plan-ready <plan path> --validate-report <orchestration folder>/<project>/<run folder>/reports/<group>-fit-validate-plan.md`. If it exits 0, add `--verdict "<the text after `ready: `>"` and `--complete`.
-   - For a builder, add `--pr <number>` if a pull request is open. Add `--complete` only if the pull request is open, its checks are green, and `/ce-code-review` and `/fit-review` ran on its head commit (run them yourself at the top level if you cannot tell). Then also add `--tool-used ce-code-review --tool-used fit-review`. The check refuses `--complete` without both.
+   - For a builder, add `--pr <number>` after you have opened the pull request. Add `--complete` only if the pull request is open, its checks are green, `/ce-code-review` and `/fit-review` ran on the builder's pushed head on the strongest model at `high`, and `/cubic-loop` ran in the builder's worktree after the findings were applied. The commits that apply the findings are reviewed by `/cubic-loop` only. Then add `--tool-used <lens>` for each of the three that ran, and `--tool-skipped <lens>=<the reason from Skipped review lenses>` for each one that `DECISIONS.md` waives. A waived review stays out of `tools_used`. The check refuses `--complete` when one of the three is in neither list. When a judging review ran, also add `--gate-model "<that model>" --gate-effort high`.
    - For a verifier, add `--pr <number>`, and no `--complete`. The line gets the result `unknown`.
 6. Step 3 exits 2, or step 5 does not exit 0: read the message, correct the flag or the file it names, and run the same step once more. If it fails again, add one line to `STATE.md` with the command and its message, and continue. Name this helper under "Hand-backs" in the retro.
 7. **Make no change to `WORKLIST.md` for this helper before step 4, step 5 or step 6 is done.**
@@ -189,7 +189,7 @@ Never pass `--force`. A squash merge is kept. That is a default to revisit.
 4. Add one row to "Run log" in `WORKLIST.md`.
 5. Update the three status lines at the top of `README.md`.
 6. Write `reports/RETRO.md` in the form of `tools/RETRO.md`. Take the cost tables from `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py <orchestration folder>/<project>/<run folder>`. Set "Outcome" in "Taken by the run" once more first, and copy the count into the retro.
-7. Run the session-end skill, if this computer has one. Then stop. Do not leave a polling loop running.
+7. Release the lock (`runstate.py release`). That is the last write in the run folder. Then run the session-end skill, if this computer has one. It writes nothing in the run folder. Then stop. Do not leave a polling loop running.
 
 ## After the run (David)
 

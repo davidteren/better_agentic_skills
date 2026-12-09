@@ -57,7 +57,7 @@ def schema_keys(value):
     if isinstance(value, dict):
         for key, item in value.items():
             yield key
-            if key not in ("properties", "examples", "enum", "const", "required"):
+            if key not in ("properties", "examples", "enum", "const", "required", "dependentRequired"):
                 yield from schema_keys(item)
             elif key == "properties":
                 for prop in item.values():
@@ -119,13 +119,13 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
 
     def test_builder_lens_names_are_normalised(self):
         record = dict(load("builder-valid-1"), skills=[],
-                      tools_used=["/compound-engineering:ce-code-review", "FIT-REVIEW"])
+                      tools_used=["/compound-engineering:ce-code-review", "FIT-REVIEW", "cubic-loop"])
         self.assertEqual(handback.check_record(record)[1], [])
 
     def test_builder_skipped_lens_needs_a_reason(self):
         skipped = [{"tool": "ce-code-review", "reason": "subagent: the orchestrator runs it"},
                    {"tool": "fit-review", "reason": "  "}]
-        record = dict(load("builder-valid-1"), skills=[], tools_used=[], tools_skipped=skipped)
+        record = dict(load("builder-valid-1"), skills=[], tools_used=["cubic-loop"], tools_skipped=skipped)
         errors = handback.check_record(record)[1]
         self.assertEqual(len(errors), 1)
         self.assertTrue(errors[0].startswith('record.tools_used: must name "fit-review"'))
@@ -156,6 +156,55 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
                        tools_skipped=[{"tool": "ce-code-review", "reason": "owner skip (DECISIONS.md)"},
                                       {"tool": "fit-review", "reason": "owner skip (DECISIONS.md)"}])
         self.assertEqual(handback.lenses_left_to_run(decided), [])
+
+    def test_cubic_loop_is_never_left_for_the_orchestrator(self):
+        skipped = [{"tool": "ce-code-review", "reason": "subagent: the orchestrator runs it"},
+                   {"tool": "fit-review", "reason": "subagent: the orchestrator runs it"},
+                   {"tool": "cubic-loop", "reason": "subagent: the orchestrator runs it"}]
+        record = dict(load("builder-valid-1"), skills=[], tools_used=[], tools_skipped=skipped)
+        self.assertEqual(handback.lenses_left_to_run(record), ["ce-code-review", "fit-review"])
+        errors = handback.check_record(record)[1]
+        self.assertEqual(len(errors), 1)
+        self.assertTrue(errors[0].startswith('record.tools_skipped: "cubic-loop" runs in the builder\'s own worktree'))
+        waived = dict(record, tools_skipped=skipped[:2] + [{"tool": "cubic-loop", "reason": "no cubic account"}])
+        self.assertEqual(handback.check_record(waived)[1], [])
+
+    def test_a_first_return_waits_for_cubic_loop(self):
+        folder = self.make_run()
+        skipped = [{"tool": "ce-code-review", "reason": "subagent: the orchestrator runs it"},
+                   {"tool": "fit-review", "reason": "subagent: the orchestrator runs it"},
+                   {"tool": "cubic-loop", "reason": handback.CUBIC_FIRST_RETURN_REASON}]
+        path = self.returns_file(folder, skills=[], tools_used=[], tools_skipped=skipped)
+        self.assertEqual(run("check", path).returncode, 0)
+        first = run("record", folder, path)
+        self.assertEqual(first.returncode, 1)
+        self.assertIn("Run ce-code-review and fit-review yourself", first.stderr)
+        self.assertNotIn("Run cubic-loop", first.stderr)
+        path.write_text(json.dumps(dict(load("builder-valid-1"), skills=[], tools_used=["ce-code-review", "fit-review"],
+                                        tools_skipped=skipped[2:])))
+        pending = run("record", folder, path)
+        self.assertEqual(pending.returncode, 1)
+        self.assertIn("the builder has not run cubic-loop yet", pending.stderr)
+        self.assertFalse((folder / "runs.jsonl").exists())
+
+    def test_an_older_recorded_line_is_still_already_recorded(self):
+        folder = self.make_run()
+        old = dict(load("builder-valid-1"), skills=[], tools_used=["ce-code-review", "fit-review"])
+        (folder / "runs.jsonl").write_text(json.dumps(old) + "\n")
+        path = self.returns_file(folder, skills=[], tools_used=["ce-code-review", "fit-review"])
+        self.assertEqual(run("check", path).returncode, 1)
+        result = run("record", folder, path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(result.stdout.startswith("already recorded"))
+        self.assertEqual(len(self.lines(folder)), 1)
+
+    def test_the_gate_pair_is_both_or_neither(self):
+        record = dict(load("builder-valid-1"), gate_model="Fable 5.2")
+        self.assertIn("record.gate_effort: is required when gate_model is set", handback.check_record(record)[1])
+        record = dict(load("builder-valid-1"), gate_effort="high")
+        self.assertIn("record.gate_model: is required when gate_effort is set", handback.check_record(record)[1])
+        both = dict(load("builder-valid-1"), gate_model="Fable 5.2", gate_effort="high")
+        self.assertEqual(handback.check_record(both)[1], [])
 
     def test_lens_rule_skips_partial_and_orchestrator_records(self):
         partial = dict(load("builder-valid-1"), tools_used=[], partial=True)
@@ -210,7 +259,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.addCleanup(setattr, handback, "recorded_state", real)
         code, message = handback.cmd_record(argparse.Namespace(
             run_folder=str(folder), record=str(path), context_tokens=None, tool_uses=None,
-            duration_ms=None, helper_id="h1", plan=None))
+            duration_ms=None, helper_id="h1", plan=None, gate_model=None, gate_effort=None))
         self.assertEqual(code, 0, message)
         self.assertTrue(seen["held"])
         self.assertTrue((folder / "runs.jsonl.lock").is_file())
@@ -345,9 +394,58 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertEqual(refused.returncode, 1)
         self.assertIn("--tool-used", refused.stderr)
         self.assertFalse((folder / "runs.jsonl").exists())
-        result = run(*(base + ["--tool-used", "ce-code-review", "--tool-used", "fit-review"]))
+        result = run(*(base + ["--tool-used", "ce-code-review", "--tool-used", "fit-review",
+                               "--tool-used", "cubic-loop", "--gate-model", "Fable 5.2", "--gate-effort", "high"]))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.lines(folder)[0]["tools_used"], ["ce-code-review", "fit-review"])
+        line = self.lines(folder)[0]
+        self.assertEqual(line["tools_used"], ["ce-code-review", "fit-review", "cubic-loop"])
+        self.assertEqual((line["gate_model"], line["gate_effort"]), ("Fable 5.2", "high"))
+        half = run(*(base + ["--tool-used", "ce-code-review", "--tool-used", "fit-review",
+                             "--tool-used", "cubic-loop", "--gate-model", "Fable 5.2"]))
+        self.assertEqual(half.returncode, 2)
+        self.assertIn("pass both --gate-model and --gate-effort", half.stderr)
+        waived_folder = self.make_run()
+        waived_base = ["record-missing", waived_folder, "--group", "A", "--role", "builder",
+                       "--model", "Opus 5.5", "--effort", "medium", "--outcome", "no record",
+                       "--pr", "12", "--complete"]
+        waived = run(*(waived_base + ["--tool-used", "ce-code-review", "--tool-used", "cubic-loop",
+                                      "--tool-skipped", "fit-review=owner skip (DECISIONS.md)",
+                                      "--gate-model", "Fable 5.2", "--gate-effort", "high"]))
+        self.assertEqual(waived.returncode, 0, waived.stderr)
+        waived_line = self.lines(waived_folder)[0]
+        self.assertEqual(waived_line["tools_used"], ["ce-code-review", "cubic-loop"])
+        self.assertEqual(waived_line["tools_skipped"],
+                         [{"tool": "fit-review", "reason": "owner skip (DECISIONS.md)"}])
+        refused_skip = run(*(waived_base + ["--tool-used", "ce-code-review", "--tool-used", "cubic-loop",
+                                            "--tool-skipped", "fit-review=subagent: the orchestrator runs it",
+                                            "--gate-model", "Fable 5.2", "--gate-effort", "high"]))
+        self.assertEqual(refused_skip.returncode, 2)
+        self.assertIn("subagent reason", refused_skip.stderr)
+        cubic_first = run(*(waived_base + ["--tool-used", "ce-code-review", "--tool-used", "fit-review",
+                                           "--tool-skipped", "cubic-loop=builder: runs after the orchestrator's findings"]))
+        self.assertEqual(cubic_first.returncode, 2)
+        self.assertIn("cubic-loop before the findings", cubic_first.stderr)
+        both = run(*(waived_base + ["--tool-used", "ce-code-review", "--tool-used", "cubic-loop",
+                                    "--tool-used", "fit-review", "--tool-skipped", "fit-review=owner skip"]))
+        self.assertEqual(both.returncode, 2)
+        self.assertIn("not both", both.stderr)
+        verifier = run("record-missing", waived_folder, "--group", "A", "--role", "verifier", "--model", "Opus 5.5",
+                       "--effort", "medium", "--outcome", "no record", "--pr", "12",
+                       "--tool-skipped", "fit-review=owner skip")
+        self.assertEqual(verifier.returncode, 2)
+        self.assertIn("for a builder line only", verifier.stderr)
+        self.assertEqual(len(self.lines(waived_folder)), 1)
+
+    def test_a_helper_cannot_set_the_gate_model(self):
+        folder = self.make_run()
+        (folder / "returns").mkdir()
+        path = folder / "returns" / "A-builder.json"
+        path.write_text(json.dumps(dict(load("builder-valid-1"), gate_model="Haiku", gate_effort="low")))
+        result = run("record", folder, path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        line = self.lines(folder)[0]
+        self.assertNotIn("gate_model", line)
+        self.assertNotIn("gate_effort", line)
 
     def test_record_a_verifier_hand_back(self):
         folder = self.make_run()

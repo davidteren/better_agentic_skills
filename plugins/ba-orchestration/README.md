@@ -1,6 +1,6 @@
 # ba-orchestration
 
-Orchestrated runs for Claude Code. One orchestrator session starts planner helpers for a batch of work, then builder helpers that build it and open the pull requests. You review and merge. How a run works is in [docs/README.md](docs/README.md).
+Orchestrated runs for Claude Code. One orchestrator session starts planner helpers for a batch of work, then builder helpers that build it. The orchestrator runs `/ce-code-review` and `/fit-review`, each builder runs `/cubic-loop` in its own worktree, and the orchestrator opens the pull requests. You review and merge. How a run works is in [docs/README.md](docs/README.md).
 
 Install it from the `better-agentic-skills` marketplace:
 
@@ -14,6 +14,8 @@ The basics a run needs (operating system, Python, git, gh, models) and a first-r
 ## Built for Claude Code
 
 A run sets a model and an effort level for each helper, starts helpers from agent files, and resumes them. These are Claude Code features, so the orchestrator runs only in Claude Code. The scripts and the run folder are plain Python and Markdown, and another agent can read them. See [Built for Claude Code](../../README.md#built-for-claude-code) in the root README.
+
+Do not set `CLAUDE_CODE_SUBAGENT_MODEL` to a cheaper model. The review-gate lenses follow the session that starts them, so that variable would move the judges onto the cheap model. This precedence is read from the Claude Code docs and is not tested in a run. `/ce-code-review` and `/fit-review` start the lenses themselves, so no call or agent file of this plugin sets their model. The gate's model comes from the orchestrator, which switches its session to the strongest model at `high` for the two reviews.
 
 ## Set up
 
@@ -76,7 +78,7 @@ A missing required item stops the run at the start. To run without it on purpose
 - cubic and cubic-loop: gives cubic-loop. Reason: no cubic account for this project.
 ```
 
-The run then tells each helper to record that review in `tools_skipped`, with your reason. The review names are `ce-code-review` (from compound-engineering), `fit-review` (from expectation-fit) and `cubic-loop` (from cubic and cubic-loop). The hand-back check enforces only `ce-code-review` and `fit-review`: it does not check `cubic-loop`. It refuses a finished builder record that names `ce-code-review` or `fit-review` in neither `skills`, `tools_used` nor `tools_skipped` with a reason.
+The run then tells each helper to record that review in `tools_skipped`, with your reason. The review names are `ce-code-review` (from compound-engineering), `fit-review` (from expectation-fit) and `cubic-loop` (from cubic and cubic-loop). The hand-back check refuses a finished builder record that names `ce-code-review`, `fit-review` or `cubic-loop` in neither `skills`, `tools_used` nor `tools_skipped` with a reason.
 
 ### Known limit: two review skills hang inside a helper
 
@@ -139,7 +141,7 @@ How it works: once a minute the mod checks the modification times of the run fil
 
 ## Hard stops
 
-The `RULES.md` template of every run holds this list. Every planner, builder and verifier follows it.
+The `RULES.md` template of every run holds this list. Every planner, builder and verifier follows it. `hooks.json` registers the run pane only. It blocks nothing.
 
 - Never merge a pull request into the main branch. Never push to it.
 - Never tag, publish or release.

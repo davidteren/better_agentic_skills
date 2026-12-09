@@ -46,7 +46,7 @@ class TerminalUseTest(unittest.TestCase):
             self.assertIn(words, text)
 
     def test_templates_give_the_terminal_line(self):
-        line = TERMINAL_LINE.replace("<effort>", "medium")
+        line = TERMINAL_LINE.replace("<effort>", "high")
         for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
             self.assertIn(line, section(read(T / name), "## Start command"), name)
         self.assertIn("<model alias>", read(P / "skills" / "ba-orchestration-prepare" / "SKILL.md"))

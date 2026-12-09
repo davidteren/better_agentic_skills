@@ -1,8 +1,11 @@
 """Check the hand-back script (plugins/ba-orchestration/scripts/handback.py) and its schemas."""
 
+import argparse
 import contextlib
+import fcntl
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -181,6 +184,49 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         line = json.loads((folder / "runs.jsonl").read_text().splitlines()[0])
         self.assertEqual(list(line)[5:8], ["skills", "tools_used", "pr"])
         self.assertIn("fit-review", line["tools_used"])
+
+    def test_record_holds_the_runs_lock_across_the_duplicate_check(self):
+        folder = self.make_run()
+        path = self.returns_file(folder)
+        seen = {}
+        real = handback.recorded_state
+
+        def spy(runs_path, record):
+            lock_path = Path(runs_path).with_name(Path(runs_path).name + ".lock")
+            fd = os.open(str(lock_path), os.O_CREAT | os.O_RDWR)
+            try:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    seen["held"] = True
+                else:
+                    seen["held"] = False
+                    fcntl.flock(fd, fcntl.LOCK_UN)
+            finally:
+                os.close(fd)
+            return real(runs_path, record)
+
+        handback.recorded_state = spy
+        self.addCleanup(setattr, handback, "recorded_state", real)
+        code, message = handback.cmd_record(argparse.Namespace(
+            run_folder=str(folder), record=str(path), context_tokens=None, tool_uses=None,
+            duration_ms=None, helper_id="h1", plan=None))
+        self.assertEqual(code, 0, message)
+        self.assertTrue(seen["held"])
+        self.assertTrue((folder / "runs.jsonl.lock").is_file())
+
+    def test_record_drops_billed_fields_a_helper_wrote(self):
+        folder = self.make_run()
+        (folder / "returns").mkdir()
+        path = folder / "returns" / "A-builder.json"
+        record = dict(load("builder-valid-1"), billed_input=9, cache_read_tokens=8,
+                      cache_write_tokens=7, output_tokens=6, turns=4)
+        path.write_text(json.dumps(record))
+        self.assertEqual(run("record", folder, path, "--helper-id", "h1").returncode, 0)
+        line = json.loads((folder / "runs.jsonl").read_text().splitlines()[0])
+        self.assertIsNone(line["turns"])
+        for key in ("billed_input", "cache_read_tokens", "cache_write_tokens", "output_tokens"):
+            self.assertNotIn(key, line)
 
     def test_true_is_not_an_integer(self):
         self.assertEqual(len(handback.check_value(True, {"type": ["integer", "null"]})), 1)

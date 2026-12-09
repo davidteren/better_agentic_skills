@@ -209,7 +209,7 @@ class WorktreeSkillTextTest(unittest.TestCase):
             self.assertIn(fetch, merged, name)
             self.assertIn(tool + " remove" + args % base, merged, name)
             self.assertIn("branch kept", merged, name)
-            self.assertIn("Exit 2: the check did not run", merged, name)
+            self.assertIn("Exit 2: cleanup failed or did not run", merged, name)
             close = text.split("## Phase 3: close", 1)[1].split("\n## ", 1)[0]
             self.assertIn(fetch, close, name)
             self.assertIn(tool + " check" + args % base, close, name)

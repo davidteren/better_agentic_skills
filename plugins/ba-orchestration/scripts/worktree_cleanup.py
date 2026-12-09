@@ -20,8 +20,8 @@ deleted is not detected. It removes nothing.
 Exit 0: check says remove, remove did, stale listed (even if the list is
 empty), or the branch has no worktree. Exit 1: kept, with one reason line, or
 remove took the worktree away but kept the branch ("branch kept"). Exit 2: the
-check did not run, or REF does not exist (all three commands). Nothing is
-removed on exit 2.
+check did not run, REF does not exist (all three commands), or git worktree
+remove failed after the check. Do not assume what is left on exit 2.
 
 Python 3.9 or later, standard library only.
 """

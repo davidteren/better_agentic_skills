@@ -143,7 +143,7 @@ python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/worktree_cl
 - Exit 0: it was removed, or there was no worktree.
 - Exit 1 with a `keep:` line: it was kept. The line says why (`dirty`, `ignored files`, `unpushed`, `not merged`, `cannot tell`). Write that path and the line under "Limits left open" in `reports/SUMMARY.md`.
 - Exit 1 with `remove: worktree gone, branch kept`: the worktree was removed and only the local branch is left. Write that line under "Limits left open".
-- Exit 2: the check did not run (the base does not exist, or git failed), and nothing was removed. Add one line to `STATE.md` with the message, write "cleanup did not run: <message>" for the group under "Limits left open", and continue.
+- Exit 2: cleanup failed or did not run (the base does not exist, git failed, or `git worktree remove` failed after the check). Do not assume the worktree is gone or intact. Add one line to `STATE.md` with the message, write "cleanup failed: <message>" for the group under "Limits left open", and continue.
 
 Never pass `--force`. A squash merge is kept. That is a default to revisit.
 

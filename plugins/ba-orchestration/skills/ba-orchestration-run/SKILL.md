@@ -9,7 +9,7 @@ One command starts or resumes an orchestrated run. Calling this skill is the use
 
 ## Requires
 
-The helpers of a run call these. Check 4 of "Checks before the run" checks them at every start.
+The helpers of a run call these. Check 5 of "Checks before the run" checks them at every start.
 
 | Dependency | Kind | Used for |
 |---|---|---|
@@ -39,9 +39,11 @@ message on line 1, and on line 2: "Fix that file (the line the message names, if
 `/ba-orchestration-run <path>` again, or start with the full path of the run folder."
 
 With no path: list the run folders under the orchestration folder (newest first for each project),
-and ask which one. This is the only question the skill may ask.
+and ask which one. Skip a folder whose name starts with `.`. This is the only question the skill may ask.
 
-## Checks before the run (stop if one fails)
+## Checks before the run (stop if check 0, 1, 2, 3 or 5 fails)
+
+Check 4 only warns. A stale checkout does not stop a run.
 
 0. **The plugin variables are filled.** Do step 1 of "The lock" first, before any script runs.
 1. **The file exists.** If not, stop and show the folders that do exist.
@@ -60,7 +62,19 @@ and ask which one. This is the only question the skill may ask.
    - **The tool is not there** (a terminal, an editor, any place outside the desktop app). This check does not
      stop the run. Follow "Outside the desktop app".
 
-4. **The plugins and tools are there.** Run
+4. **The checkout.** Run it before the dependency check, so a dependency stop still shows the checkout. A run
+   builds in worktrees from the remote base branch, so a stale checkout does not stop the run. Run
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_checkout.py" --cwd <repository>`.
+   - Exit 0: continue.
+   - Exit 1: do not stop. Say each finding line, and say that a code search over the working files can return
+     old results on a stale checkout. Continue. Include the lines in the first `STATE.md` note you write.
+     Builders already use a worktree from the remote base branch. Planners search the checkout, so add this to
+     every planner brief: read the run's base ref with `git show` and `git grep`, not the working files and not
+     context retrieval, until the checkout is current. The base ref is the ref on the `main:` line in
+     main-branch mode, and `origin/<integration branch>` in integration-branch mode once that branch exists.
+   - Any other exit: the check did not run. Say the `error:` line. There is no `main:` line. Add the same line to every planner brief as exit 1, and take the base ref from `RULES.md`: `origin/<base branch>` in main-branch mode, and `origin/<integration branch>` in integration-branch mode once that branch exists. If that ref is not in this clone, stop: set this run's `QUEUE.md` row to `needs David (checkout check did not run)` and start no planner. Otherwise continue.
+
+5. **The plugins and tools are there.** Run
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_deps.py" --cwd <repository>`. A missing prerequisite is not a
    question: the run never asks about it.
    - Exit 0: continue. Say each `warning:` line in one line. Without Augment, helpers use exact search.
@@ -82,7 +96,7 @@ and ask which one. This is the only question the skill may ask.
      line and continue. Else stop with the shape below, like exit 1: set the `QUEUE.md` row to
      `needs David (dependency check failed)`, and name the message on line 1.
 
-When a check fails, stop with this shape and do nothing else (check 4 also sets the queue row):
+When a check fails, stop with this shape and do nothing else (check 5 also sets the queue row):
 
 - Line 1: what is wrong, in plain words.
 - Line 2: what to do. Example: "Open a new session in <project folder>, set one tier below the strongest model at `medium`, and run
@@ -239,7 +253,7 @@ stops. If the step does not exist or fails, note it in the summary and continue.
 The same call starts and resumes a run. A resumed run also needs a new session. Every start does these steps in
 this order:
 
-1. The checks ("Checks before the run").
+1. The checks ("Checks before the run"), including the checkout warning. A stale checkout does not stop the run.
 2. The lock ("The lock").
 3. The tools ("The run tools").
 4. The state: `python3 <run folder>/tools/scripts/runstate.py status <run folder>`.

@@ -2,7 +2,7 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
-## 0.8.5 (3 Dec 2026)
+## 0.8.8 (9 Dec 2026)
 
 The status skill's cheap model applies when you ask in plain words. Part of #26. `plugins/ba-orchestration/docs/TURNS.md` gains a current-rules index and leaves the November case study as it is. Part of #20.
 
@@ -18,6 +18,25 @@ The status skill's cheap model applies when you ask in plain words. Part of #26.
 - `plugins/ba-orchestration/docs/TURNS.md` now names the template sentences a reader should not take from the November case study. Part 1 and Part 2 are unchanged. The complete-plan rule after a usage limit is still not in this version.
 - Its merges point no longer says a run rule switch alone allows a merge. It names the owner's approval and the integration-branch gates, and says main-branch mode leaves merges to David.
 - The test checks the index's own planner sentence, and that both orchestrator templates still say it.
+
+## 0.8.7 (9 Dec 2026)
+
+Stop prepare on a stale checkout, and warn a run. Closes [issue #36](https://github.com/davidteren/better_agentic_skills/issues/36).
+
+- `scripts/check_checkout.py` fetches the remote and reports `behind:`, `ahead:` (unpushed commits on the main branch), `branch:` and `dirty:`, then, only when it reports a finding, a `main:` line that names the remote ref of the main branch. Exit 0 prints nothing. It asks the remote which branch is the default, so a stale `origin/HEAD` does not win, and it fetches that branch by name, so a single-branch clone is compared with the new default and not an old one. It does not pull or switch. Each git command stops after 120 seconds. SSH batch mode is added to an existing `GIT_SSH_COMMAND` or `core.sshCommand`, and an explicit `BatchMode=no` there is turned into yes. A `GIT_SSH` wrapper is left as it is. Exit 0 is clean and current. Exit 2 means the check did not run. The 120 second limit is a default to revisit.
+- Prepare runs it before anything else and stops on a finding. The owner updates the checkout and the check runs again in the same session, or the session reads every project file only from the ref on the `main:` line. The choice goes in `DECISIONS.md`. On a resume, prepare names each code-mapping helper whose output file is missing before it groups or writes the run folder. It reuses maps only when the goal and the source commit both match; other maps are moved aside intact, not deleted. The scratch path `.prepare-scratch/maps/` is a default to revisit. Its name starts with a dot so it is not listed as a run, and prepare copies its maps into the run folder and then deletes it. A helper brief repeats the checkout choice, so a helper does not search a stale checkout.
+- A run whose checkout check does not run still tells every planner to read `origin/<base branch>` from `RULES.md` (the integration branch, once it exists), and stops when that ref is not in the clone. Prepare records every finding line in `DECISIONS.md`, including `ahead:` and `dirty:`.
+- A run checks the checkout before the dependencies, reports the same findings and continues. It builds in worktrees from the latest remote base branch, and planner briefs are told to read that branch (the integration branch in integration-branch mode) rather than the stale checkout.
+
+## 0.8.6 (3 Dec 2026)
+
+A helper transcript can fill turns and billed tokens on its `runs.jsonl` line. Part of #14.
+
+- `transcript_cost.py` counts one assistant response once, even when the transcript repeats it on several lines, and sums input, cache read, cache write and output tokens. `apply` writes the new part onto the last line with that `helper_id`, and replaces `runs.jsonl` in one step. A fixture transcript covers the count. No real run was read.
+- `handback.py` and `transcript_cost.py` share `runs.jsonl.lock` from the read through the write, so a late hand-back is not lost when the billed fields are written. `apply` keeps the file mode of `runs.jsonl`, splits a transcript only on newline, and returns exit 2 when that file cannot be read or written.
+- The hand-back rule and the three return schemas say the notice does not supply `turns`. Each line stores the new part of a resumed helper's transcript, and the billed fields are absent from that line until `transcript_cost.py` runs. The script writes the `runs.jsonl` line, not the return file. A helper with no notice uses its session id, and its notice fields stay null. The return schemas say the same. The hand-back step says the line starts with `turns` null and no billed fields. The transcript command quotes its paths, so a run name with a space still works.
+- The builder cache lifetime is unchanged. `cacheTtl` is not set. `runs_cost.py` still reports `context_tokens`, not the billed fields.
+- Pull requests #37 and #38 claim 0.8.2, #39 claims 0.8.3, #40 claims 0.8.4, and #41 claims 0.8.5. This version is 0.8.6 so it stays ahead of them.
 
 ## 0.8.1 (2 Dec 2026)
 

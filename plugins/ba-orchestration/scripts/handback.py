@@ -34,9 +34,12 @@ Python 3.9 or later, standard library only.
 """
 
 import argparse
+import contextlib
+import fcntl
 import json
 import re
 import sys
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -55,6 +58,7 @@ ROLES = ("planner", "builder", "verifier")
 REVIEW_LENSES = ("ce-code-review", "fit-review")
 SUBAGENT_REASON = "subagent: the orchestrator runs it"
 COST_FIELDS = ("helper_id", "context_tokens", "tool_uses", "turns", "duration_ms")
+BILLED_FIELDS = ("billed_input", "cache_read_tokens", "cache_write_tokens", "output_tokens")
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 VERDICT_LINE = re.compile(
     r"^[\s>*`_-]*(?:verdict\s*[:.]?\s*)?[*`_]*\s*"
@@ -262,6 +266,8 @@ def read_record(path):
 def with_cost(record, context_tokens, tool_uses, duration_ms, helper_id):
     """Return a copy with the five orchestrator fields set. A helper's guess is dropped."""
     result = dict(record)
+    for key in BILLED_FIELDS:
+        result.pop(key, None)
     result["helper_id"] = helper_id
     result["context_tokens"] = context_tokens
     result["tool_uses"] = tool_uses
@@ -312,15 +318,50 @@ def recorded_state(runs_path, record):
     return "new", None
 
 
+_runs_lock_depth = threading.local()
+
+
+@contextlib.contextmanager
+def runs_lock(runs_path):
+    """Hold the lock beside runs.jsonl for one change to that file.
+
+    This script appends a line and transcript_cost.py replaces the file. Both
+    hold this lock from the read through the write, so one cannot drop the
+    other's line. Replacing the file changes its inode, so the lock is a
+    sidecar, not the file itself. The lock file stays beside runs.jsonl and
+    holds no data. A second take on the same thread waits for nothing: the
+    outer take still holds it.
+    """
+    depth = getattr(_runs_lock_depth, "n", 0)
+    if depth:
+        _runs_lock_depth.n = depth + 1
+        try:
+            yield
+        finally:
+            _runs_lock_depth.n = depth
+        return
+    path = Path(runs_path)
+    lock_path = path.with_name(path.name + ".lock")
+    with open(str(lock_path), "a") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        _runs_lock_depth.n = 1
+        try:
+            yield
+        finally:
+            _runs_lock_depth.n = 0
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
 def append_line(runs_path, line):
     runs_path = Path(runs_path)
-    prefix = ""
-    if runs_path.is_file():
-        data = runs_path.read_bytes()
-        if data and not data.endswith(b"\n"):
-            prefix = "\n"
-    with runs_path.open("a", encoding="utf-8") as handle:
-        handle.write(prefix + line + "\n")
+    with runs_lock(runs_path):
+        prefix = ""
+        if runs_path.is_file():
+            data = runs_path.read_bytes()
+            if data and not data.endswith(b"\n"):
+                prefix = "\n"
+        with runs_path.open("a", encoding="utf-8") as handle:
+            handle.write(prefix + line + "\n")
 
 
 def _heading_text(line):
@@ -531,14 +572,15 @@ def cmd_record(args):
         return 1, ("%s: the record says group %s, role %s, so its file must be named %s. %s"
                    % (path, record["group"], record["role"], wanted, USE_MISSING))
     runs = folder / "runs.jsonl"
-    state, old_id = recorded_state(runs, record)
-    if state == "same":
-        return 0, "already recorded: %s %s %s" % (record["group"], record["role"], record["ended_at"])
-    if state == "earlier-helper":
-        return 1, ("%s is the record of an earlier helper (%s, ended %s). This helper left no record. "
-                   "Use record-missing." % (path, old_id or "no helper id", record["ended_at"]))
-    line = line_for(record, load_schema(role))
-    append_line(runs, line)
+    with runs_lock(runs):
+        state, old_id = recorded_state(runs, record)
+        if state == "same":
+            return 0, "already recorded: %s %s %s" % (record["group"], record["role"], record["ended_at"])
+        if state == "earlier-helper":
+            return 1, ("%s is the record of an earlier helper (%s, ended %s). This helper left no record. "
+                       "Use record-missing." % (path, old_id or "no helper id", record["ended_at"]))
+        line = line_for(record, load_schema(role))
+        append_line(runs, line)
     return 0, line
 
 
@@ -564,15 +606,16 @@ def cmd_record_missing(args, now=None):
                      "or leave out --complete.")
         return 1, text
     runs = folder / "runs.jsonl"
-    if args.helper_id is not None:
-        # A resumed helper keeps its id but ends again with new numbers: that is a new line.
-        key = (args.group, args.role, args.helper_id, args.context_tokens, args.tool_uses, args.duration_ms)
-        for line in read_lines(runs):
-            if (line.get("group"), line.get("role"), line.get("helper_id"), line.get("context_tokens"),
-                    line.get("tool_uses"), line.get("duration_ms")) == key:
-                return 0, "already recorded: %s %s %s" % (args.group, args.role, args.helper_id)
-    line = line_for(record, load_schema(role))
-    append_line(runs, line)
+    with runs_lock(runs):
+        if args.helper_id is not None:
+            # A resumed helper keeps its id but ends again with new numbers: that is a new line.
+            key = (args.group, args.role, args.helper_id, args.context_tokens, args.tool_uses, args.duration_ms)
+            for line in read_lines(runs):
+                if (line.get("group"), line.get("role"), line.get("helper_id"), line.get("context_tokens"),
+                        line.get("tool_uses"), line.get("duration_ms")) == key:
+                    return 0, "already recorded: %s %s %s" % (args.group, args.role, args.helper_id)
+        line = line_for(record, load_schema(role))
+        append_line(runs, line)
     return 0, line
 
 

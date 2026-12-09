@@ -2,6 +2,17 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.12 (9 Dec 2026)
+
+A builder fixes a finding while it holds the context, and a merge keeps the commit of each item.
+
+- Builder rule 10 is now "Fix it now, or defer it". A builder fixes every real finding in the pull request. It defers only an older defect in a file the pull request does not change, a fix of more than about 50 code lines, or a choice from "What cannot be undone". Before, only new code with a silent wrong result had to be fixed.
+- A tracking item for a deferred finding names the pull request, the commit and the reason. The builder lists it under "Deferred" in `reports/<group>.md`. `reports/SUMMARY.md` gives the count for each group.
+- A thread that is answered as deferred closes only with a reason that rule 10 allows.
+- An agent merges a group into the integration branch with a merge commit (`gh pr merge <N> --merge`), never a squash. A squash merge drops the commit of each item, so `git log`, `git blame`, `git bisect` and `git revert` cannot see one item.
+- A commit names its item. A pull request that closes more than one item says "Merge method: merge commit" in its body, and the summary and "After the run (David)" say the same for the owner's merges.
+- The worktree of a group that the run merged can now be removed, because its commits are in the base. `worktree_cleanup.py` is not changed.
+
 ## 0.8.11 (9 Dec 2026)
 
 The plugin's own files agree on the review gate, the end of a run, and the names a hand-back records.

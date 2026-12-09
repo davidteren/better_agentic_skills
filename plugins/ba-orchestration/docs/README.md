@@ -40,6 +40,9 @@ Some names are fixed text that the scripts and skills look for: the plan heading
   - Do not set `CLAUDE_CODE_SUBAGENT_MODEL` to a cheaper model. The review-gate lenses follow the session that starts them, so that variable would move the judges onto the cheap model (read in the docs, not tested in a run). `/ce-code-review` and `/fit-review` start the lenses themselves, so no call or agent file of this plugin sets their model: the gate's model comes from the orchestrator's switch to the strongest model at `high`.
   - `omitClaudeMd` is `false` for all three agents, so each helper still loads your `CLAUDE.md` files.
   - `autoCompactWindow` is 200000 for all three, a starting guess until turns and tokens are recorded. `experimental` is not set yet.
+- **Skill model headers:** read in the [Claude Code skills docs](https://code.claude.com/docs/en/skills) on 2026-12-03 (not tested in a real session). A skill's `model` applies only when the user types `/name`. When Claude starts the skill itself, the session keeps its model, unless the skill sets `context: fork`: then the value is the forked subagent's model. `background: false` makes that subagent finish in the same turn and keeps the full tool set. The default `true` answers later, with fewer tools. Without a fork, `effort` applies for the rest of the turn. With `context: fork`, it is the fork's effort, unless `CLAUDE_CODE_EFFORT_LEVEL` is set.
+  - `ba-orchestration-status` sets `context: fork`, `background: false`, `model: haiku` and `effort: low`. It only reads, and it needs no chat history, so the cheap model applies when you ask in plain words too. It leaves `agent` unset, so the fork uses `general-purpose`. The built-in Explore agent follows the parent conversation's model, which would drop the cheap header.
+  - `ba-orchestration-setup` asks you questions, and `ba-orchestration-prepare` and `ba-orchestration-run` need the session and its tools. They set no `model` and stay in the session, so their model lines are advice, not a switch.
 - **Expectation Fit:** a planner runs `/fit-plan-assist` once before the plan, then `/fit-validate-plan mode:agent`. A builder runs `/fit-review mode:agent` once per head, after `/ce-code-review` and before `/cubic-loop`.
   - A builder that runs as a subagent pushes the branch and returns. It does not open the pull request. The orchestrator runs `/ce-code-review`, then `/fit-review`, on the strongest model at `high`, and sends the findings back. The builder applies them and runs `/cubic-loop` in its own worktree. Then the orchestrator opens the pull request and resumes the builder for CI, the review-bot replies and the fixes. The builder's `runs.jsonl` line records the model and effort of the two reviews as `gate_model` and `gate_effort`.
   - `/fit-review` takes `plan:<path>`. On a fix round it also takes `prior:<last report>`.
@@ -59,6 +62,7 @@ The rules a run follows are the templates in this plugin: `RULES.md` and the two
 | `STATE.md` | A log, with a stop block before each stop |
 | `LOCK` | The session that runs this run now |
 | `LOCK.mutex` | An empty file for the operating system lock |
+| `LIMIT` | The usage limit of each model and its reset time, written by `runstate.py limit` |
 | `plans/` | One plan per group |
 | `reports/` | Group reports, verify reports, `SUMMARY.md` and `RETRO.md` |
 | `briefs/` | One brief per helper: objective, output, tools and sources, limits, stop rule |

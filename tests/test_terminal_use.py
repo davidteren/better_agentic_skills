@@ -65,9 +65,11 @@ class TerminalUseTest(unittest.TestCase):
                       "Never say that a run has a problem because you cannot see its session"):
             self.assertIn(words, text)
         self.assertNotIn("say that sessions are not visible", text)
-        self.assertEqual(text.count("End the answer with one line"), 2)
-        self.assertIn('in place of the "Back on" line', text)
-        self.assertIn("skip step 3. The last line then comes from", text)
+        self.assertEqual(text.count("End the answer with one line"), 0)
+        self.assertEqual(text.count("The last line is:"), 1)
+        self.assertNotIn("Back on <model>", text)
+        self.assertIn("This status subagent could not load the session tools", text)
+        self.assertIn("Do not skip that", text)
 
 
 if __name__ == "__main__":

@@ -114,9 +114,12 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - `handback.py`: checks and records the hand-back records of helpers.
 - `runstate.py`: the run lock and the helper state files.
 - `runs_cost.py`: the cost report.
+- `transcript_cost.py`: reads a helper transcript and fills turns and billed tokens on its `runs.jsonl` line.
 - `run_snapshot.py`: one JSON snapshot of every run, for the run pane.
 - `plan_coverage.py`: the file check of the verify step.
 - `check_deps.py`: checks the plugins and tools a run needs.
+- `check_checkout.py`: reports a checkout that is behind, on another branch, or dirty. It fetches and does not update the checkout.
+- `worktree_cleanup.py`: removes a builder worktree only when it is clean and all its commits are in the base, and lists stale ones. A squash-merged worktree is kept.
 - `ba_config.py`: reads the user and project config files, prints the orchestration folder, and writes the config templates.
 
 [The plugin README](plugins/ba-orchestration/README.md#what-is-in-the-plugin) says more about each one.

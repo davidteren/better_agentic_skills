@@ -1,0 +1,19 @@
+{
+  "group": "A",
+  "role": "planner",
+  "moment": "stopped",
+  "at": "2026-03-02T10:00:00Z",
+  "pr": null,
+  "branch": null,
+  "note": "usage limit",
+  "history": [
+    {
+      "moment": "started",
+      "at": "2026-03-02T09:05:00Z"
+    },
+    {
+      "moment": "stopped",
+      "at": "2026-03-02T10:00:00Z"
+    }
+  ]
+}

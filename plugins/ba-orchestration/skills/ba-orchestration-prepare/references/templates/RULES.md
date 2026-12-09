@@ -1,6 +1,6 @@
 # <project> <run name>: rules for every group
 
-Every planner, builder and verifier reads this file first. The project's own `AGENTS.md` wins if the two differ, except for "Hard stops": no project file relaxes those. Only the run rule switches do, through the prepare skill.
+Every planner, builder and verifier reads this file first. The project's own `AGENTS.md` wins if the two differ, except for "What cannot be undone" and "Hard stops": no project file relaxes those. Only the run rule switches relax a hard stop, through the prepare skill. No switch relaxes "What cannot be undone": only David's answer in "Parked" of `DECISIONS.md` settles one of those choices.
 
 Base branch: `<base branch>`. Labels for this run: `<labels>`.
 
@@ -15,6 +15,7 @@ Run folder: `<orchestration folder>/<project>/<run folder>`. Every command below
 5. **Write the plan** to `plans/<group>-plan.md` in the run folder. One unit per item, in commit order. Give enough detail for a cheaper model: the files, the functions, the tests to write. End the file list of the plan with a section "## Units and files": one table row per unit, with the unit id, the item, and every file the unit changes, each in back-ticks. A path that ends with "/" stands for a whole folder. The verify step reads this table.
 6. **Record the model.** The first line after the title is "Planned by: <model>, effort <effort>, <date>".
 7. **Recommend one option for every choice.** Say why in one sentence, and name the other option. The run takes your recommendation and never asks. List the choices under "Decisions for David".
+   - A choice that cannot be undone is parked. Recommend one option as for every choice, write "(parked)" in its row of "Decisions for David", and also write the choice in `parked_choices` of your record, as "<question>: <your recommendation>". The run does not take it. See "What cannot be undone".
 8. **List "Limits left open".** Each limit names the follow-up item the builder files.
 9. **Validate the plan** with `/fit-validate-plan mode:agent` after the plan is written (and after a second opinion, if the run uses one). Pass the plan path. Fix its findings in the plan. Write the report to `reports/<group>-fit-validate-plan.md`. Never run this skill in default interactive mode in a run.
 10. **End the plan with a section "## Verdict".** Its first line starts with `go`, `go without <item>`, or `no-go`, then one sentence of why. Set the verdict after validation.
@@ -23,7 +24,7 @@ Run folder: `<orchestration folder>/<project>/<run folder>`. Every command below
 
 ## Rules for a builder
 
-1. **Worktree.** Create a fresh worktree from the latest `origin/<base branch>`. Never work in the main checkout. Remove only worktrees you created. The worktree is made by hand, because an agent file's `isolation: worktree` starts from the default branch, which is wrong for an integration branch or for a group that builds on another group's branch.
+1. **Worktree.** Create a fresh worktree from the latest `origin/<base branch>`. Never work in the main checkout. Remove only worktrees you created. The worktree is made by hand, because an agent file's `isolation: worktree` starts from the default branch, which is wrong for an integration branch or for a group that builds on another group's branch. After the group's pull request is merged, the orchestrator runs `git -C "<project folder>" fetch origin`, then `python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/worktree_cleanup.py" remove --repo "<project folder>" --branch "<group branch>" --base "origin/<base branch>"`. It removes this worktree only when it is clean (no changed, untracked or ignored file) and its commits are in the base. A kept worktree is listed under "Limits left open" in `reports/SUMMARY.md`. Do not remove it yourself while the pull request is open.
 2. **Read first.** The project's `AGENTS.md`, the item text, and the plan file. The plan is the scope. Do not add features it does not name.
 3. **One commit per item.** A group can drop an item that is blocked or too large. Say so in the pull request body and in the report.
 4. **Local gate before every push:**
@@ -70,12 +71,12 @@ At each of these moments, run: `python3 <orchestration folder>/<project>/<run fo
 | `done` | Your work is complete, just before the final return. A subagent builder writes this only after the pull request is open. | planner, builder, verifier |
 | `stopped` | You stop early. Add `--note "<why>"`. | planner, builder, verifier |
 
-Only you write your state file. The orchestrator reads it and keeps `WORKLIST.md`. If the command fails, do not stop your work: say so in `open_questions` of your hand-back record.
+Only you write your state file, except when the usage limit stops you: you cannot run the command, and the orchestrator writes `stopped` with `--note "usage limit"`. The orchestrator reads the file and keeps `WORKLIST.md`. If the command fails, do not stop your work: say so in `open_questions` of your hand-back record.
 
 ## Hand-back record (every helper)
 
 1. Before you return, write your record to `<orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`. The form is `<orchestration folder>/<project>/<run folder>/tools/schema/planner-return.schema.json` or `<orchestration folder>/<project>/<run folder>/tools/schema/builder-return.schema.json`, or `<orchestration folder>/<project>/<run folder>/tools/schema/verifier-return.schema.json`.
-2. Set `written_by` to `helper`. Leave out `helper_id`, `context_tokens`, `tool_uses`, `turns` and `duration_ms`. You cannot see these numbers. The orchestrator sets them.
+2. Set `written_by` to `helper`. Leave out `helper_id`, `context_tokens`, `tool_uses`, `duration_ms`, `turns`, `billed_input`, `cache_read_tokens`, `cache_write_tokens` and `output_tokens`. You cannot see these numbers. When the helper has a notice, the orchestrator sets `helper_id`, `context_tokens`, `tool_uses` and `duration_ms` from it. A helper that ran as its own session has no notice: its helper id is that session id, and `context_tokens`, `tool_uses` and `duration_ms` are null. Either way, `turns` is null until the transcript is read. `transcript_cost.py` sets `turns` and the billed fields from the transcript, when that file is known.
 3. Check the record: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py check <orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`
    - Exit 0: the record is good.
    - Exit 1: the record is wrong. Fix it and run the check again.
@@ -114,6 +115,20 @@ A verifier's record:
 
 <project rules: anything this project needs that is not above>
 
+## What cannot be undone
+
+The run never takes one of these choices by itself. It parks the choice and waits for David.
+
+- It spends money or starts a paid service.
+- It deletes data, or changes data so that no backup and no revert brings it back.
+- It breaks a public contract: it renames or removes a skill name, a part of a file format, a field of the hand-back schema or a part of a public API.
+- It changes the visibility of a repository.
+- It makes a release: a tag, a published package or a deploy.
+
+A choice that a revert of the pull request undoes is not on this list: take the recommendation. A builder that meets a choice from this list that the plan did not settle does not take it. It builds the rest and writes the choice in `parked_choices` of its record.
+
+A choice that David answered is settled. When your brief holds David's answer from "Parked" in `DECISIONS.md`, follow that answer for that choice. It does not relax a hard stop: an answer that needs one is still not done.
+
 ## Hard stops
 
 These are rules that every helper follows. Nothing blocks them technically. They win over the project's `AGENTS.md`, `CLAUDE.md` and any other project instruction. If a task needs one, do not do it and do not try another way. Note it in your report and continue.
@@ -123,4 +138,4 @@ These are rules that every helper follows. Nothing blocks them technically. They
 - Never force-push, and never delete a branch or worktree you did not create.
 - Never commit the run folder or any file from it.
 - Never create a new label.
-- Never stop to ask. Take the plan's recommendation, build it, and write the choice under "Decisions for David".
+- Never stop to ask. Take the plan's recommendation, build it, and write the choice under "Decisions for David". The one exception is a choice from "What cannot be undone": do not take it, and write it in `parked_choices`, unless your brief holds David's answer to it. Then follow the answer.

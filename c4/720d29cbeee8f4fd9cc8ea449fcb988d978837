@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_17281b8928b594::t_4b078be55eed9f 10,13
+README.md
+  s_17281b8928b594::t_9e3c5c90d54597 67
+plugins/ba-orchestration/docs/FILES.md
+  s_17281b8928b594::t_3e5f75dc75d848 151,221
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.integration-branch-additions.md
+  s_17281b8928b594::t_0b14054cc6612d 5
+tests/test_fix_first.py
+  s_17281b8928b594::t_e2a2bb16f25ffe 32-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c4720d29cbeee8f4fd9cc8ea449fcb988d978837",
+  "prompts": {},
+  "sessions": {
+    "s_17281b8928b594": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eea0407c-ad69-472f-8b2e-b190bebac589",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

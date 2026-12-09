@@ -6,7 +6,7 @@ Changes to the `ba-orchestration` plugin, newest first. The version is the one i
 
 A builder fixes a finding while it holds the context, and a merge keeps the commit of each item.
 
-- Builder rule 10 is now "Fix it now, or defer it". A builder fixes every real finding in the pull request. It defers only an older defect in a file the pull request does not change, a fix of more than about 50 code lines, or a choice from "What cannot be undone". Before, only new code with a silent wrong result had to be fixed.
+- Builder rule 10 is now "Fix it now, or defer it". A builder fixes every real finding in the pull request. It defers only an older defect in a file the pull request does not change, a fix of more than about 50 code lines, a limit the plan left open, or a choice from "What cannot be undone". Before, only new code with a silent wrong result had to be fixed.
 - A tracking item for a deferred finding names the pull request, the commit and the reason. The builder lists it under "Deferred" in `reports/<group>.md`. `reports/SUMMARY.md` gives the count for each group.
 - A thread that is answered as deferred closes only with a reason that rule 10 allows.
 - An agent merges a group into the integration branch with a merge commit (`gh pr merge <N> --merge`), never a squash. A squash merge drops the commit of each item, so `git log`, `git blame`, `git bisect` and `git revert` cannot see one item.

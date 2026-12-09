@@ -15,7 +15,7 @@ def read(path):
 class FixFirstTest(unittest.TestCase):
     def test_builder_rule_names_the_only_reasons_to_defer(self):
         text = read(TEMPLATES / "RULES.md")
-        for needle in ["Fix it now, or defer it.", "`older defect`", "`large`", "`parked`",
+        for needle in ["Fix it now, or defer it.", "`older defect`", "`large`", "`plan limit`", "`parked`",
                        "The item names this pull request"]:
             self.assertIn(needle, text)
 

@@ -174,7 +174,7 @@ David merges after the run has stopped, so most merges happen when no orchestrat
 ## Phase 3: close
 
 1. Check each open pull request once more for new review threads. Reply on each one. For each group whose pull request has merged, run the worktree commands above.
-2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the CI state and the open threads. Add "Decisions for David" (every choice the run took), the files that more than one pull request changes, and a suggested merge order. Order of the summary: first the parked groups, each with its question and its default, then what else needs David, then a passed run cap, then one line per group, then "Decisions for David".
+2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the CI state and the open threads. For each group, give the count of deferred findings and their tracking items, from "Deferred" in `reports/<group>.md`. Add "Decisions for David" (every choice the run took), the files that more than one pull request changes, and a suggested merge order. For each pull request that closes more than one item, say: merge with a merge commit. Order of the summary: first the parked groups, each with its question and its default, then what else needs David, then a passed run cap, then one line per group, then "Decisions for David".
    - List each worktree of this run that is still there, with its reason. Run `git -C "<project folder>" fetch origin` once, then for each group `python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/worktree_cleanup.py" check --repo "<project folder>" --branch "<group branch>" --base "origin/<base branch>"`. Put each `keep:` and `remove:` line in the summary. An `absent:` line means the worktree is gone: leave it out.
    - Add a section "After you merge" with the two worktree commands above, once for each group whose worktree is still there, with the group branch filled in.
 3. In the summary, the line of each group says one of these:
@@ -190,7 +190,7 @@ David merges after the run has stopped, so most merges happen when no orchestrat
 ## After the run (David)
 
 1. Read `reports/SUMMARY.md`, and "Decisions for David" in it.
-2. Review and merge the pull requests in the suggested order. Say which decisions you want changed. An agent changes them before the merge. A session that sees your merge or your change sets "Outcome" in `DECISIONS.md` to `kept` or `changed`.
+2. Review and merge the pull requests in the suggested order. Use a merge commit for a pull request that closes more than one item: a squash merge drops the commit of each item. Say which decisions you want changed. An agent changes them before the merge. A session that sees your merge or your change sets "Outcome" in `DECISIONS.md` to `kept` or `changed`.
 3. After you merge, run the commands under "After you merge" in `reports/SUMMARY.md` for the groups you merged. They need no model. Each one removes a worktree only when it is clean and its commits are in the base, and prints why it kept one. Starting the run again with the start command also does it (Phase 3, step 1), but that starts a model session.
 4. Do the project's release steps, if this run is a release. A person approves a release.
 5. For a parked question: write your answer in "Parked (the run waits for David)" in `DECISIONS.md`. Then start the run again with the same command. It builds the group.

@@ -65,7 +65,7 @@ Part 3 stays open. Items 1 to 5 and 7 need transcripts, hook lists, harness text
     - If `main` is ahead, start a sync helper first.
     - Else, start one builder (`Agent`, model `opus`, effort `medium`).
   - If a builder hands back with checks pending or threads open: send it back with `SendMessage`.
-  - If a builder hands back green with no open thread: verify with `gh pr checks` and a GraphQL `reviewThreads` query. Squash-merge into the branch with `gh pr merge --squash`. Set `merged`.
+  - If a builder hands back green with no open thread: verify with `gh pr checks` and a GraphQL `reviewThreads` query. Squash-merge into the branch with `gh pr merge --squash`. Set `merged`. (That was the v2.0 rule. Since 0.8.12 the merge is a merge commit, `gh pr merge --merge`, so each item keeps its commit.)
 - When only `waiting` groups are left, or the run is told to end: stop the helpers with `TaskStop`. Write `STATE.md`, `WORKLIST.md` and the `QUEUE.md` rows. Push local-only commits. Run the author's session-end skill (not part of this plugin), which archives the session.
 
 ### Planner turn (Fable 5.2, `high`, read-only)
@@ -149,7 +149,7 @@ Rule numbers refer to the `RULES.md` of the v2.0 run. The current template numbe
 | PR body: What/Why/How, "Decisions for David", labels | David reads the choices before `main`; labels are required. | Run rules, builder rule 7; Repo rules, "Labels" |
 | Cubic: incremental only | A full review re-meters every line against the paid quota. | Global rules, "Cubic cost rule"; Run rules, builder rule 9 |
 | Reply on every thread with `**Claude:**` | `gh` posts as David, so each agent must sign its comments. | Global rules, "Agent attribution"; Repo rules, "After the pull request is open" |
-| Fix or file | A silent wrong result from new code is fixed now; an older defect gets an issue. | Repo rules, "Fix it in the pull request, or file an issue?"; Run rules, builder rule 10 |
+| Fix or file | A silent wrong result from new code is fixed now; an older defect gets an issue. (Since 0.8.12: every real finding is fixed now, unless it is an older defect in an unchanged file, a large fix or a parked choice.) | Repo rules, "Fix it in the pull request, or file an issue?"; Run rules, builder rule 10 |
 | Do not merge | The orchestrator verifies and merges. | Orchestrator brief for the builder |
 
 ## Part 3: what is not yet known (dig deeper later)

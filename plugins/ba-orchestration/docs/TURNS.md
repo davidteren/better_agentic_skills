@@ -19,6 +19,18 @@ Later changes, also tracked in the author's private repository:
 
 Part 1 below does not show these steps.
 
+## Current rules in this version
+
+Part 1 and Part 2 stay as the November case study. They are not edited to match later templates. A run follows the files named in the first paragraph. These points are the ones a reader would otherwise take from Part 1:
+
+- **How many planners.** Both orchestrator templates say "Run at most three planners at the same time." Part 1's "up to three" matches this version.
+- **A usage limit.** Both orchestrator templates say: write the state in `WORKLIST.md`, wait for the limit to reset, and continue the same group from its report. Do not skip the group. Treating a complete plan file as `go` after a limit stop is still not a template rule (the Part 2 row, and Part 3 item 6). That rule is tracked in issue #15.
+- **Merges.** A run rule switch alone does not let an agent merge. In main-branch mode the orchestrator template never merges into the main branch: David merges. In integration-branch mode an agent merges into the integration branch only when the owner allowed agent merges for that run, and, on the head commit, the review gate is done, every check is green, every review thread has a reply, the labels are set, and the group is `verified #N` (or got no planner). No mode merges the integration branch into the main branch. Part 1's squash-merge was into `integration/v2.0`, which that run allowed.
+- **Who writes `runs.jsonl`.** The helper writes a hand-back record. The orchestrator makes the line. Part 1's parentheticals already say this.
+- **The run guard.** Removed in 0.7.0. Hard stops are rules in `RULES.md`, not a hook. The Sources table still names the old hook because that run had it.
+
+Part 3 stays open. Items 1 to 5 and 7 need transcripts, hook lists, harness text or diagrams that this file does not invent. Item 6 stays open until the templates say it.
+
 ## Sources, with short names
 
 | Short name | File or thing |
@@ -147,5 +159,5 @@ Rule numbers refer to the `RULES.md` of the v2.0 run. The current template numbe
 3. **Codex details.** Which model `codex exec` picked (reports name `gpt-6.2-astra` and `gpt-6.2-sol`), with which settings, and what it cost.
 4. **Hooks.** The full list of hooks that fire in a turn (memory guard, nudges, gate, Stop-hook checkpoint), and where each is defined.
 5. **Harness rules.** Which steps come from the Claude Code system prompt, not from our files: task lists, wrap-up, session cards, auto-mode checks.
-6. **Rules not yet written.** Using a complete plan file after a limit stop, and budgeting Fable planners against the usage limit. Both are candidates for `IMPROVEMENTS.md`.
+6. **Rules not yet written.** Using a complete plan file after a limit stop, and budgeting Fable planners against the usage limit. The current template waits and continues the same group (see "Current rules in this version"). The complete-plan rule, and a planner budget tighter than three, are not in this version. Both are candidates for `IMPROVEMENTS.md`. Tracked in issue #15.
 7. **Diagrams.** A flow diagram for each turn and one for the whole run. Not tracked yet.

@@ -2,6 +2,23 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.8 (9 Dec 2026)
+
+The status skill's cheap model applies when you ask in plain words. Part of #26. `plugins/ba-orchestration/docs/TURNS.md` gains a current-rules index and leaves the November case study as it is. Part of #20.
+
+- `ba-orchestration-status` sets `context: fork` and `background: false`, with `model: haiku` and `effort: low`. A skill's `model` applies only to a typed `/name`, except in a fork, where it is the subagent's model. The fork waits in the same turn. The docs section "Skill model headers" says which skills' headers apply when, from the Claude Code skills docs read on 2026-12-03.
+- A fork cannot ask a question and wait, so the detail of one run comes from the argument. The "Back on" line is gone: the parent session never leaves its model.
+- If the fork cannot load the session tools, the answer says so. It does not treat a missing session list as a checked live state.
+- A test pins the status skill's `context`, `background`, `model` and `effort`.
+- Not checked: a real session. That check stays open in #26.
+- The fork gets the user's request through `$ARGUMENTS`, and the description tells Claude to pass the project and run when it starts the skill from plain words. Without that, the fork had no way to pick the detail view.
+- A run name is all the text after the project, spaces included, not only the next word. The overview's closing example writes the full run folder name.
+- The project is the longest project folder name that starts the argument, so a project name with spaces also resolves a run. Before, only the first word was taken as the project.
+- The model line names its source: the fork's own system prompt. Before, the skill asked for the model name and forbade reading it.
+- `plugins/ba-orchestration/docs/TURNS.md` now names the template sentences a reader should not take from the November case study. Part 1 and Part 2 are unchanged. The complete-plan rule after a usage limit is still not in this version.
+- Its merges point no longer says a run rule switch alone allows a merge. It names the owner's approval and the integration-branch gates, and says main-branch mode leaves merges to David.
+- The test checks the index's own planner sentence, and that both orchestrator templates still say it.
+
 ## 0.8.7 (9 Dec 2026)
 
 Stop prepare on a stale checkout, and warn a run. Closes [issue #36](https://github.com/davidteren/better_agentic_skills/issues/36).

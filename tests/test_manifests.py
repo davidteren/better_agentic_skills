@@ -50,6 +50,36 @@ class ReadmeTest(unittest.TestCase):
             self.assertIn("`%s`" % script.name, readme, script.name)
 
 
+class StatusSkillModelTest(unittest.TestCase):
+    def test_status_skill_forks_on_the_cheap_model(self):
+        path = ROOT / "plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md"
+        fields = frontmatter(path.read_text(encoding="utf-8"))
+        self.assertEqual(fields.get("context"), "fork")
+        self.assertEqual(fields.get("background"), "false")
+        self.assertEqual(fields.get("model"), "haiku")
+        self.assertEqual(fields.get("effort"), "low")
+        self.assertNotIn("agent", fields)
+        text = path.read_text(encoding="utf-8")
+        self.assertIn("Using Haiku at `low` in a subagent", text)
+        self.assertIn("The skill's Haiku setting did not apply here.", text)
+        self.assertIn("$ARGUMENTS", text)
+        self.assertIn("find the longest one whose name, followed by a space, starts the argument", text)
+        self.assertIn("Never take only the first word as the project", text)
+        docs = (ROOT / "plugins/ba-orchestration/docs/README.md").read_text(encoding="utf-8")
+        self.assertIn("https://code.claude.com/docs/en/skills", docs)
+        self.assertIn("2026-12-03", docs)
+        self.assertIn("They set no `model`", docs)
+        turns = (ROOT / "plugins/ba-orchestration/docs/TURNS.md").read_text(encoding="utf-8")
+        self.assertIn("not the current rules", turns)
+        self.assertIn("## Current rules in this version", turns)
+        planners = "Run at most three planners at the same time."
+        self.assertIn(planners, turns)
+        templates = ROOT / "plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates"
+        for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
+            self.assertIn(planners, (templates / name).read_text(encoding="utf-8"))
+        self.assertIn("A run rule switch alone does not let an agent merge.", turns)
+
+
 class SkillTest(unittest.TestCase):
     def skill_files(self):
         return sorted(ROOT.glob("plugins/*/skills/*/SKILL.md"))

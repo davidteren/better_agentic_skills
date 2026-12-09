@@ -221,6 +221,7 @@ class LimitRuleTextTest(unittest.TestCase):
         for text in (run, status):
             self.assertIn("waiting (limit until <date>)", text)
         self.assertIn("waits for the usage limit until <date>", status)
+        self.assertIn("rule 7 of `QUEUE.md` allows it", status)
         self.assertIn("A fresh lock wins", status)
         self.assertIn("limit: unreadable", run)
         self.assertIn("step 4 of", run)

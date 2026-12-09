@@ -161,7 +161,10 @@ One line for each run or brief that has started, in `QUEUE.md` order. No table, 
 
 One line for each `waiting` row: what it is, and what it waits for. Mark the ones that can start now with
 "can start now". Give no commands here. For a row that says `waiting (limit until <date>)`, write "waits for the
-usage limit until <date>", and "can start now" when that date is passed.
+usage limit until <date>", and "can start now" when that date is passed. Also write "can start now" before that
+date when rule 7 of `QUEUE.md` allows it: the run's next work needs no limited model (for example a group whose
+"Plan fallback" cell in its `WORKLIST.md` names a model that no limit holds), and, when that work is planning, no
+other run is planning.
 
 ### 3. A little more on each
 

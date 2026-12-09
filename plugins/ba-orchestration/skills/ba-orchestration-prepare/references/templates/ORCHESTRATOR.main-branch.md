@@ -190,7 +190,7 @@ David merges after the run has stopped, so most merges happen when no orchestrat
 ## After the run (David)
 
 1. Read `reports/SUMMARY.md`, and "Decisions for David" in it.
-2. Review and merge the pull requests in the suggested order. Use a merge commit for a pull request that closes more than one item: a squash merge drops the commit of each item. Say which decisions you want changed. An agent changes them before the merge. A session that sees your merge or your change sets "Outcome" in `DECISIONS.md` to `kept` or `changed`.
+2. Review and merge the pull requests in the suggested order. Use a merge commit (`gh pr merge <N> --merge`, or "Create a merge commit" on the merge button) for a pull request that closes more than one item: a squash merge drops the commit of each item. Say which decisions you want changed. An agent changes them before the merge. A session that sees your merge or your change sets "Outcome" in `DECISIONS.md` to `kept` or `changed`.
 3. After you merge, run the commands under "After you merge" in `reports/SUMMARY.md` for the groups you merged. They need no model. Each one removes a worktree only when it is clean and its commits are in the base, and prints why it kept one. Starting the run again with the start command also does it (Phase 3, step 1), but that starts a model session.
 4. Do the project's release steps, if this run is a release. A person approves a release.
 5. For a parked question: write your answer in "Parked (the run waits for David)" in `DECISIONS.md`. Then start the run again with the same command. It builds the group.

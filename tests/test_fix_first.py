@@ -24,7 +24,7 @@ class FixFirstTest(unittest.TestCase):
             with self.subTest(file=name):
                 self.assertIn("the count of deferred findings", read(TEMPLATES / name))
 
-    def test_no_template_squashes(self):
+    def test_agent_merge_is_a_merge_commit(self):
         self.assertIn("`gh pr merge <N> --merge`", read(TEMPLATES / "RULES.integration-branch-additions.md"))
         for path in TEMPLATES.iterdir():
             if path.is_file():

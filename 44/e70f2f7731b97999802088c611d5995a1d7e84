@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_17281b8928b594::t_087676af63ecfc 13
+plugins/ba-orchestration/docs/FILES.md
+  s_17281b8928b594::t_06ad9442cd968f 318
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_17281b8928b594::t_8b324ae0ab9b1c 67,69,76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "44e70f2f7731b97999802088c611d5995a1d7e84",
+  "prompts": {},
+  "sessions": {
+    "s_17281b8928b594": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eea0407c-ad69-472f-8b2e-b190bebac589",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

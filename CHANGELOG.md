@@ -16,7 +16,6 @@ The plugin's own files agree on the review gate, the end of a run, and the names
 - The orchestrator runs only the reviews that carry the subagent reason, never one that `DECISIONS.md` waives, including when the session tools are missing. A complete builder line records a waived review with `--tool-skipped`, not `--tool-used`. The builder pushes the commits that apply the findings before the pull request is opened. The orchestrator then resumes the builder for CI and the review replies. It records the builder's line before it sets a group `blocked`. A replacement builder starts from a copied brief file that names the old report. `--complete` says which review saw which commits: the two reviews see the pushed head, and `/cubic-loop` sees the commits that apply their findings.
 - The end of a run releases the lock, then runs the session-end skill. The release is the last write. The skill is the last step and writes nothing in the run folder.
 - Every start sets the `QUEUE.md` row to `running` after the lock. Planner and builder briefs name "Helper state". The planner example record includes `tools_used` and `tools_skipped`.
-
 - `handback.py record-missing` refuses `--tool-used` or `--tool-skipped` on a planner or verifier line, a lens named twice (or in both lists), and the skip reason that means `cubic-loop` has not run yet.
 - The templates say the "put the reviews in `tools_used`" step is for the normal path only, not the blocked `record-missing` path. `docs/README.md` says `gate_model` and `gate_effort` are optional and set by the orchestrator.
 

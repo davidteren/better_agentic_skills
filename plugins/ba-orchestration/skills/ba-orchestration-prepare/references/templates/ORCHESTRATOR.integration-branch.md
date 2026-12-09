@@ -64,6 +64,8 @@ Skip this phase if `origin/<integration branch>` exists.
 
 ## Phase 2: build and merge
 
+Before the first builder, when this run allows agent merges: run `gh api "repos/{owner}/{repo}" --jq .allow_merge_commit` in the project folder. If it prints `false`, start no builder. Write the cause in `STATE.md` and in the summary, set this run's `QUEUE.md` row to `needs David (allow merge commits in the repository settings, then start the run again)`, and go to Phase 3. Any other answer does not stop the run.
+
 1. **Merge `<main branch>` forward first** if `origin/<main branch>` has commits that `origin/<integration branch>` does not have (`RULES.md`, merge rule 5). Check this again before each group.
 2. Take the first `plan-go` group in the worklist order.
 3. Start one builder with the model and effort in the "Build" column. Its brief is the file `briefs/<group>-builder.md`. See "Briefs".

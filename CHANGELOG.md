@@ -2,6 +2,20 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.9 (9 Dec 2026)
+
+Remove a builder's worktree after its pull request is merged. Part of [issue #27](https://github.com/davidteren/better_agentic_skills/issues/27): squash-merged worktrees are still kept, and the move of the open problem to `docs/LEARNINGS.md` waits for a run.
+
+- `scripts/worktree_cleanup.py` removes the worktree and the local branch only when the worktree is clean and every commit is already in the base. Clean also means no ignored file, because `git worktree remove` deletes ignored files with the folder. Dirty, unpushed and unmerged worktrees are kept. It never uses `--force`. It deletes the local branch only while it still points at the commit it checked, so a stale local checkout of the base does not keep it.
+- `stale` lists worktrees whose commit is in the base and worktrees with no branch (detached), with their size, and removes nothing. A branch whose remote was deleted is not detected.
+- A base that does not exist is an error (exit 2) for `check`, `remove` and `stale`, not a kept or merged worktree. The templates say what the orchestrator does on exit 2, and that exit 1 with "branch kept" means the worktree is gone.
+- Every cleanup command quotes its paths, so a project folder with a space stays one argument, and fetches first, also in `RULES.md` and the status skill.
+- Exit 2 also covers a failed `git worktree remove` after the check, so the templates tell the orchestrator not to assume the worktree is gone or intact.
+- A squash merge is kept, because those commits are not in the base. That is a default to revisit.
+- The run skill, the orchestrator templates and `RULES.md` fetch first and call it with `origin/<base>` after a merge, by its full path in the run folder. The close phase lists each worktree of the run that is still there, with the reason from `check`. A main-branch run's summary gets the commands to run after David merges, since the run has stopped by then.
+- The status skill reports the stale list once per project, not for each run, and does not remove anything.
+- Open problem 1 in `docs/IMPROVEMENTS.md` stays until a run has used this. Then it moves to `docs/LEARNINGS.md`.
+
 ## 0.8.8 (9 Dec 2026)
 
 The status skill's cheap model applies when you ask in plain words. Part of #26. `plugins/ba-orchestration/docs/TURNS.md` gains a current-rules index and leaves the November case study as it is. Part of #20.

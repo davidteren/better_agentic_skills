@@ -279,4 +279,4 @@ this order:
    - Start no helper in this step. Use these readings in step 6.
 5. Read `ORCHESTRATOR.md` in full, then the last stop block of `STATE.md`, `WORKLIST.md`, `RULES.md` and
    `DECISIONS.md`.
-6. Run the file's phases.
+6. Run the file's phases. When a group's pull request has merged, run the worktree commands in `ORCHESTRATOR.md` ("When a pull request has merged"): `git -C "<project folder>" fetch origin`, then `python3 "<run folder>/tools/scripts/worktree_cleanup.py" remove --repo "<project folder>" --branch "<group branch>" --base "origin/<base branch>"`, with the base that `ORCHESTRATOR.md` names (`origin/<integration branch>` in an integration run). It removes a worktree only when that worktree is clean (no changed, untracked or ignored file) and its commits are already in the base. It never uses `--force`. On a resume, this is how pull requests that David merged after the run stopped get their worktrees removed.

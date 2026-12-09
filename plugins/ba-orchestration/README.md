@@ -99,6 +99,7 @@ The fix is item 5 of [issue #5](https://github.com/davidteren/better_agentic_ski
 | Script | `scripts/ba_config.py` | Reads the config files. Prints the orchestration folder (`folder`) and every setting with its source (`show`). Writes the config templates and the folder (`write-user`, `write-project`, `init-folder`). |
 | Script | `scripts/check_deps.py` | Checks the plugins and tools a run needs. The prepare and run skills call it at the start. |
 | Script | `scripts/check_checkout.py` | Reports a checkout that is behind the main branch, has unpushed commits on the main branch, is on another branch, or is dirty. It fetches and does not update the checkout. Prepare stops on a finding. A run warns, and tells planners to read the remote base branch. |
+| Script | `scripts/worktree_cleanup.py` | Removes a builder worktree after its pull request is merged, only when the worktree is clean (no changed, untracked or ignored file) and its commits are in the base. `check` gives the reason a worktree is kept. `stale` lists merged and detached worktrees and removes nothing. |
 | Script | `scripts/runstate.py` | The run lock (`acquire`, `heartbeat`, `release`), the helper state files (`helper`) and a read-only `status`. |
 | Script | `scripts/handback.py` | Checks a helper's hand-back record (`check`). Writes the `runs.jsonl` line (`record`, `record-missing`). Checks that a plan is complete (`plan-ready`). |
 | Script | `scripts/plan_coverage.py` | The file check of the verify step. It compares the files of a pull request with the plan's "Units and files" table. |

@@ -119,6 +119,7 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - `plan_coverage.py`: the file check of the verify step.
 - `check_deps.py`: checks the plugins and tools a run needs.
 - `check_checkout.py`: reports a checkout that is behind, on another branch, or dirty. It fetches and does not update the checkout.
+- `worktree_cleanup.py`: removes a builder worktree only when it is clean and all its commits are in the base, and lists stale ones. A squash-merged worktree is kept.
 - `ba_config.py`: reads the user and project config files, prints the orchestration folder, and writes the config templates.
 
 [The plugin README](plugins/ba-orchestration/README.md#what-is-in-the-plugin) says more about each one.

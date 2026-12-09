@@ -123,10 +123,30 @@ A builder's report is a claim. Before a group counts as done, a verifier with a 
 5. **One fix round.** After the first `needs-fix`, send the builder back once with the path of `reports/<group>-verify.md`. This is one fix round of the group. If the group has no fix round left, or the builder pushes no new commit, do step 6. If the builder is over its cap, a new builder continues from the triage file. When the fix is pushed and the checks are green, start the second verifier (step 3).
 6. **A group that ends not verified.** Write the end state in its row, with the word "final": `needs-fix #N (final: David reads reports/<group>-verify.md)`, or `pr-open #N (final, not verified: <why>)`. Start no builder and no verifier for it again. Do not merge it. A group that builds on it gets `waiting`, with the note "waits for <group>". Go to the next group that does not depend on it.
 
+## When a pull request has merged
+
+When you see a group's pull request is merged, remove that group's worktree. Do not remove it earlier. Fetch first: a merge on GitHub does not move the local `origin/<base branch>`.
+
+```
+git -C "<project folder>" fetch origin
+python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/worktree_cleanup.py" remove --repo "<project folder>" --branch "<group branch>" --base "origin/<base branch>"
+```
+
+- Exit 0: it was removed, or there was no worktree.
+- Exit 1 with a `keep:` line: it was kept. The line says why (`dirty`, `ignored files`, `unpushed`, `not merged`, `cannot tell`). Write that path and the line under "Limits left open" in `reports/SUMMARY.md`.
+- Exit 1 with `remove: worktree gone, branch kept`: the worktree was removed and only the local branch is left. Write that line under "Limits left open".
+- Exit 2: cleanup failed or did not run (the base does not exist, git failed, or `git worktree remove` failed after the check). Do not assume the worktree is gone or intact. Add one line to `STATE.md` with the message, write "cleanup failed: <message>" for the group under "Limits left open", and continue.
+
+Never pass `--force`. A squash merge is kept, because the branch commits are not in the base. That is a default to revisit.
+
+David merges after the run has stopped, so most merges happen when no orchestrator runs. "After the run (David)" covers those.
+
 ## Phase 3: close
 
-1. Check each open pull request once more for new review threads. Reply on each one.
+1. Check each open pull request once more for new review threads. Reply on each one. For each group whose pull request has merged, run the worktree commands above.
 2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the CI state and the open threads. Add "Decisions for David" (every choice the run took), the files that more than one pull request changes, and a suggested merge order. Order of the summary: first what needs David, then a passed run cap, then one line per group, then "Decisions for David".
+   - List each worktree of this run that is still there, with its reason. Run `git -C "<project folder>" fetch origin` once, then for each group `python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/worktree_cleanup.py" check --repo "<project folder>" --branch "<group branch>" --base "origin/<base branch>"`. Put each `keep:` and `remove:` line in the summary. An `absent:` line means the worktree is gone: leave it out.
+   - Add a section "After you merge" with the two worktree commands above, once for each group whose worktree is still there, with the group branch filled in.
 3. In the summary, the line of each group says one of these:
    - `verified`, and "(<n> claims not checked)" when the verifier's record lists unchecked claims. `verified` means the diff holds every plan unit. It does not mean that the verifier ran the tests.
    - `needs a fix`, with the open points (units not done, files outside the plan, hard stops) and the path of `reports/<group>-verify.md`. Then what David can do: merge it as it is, or tell an agent to fix the open points on the branch.
@@ -141,4 +161,5 @@ A builder's report is a claim. Before a group counts as done, a verifier with a 
 
 1. Read `reports/SUMMARY.md`, and "Decisions for David" in it.
 2. Review and merge the pull requests in the suggested order. Say which decisions you want changed. An agent changes them before the merge.
-3. Do the project's release steps, if this run is a release. A person approves a release.
+3. After you merge, run the commands under "After you merge" in `reports/SUMMARY.md` for the groups you merged. They need no model. Each one removes a worktree only when it is clean and its commits are in the base, and prints why it kept one. Starting the run again with the start command also does it (Phase 3, step 1), but that starts a model session.
+4. Do the project's release steps, if this run is a release. A person approves a release.

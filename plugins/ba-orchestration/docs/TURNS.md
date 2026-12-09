@@ -23,7 +23,7 @@ Part 1 below does not show these steps.
 
 Part 1 and Part 2 stay as the November case study. They are not edited to match later templates. A run follows the files named in the first paragraph. These points are the ones a reader would otherwise take from Part 1:
 
-- **How many planners.** Both orchestrator templates say "Run at most three planners at the same time." Part 1's "up to three" matches this version.
+- **How many planners.** Both orchestrator templates say "Run at most two planners at the same time." Part 1's "up to three" is older: the limit went down to two after a usage limit stopped four planners across two runs on one day.
 - **A usage limit.** Both orchestrator templates say: write the state in `WORKLIST.md`, wait for the limit to reset, and continue the same group from its report. Do not skip the group. Treating a complete plan file as `go` after a limit stop is still not a template rule (the Part 2 row, and Part 3 item 6). That rule is tracked in issue #15.
 - **Merges.** A run rule switch alone does not let an agent merge. In main-branch mode the orchestrator template never merges into the main branch: David merges. In integration-branch mode an agent merges into the integration branch only when the owner allowed agent merges for that run, and, on the head commit, the review gate is done, every check is green, every review thread has a reply, the labels are set, and the group is `verified #N` (or got no planner). No mode merges the integration branch into the main branch. Part 1's squash-merge was into `integration/v2.0`, which that run allowed.
 - **Who writes `runs.jsonl`.** The helper writes a hand-back record. The orchestrator makes the line. Part 1's parentheticals already say this.
@@ -109,7 +109,7 @@ Rule numbers refer to the `RULES.md` of the v2.0 run. The current template numbe
 | Never ask; take the planner's recommendation | David gives one go-ahead and reads one summary. | Run file, "The no-questions rule"; Global rules, "Orchestrated runs" |
 | Helpers as background subagents | Keeps tool output out of the orchestrator's context. The harness wakes it on each finish. | Harness (`Agent` with `run_in_background`); Global rules, "Small main session" |
 | Set the model and effort per helper | The strongest model plans; cheaper ones build. | Worklist, "Why each model"; Global rules, "Model and effort" table |
-| At most three planners at a time | Limits load and usage. | Run file, phase 1 step 3 |
+| At most three planners at a time (two since 0.8.10) | Limits load and usage. | Run file, phase 1 step 3 |
 | One builder at a time (integration-branch mode) | Each group starts from the branch as the last merge left it, so each conflict is fixed once. | Run file, phase 2 step 5 |
 | Merge `main` forward first | Later conflicts stay small. A sync uses a merge commit, never a squash. | Run rules, merge rules 5 and 6 |
 | Verify the builder's result myself | A helper's report is a claim, not proof. | Run file, phase 2 step 6; Harness ("a note is that session's report, not proof") |

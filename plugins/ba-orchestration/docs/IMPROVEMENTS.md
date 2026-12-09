@@ -49,6 +49,7 @@ Tracked in [issue #22](https://github.com/davidteren/better_agentic_skills/issue
    - Never remove a worktree with uncommitted or unpushed work. A squash merge is kept until that default is revisited.
 2. **The strongest model's usage limit stops planners.** On 24 Nov 2026 the limit stopped three planners of one run and one of another, with a reset 5 days later. Two runs at the same time, each with up to three planners at `high`, is too much.
    - Ideas: one run at a time in the planning phase. At most two planners. Plan the risky groups first. Fall back to one tier lower at `high` for a group with low risk.
+   - Written in 0.8.3: the two-planner cap, the "Plan fallback" column, the finished-plan rule and `runstate.py limit`. Move this to LEARNINGS.md after a run has hit a limit and resumed.
 3. **A session cannot read another session's last message reliably.** The status skill uses file changes and activity times for this reason. A run must write its state to its run folder, not only to its chat.
 
 ## Naming

@@ -2,6 +2,30 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.10 (9 Dec 2026)
+
+A run survives a usage limit, parks a choice that cannot be undone, and counts what the owner did with its choices.
+
+- Usage limit: at most two planners, never two runs that plan at the same time, risky groups first, a "Plan fallback" column in `WORKLIST.md`, and a finished plan stands after a limit stop.
+- `runstate.py limit` writes the `LIMIT` file, a `STATE.md` line and the `QUEUE.md` row `waiting (limit until <date>)`. `runstate.py status` shows the limit while it holds. The status skill shows the wait with the reset date.
+- A second run reads that queue row before it starts a planner. The run that hit the limit releases its lock, so a fresh lock is not the signal that the limit is still on.
+- The orchestrator writes `stopped` on each helper the limit stopped, so a wait of days is not a stale helper in the run pane.
+- A second run also reads the other run's `limit:` line. A restart sets the queue row back to `running`, which would hide the wait.
+- A resume that finds a finished plan follows step 4, including a parked choice. It does not set that group to `plan-go`.
+- The queue row's "Start after" names the limited model. An unanswered row in "Parked" shows under "Needs you" even when the group itself stays `building`.
+- Copy path on a parked group copies `DECISIONS.md`, where the answer goes. Two parked questions in one group each get their own "answer sent" line.
+- A `parked` status for a choice that cannot be undone, with the list in `RULES.md` and a "Parked" table in `DECISIONS.md`. The summary lists parked groups first. The run pane lists a parked group under "Needs you".
+- "Taken by the run" in `DECISIONS.md` has an "Outcome" column (`kept`, `changed`, `not read`), and the retro has the count.
+- A run that plans on the fallback model counts as planning for a second run, whatever its queue row says. A run that only another run's limit holds keeps `waiting (limit until <date>)` in its row.
+- A verifier that the limit stopped gets a line whose outcome starts with "usage limit:". The verify step leaves that line out, so the verifier runs again for the same head after the reset.
+- An answered parked choice is settled: the builder follows David's answer, as far as the hard stops allow. A group stays `parked` until every row has an answer. The groups that waited for it are freed only when it resumes as `plan-go`, and each freed group's own planner rows are applied first. A builder row does not park or skip that group. An early start while a limit holds can build. It plans only when no other run is planning. A run that waits for planner models to reset names the earliest reset in its queue row. A `no-go` verdict wins over parking.
+- No project instruction relaxes "What cannot be undone". The run rule switches relax only the hard stops they name.
+- `runstate.py limit` keeps the full limit message, and a `QUEUE.md` that cannot be read or written gives exit 1 with the row to set by hand. The run pane shows an unanswered parked question also for a group that is `parked`.
+- `FILES.md` no longer says to delete `LIMIT` to end one model's wait: deleting it ends every wait.
+- A note for a run folder that was prepared before this version: it has no "Plan fallback" column (read as `wait`) and no "Parked" table (add it when a group parks).
+- The status skill marks a limited run "can start now" before the reset when queue rule 7 allows it: its next work needs no limited model, and planning waits until no other run plans.
+- `docs/TURNS.md` and its test now say two planners, not three.
+
 ## 0.8.9 (9 Dec 2026)
 
 Remove a builder's worktree after its pull request is merged. Part of [issue #27](https://github.com/davidteren/better_agentic_skills/issues/27): squash-merged worktrees are still kept, and the move of the open problem to `docs/LEARNINGS.md` waits for a run.

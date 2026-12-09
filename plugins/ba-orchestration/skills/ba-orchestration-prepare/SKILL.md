@@ -129,7 +129,9 @@ line. Do not use context retrieval or read the working files.
 6. **Set the models.** For each group: plan on the strongest model at `high`, or "none" when each item already
    states its cause and fix. Build one tier lower at `medium`, or the middle tier for a small fix. Never the
    strongest model at `high` for a build, unless the code is truly complex, and then say why. For a risky group,
-   add the note "verify on the strongest model" to its notes in `WORKLIST.md`.
+   add the note "verify on the strongest model" to its notes in `WORKLIST.md`. Fill the "Plan fallback" column:
+   `wait` for a risky group, the model one tier below the strongest for a low-risk group, and `-` for a group with
+   no planner.
 7. **Write the run folder** `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` with `README.md`,
    `WORKLIST.md`, `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `returns/` and `briefs/`. The date is
    today.
@@ -197,7 +199,7 @@ Use this table in steps 4 to 6. The numbers come from the author's first runs in
 | Each item states its cause and its fix, in one or two files | none | the middle tier, `medium` | A group built with no plan needed 8 fix rounds. Planned groups needed 2 or 3. Skip the plan only for a small fix. |
 | A design choice, a data or scoring risk, or a bug with an unknown cause | the strongest model, `high` | one tier lower, `medium` | A detailed plan let the cheaper model build with few fix rounds. |
 | The plan would name more than about 10 files | the strongest model, `high` | split the group in two | One builder lost its place at about 388,000 context tokens. A builder that started from a triage file finished at 262,000. |
-| Planners at the same time | at most three, as the `ORCHESTRATOR.md` templates say. Never more than three. | | The templates allow three for each run. The usage limit stopped four planners across two runs on one day. |
+| Planners at the same time | at most two, as the `ORCHESTRATOR.md` templates say. Never more than two. | | The templates allow two for each run, and never two runs that plan at the same time. The usage limit stopped four planners across two runs on one day. |
 
 ## Output
 

@@ -35,4 +35,4 @@ Agent file: <`ba-planner` or `ba-builder`>.
 - Your cap: <the "Budget" row for this role in `WORKLIST.md`, and the turn limit of the agent file if the run uses one>.
 - Stop when your work is complete, when the cap or the usage limit stops you, or when a rule in `RULES.md` says stop.
 - When you stop early: write the hand-back record with `partial` set to `true`, <builder: update the triage file,> and return.
-- Never ask a question. Take the recommended option and write it down.
+- Never ask a question. Take the recommended option and write it down. The one exception is a choice from "What cannot be undone" in `RULES.md`: do not take it, and write it in `parked_choices`, unless this brief holds David's answer to it. Then follow the answer, as far as the hard stops allow.

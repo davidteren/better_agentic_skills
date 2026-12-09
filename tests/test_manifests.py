@@ -72,7 +72,7 @@ class StatusSkillModelTest(unittest.TestCase):
         turns = (ROOT / "plugins/ba-orchestration/docs/TURNS.md").read_text(encoding="utf-8")
         self.assertIn("not the current rules", turns)
         self.assertIn("## Current rules in this version", turns)
-        planners = "Run at most three planners at the same time."
+        planners = "Run at most two planners at the same time."
         self.assertIn(planners, turns)
         templates = ROOT / "plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates"
         for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):

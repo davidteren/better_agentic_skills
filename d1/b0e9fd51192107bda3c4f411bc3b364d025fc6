@@ -1,0 +1,21 @@
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_17281b8928b594::t_b2acde4268af12 67-68
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_17281b8928b594::t_4d0df642ac52fd 36,43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d1b0e9fd51192107bda3c4f411bc3b364d025fc6",
+  "prompts": {},
+  "sessions": {
+    "s_17281b8928b594": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "eea0407c-ad69-472f-8b2e-b190bebac589",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

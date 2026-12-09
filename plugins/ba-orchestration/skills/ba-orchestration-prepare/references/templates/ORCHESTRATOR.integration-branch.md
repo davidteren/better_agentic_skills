@@ -120,7 +120,7 @@ Do these steps in order for every helper, before any other step.
    - For a verifier, add `--pr <number>`, and no `--complete`. The line gets the result `unknown`.
 6. Step 3 exits 2, or step 5 does not exit 0: read the message, correct the flag or the file it names, and run the same step once more. If it fails again, add one line to `STATE.md` with the command and its message, and continue. Name this helper under "Hand-backs" in the retro.
 7. **Make no change to `WORKLIST.md` for this helper before step 4, step 5 or step 6 is done.**
-8. `context_tokens` is the size of the helper's context at its last step. It is not the billed total. `turns` stays empty: the notice does not hold it.
+8. `context_tokens` is the size of the helper's context at its last step. It is not the billed total. The line from step 3 or 5 holds `helper_id`, `context_tokens`, `tool_uses` and `duration_ms` from step 2, and `turns` set to null. The billed fields are absent until you have the helper's transcript file. The notice does not hold `turns`. When you have that file, run `python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/transcript_cost.py" apply "<orchestration folder>/<project>/<run folder>/runs.jsonl" "<transcript>" --helper-id "<the helper id passed in step 3>"`. It fills `turns`, `billed_input`, `cache_read_tokens`, `cache_write_tokens` and `output_tokens` on the last line with that helper id. A resumed helper keeps one transcript, so that line receives only the tokens earlier lines do not already hold. If you have no transcript file, leave those fields unset. Do not guess a path. The command reads only the file you pass. A side session also writes each subagent transcript in its own file. Those files are not included.
 9. Compare the helper's `context_tokens` with its cap in the "Budget" table of `WORKLIST.md`. Then run `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py <orchestration folder>/<project>/<run folder>` and compare the `run total` line with the cap for the whole run. A helper over its cap is not resumed with a message: a new helper continues from its triage file and its state file. When the run cap is passed, start no new helper, write the state, and say so in the summary.
 10. If the record's `parked_choices` list is not empty, do "Parked groups".
 
@@ -161,10 +161,26 @@ A parked choice is one that the run must not take without David, because it cann
    - An answer that is not clear changes nothing. Say in the summary what is not clear. Never guess.
 6. Never write "David's answer" from your own judgment. Only David's words count: his edit of the file, or his message in chat that a session copies there.
 
+## When a pull request has merged
+
+When a group's pull request is merged into the integration branch, remove that group's worktree. Fetch first: the merge happens on GitHub, so the local branch can be missing or behind.
+
+```
+git -C "<project folder>" fetch origin
+python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/worktree_cleanup.py" remove --repo "<project folder>" --branch "<group branch>" --base "origin/<integration branch>"
+```
+
+- Exit 0: it was removed, or there was no worktree.
+- Exit 1 with a `keep:` line: it was kept. The line says why (`dirty`, `ignored files`, `unpushed`, `not merged`, `cannot tell`). Write that path and the line under "Limits left open" in `reports/SUMMARY.md`.
+- Exit 1 with `remove: worktree gone, branch kept`: the worktree was removed and only the local branch is left. Write that line under "Limits left open".
+- Exit 2: cleanup failed or did not run (the base does not exist, git failed, or `git worktree remove` failed after the check). Do not assume the worktree is gone or intact. Add one line to `STATE.md` with the message, write "cleanup failed: <message>" for the group under "Limits left open", and continue.
+
+Never pass `--force`. A squash merge is kept. That is a default to revisit.
+
 ## Phase 3: close
 
 1. Run the project's full local gate once on the head of `<integration branch>`. Write the result in the summary.
-2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the merge commit and the CI state. Add "Decisions for David" (every choice the run took), the groups that still wait and for what, and the commits on `<main branch>` that are not merged forward. Order of the summary: first the parked groups, each with its question and its default, then what else needs David, then a passed run cap, then one line per group, then "Decisions for David".
+2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the merge commit and the CI state. Also list each worktree of this run that is still there, with its reason: after `git -C "<project folder>" fetch origin`, run `python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/worktree_cleanup.py" check --repo "<project folder>" --branch "<group branch>" --base "origin/<integration branch>"` for each group, and put each `keep:` and `remove:` line in the summary (leave out `absent:`). Add "Decisions for David" (every choice the run took), the groups that still wait and for what, and the commits on `<main branch>` that are not merged forward. Order of the summary: first the parked groups, each with its question and its default, then what else needs David, then a passed run cap, then one line per group, then "Decisions for David".
 3. In the summary, the line of each group says one of these:
    - `verified`, and "(<n> claims not checked)" when the verifier's record lists unchecked claims. `verified` means the diff holds every plan unit. It does not mean that the verifier ran the tests.
    - `needs a fix`, with the open points (units not done, files outside the plan, hard stops) and the path of `reports/<group>-verify.md`. Then what David can do: merge it as it is, or tell an agent to fix the open points on the branch.

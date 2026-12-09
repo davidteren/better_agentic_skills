@@ -24,7 +24,7 @@ Run folder: `<orchestration folder>/<project>/<run folder>`. Every command below
 
 ## Rules for a builder
 
-1. **Worktree.** Create a fresh worktree from the latest `origin/<base branch>`. Never work in the main checkout. Remove only worktrees you created. The worktree is made by hand, because an agent file's `isolation: worktree` starts from the default branch, which is wrong for an integration branch or for a group that builds on another group's branch.
+1. **Worktree.** Create a fresh worktree from the latest `origin/<base branch>`. Never work in the main checkout. Remove only worktrees you created. The worktree is made by hand, because an agent file's `isolation: worktree` starts from the default branch, which is wrong for an integration branch or for a group that builds on another group's branch. After the group's pull request is merged, the orchestrator runs `git -C "<project folder>" fetch origin`, then `python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/worktree_cleanup.py" remove --repo "<project folder>" --branch "<group branch>" --base "origin/<base branch>"`. It removes this worktree only when it is clean (no changed, untracked or ignored file) and its commits are in the base. A kept worktree is listed under "Limits left open" in `reports/SUMMARY.md`. Do not remove it yourself while the pull request is open.
 2. **Read first.** The project's `AGENTS.md`, the item text, and the plan file. The plan is the scope. Do not add features it does not name.
 3. **One commit per item.** A group can drop an item that is blocked or too large. Say so in the pull request body and in the report.
 4. **Local gate before every push:**
@@ -76,7 +76,7 @@ Only you write your state file, except when the usage limit stops you: you canno
 ## Hand-back record (every helper)
 
 1. Before you return, write your record to `<orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`. The form is `<orchestration folder>/<project>/<run folder>/tools/schema/planner-return.schema.json` or `<orchestration folder>/<project>/<run folder>/tools/schema/builder-return.schema.json`, or `<orchestration folder>/<project>/<run folder>/tools/schema/verifier-return.schema.json`.
-2. Set `written_by` to `helper`. Leave out `helper_id`, `context_tokens`, `tool_uses`, `turns` and `duration_ms`. You cannot see these numbers. The orchestrator sets them.
+2. Set `written_by` to `helper`. Leave out `helper_id`, `context_tokens`, `tool_uses`, `duration_ms`, `turns`, `billed_input`, `cache_read_tokens`, `cache_write_tokens` and `output_tokens`. You cannot see these numbers. When the helper has a notice, the orchestrator sets `helper_id`, `context_tokens`, `tool_uses` and `duration_ms` from it. A helper that ran as its own session has no notice: its helper id is that session id, and `context_tokens`, `tool_uses` and `duration_ms` are null. Either way, `turns` is null until the transcript is read. `transcript_cost.py` sets `turns` and the billed fields from the transcript, when that file is known.
 3. Check the record: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py check <orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`
    - Exit 0: the record is good.
    - Exit 1: the record is wrong. Fix it and run the check again.

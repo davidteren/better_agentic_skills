@@ -1,0 +1,8 @@
+{"type":"user","message":{"role":"user","content":"plan the group"}}
+{"type":"assistant","requestId":"req_1","message":{"id":"msg_1","role":"assistant","usage":{"input_tokens":10,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":4}}}
+{"type":"assistant","requestId":"req_1","message":{"id":"msg_1","role":"assistant","content":[{"type":"tool_use"}],"usage":{"input_tokens":10,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":4}}}
+{"type":"assistant","message":{"role":"assistant","usage":{"input_tokens":2,"cache_creation_input_tokens":30,"cache_read_input_tokens":10,"output_tokens":5,"cache_creation":{"ephemeral_5m_input_tokens":30,"ephemeral_1h_input_tokens":0}}}}
+{"type":"assistant","message":{"role":"assistant","usage":{"input_tokens":0,"output_tokens":1,"cache_creation":{"ephemeral_5m_input_tokens":5,"ephemeral_1h_input_tokens":7}}}}
+{"type":"assistant","message":{"id":"msg_syn","role":"assistant","model":"<synthetic>","usage":{"input_tokens":99,"output_tokens":99}}}
+{"type":"system","subtype":"status"}
+not json

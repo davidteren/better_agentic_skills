@@ -2,7 +2,7 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
-## 0.8.3 (3 Dec 2026)
+## 0.8.10 (9 Dec 2026)
 
 A run survives a usage limit, parks a choice that cannot be undone, and counts what the owner did with its choices.
 
@@ -23,7 +23,58 @@ A run survives a usage limit, parks a choice that cannot be undone, and counts w
 - `runstate.py limit` keeps the full limit message, and a `QUEUE.md` that cannot be read or written gives exit 1 with the row to set by hand. The run pane shows an unanswered parked question also for a group that is `parked`.
 - `FILES.md` no longer says to delete `LIMIT` to end one model's wait: deleting it ends every wait.
 - A note for a run folder that was prepared before this version: it has no "Plan fallback" column (read as `wait`) and no "Parked" table (add it when a group parks).
-- Pull requests #37 and #38 also claim 0.8.2 from 0.8.1. This version is 0.8.3 so it stays ahead of both until they merge.
+- The status skill marks a limited run "can start now" before the reset when queue rule 7 allows it: its next work needs no limited model, and planning waits until no other run plans.
+- `docs/TURNS.md` and its test now say two planners, not three.
+
+## 0.8.9 (9 Dec 2026)
+
+Remove a builder's worktree after its pull request is merged. Part of [issue #27](https://github.com/davidteren/better_agentic_skills/issues/27): squash-merged worktrees are still kept, and the move of the open problem to `docs/LEARNINGS.md` waits for a run.
+
+- `scripts/worktree_cleanup.py` removes the worktree and the local branch only when the worktree is clean and every commit is already in the base. Clean also means no ignored file, because `git worktree remove` deletes ignored files with the folder. Dirty, unpushed and unmerged worktrees are kept. It never uses `--force`. It deletes the local branch only while it still points at the commit it checked, so a stale local checkout of the base does not keep it.
+- `stale` lists worktrees whose commit is in the base and worktrees with no branch (detached), with their size, and removes nothing. A branch whose remote was deleted is not detected.
+- A base that does not exist is an error (exit 2) for `check`, `remove` and `stale`, not a kept or merged worktree. The templates say what the orchestrator does on exit 2, and that exit 1 with "branch kept" means the worktree is gone.
+- Every cleanup command quotes its paths, so a project folder with a space stays one argument, and fetches first, also in `RULES.md` and the status skill.
+- Exit 2 also covers a failed `git worktree remove` after the check, so the templates tell the orchestrator not to assume the worktree is gone or intact.
+- A squash merge is kept, because those commits are not in the base. That is a default to revisit.
+- The run skill, the orchestrator templates and `RULES.md` fetch first and call it with `origin/<base>` after a merge, by its full path in the run folder. The close phase lists each worktree of the run that is still there, with the reason from `check`. A main-branch run's summary gets the commands to run after David merges, since the run has stopped by then.
+- The status skill reports the stale list once per project, not for each run, and does not remove anything.
+- Open problem 1 in `docs/IMPROVEMENTS.md` stays until a run has used this. Then it moves to `docs/LEARNINGS.md`.
+
+## 0.8.8 (9 Dec 2026)
+
+The status skill's cheap model applies when you ask in plain words. Part of #26. `plugins/ba-orchestration/docs/TURNS.md` gains a current-rules index and leaves the November case study as it is. Part of #20.
+
+- `ba-orchestration-status` sets `context: fork` and `background: false`, with `model: haiku` and `effort: low`. A skill's `model` applies only to a typed `/name`, except in a fork, where it is the subagent's model. The fork waits in the same turn. The docs section "Skill model headers" says which skills' headers apply when, from the Claude Code skills docs read on 2026-12-03.
+- A fork cannot ask a question and wait, so the detail of one run comes from the argument. The "Back on" line is gone: the parent session never leaves its model.
+- If the fork cannot load the session tools, the answer says so. It does not treat a missing session list as a checked live state.
+- A test pins the status skill's `context`, `background`, `model` and `effort`.
+- Not checked: a real session. That check stays open in #26.
+- The fork gets the user's request through `$ARGUMENTS`, and the description tells Claude to pass the project and run when it starts the skill from plain words. Without that, the fork had no way to pick the detail view.
+- A run name is all the text after the project, spaces included, not only the next word. The overview's closing example writes the full run folder name.
+- The project is the longest project folder name that starts the argument, so a project name with spaces also resolves a run. Before, only the first word was taken as the project.
+- The model line names its source: the fork's own system prompt. Before, the skill asked for the model name and forbade reading it.
+- `plugins/ba-orchestration/docs/TURNS.md` now names the template sentences a reader should not take from the November case study. Part 1 and Part 2 are unchanged. The complete-plan rule after a usage limit is still not in this version.
+- Its merges point no longer says a run rule switch alone allows a merge. It names the owner's approval and the integration-branch gates, and says main-branch mode leaves merges to David.
+- The test checks the index's own planner sentence, and that both orchestrator templates still say it.
+
+## 0.8.7 (9 Dec 2026)
+
+Stop prepare on a stale checkout, and warn a run. Closes [issue #36](https://github.com/davidteren/better_agentic_skills/issues/36).
+
+- `scripts/check_checkout.py` fetches the remote and reports `behind:`, `ahead:` (unpushed commits on the main branch), `branch:` and `dirty:`, then, only when it reports a finding, a `main:` line that names the remote ref of the main branch. Exit 0 prints nothing. It asks the remote which branch is the default, so a stale `origin/HEAD` does not win, and it fetches that branch by name, so a single-branch clone is compared with the new default and not an old one. It does not pull or switch. Each git command stops after 120 seconds. SSH batch mode is added to an existing `GIT_SSH_COMMAND` or `core.sshCommand`, and an explicit `BatchMode=no` there is turned into yes. A `GIT_SSH` wrapper is left as it is. Exit 0 is clean and current. Exit 2 means the check did not run. The 120 second limit is a default to revisit.
+- Prepare runs it before anything else and stops on a finding. The owner updates the checkout and the check runs again in the same session, or the session reads every project file only from the ref on the `main:` line. The choice goes in `DECISIONS.md`. On a resume, prepare names each code-mapping helper whose output file is missing before it groups or writes the run folder. It reuses maps only when the goal and the source commit both match; other maps are moved aside intact, not deleted. The scratch path `.prepare-scratch/maps/` is a default to revisit. Its name starts with a dot so it is not listed as a run, and prepare copies its maps into the run folder and then deletes it. A helper brief repeats the checkout choice, so a helper does not search a stale checkout.
+- A run whose checkout check does not run still tells every planner to read `origin/<base branch>` from `RULES.md` (the integration branch, once it exists), and stops when that ref is not in the clone. Prepare records every finding line in `DECISIONS.md`, including `ahead:` and `dirty:`.
+- A run checks the checkout before the dependencies, reports the same findings and continues. It builds in worktrees from the latest remote base branch, and planner briefs are told to read that branch (the integration branch in integration-branch mode) rather than the stale checkout.
+
+## 0.8.6 (3 Dec 2026)
+
+A helper transcript can fill turns and billed tokens on its `runs.jsonl` line. Part of #14.
+
+- `transcript_cost.py` counts one assistant response once, even when the transcript repeats it on several lines, and sums input, cache read, cache write and output tokens. `apply` writes the new part onto the last line with that `helper_id`, and replaces `runs.jsonl` in one step. A fixture transcript covers the count. No real run was read.
+- `handback.py` and `transcript_cost.py` share `runs.jsonl.lock` from the read through the write, so a late hand-back is not lost when the billed fields are written. `apply` keeps the file mode of `runs.jsonl`, splits a transcript only on newline, and returns exit 2 when that file cannot be read or written.
+- The hand-back rule and the three return schemas say the notice does not supply `turns`. Each line stores the new part of a resumed helper's transcript, and the billed fields are absent from that line until `transcript_cost.py` runs. The script writes the `runs.jsonl` line, not the return file. A helper with no notice uses its session id, and its notice fields stay null. The return schemas say the same. The hand-back step says the line starts with `turns` null and no billed fields. The transcript command quotes its paths, so a run name with a space still works.
+- The builder cache lifetime is unchanged. `cacheTtl` is not set. `runs_cost.py` still reports `context_tokens`, not the billed fields.
+- Pull requests #37 and #38 claim 0.8.2, #39 claims 0.8.3, #40 claims 0.8.4, and #41 claims 0.8.5. This version is 0.8.6 so it stays ahead of them.
 
 ## 0.8.1 (2 Dec 2026)
 

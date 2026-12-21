@@ -151,6 +151,12 @@ class TranscriptCostTest(unittest.TestCase):
         runs.write_text('{"helper_id":"h1"}\n')
         runs.chmod(0)
         self.addCleanup(runs.chmod, 0o644)
+        try:
+            runs.read_bytes()
+        except PermissionError:
+            pass
+        else:
+            self.skipTest("this user can read a file with no permissions (root)")
         result = run("apply", runs, FIXTURE, "--helper-id", "h1")
         self.assertEqual(result.returncode, 2)
         self.assertIn(str(runs), result.stderr)

@@ -65,6 +65,8 @@ The program of the run. Its sections:
   - A usage-limit stop: `runstate.py limit` writes the state, a finished plan stands, and the run ends its turn until the reset.
   - In main-branch mode, at most two builders at the same time, and only for a safe pair: two groups that share no file.
   - In integration-branch mode, one builder at a time.
+  - Every running builder counts, also one on a fix round and one that was resumed.
+  - A plan whose check says "Revise first" is checked again after the revision. The group is built only on `go`.
 - **When a helper hands back:** read the record, and run any review the builder left for the orchestrator. Record the line with `handback.py record` (or `record-missing`). Only then change `WORKLIST.md`. Then check the budget with `runs_cost.py`.
 - **Verify step:** before a group counts as done, a verifier with a fresh context checks its pull request against the plan. At most two verifier runs and one fix round for a group.
 - **After the run:** what you read and decide.

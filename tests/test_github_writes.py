@@ -277,13 +277,15 @@ class UnloggedTest(Base):
         broken = "https://github.com/example/project/pull/7#discussion_r3"
         self.log(run)
         with open(run / "github-writes.jsonl", "ab") as log:
-            log.write(b'{"kind": "reply"}\n{"target": "%s", "note": "\xc3' % broken.encode())
+            log.write(b'{"kind": "reply"}\n{"target": "%s", "note": "\xc3"}\n' % broken.encode())
+            log.write(b'{"target": "%s", "note": "\xc3' % broken.encode())
         after = "https://github.com/example/project/pull/7#discussion_r4"
         self.assertEqual(self.log(run, target=after).returncode, 0)
         result = self.unlogged(run, "%s\n%s\n%s\n" % (URL, broken, after))
         self.assertEqual((result.returncode, result.stdout.strip()), (1, "unlogged: %s" % broken))
         self.assertEqual(result.stderr.splitlines(), ["skipped: line 2 of github-writes.jsonl is broken",
-                                                      "skipped: line 3 of github-writes.jsonl is broken"])
+                                                      "skipped: line 3 of github-writes.jsonl is broken",
+                                                      "skipped: line 4 of github-writes.jsonl is broken"])
 
     def test_a_log_that_cannot_be_read_exits_2(self):
         run = self.run_folder()
@@ -336,6 +338,7 @@ class RuleTextTest(unittest.TestCase):
 
     def test_the_retro_form_names_the_log(self):
         self.assertIn("`github-writes.jsonl`", section(TEMPLATES / "RETRO.md", "GitHub writes"))
+        self.assertIn("each `skipped:` line", section(TEMPLATES / "RETRO.md", "GitHub writes"))
 
 
 if __name__ == "__main__":

@@ -181,8 +181,8 @@ def logged_targets(run):
         return set()
     try:
         # Not splitlines(): a note can hold a character such as U+2028, which it also takes as a line end.
-        # errors="replace": a line that was cut inside a character must not hide the other lines.
-        lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
+        # Bytes, decoded line by line: a line that was cut inside a character must not hide the other lines.
+        lines = path.read_bytes().split(b"\n")
     except OSError as error:
         return "cannot read %s: %s" % (LOG_NAME, error)
     targets = set()
@@ -190,7 +190,7 @@ def logged_targets(run):
         if not line.strip():
             continue
         try:
-            entry = json.loads(line)
+            entry = json.loads(line.decode("utf-8"))
         except ValueError:
             entry = None
         if isinstance(entry, dict) and isinstance(entry.get("target"), str):

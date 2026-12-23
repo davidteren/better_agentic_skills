@@ -83,9 +83,9 @@ class LearnCloseTest(unittest.TestCase):
                 self.assertIn("Before step 2, call `/ba-orchestration-learn` with "
                               "`run:<orchestration folder>/<project>/<run folder>`.", close)
                 self.assertIn('under "## Proposed improvements", or write "None." under that heading', close)
-                self.assertIn("After step 6 and before step 7, call the skill one more time", close)
+                self.assertIn("In step 6, after you write the retro and before you write `HANDOFF.md`, call the skill one more time", close)
                 self.assertIn("the learn step never blocks the close", close)
-                self.assertIn('If the second call fails, add the line "plugin: the retro items were not collected: ', close)
+                self.assertIn('If the second call fails, add the line "learn: the retro items were not collected: ', close)
                 self.assertIn('copy the lines of the section "Not read" of that file', close)
                 self.assertIn("The retro items join `learn/proposals.md` after this summary, or at your call after the "
                               "merges.", close)

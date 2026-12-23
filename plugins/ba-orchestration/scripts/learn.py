@@ -56,12 +56,14 @@ If the reason stays (fetch reads only 100 threads, 100 comments, 100 reviews and
 thread), the user can post by hand. The check does not know a name in look-alike letters of another
 alphabet, a customer or a class name. So the user reads each draft.
 
-post runs the same check on learn/drafts/<KEY>.md (":" in KEY becomes "-"; the first line is
+post runs the same check on learn/drafts/<KEY>.md (":" in KEY becomes "_"; the first line is
 "# <title>"), and only then makes one issue in the repository of the plugin, or one comment on the
 issue N (the comment starts with the title). It refuses a key that is not a plugin lesson in
 learn/groups.json, and a key that learn/posted.jsonl of this run or of another run of the project
 holds. There is no option to post all the same. It writes the key to learn/posted.jsonl before it
-calls gh, so a post that stops half-way is not made two times. It logs the write in github-writes.jsonl.
+calls gh, so a post that stops half-way is not made two times. Two posts of one project wait for each
+other (a lock of the operating system on the project folder), so two sessions cannot post one key.
+It logs the write in github-writes.jsonl.
 Run post only when the user of the session typed the yes for that key in that session.
 
 Exit 0: done, or the draft is clean. Exit 1: refused, with one "refused:" or "unsorted:" line for
@@ -76,9 +78,12 @@ Python 3.9 or later, standard library only.
 """
 
 import argparse
+import contextlib
+import fcntl
 import hashlib
 import html
 import json
+import os
 import re
 import subprocess
 import sys
@@ -752,6 +757,17 @@ def check(run, path):
     return 0
 
 
+@contextlib.contextmanager
+def post_lock(run):
+    """Let one post of the project run at a time, from the look for the key to the record of the address."""
+    handle = os.open(str(run.parent), os.O_RDONLY)  # the folder itself: no lock file stays behind
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(handle)
+
+
 def post(run, key, issue):
     if not THEME.fullmatch(key):
         return fail("--key is not a theme key: %s" % key)
@@ -760,7 +776,7 @@ def post(run, key, issue):
     if not (run / "learn" / "groups.json").is_file():
         return fail("learn/groups.json is not there. fetch and collect remove it: run collect, sort the new items, "
                     "run group, and post again")
-    draft = run / "learn" / "drafts" / (key.replace(":", "-") + ".md")
+    draft = run / "learn" / "drafts" / (key.replace(":", "_") + ".md")
     try:
         text = draft.read_text(encoding="utf-8")
         themes = read_json(run / "learn" / "groups.json")["themes"]
@@ -816,7 +832,7 @@ def post(run, key, issue):
         return fail("gh printed no URL. learn/posted.jsonl holds %s now, so it is not posted again. "
                     "Look at the issues of %s." % (key, PLUGIN_REPO))
     try:
-        # Change only this line: another post can add its own line during the call of gh.
+        # Change only this line: a hand can edit the file during the call of gh.
         now = posted.read_text(encoding="utf-8")
         posted.write_text(now.replace(line, json.dumps(dict(entry, url=url)) + "\n"), encoding="utf-8")
     except OSError as error:
@@ -852,7 +868,8 @@ def main(argv=None):
             return group(args.run)
         if args.command == "check":
             return check(args.run, args.file)
-        return post(args.run, args.key, args.comment_on)
+        with post_lock(args.run):
+            return post(args.run, args.key, args.comment_on)
     except (OSError, ValueError) as error:
         return fail("cannot read or write in %s: %s" % (args.run, error))
     except Exception as error:  # a crash must never look like exit 1 (refused)

@@ -1,6 +1,7 @@
 """learn.py: collect the lessons of a run, group them with no model, and keep a leak out of a draft."""
 
 import contextlib
+import fcntl
 import io
 import json
 import os
@@ -994,6 +995,32 @@ class PostTest(LearnCase):
                 keys = learn.posted_keys(self.run_folder)[0]
                 self.assertEqual(keys.pop("other"), "unknown")
                 self.assertEqual(list(keys.values()), [answer[1].strip()] if answer[1] else [])
+
+    def test_a_second_session_waits_until_the_first_post_is_recorded(self):
+        def try_the_lock(args, text):
+            handle = os.open(str(self.project), os.O_RDONLY)
+            try:
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            finally:
+                os.close(handle)
+            return 0, "https://github.com/davidteren/better_agentic_skills/issues/900\n", ""
+
+        self.gh.side_effect = try_the_lock
+        code, _, err = call("post", "--run", self.run_folder, "--key", "brief-too-vague")
+        self.assertEqual((code, err), (0, ""))
+        with learn.post_lock(self.run_folder):  # free again after the post
+            pass
+
+    def test_a_key_of_the_script_and_a_key_with_a_hyphen_have_two_drafts(self):
+        groups = {"themes": [{"key": key, "scope": "plugin"} for key in ("run:hard-stop", "run-hard-stop")]}
+        (self.run_folder / "learn" / "groups.json").write_text(json.dumps(groups), encoding="utf-8")
+        for name, title in (("run_hard-stop", "Of the script"), ("run-hard-stop", "Of the model")):
+            (self.drafts / (name + ".md")).write_text("# %s\n\nA body.\n" % title, encoding="utf-8")
+        for key, title in (("run:hard-stop", "Of the script"), ("run-hard-stop", "Of the model")):
+            with self.subTest(key=key):
+                self.assertEqual(call("post", "--run", self.run_folder, "--key", key)[0], 0)
+                self.assertIn(title, self.gh.call_args[0][0])
 
     def test_a_post_with_no_address_is_recorded(self):
         self.gh.return_value = (0, "done\n", "")

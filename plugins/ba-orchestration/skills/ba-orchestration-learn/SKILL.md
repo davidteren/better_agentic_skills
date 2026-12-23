@@ -16,8 +16,8 @@ the proposals.
 | `gh` | command, required for the pull requests | The review threads, the reviews, the comments and the commits of a pull request |
 | compound-engineering | plugin, optional | `/ce-compound`, which records an accepted project lesson in the project |
 
-Without `gh`, or without a sign-in, the skill still reads the retro and the verifier records. Say in the report
-that the pull requests were not read.
+Without `gh`, or without a sign-in, the skill still reads the retro, the verifier records and each pull request that
+an earlier fetch saved. Say in the report that no pull request was fetched now, and which saved ones were read.
 
 ## Inputs
 
@@ -105,7 +105,8 @@ with an older version), `<scripts>` is `${CLAUDE_PLUGIN_ROOT}/scripts`.
 
    - **Finding**: one sentence, in your own words.
    - **Target**: the cheapest lasting form that stops the finding, in this order: a test or a CI check, a lint rule,
-     a rule line (in `AGENTS.md`, a template or an agent file), a note for a review tool, a doc.
+     a check in a run guard or a hook, a rule line (in `AGENTS.md`, a template of the run such as `RULES.md`, or the
+     planner or builder agent file), a note for a review tool, a doc.
    - **Draft change**: the concrete change, in one or two sentences: which file, and what it gets.
    - **State**: `open`. Keep the state of a key that the earlier file of this run held. Steps 9 and 10 change it to
      `accepted`, `rejected (<reason>)` or `posted`. Another run reads it.
@@ -116,8 +117,8 @@ with an older version), `<scripts>` is `${CLAUDE_PLUGIN_ROOT}/scripts`.
    - Then write the section "## Seen again after a decision": each `decided:` line of step 4. It names a lesson
      that another run accepted, rejected or posted, and that this run saw again. With no such line, write
      "Nothing." there.
-6. **Write the drafts.** For each row with the scope `plugin`, write `learn/drafts/<key>.md` (write `-` for a `:` in
-   the key). The first line is `# <title>`. The body has the parts `## What`, `## Why` and `## How`, in plain words,
+6. **Write the drafts.** For each row with the scope `plugin`, write `learn/drafts/<key>.md`. In the file name, here
+   and in the command below, write `_` for a `:` in the key (`run:hard-stop` gives `run_hard-stop.md`). The first line is `# <title>`. The body has the parts `## What`, `## Why` and `## How`, in plain words,
    and one line that says how many times the finding was seen. Then run
    `python3 "<scripts>/learn.py" check --run "<run>" "<run>/learn/drafts/<key>.md"`. On a `refused:` line that names a
    line of the draft, remove that text and check again. A `refused:` line that says "Run fetch first" is not about the
@@ -157,7 +158,8 @@ with an older version), `<scripts>` is `${CLAUDE_PLUGIN_ROOT}/scripts`.
 
 ## In an orchestrated run
 
-The orchestrator calls the skill two times at the close: before it writes the summary, and after it writes the retro.
+The orchestrator calls the skill two times at the close: before it writes the summary, and after it writes the retro (before the last
+`HANDOFF.md`).
 Each call does steps 1 to 7 and returns one line: the count of proposals, the count of lines under "Not read" and
 the path of `learn/proposals.md`. The second call keeps the themes of the first one, so it sorts only the retro items.
 The orchestrator copies the table into the summary under "Proposed improvements". After the merges, the user calls the

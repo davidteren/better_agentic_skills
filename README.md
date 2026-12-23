@@ -103,7 +103,7 @@ A run never merges into your main branch and never pushes to it. It never force-
 | Path | What is in it |
 |---|---|
 | `.claude-plugin/marketplace.json` | The marketplace and its list of plugins |
-| `plugins/ba-orchestration/skills/` | The five orchestration skills (setup, prepare, run, status, gate) and their templates |
+| `plugins/ba-orchestration/skills/` | The six orchestration skills (setup, prepare, run, status, gate, learn) and their templates |
 | `plugins/ba-orchestration/docs/` | How runs work, the files of a run folder, the turns, the learnings and the open improvements |
 | `plugins/ba-orchestration/scripts/` | Standard-library scripts a run uses. See the list below. |
 | `plugins/ba-orchestration/schema/` | The hand-back schemas for planners, builders and verifiers |

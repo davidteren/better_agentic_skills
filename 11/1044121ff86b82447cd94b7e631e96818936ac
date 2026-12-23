@@ -1,0 +1,29 @@
+CHANGELOG.md
+  s_f4f386bb92f243::t_c48572abeb7c1c 9,13
+plugins/ba-orchestration/docs/FILES.md
+  s_f4f386bb92f243::t_9e1b001f5aef3b 304,307
+plugins/ba-orchestration/scripts/learn.py
+  s_f4f386bb92f243::t_f60b94cbc6ca51 31-33,49-52,97,104,136,237,427-429,504,511-514,531-532,639-640,693-694,698-701
+plugins/ba-orchestration/skills/ba-orchestration-learn/SKILL.md
+  s_f4f386bb92f243::t_d75fc4c8e5d3f8 94-95
+tests/fixtures/learn/myapp/2026-02-01-second/learn/pr-7.json
+  s_f4f386bb92f243::t_22d64057623a46 110-115
+tests/test_learn.py
+  s_f4f386bb92f243::t_3fb3ec2b7857b6 87-88,369-389,554-555,560-564,770,778-783,928-929,977,983-984
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "111044121ff86b82447cd94b7e631e96818936ac",
+  "prompts": {},
+  "sessions": {
+    "s_f4f386bb92f243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7d6e978-fc2c-462c-866f-d75bfccfbc1c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

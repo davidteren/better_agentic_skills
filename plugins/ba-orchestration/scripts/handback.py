@@ -240,6 +240,17 @@ def verifier_rule_errors(record):
     errors = []
     if not record["partial"] and record["head"] is None:
         errors.append("record.head: must name the commit that was checked")
+    prs = record.get("prs")
+    if prs is not None:
+        if not prs:
+            errors.append("record.prs: must name each pull request that was checked, or be left out")
+        elif (prs[0]["pr"], prs[0]["head"]) != (record["pr"], record["head"]):
+            errors.append("record.prs[0]: must repeat record.pr and record.head")
+        seen = set()
+        for index, row in enumerate(prs):
+            if row["pr"] in seen:
+                errors.append("record.prs[%d].pr: pull request #%d is named twice" % (index, row["pr"]))
+            seen.add(row["pr"])
     for index, row in enumerate(record["units"]):
         if row["status"] in ("done", "partly") and not (row["evidence"] or "").strip():
             errors.append('record.units[%d].evidence: must quote a line of the diff when the status is "%s"'

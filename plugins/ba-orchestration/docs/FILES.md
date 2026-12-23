@@ -270,6 +270,7 @@ One JSON object per line, one line per helper hand-back. `handback.py record` or
 | `plan_path` | text | planner only | The plan file. |
 | `pr` | integer, or null for a planner or builder | helper | The pull request number. A verifier always has one. |
 | `head` | text or null | builder and verifier | The head commit of the pull request: the builder's, or the one the verifier checked. |
+| `prs` | list of `{pr, head}` | verifier only | Each pull request that was checked, with its head commit, for a group with more than one pull request. The first entry repeats `pr` and `head`. Optional. |
 | `items_closed`, `items_dropped` | list of text | builder only | The items the pull request covers, and the items dropped. |
 | `files` | list of text | planner and builder only | Planner: the files the group will change. Builder: the files the pull request changes. |
 | `open_questions` | list of text | helper | What the helper could not settle or did not check. |

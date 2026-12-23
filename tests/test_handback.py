@@ -394,6 +394,24 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         errors = handback.check_record(dict(good, result="needs-fix"))[1]
         self.assertTrue(any(e.startswith('record.result: must be "verified"') for e in errors), errors)
 
+    def test_verifier_record_can_list_each_pull_request(self):
+        good = load("verifier-valid-1")
+        first, second = {"pr": good["pr"], "head": good["head"]}, {"pr": 2, "head": "1b2c3d4"}
+        for prs in ([first, second], [first]):
+            self.assertEqual(handback.check_record(dict(good, prs=prs))[1], [])
+        for prs, wanted in (
+                ([], "record.prs: must name each pull request that was checked, or be left out"),
+                ([second, first], "record.prs[0]: must repeat record.pr and record.head"),
+                ([first, second, dict(second, head="2c3d4e5")],
+                 "record.prs[2].pr: pull request #2 is named twice"),
+                ([first, {"pr": 2, "head": "XYZ"}], 'record.prs[1].head: must look like "0a1b2c3"')):
+            self.assertIn(wanted, handback.check_record(dict(good, prs=prs))[1])
+        for prs, start in (([first, {"pr": 2}], "record.prs[1].head:"),
+                           ([first, {"pr": 0, "head": "1b2c3d4"}], "record.prs[1].pr:"),
+                           ([first, dict(second, title="x")], "record.prs[1].title:")):
+            errors = handback.check_record(dict(good, prs=prs))[1]
+            self.assertTrue(any(e.startswith(start) for e in errors), errors)
+
     def assert_needs_fix_cause(self, record, cause):
         errors = handback.check_record(record)[1]
         self.assertIn('record.result: must be "needs-fix" (%s)' % cause, errors)
@@ -531,6 +549,17 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertEqual(lines[0]["result"], "verified")
         order = list(handback.load_schema("verifier")["properties"])
         self.assertEqual(list(lines[0]), [k for k in order if k in lines[0]])
+
+    def test_record_a_verifier_hand_back_with_two_pull_requests(self):
+        folder = self.make_run()
+        prs = [{"pr": 1, "head": "0a1b2c3"}, {"pr": 2, "head": "1b2c3d4"}]
+        result = run("record", folder, self.returns_file(folder, "verifier-valid-1", prs=prs))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        line = self.lines(folder)[0]
+        self.assertEqual(line["prs"], prs)
+        order = list(handback.load_schema("verifier")["properties"])
+        self.assertEqual(list(line), [k for k in order if k in line])
+        self.assertEqual(list(line).index("prs"), list(line).index("head") + 1)
 
     def test_check_command(self):
         good = run("check", RETURNS / "builder-valid-1.json")

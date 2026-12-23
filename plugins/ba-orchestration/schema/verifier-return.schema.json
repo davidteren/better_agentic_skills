@@ -117,6 +117,33 @@
         "0a1b2c3"
       ]
     },
+    "prs": {
+      "description": "Each pull request that was checked, with its head commit, for a group with more than one pull request. The first entry repeats pr and head. Left out for one pull request. The verifier fills it.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "pr",
+          "head"
+        ],
+        "properties": {
+          "pr": {
+            "description": "The pull request number.",
+            "type": "integer",
+            "minimum": 1
+          },
+          "head": {
+            "description": "The head commit that was checked.",
+            "type": "string",
+            "pattern": "^[0-9a-f]{7,40}$",
+            "examples": [
+              "0a1b2c3"
+            ]
+          }
+        }
+      }
+    },
     "result": {
       "description": "What the verifier found. verified and needs-fix become the worklist status; unknown means it stopped early.",
       "enum": [

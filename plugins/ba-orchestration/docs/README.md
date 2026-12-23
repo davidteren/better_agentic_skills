@@ -10,7 +10,7 @@ A way to do a batch of work (a release, a set of issues, a stage) with little of
 1. **Prepare** (`/ba-orchestration-prepare`): group the work by the code it changes, set the order, and give each group a model and effort. This writes a run folder.
 2. **Run** (`/ba-orchestration-run`): one orchestrator session starts a planner for each group, then a builder for each one. It never stops to ask. Each head commit goes through the review gate (`/ba-orchestration-gate`, which also works outside a run) before its pull request opens. That is a run rule: no hook enforces it. A run that was prepared before version 0.8.20 keeps its old rules and writes no gate record.
 3. **Watch** (`/ba-orchestration-status`): a short overview of every run, from any folder.
-4. **Review:** you read one summary with "Decisions for David", then merge. The land skill (`/ba-orchestration-land`) does the merges with you, lowest of a stack first: it checks each pull request and merges it only on your typed yes.
+4. **Review:** you read one summary with "Decisions for David", then merge. The land skill (`/ba-orchestration-land`) does the merges with you, lowest of a stack first: it checks each pull request and merges it only on your typed yes. It is for pull requests into the main branch: a run with an integration branch merges its groups by the rules in its own `ORCHESTRATOR.md`.
 
 Some names are fixed text that the scripts and skills look for: the plan heading "Decisions for David" and the queue status `needs David`. David is the author of the plugin. In this version, keep the words as they are, also on your own runs. Read "David" there as "the person who owns the run".
 

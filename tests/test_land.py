@@ -54,6 +54,7 @@ class Project:
         self.prs, self.threads, self.thread_pages, self.gates = {}, [], None, {}
         self.comments, self.code_comments, self.reviews = [], [], []
         self.login, self.gh_fails, self.lost_threads = "owner", False, 0
+        self.queue, self.merge_commit, self.deletes_branch = False, True, False
 
     def commit(self, name, text):
         (self.work / name).write_text(text + "\n", encoding="utf-8")
@@ -104,7 +105,8 @@ class Project:
             index = int(after[0][len("after="):]) if after else 0
             info = {"hasNextPage": index + 1 < len(pages), "endCursor": str(index + 1)}
             data = {"viewer": {"login": self.login},
-                    "repository": {"pullRequest": {"reviewThreads": {
+                    "repository": {"mergeCommitAllowed": self.merge_commit, "deleteBranchOnMerge": self.deletes_branch,
+                                   "pullRequest": {"isMergeQueueEnabled": self.queue, "reviewThreads": {
                         "totalCount": sum(map(len, pages)) + self.lost_threads, "pageInfo": info,
                         "nodes": pages[index]}}}}
             return 0, json.dumps({"data": data}), ""
@@ -337,6 +339,12 @@ class PlanTests(Base):
         (self.p.run / "WORKLIST.md").unlink()
         self.assertEqual(self.plan(1, 2)[0], 2)
 
+    def test_a_wrong_repo_leaves_no_old_plan(self):
+        self.stack()
+        self.assertEqual(self.plan(1, 2)[0], 0)
+        self.assertEqual(self.plan(1, 2, repo="/a/folder")[0], 2)
+        self.assertFalse((self.p.run / "land" / "plan.json").exists())
+
 
 class StatusTests(Base):
     def test_ready(self):
@@ -438,6 +446,53 @@ class StatusTests(Base):
         code, out, _ = self.status(1)
         self.assertEqual(code, 1, out)
         self.assertIn("refused: #1 does not hold the last changes of main", out)
+
+    def test_a_merge_queue_and_no_merge_commits_are_refused(self):
+        self.one()
+        self.p.queue = True
+        code, out, _ = self.status(1)
+        self.assertEqual(code, 1, out)
+        self.assertIn("refused: main has a merge queue.", out)
+        self.p.queue, self.p.merge_commit = False, False
+        code, out, _ = self.status(1)
+        self.assertEqual(code, 1, out)
+        self.assertIn("refused: the repository does not allow a merge commit", out)
+
+    def test_a_merge_setting_that_is_not_known_exits_2(self):
+        self.one()
+        for name in ("queue", "merge_commit", "deletes_branch"):
+            with self.subTest(name=name), mock.patch.object(self.p, name, None):
+                code, _, err = self.status(1)
+                self.assertEqual(code, 2)
+                self.assertIn("did not give each merge setting", err)
+
+    def test_a_repository_that_deletes_the_branch_gives_a_note(self):
+        self.one()
+        self.assertNotIn("deletes a head branch", self.status(1)[1])
+        self.p.deletes_branch = True
+        code, out, _ = self.status(1)
+        self.assertEqual(code, 0, out)
+        self.assertIn("note: the repository deletes a head branch after its merge, so GitHub deletes the branch "
+                      "feat/a.", out)
+
+    def test_a_merge_check_that_does_not_run_exits_2_and_a_conflict_does_not(self):
+        """A record that fails can stand below the merge, so "not known" must not end in `ready`."""
+        head = self.one()
+        self.p.gates[head] = BROKEN
+        self.main_moves()
+        git(self.p.work, "checkout", "--quiet", "feat/a")
+        git(self.p.work, "merge", "--quiet", "--no-ff", "-m", "Merge main", "main")
+        self.p.prs[1]["headRefOid"] = self.p.push("feat/a")
+        real = land.git
+        for command, exit_code, expected in (
+                ("--is-ancestor", 128, 2), ("--write-tree", 129, 2), ("--write-tree", 1, 0)):
+            answer = subprocess.CompletedProcess([], exit_code, "", "fatal: broken")
+            with self.subTest(command=command, exit_code=exit_code), mock.patch.object(
+                    land, "git", lambda path, *args: answer if command in args else real(path, *args)):
+                code, out, err = self.status(1, "--allow-missing-gate-record")
+                self.assertEqual(code, expected, out + err)
+                if expected == 2:
+                    self.assertIn("fatal: broken", err)
 
     def test_a_pull_request_that_is_not_in_the_plan_exits_2(self):
         self.one()
@@ -836,6 +891,55 @@ class VerifyTests(Base):
         self.assertEqual(code, 0, out + err)
         self.assertIn("verified: #1", out)
         self.assertIn("Commit ids checked: 1", out)
+
+    def test_a_merge_of_the_commits_of_the_ready_line_gives_no_note(self):
+        self.one()
+        self.assertEqual(self.status(1)[0], 0)
+        self.p.merge(1)
+        code, out, err = self.verify(1)
+        self.assertEqual(code, 0, out + err)
+        self.assertNotIn("note:", out)
+
+    def test_a_merge_of_other_commits_gives_a_note(self):
+        head = self.one()
+        self.assertEqual(self.status(1)[0], 0)
+        moved = self.main_moves()
+        self.p.merge(1)
+        code, out, err = self.verify(1)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("note: #1 merged %s into main at %s. The last `ready:` line was for other commits"
+                      % (head, moved), out)
+        self.assertTrue(out.strip().splitlines()[-1].startswith("verified: #1"))
+
+    def test_a_merge_with_no_ready_line_gives_a_note_and_a_broken_file_exits_2(self):
+        self.merged()
+        code, out, err = self.verify(1)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("note: `status` gave no `ready:` line for #1", out)
+        for text in ("{", "[]"):
+            with self.subTest(text=text):
+                (self.p.run / "land" / "ready.json").write_text(text, encoding="utf-8")
+                code, _, err = self.verify(1)
+                self.assertEqual(code, 2)
+                self.assertIn("Remove that file", err)
+
+    def test_a_refusal_writes_no_ready_commits(self):
+        self.one()
+        self.p.prs[1]["isDraft"] = True
+        self.assertEqual(self.status(1)[0], 1)
+        self.assertFalse((self.p.run / "land" / "ready.json").exists())
+
+    def test_a_word_that_git_cannot_check_exits_2(self):
+        self.merged()
+        self.p.comments = [["owner", URL, "Number 1234567."]]
+        self.assertEqual(self.verify(1)[0], 0)
+        real = land.git
+        failed = subprocess.CompletedProcess([], 128, "", "fatal: broken")
+        with mock.patch.object(land, "git", lambda path, *args: failed if "--quiet" in args and args[0] == "rev-parse"
+                               else real(path, *args)):
+            code, _, err = self.verify(1)
+        self.assertEqual(code, 2)
+        self.assertIn("git rev-parse failed for 1234567", err)
 
     def test_a_commit_that_is_not_on_main_is_refused(self):
         self.merged()

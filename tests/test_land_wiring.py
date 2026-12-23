@@ -18,7 +18,7 @@ def flat(path):
 
 class LandSkillTest(unittest.TestCase):
     def test_the_name_is_the_folder_name(self):
-        self.assertIn("\nname: ba-orchestration-land\n", SKILL.read_text(encoding="utf-8"))
+        self.assertIn("\nname: %s\n" % SKILL.parent.name, SKILL.read_text(encoding="utf-8"))
 
     def test_the_skill_merges_only_on_the_go_ahead_of_the_owner(self):
         text = flat(SKILL)
@@ -30,7 +30,8 @@ class LandSkillTest(unittest.TestCase):
             "`allow_merge_main` in the project config does not change this rule in this version.",
             "When an orchestrator or a helper calls this skill, never merge, never change a base and never update "
             "a branch.",
-            '"Merge #<N> at <commit> into <main> with a merge commit? A merge cannot be taken back."',
+            '"Merge #<N> at <commit> into <main> with a merge commit, and then remove the local worktree <worktree> '
+            'and the local branch <head branch of N>? A merge cannot be taken back."',
         ):
             with self.subTest(sentence=sentence):
                 self.assertIn(sentence, text)
@@ -75,7 +76,8 @@ class LandSkillTest(unittest.TestCase):
                       "does not hold the last changes", "conflicts with", "waits for checks", "has failed checks",
                       "review threads with no answer", "GitHub has not said yet", "does not pass", "is not next",
                       "Set its base", "is a draft", "is closed and not merged", "suggested:",
-                      "first saw the head", "holds a time in the future", "the head branch of"):
+                      "has a merge queue", "does not allow a merge commit", "first saw the head",
+                      "holds a time in the future", "the head branch of"):
             with self.subTest(words=words):
                 self.assertIn(words, script)
                 self.assertIn(words, text)
@@ -83,7 +85,7 @@ class LandSkillTest(unittest.TestCase):
     def test_the_skill_has_one_merge_command_and_it_is_a_merge_commit_at_one_head(self):
         text = flat(SKILL)
         self.assertEqual(text.count("gh pr merge"), 1)
-        self.assertIn('`gh pr merge <N> --repo "<repo>" --merge --match-head-commit "<commit>"`', text)
+        self.assertIn("`gh pr merge <N> --repo '<repo>' --merge --match-head-commit '<commit>'`", text)
         self.assertIn("Never use `--squash`, `--rebase`, `--admin`, `--auto` or `--delete-branch`, and never delete "
                       "a branch on GitHub.", text)
         self.assertIn("Do not try another way.", text)
@@ -95,16 +97,49 @@ class LandSkillTest(unittest.TestCase):
     def test_each_command_is_written_one_time_with_quoted_paths(self):
         text = flat(SKILL)
         for command in (
-            'python3 "<scripts>/land.py" plan --run "<run>" --repo "<repo>" --main "<main>" --pr <N1> --pr <N2>',
-            'python3 "<scripts>/land.py" status --run "<run>" --checkout "<checkout>" --pr <N>',
-            'python3 "<scripts>/land.py" verify --run "<run>" --checkout "<checkout>" --pr <N>',
-            'gh pr edit <N> --repo "<repo>" --base "<main>"',
-            'gh pr update-branch <N> --repo "<repo>"',
-            'python3 "<scripts>/github_writes.py" log --run "<run>" --helper land --kind <kind>',
-            'python3 "<scripts>/worktree_cleanup.py" remove --repo "<checkout>"',
+            "python3 '<scripts>/land.py' plan --run '<run>' --repo '<repo>' --main '<main>' --pr <N1> --pr <N2>",
+            "python3 '<scripts>/land.py' status --run '<run>' --checkout '<checkout>' --pr <N>",
+            "python3 '<scripts>/land.py' verify --run '<run>' --checkout '<checkout>' --pr <N>",
+            "gh pr edit <N> --repo '<repo>' --base '<main>'",
+            "gh pr update-branch <N> --repo '<repo>'",
+            "python3 '<scripts>/github_writes.py' log --run '<run>' --helper land --kind <kind>",
+            "python3 '<scripts>/worktree_cleanup.py' remove --repo '<checkout>'",
         ):
             with self.subTest(command=command):
                 self.assertEqual(text.count(command), 1)
+
+    def test_each_value_in_a_command_stands_in_single_quotes(self):
+        text = flat(SKILL)
+        for command in re.findall(r"`((?:gh|git|python3) [^`]*)`", text):
+            with self.subTest(command=command):
+                self.assertNotIn('"', command)
+                for value in re.findall(r"<(?:scripts|run|repo|main|checkout|worktree|new folder|URL)>", command):
+                    self.assertRegex(command, r"'[^' ]*%s[^' ]*'" % re.escape(value))
+        self.assertIn("that holds a single quote or a line break never goes into a command: stop and tell the owner.",
+                      text)
+
+    def test_the_scripts_never_come_from_the_run_folder(self):
+        self.assertIn("`<scripts>` below is always `${CLAUDE_PLUGIN_ROOT}/scripts`, the folder of the installed "
+                      "plugin. Never use `<run>/tools/scripts`", flat(SKILL))
+
+    def test_the_skill_does_not_land_on_an_integration_branch(self):
+        self.assertIn("If `<main>` is the integration branch, or the order holds any other pull request, stop and tell "
+                      "the owner where those rules are.", flat(SKILL))
+        # The skill knows such a run by this heading.
+        additions = TEMPLATE.with_name("RULES.integration-branch-additions.md").read_text(encoding="utf-8")
+        self.assertIn("## Merge rules for", additions.split("\n")[0])
+        self.assertIn("`## Merge rules for`", flat(SKILL))
+        self.assertNotIn("## Merge rules for", TEMPLATE.with_name("RULES.md").read_text(encoding="utf-8"))
+
+    def test_the_skill_removes_nothing_local_without_a_yes(self):
+        text = flat(SKILL)
+        for sentence in (
+            "Do this only when the owner agreed to it:",
+            '"#<N> is merged. Remove the local worktree <worktree> and the local branch <head branch of N>?"',
+            "An owner who agrees only to the merge keeps the worktree and the branch: then skip step 10.",
+        ):
+            with self.subTest(sentence=sentence):
+                self.assertIn(sentence, text)
 
     def test_the_skill_says_what_each_failed_step_leaves(self):
         text = SKILL.read_text(encoding="utf-8")
@@ -135,11 +170,15 @@ class LandDocsTest(unittest.TestCase):
         step = [line for line in after_the_run.split("\n") if line.startswith("2. ")][0]
         self.assertIn("`/ba-orchestration-land`", step)
         self.assertIn("only on your typed yes", step)
-        self.assertIn("It also removes each merged worktree (step 3) and calls the learn skill", step)
+        self.assertIn("With your yes it also removes the merged worktree, and it calls the learn skill", step)
         self.assertIn("Use a merge commit", step)
+        self.assertIn("\n6. If the land skill did not do it already: ", after_the_run)
         for path in (PLUGIN / "docs" / "README.md", ROOT / "docs" / "index.html"):
             with self.subTest(path=path.name):
                 self.assertIn("/ba-orchestration-land", path.read_text(encoding="utf-8"))
+        for path in (PLUGIN / "docs" / "README.md", PLUGIN / "README.md"):
+            with self.subTest(path=path):
+                self.assertIn("a run with an integration branch merges its groups by the rules in its own", flat(path))
 
 
 class GateCallTest(unittest.TestCase):
@@ -154,8 +193,8 @@ class GateCallTest(unittest.TestCase):
 
     def test_the_pull_and_the_push_around_the_gate_call_name_the_branch(self):
         text = flat(SKILL)
-        self.assertIn("`git -C \"<worktree>\" pull --ff-only origin '<head branch of N>'`", text)
-        self.assertIn("`git -C \"<worktree>\" push origin 'HEAD:<head branch of N>'` (never with force)", text)
+        self.assertIn("`git -C '<worktree>' pull --ff-only origin '<head branch of N>'`", text)
+        self.assertIn("`git -C '<worktree>' push origin 'HEAD:<head branch of N>'` (never with force)", text)
 
     def test_a_branch_name_stands_in_single_quotes_in_each_command(self):
         commands = [part for part in flat(SKILL).split("`")[1::2] if "<head branch of N>" in part and " " in
@@ -169,7 +208,7 @@ class GateCallTest(unittest.TestCase):
 
     def test_the_skill_says_where_the_worktree_is_and_on_which_commit_the_gate_runs(self):
         text = flat(SKILL)
-        self.assertIn('`<worktree>` is the folder that `git -C "<checkout>" worktree list` shows for the head branch '
+        self.assertIn("`<worktree>` is the folder that `git -C '<checkout>' worktree list` shows for the head branch "
                       "of `<N>`. When the list shows none, stop, name the branch", text)
         self.assertIn("run the gate call on the head commit of `<N>`, with the mode `new-commits`.", text)
 

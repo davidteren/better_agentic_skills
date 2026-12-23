@@ -30,20 +30,24 @@ status  The check before one merge. It fetches the main branch and the head bran
         or failed, when a review thread has no answer (it is not resolved and its last comment is not a submitted one
         from the account of this session), when `plan` or `status` first saw the head commit less than 3 minutes ago
         (its checks and review bots do not all show yet; the time of the commit itself proves nothing, because the
-        computer that makes the commit sets it), when land/seen.json holds a time in the future for it, or when no
-        gate record passes.
-        A pull request with no check that ran and passed (a skipped or neutral check did not), and a reviewer who
-        asks for changes, give a `note:` line.
+        computer that makes the commit sets it), when land/seen.json holds a time in the future for it, when no
+        gate record passes, when the main branch has a merge queue (the queue chooses the merge method and the
+        moment), or when the repository does not allow a merge commit.
+        A pull request with no check that ran and passed (a skipped or neutral check did not), a reviewer who asks
+        for changes, and a repository that deletes a head branch after its merge give a `note:` line.
         The gate record of the head must pass (gate_record.py check with --base). When the head has no record and
         is a merge of the main branch that git makes with no conflict, the record of the commit below that merge
         counts. A record that is there and fails always refuses. A `skipped:` or `note:` line of a record that
         passes is printed as `note: gate: ...`.
         --allow-missing-gate-record: pass when no gate record names the commit at all.
-        The last line of a pass is `ready: #N at COMMIT`. A pull request that is merged prints `merged: #N at COMMIT`.
+        The last line of a pass is `ready: #N at COMMIT`. It also writes that commit and the commit of the main branch
+        in land/ready.json. A pull request that is merged prints `merged: #N at COMMIT`.
 verify  The check after one merge. The pull request must be merged into the main branch with a merge commit (two
         parents). Each commit id in a comment, a reply or a review of the account of this session must be a commit
         on the main branch (github_writes.py check-commit). A word of digits only, or of letters only, that is no
-        commit here is taken as a number or a word. The last line of a pass starts with `verified:`.
+        commit here is taken as a number or a word. GitHub can pin only the head commit of a merge, not the main
+        branch. So a merge of other commits than the last `ready:` line had gives a `note:`: nobody checked that tree.
+        The last line of a pass starts with `verified:`.
 
 Lines: `note:` is a fact the owner must see before a yes. `refused:` is a reason, one on each line. A line break or a
 control character in a text from GitHub (a title, a file, a check) is printed as a space, so it cannot start a line.
@@ -78,8 +82,8 @@ STATUS_FIELDS = ("state,isDraft,title,baseRefName,headRefName,headRefOid,mergeab
 SETTLE_SECONDS = 180
 THREADS = """query($owner: String!, $name: String!, $number: Int!, $after: String) {
   viewer { login }
-  repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-    reviewThreads(first: 100, after: $after) { totalCount pageInfo { hasNextPage endCursor }
+  repository(owner: $owner, name: $name) { mergeCommitAllowed deleteBranchOnMerge pullRequest(number: $number) {
+    isMergeQueueEnabled reviewThreads(first: 100, after: $after) { totalCount pageInfo { hasNextPage endCursor }
       nodes { isResolved comments(last: 1) { nodes { url state author { login } } } } } } } }"""
 COMMENTS = ("issues/%d/comments", "pulls/%d/comments", "pulls/%d/reviews")
 
@@ -179,6 +183,18 @@ def note_first_seen(run, heads):
     return seen
 
 
+def read_ready(run):
+    """The head commit and the commit of the main branch of the last `ready:` line of each pull request."""
+    path = run / "land" / "ready.json"
+    try:
+        ready = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        if not isinstance(ready, dict):
+            raise ValueError
+    except ValueError:
+        raise Stop("cannot read %s. Remove that file, then run the command again." % path)
+    return ready
+
+
 def view(repo, number, fields):
     return gh_json(["pr", "view", str(number), "--repo", repo, "--json", fields])
 
@@ -204,10 +220,10 @@ def below_chain(by_number, entry):
 
 
 def plan(run, repo, numbers, main):
-    if not REPO.fullmatch(repo):
-        raise Stop("--repo is <owner>/<name> on GitHub, not a folder: %s. The local folder is --checkout." % repo)
     path = run / "land" / "plan.json"
     path.unlink(missing_ok=True)
+    if not REPO.fullmatch(repo):
+        raise Stop("--repo is <owner>/<name> on GitHub, not a folder: %s. The local folder is --checkout." % repo)
     if not BRANCH.fullmatch(main):
         raise Stop("the main branch %r has a character that is not safe in a command" % main)
     if len(set(numbers)) != len(numbers):
@@ -332,11 +348,20 @@ def brings_changes(checkout, main_ref, head):
 def clean_update(checkout, main_ref, commit):
     """The first parent, when the commit is a merge of the main branch that git makes with no conflict. Else None."""
     parents = git_out(checkout, "rev-list", "--parents", "-n", "1", commit).split()[1:]
-    if len(parents) != 2 or git(checkout, "merge-base", "--is-ancestor", parents[1], main_ref).returncode != 0:
+    if len(parents) != 2:
         return None
-    # Needs git 2.38 or later. An older git fails here, and the head then needs a gate record of its own.
+    # Exit 1 is the answer "no". Each other code is no answer, and a record that fails can stand below this commit.
+    on_main = git(checkout, "merge-base", "--is-ancestor", parents[1], main_ref)
+    if on_main.returncode not in (0, 1):
+        raise Stop("git merge-base failed: %s" % first_line(on_main))
+    if on_main.returncode == 1:
+        return None
     merged = git(checkout, "merge-tree", "--write-tree", parents[0], parents[1])
-    if merged.returncode != 0 or not merged.stdout.split():
+    if merged.returncode not in (0, 1):
+        raise Stop("git merge-tree failed, so it is not known if %s is a clean merge of %s. It needs git 2.38 or "
+                   "later. A gate record for %s itself needs no such check. Git says: %s"
+                   % (commit, short(main_ref), commit, first_line(merged)))
+    if merged.returncode == 1:
         return None
     return parents[0] if merged.stdout.split()[0] == git_out(checkout, "rev-parse", commit + "^{tree}") else None
 
@@ -386,7 +411,7 @@ def checks(rollup):
 
 
 def threads(repo, number):
-    """Return (the URLs of the threads with no answer, the number of threads)."""
+    """Return (the URLs of the threads with no answer, the number of threads, the merge settings)."""
     owner, name = repo.split("/")
     open_urls, total, after = [], 0, None
     while True:
@@ -396,9 +421,15 @@ def threads(repo, number):
             args += ["-f", "after=" + after]
         data = gh_json(args).get("data") or {}
         login = (data.get("viewer") or {}).get("login")
-        node = ((data.get("repository") or {}).get("pullRequest") or {}).get("reviewThreads")
+        repository = data.get("repository") or {}
+        pull = repository.get("pullRequest") or {}
+        node = pull.get("reviewThreads")
         if not login or node is None:
             raise Stop("GitHub gave no review threads for #%d" % number)
+        settings = {"queue": pull.get("isMergeQueueEnabled"), "merge_commit": repository.get("mergeCommitAllowed"),
+                    "deletes_branch": repository.get("deleteBranchOnMerge")}
+        if not all(isinstance(value, bool) for value in settings.values()):
+            raise Stop("GitHub did not give each merge setting of the repository for #%d: %s" % (number, settings))
         for thread in node["nodes"]:
             total += 1
             last = ((thread.get("comments") or {}).get("nodes") or [{}])[-1]
@@ -410,7 +441,7 @@ def threads(repo, number):
         if page.get("hasNextPage") is False:
             if total != node["totalCount"]:
                 raise Stop("GitHub gave %d of %s review threads for #%d" % (total, node["totalCount"], number))
-            return open_urls, total
+            return open_urls, total, settings
         after = page.get("endCursor")
         if not after:
             raise Stop("GitHub gave no next page of the review threads for #%d" % number)
@@ -444,6 +475,7 @@ def status(run, checkout, number, allow_missing_gate_record):
         return refuse("the head branch of #%d is %r on GitHub and %r in the plan. Run `land.py plan` again."
                       % (number, pr["headRefName"], entry["head_branch"]))
     fetch(checkout, [main, pr["headRefName"]])
+    main_commit = git_out(checkout, "rev-parse", "--verify", main_ref + "^{commit}")
     local = git_out(checkout, "rev-parse", "--verify", "refs/remotes/origin/%s^{commit}" % pr["headRefName"])
     if local != head:
         raise Stop("origin/%s is %s here and %s on GitHub. The branch moved a moment ago, or origin of --checkout "
@@ -479,7 +511,15 @@ def status(run, checkout, number, allow_missing_gate_record):
         problems.append("#%d waits for checks: %s." % (number, ", ".join(waiting)))
     if not passed:
         notes.append("#%d has no check that ran and passed on %s." % (number, head))
-    open_urls, total = threads(repo, number)
+    open_urls, total, settings = threads(repo, number)
+    if settings["queue"]:
+        problems.append("%s has a merge queue. The queue chooses the merge method and the moment, so this skill cannot "
+                        "land #%d." % (main, number))
+    if not settings["merge_commit"]:
+        problems.append("the repository does not allow a merge commit, so this skill cannot land #%d." % number)
+    if settings["deletes_branch"]:
+        notes.append("the repository deletes a head branch after its merge, so GitHub deletes the branch %s. GitHub "
+                     "then sets the base of a pull request above it to %s." % (pr["headRefName"], main))
     if open_urls:
         more = " and %d more" % (len(open_urls) - 5) if len(open_urls) > 5 else ""
         problems.append("#%d has review threads with no answer: %d. %s%s"
@@ -495,6 +535,9 @@ def status(run, checkout, number, allow_missing_gate_record):
         refuse(problem)
     if problems or gate_problems:
         return 1
+    ready = read_ready(run)
+    ready[str(number)] = {"main": main_commit, "head": head}
+    (run / "land" / "ready.json").write_text(json.dumps(ready, indent=2) + "\n", encoding="utf-8")
     say("ready: #%d at %s" % (number, head))
     return 0
 
@@ -532,13 +575,23 @@ def verify(run, checkout, number):
         raise Stop("the merge commit %s of #%d is not on %s after a fetch. Is --checkout a checkout of %s?"
                    % (merge, number, short(main_ref), repo))
     problems, named = [], {}
-    if len(git_out(checkout, "rev-list", "--parents", "-n", "1", merge).split()) != 3:
+    parents = git_out(checkout, "rev-list", "--parents", "-n", "1", merge).split()[1:]
+    ready = read_ready(run).get(str(number))
+    if len(parents) == 2 and ready is None:
+        say("note: `status` gave no `ready:` line for #%d in this run folder, so it did not check the merged commits "
+            "together." % number)
+    elif len(parents) == 2 and ready != {"main": parents[0], "head": parents[1]}:
+        say("note: #%d merged %s into %s at %s. The last `ready:` line was for other commits (%s), so `status` did not "
+            "check the merged commits together." % (number, parents[1], main, parents[0], json.dumps(ready)))
+    if len(parents) != 2:
         problems.append("#%d was merged with a squash or a rebase, not with a merge commit. The gate check of a pull "
                         "request above it in the stack then refuses, and the commits of its branch are not on %s."
                         % (number, main))
     for url, body in own_comments(repo, number):
         for token in sorted(set(COMMIT.findall(body.lower()))):
             result = git(checkout, "rev-parse", "--verify", "--quiet", token + "^{commit}")
+            if result.returncode not in (0, 1):
+                raise Stop("git rev-parse failed for %s: %s" % (token, first_line(result)))
             full = result.stdout.strip()
             if result.returncode == 0 and full.startswith(token):
                 named.setdefault(full, url)

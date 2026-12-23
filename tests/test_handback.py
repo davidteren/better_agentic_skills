@@ -284,8 +284,20 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         rules = (templates / "RULES.md").read_text(encoding="utf-8")
         for words in ("write `fix_rounds` as 0, not null, when no fix round ran",
                       "an earlier line of your group from the same helper holds",
-                      '`cat "<diff 1>" "<diff 2>" > "${TMPDIR:-/tmp}/<project>-<run folder>-<group>-all.diff"`'):
+                      '`gh api "repos/<repository>/compare/<base of the lowest>...<head commit of the highest>" '
+                      '-H "Accept: application/vnd.github.diff" > '
+                      '"${TMPDIR:-/tmp}/<project>-<run folder>-<group>-all.diff"`',
+                      '`cat "<diff 1>" "<diff 2>" > "<that file>"`'):
             self.assertIn(words, rules)
+
+    def test_a_group_is_merged_only_when_each_of_its_pull_requests_is(self):
+        templates = P / "skills" / "ba-orchestration-prepare" / "references" / "templates"
+        text = (templates / "ORCHESTRATOR.integration-branch.md").read_text(encoding="utf-8")
+        self.assertIn("The group is `merged` only when every one of its pull requests prints `MERGED`.", text)
+        self.assertIn("`gh pr edit <N> --base <integration branch>`", text)
+        for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
+            text = (templates / name).read_text(encoding="utf-8")
+            self.assertIn("a group's pull request (each one, for a group with more than one) is merged", text)
 
     def test_a_waived_review_stays_skipped_on_a_later_record(self):
         folder = self.make_run()
@@ -370,6 +382,24 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         line = json.loads((folder / "runs.jsonl").read_text().splitlines()[0])
         self.assertEqual(list(line)[5:8], ["skills", "tools_used", "pr"])
         self.assertIn("fit-review", line["tools_used"])
+
+    def test_record_reads_the_earlier_reviews_under_the_runs_lock(self):
+        folder = self.make_run()
+        path = self.returns_file(folder)
+        depths = []
+        real = handback.keep_lens_state
+
+        def spy(record, runs_path):
+            depths.append(getattr(handback._runs_lock_depth, "n", 0))
+            return real(record, runs_path)
+
+        handback.keep_lens_state = spy
+        self.addCleanup(setattr, handback, "keep_lens_state", real)
+        code, message = handback.cmd_record(argparse.Namespace(
+            run_folder=str(folder), record=str(path), context_tokens=None, tool_uses=None,
+            duration_ms=None, helper_id="h1", plan=None, gate_model=None, gate_effort=None))
+        self.assertEqual(code, 0, message)
+        self.assertEqual(depths, [1])
 
     def test_record_holds_the_runs_lock_across_the_duplicate_check(self):
         folder = self.make_run()

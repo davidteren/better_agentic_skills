@@ -670,23 +670,23 @@ def cmd_record(args):
         if isinstance(record, dict) and recorded_state(runs, record)[0] == "same":
             return 0, "already recorded: %s %s %s" % (record.get("group"), record.get("role"), record.get("ended_at"))
         return 1, _errors_message(path, errors, USE_MISSING)
-    kept = keep_lens_state(record, runs)
-    left = lenses_left_to_run(record)
-    if left:
-        return 1, ("%s: the builder left %s for the orchestrator (reason \"subagent: ...\"). Run %s yourself at "
-                   "the top level on the head commit, then send the findings to the builder: it applies them and "
-                   "runs cubic-loop in its own worktree. Move %s from tools_skipped to tools_used in this file, "
-                   "and record again." % (path, ", ".join(left), " and ".join(left),
-                                          "them" if len(left) > 1 else "it"))
-    if cubic_loop_pending(record):
-        return 1, ("%s: the builder has not run cubic-loop yet (reason \"%s\"). Resume the builder to apply the "
-                   "findings and run cubic-loop in its worktree, move cubic-loop to tools_used in this file, and "
-                   "record again." % (path, CUBIC_FIRST_RETURN_REASON))
-    wanted = "%s-%s.json" % (record["group"], record["role"])
-    if path.name != wanted:
-        return 1, ("%s: the record says group %s, role %s, so its file must be named %s. %s"
-                   % (path, record["group"], record["role"], wanted, USE_MISSING))
     with runs_lock(runs):
+        kept = keep_lens_state(record, runs)
+        left = lenses_left_to_run(record)
+        if left:
+            return 1, ("%s: the builder left %s for the orchestrator (reason \"subagent: ...\"). Run %s yourself at "
+                       "the top level on the head commit, then send the findings to the builder: it applies them and "
+                       "runs cubic-loop in its own worktree. Move %s from tools_skipped to tools_used in this file, "
+                       "and record again." % (path, ", ".join(left), " and ".join(left),
+                                              "them" if len(left) > 1 else "it"))
+        if cubic_loop_pending(record):
+            return 1, ("%s: the builder has not run cubic-loop yet (reason \"%s\"). Resume the builder to apply the "
+                       "findings and run cubic-loop in its worktree, move cubic-loop to tools_used in this file, and "
+                       "record again." % (path, CUBIC_FIRST_RETURN_REASON))
+        wanted = "%s-%s.json" % (record["group"], record["role"])
+        if path.name != wanted:
+            return 1, ("%s: the record says group %s, role %s, so its file must be named %s. %s"
+                       % (path, record["group"], record["role"], wanted, USE_MISSING))
         state, old_id = recorded_state(runs, record)
         if state == "same":
             return 0, "already recorded: %s %s %s" % (record["group"], record["role"], record["ended_at"])

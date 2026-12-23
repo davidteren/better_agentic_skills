@@ -157,7 +157,7 @@ A parked choice is one that the run must not take without David, because it cann
 
 ## When a pull request has merged
 
-When you see a group's pull request is merged, remove that group's worktree. Do not remove it earlier. Fetch first: a merge on GitHub does not move the local `origin/<base branch>`.
+When you see a group's pull request (each one, for a group with more than one) is merged, remove that group's worktree. Do not remove it earlier. Fetch first: a merge on GitHub does not move the local `origin/<base branch>`.
 
 ```
 git -C "<project folder>" fetch origin

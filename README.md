@@ -126,6 +126,7 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - `ba_config.py`: reads the user and project config files, prints the orchestration folder, and writes the config templates.
 - `gate_record.py`: writes the gate record of a head commit, and checks that a record names the commit, each lens ran or is skipped with a reason, one lens or more ran, the reviews start at the base of the pull request or at an earlier commit of it (`--base`), and no P0 or P1 finding is open.
 - `learn.py`: collects the lessons of a run from the retro, the verifier records and the review threads of each pull request, groups the ones that repeat, and checks a draft for leaks before it is posted.
+- `land.py`: checks the merge order of the pull requests of a run against the stack, says if one pull request is ready to merge, and checks a merged one. It changes nothing on GitHub.
 
 [The plugin README](plugins/ba-orchestration/README.md#what-is-in-the-plugin) says more about each one.
 

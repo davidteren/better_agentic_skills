@@ -188,5 +188,38 @@ class UnloggedTest(Base):
         self.assertEqual(self.unlogged(run, URL + "\n").returncode, 2)
 
 
+TEMPLATES = ROOT / "plugins" / "ba-orchestration" / "skills" / "ba-orchestration-prepare" / "references" / "templates"
+
+
+def section(path, heading):
+    text = path.read_text(encoding="utf-8")
+    return text.split("\n## %s\n" % heading, 1)[1].split("\n## ", 1)[0]
+
+
+class RuleTextTest(unittest.TestCase):
+    TOOL = 'python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/github_writes.py" '
+    RUN = '--run "<orchestration folder>/<project>/<run folder>"'
+
+    def test_the_rules_hold_the_check_and_the_log(self):
+        rules = TEMPLATES / "RULES.md"
+        writes = section(rules, "GitHub writes (every helper and the orchestrator)")
+        self.assertIn(self.TOOL + 'check-commit --repo "<your worktree>" --commit "<commit>" --branch "<branch>"', writes)
+        self.assertIn(self.TOOL + "log " + self.RUN + ' --helper "<group>-<role>" --kind "<kind>" --target "<URL>"', writes)
+        for kind in KINDS:
+            self.assertIn("`%s`" % kind, writes)
+        self.assertIn('run the commit check of "GitHub writes" below. The reply names the commit only when the check exits 0',
+                      section(rules, "Rules for a builder"))
+
+    def test_both_orchestrator_forms_hold_the_same_section(self):
+        main = section(TEMPLATES / "ORCHESTRATOR.main-branch.md", "GitHub writes")
+        self.assertEqual(main, section(TEMPLATES / "ORCHESTRATOR.integration-branch.md", "GitHub writes"))
+        self.assertIn(self.TOOL + "unlogged " + self.RUN, main)
+        for words in ("issues/<number>/comments", "pulls/<number>/comments", "issues/<number>/events"):
+            self.assertIn(words, main)
+
+    def test_the_retro_form_names_the_log(self):
+        self.assertIn("`github-writes.jsonl`", section(TEMPLATES / "RETRO.md", "GitHub writes"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -173,6 +173,30 @@ Never pass `--force`. A squash merge is kept, because the branch commits are not
 
 David merges after the run has stopped, so most merges happen when no orchestrator runs. "After the run (David)" covers those.
 
+## GitHub writes
+
+"GitHub writes" in `RULES.md` holds for you too.
+
+1. Before you post a comment or a reply that names a commit, run the commit check of that section. The comment or the reply names the commit only when the check exits 0.
+2. Log each GitHub write that you make (a pull request that you open, a label, a comment, a reply, a merge), with `orchestrator` as the helper.
+3. In Phase 3, before you write `reports/RETRO.md`, compare the log with each pull request of the run. `<account>` is the output of `gh api user --jq .login`. `<owner>/<repo>` is the repository on GitHub, and `<number>` is the number of the pull request. Run:
+
+   ```sh
+   urls="$(gh api --paginate "repos/<owner>/<repo>/issues/<number>/comments" --jq '.[] | select(.user.login == "<account>") | .html_url' && gh api --paginate "repos/<owner>/<repo>/pulls/<number>/comments" --jq '.[] | select(.user.login == "<account>") | .html_url')" && printf '%s\n' "$urls" | python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/github_writes.py" unlogged --run "<orchestration folder>/<project>/<run folder>"
+   ```
+
+   - Exit 0: the log holds each comment and each reply that the account made on the pull request.
+   - Exit 1 with `unlogged:` lines: each line is a comment or a reply from the account that the log does not hold.
+   - Another result (a `gh` command failed, or exit 2): the comparison did not run. Write "not compared" and the error in the retro.
+4. List the labels and the review requests that the account made on the same pull request:
+
+   ```sh
+   gh api --paginate "repos/<owner>/<repo>/issues/<number>/events" --jq '.[] | select(.actor.login == "<account>") | select(.event == "labeled" or .event == "review_requested") | "\(.event) \(.label.name // .requested_reviewer.login // .requested_team.name) \(.created_at)"'
+   ```
+
+   Compare each line with the lines of `github-writes.jsonl` that have the kind `label` or `review-request`, the URL of that pull request as the target, and the same name as the note. A line of the list with no such line in the log is a write that the log does not hold. An empty list with exit 0 means that the account made no label and no review request on that pull request. If the command fails, write "not compared" and the error in the retro.
+5. Write the result in the "GitHub writes" section of `reports/RETRO.md`. Name each write that the log does not hold. Do not edit or delete it on GitHub: David decides.
+
 ## Phase 3: close
 
 **You write `reports/SUMMARY.md` and `reports/RETRO.md` yourself, one write each.** A helper may draft the text: it reads the reports and returns the text of both files in its reply. It writes neither file, because Claude Code can refuse a whole-run summary from a subagent, and the run then ends with no summary. This helper belongs to no group, so it writes no hand-back record: do not do "When a helper hands back" for it, and add no `runs.jsonl` line. Save its brief as `briefs/close-draft.md`, start it as a general helper on the middle tier at `medium`, and say what you set. If the run cap is passed, start no helper: write the text yourself. If the reply does not hold the full text of both files, write the missing part yourself. Name its model and its tokens in the retro.

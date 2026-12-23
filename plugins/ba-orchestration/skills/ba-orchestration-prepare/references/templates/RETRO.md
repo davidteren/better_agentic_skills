@@ -40,6 +40,10 @@ Which brief was too vague? Quote it.
 
 Findings of the project's own reviewer for each pull request: <pull request: reviewer: n, or "not started, <why>", or "no answer", or "not reported", or "the project has no reviewer">. Take each one from the "Project reviewer" lines in `reports/<group>.md`.
 
+## GitHub writes
+
+Writes in `github-writes.jsonl`: <n>. Writes from the account of the run on the pull requests of the run that the file does not hold: <one line for each: the pull request, the URL or the label or the reviewer, and the time; or "none"; or "not compared, <why>">. Make the list with the commands in "GitHub writes" in `ORCHESTRATOR.md`.
+
 ## Decisions
 
 Choices the run took: <n>. Kept: <n>. Changed: <n>. Not read: <n>. Parked choices: <n>.

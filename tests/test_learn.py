@@ -136,6 +136,43 @@ class CollectTest(LearnCase):
         self.assertIn("A push to the main branch.", texts)
         self.assertFalse([text for text in texts if "export_test" in text])
 
+    def test_a_verifier_line_of_the_log_counts_after_the_return_file_is_written_again(self):
+        path = self.run_folder / "returns" / "A-verifier.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        with (self.run_folder / "runs.jsonl").open("a", encoding="utf-8") as file:
+            file.write(json.dumps(record) + "\n")
+
+        def missing_units():
+            _, _, err = call("collect", "--run", self.run_folder)
+            self.assertIn("skipped: line 2 of runs.jsonl is not a JSON object", err)
+            return [item["text"] for item in self.items() if item["theme"] == "run:unit-not-done"]
+
+        text = "U2 partly: The test of the export is not there."
+        self.assertEqual(missing_units(), [text])  # the same fact in both records is one item
+        record["units"][1]["status"] = "done"
+        path.write_text(json.dumps(record), encoding="utf-8")
+        self.assertEqual(missing_units(), [text])
+
+    def test_the_text_of_each_reply_and_of_each_review_reaches_the_sort(self):
+        self.save_pull_request(9)
+        path = self.run_folder / "learn" / "pr-9.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+
+        def said(url, body):
+            return {"author": {"__typename": "Bot", "login": "bot"}, "url": url, "body": body}
+
+        data["reviews"] = {"totalCount": 2, "nodes": [said("r1", "The whole design has a gap."), said("r2", "<!-- x -->")]}
+        data["reviewThreads"] = {"totalCount": 1, "nodes": [{"isResolved": True, "path": "a.py", "comments": {
+            "totalCount": 3, "nodes": [said("c1", "This can crash."), said("c2", "Not valid: the caller checks it."),
+                                       said("c3", "I agree.")]}}]}
+        path.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(call("collect", "--run", self.run_folder)[0], 0)
+        found = {item["source"]: item for item in self.items() if item.get("pr") == 9}
+        self.assertEqual(sorted(found), ["review", "thread"])
+        self.assertEqual(found["thread"]["reply_texts"], ["Not valid: the caller checks it.", "I agree."])
+        self.assertEqual(found["thread"]["fix_commits"], [])
+        self.assertEqual(found["review"]["text"], "The whole design has a gap.")
+
     def test_a_cut_commit_list_gives_no_reply_item(self):
         path = self.run_folder / "learn" / "pr-7.json"
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -200,14 +237,14 @@ class GroupTest(LearnCase):
     def test_a_theme_of_two_runs_is_repeated_and_proposed(self):
         themes, out = self.grouped()
         theme = themes["missing-test"]
-        self.assertEqual((theme["seen_here"], theme["seen_earlier"], theme["earlier_runs"]), (1, 1, ["2026-01-10-first"]))
+        self.assertEqual((theme["seen_here"], theme["seen_other"], theme["other_runs"]), (1, 1, ["2026-01-10-first"]))
         self.assertTrue(theme["repeated"] and theme["propose"])
         self.assertEqual(theme["scope"], "project")
-        self.assertIn("propose: missing-test (project): seen 1 in this run, 1 in earlier runs", out)
+        self.assertIn("propose: missing-test (project): seen 1 in this run, 1 in other runs", out)
 
     def test_a_theme_of_two_items_of_one_run_is_repeated(self):
         theme = self.grouped()[0]["brief-too-vague"]
-        self.assertEqual((theme["seen_here"], theme["seen_earlier"]), (2, 1))
+        self.assertEqual((theme["seen_here"], theme["seen_other"]), (2, 1))
         self.assertTrue(theme["repeated"] and theme["from_retro"] and theme["propose"])
         self.assertEqual(theme["scope"], "plugin")
 
@@ -220,7 +257,7 @@ class GroupTest(LearnCase):
         themes, out = self.grouped()
         self.assertTrue(themes["silent-error"]["repeated"])
         self.assertFalse(themes["silent-error"]["propose"])
-        self.assertIn("decided: silent-error: rejected (one case, not worth a rule) in an earlier run", out)
+        self.assertIn("decided: silent-error: rejected (one case, not worth a rule) in another run", out)
 
     def test_a_finding_of_one_time_is_counted_and_not_proposed(self):
         themes, out = self.grouped()
@@ -307,14 +344,14 @@ class GroupTest(LearnCase):
         self.retheme("Order the imports.", "import-order", "plugin")
         self.assertEqual(self.regrouped()[0]["import-order"]["scope"], "project")
 
-    def test_an_earlier_state_is_read_from_the_last_cell(self):
+    def test_an_other_state_is_read_from_the_last_cell(self):
         (self.project / "2026-01-10-first" / "learn" / "proposals.md").write_text(
             "| Key | Scope | Finding | Seen | Target | Draft change | State |\n|---|---|---|---|---|---|---|\n"
             "| `silent-error` | project | An error | is dropped. | 1 | A lint rule | Refuse it. | Rejected (one case) |\n"
             "| `brief-too-vague` | plugin | A brief was vague. | 1 | A rule line | Name the branch. | maybe |\n",
             encoding="utf-8")
         themes, out = self.grouped()
-        self.assertEqual(themes["silent-error"]["earlier_state"], "rejected (one case)")
+        self.assertEqual(themes["silent-error"]["other_state"], "rejected (one case)")
         self.assertFalse(themes["silent-error"]["propose"])
         self.assertTrue(themes["brief-too-vague"]["propose"])
         self.assertIn("note: brief-too-vague has the state 'maybe' in 2026-01-10-first/learn/proposals.md; it counts as open", out)
@@ -334,7 +371,7 @@ class GroupTest(LearnCase):
                 self.assertEqual(themes["brief-too-vague"]["propose"], propose)
                 self.assertNotIn("it counts as open", out)
 
-    def test_the_newer_of_two_earlier_states_counts(self):
+    def test_the_newer_of_two_other_states_counts(self):
         shutil.copytree(self.project / "2026-01-10-first", self.project / "2026-01-20-next")
         self.earlier_table("rejected")
         self.earlier_table("open", "2026-01-20-next")
@@ -346,8 +383,8 @@ class GroupTest(LearnCase):
         posted.write_text('{"key": "brief-too-vague", "url": "https://example.invalid/1"}\n{broken\n', encoding="utf-8")
         themes, out = self.grouped()
         self.assertFalse(themes["brief-too-vague"]["propose"])
-        self.assertEqual(themes["brief-too-vague"]["earlier_state"], "posted https://example.invalid/1")
-        self.assertIn("(earlier run 2026-01-10-first), so post refuses each draft", out)
+        self.assertEqual(themes["brief-too-vague"]["other_state"], "posted https://example.invalid/1")
+        self.assertIn("(other run 2026-01-10-first), so post refuses each draft", out)
 
     def test_a_theme_that_was_a_project_theme_in_an_earlier_run_stays_in_the_project(self):
         self.grouped()
@@ -393,12 +430,37 @@ class GroupTest(LearnCase):
         self.sort()
         code, out, _ = call("group", "--run", self.run_folder)
         self.assertEqual(code, 0, out)
-        self.assertIn("earlier run 2026-01-10-first: left out, its learn/themes.json is not a JSON object", out)
+        self.assertIn("other run 2026-01-10-first: left out, its learn/themes.json is not a JSON object", out)
 
-    def test_a_later_run_folder_is_not_an_earlier_run(self):
-        shutil.copytree(self.project / "2026-01-10-first", self.project / "2026-03-01-third")
-        theme = self.grouped()[0]["missing-test"]
-        self.assertEqual(theme["earlier_runs"], ["2026-01-10-first"])
+    def test_each_other_run_counts_also_one_with_a_later_name(self):
+        shutil.move(str(self.project / "2026-01-10-first"), str(self.project / "2026-02-01-third"))
+        themes, _ = self.grouped()
+        self.assertEqual(themes["missing-test"]["other_runs"], ["2026-02-01-third"])
+        self.retheme("The new option has no test.", "missing-test", "plugin")
+        self.assertEqual(self.regrouped()[0]["missing-test"]["scope"], "project")
+        posted = self.project / "2026-02-01-third" / "learn" / "posted.jsonl"
+        posted.write_text('{"key": "brief-too-vague", "url": "https://example.invalid/1"}\n', encoding="utf-8")
+        self.assertFalse(self.regrouped()[0]["brief-too-vague"]["propose"])
+
+    def test_on_one_day_a_decided_state_wins_over_an_open_one(self):
+        shutil.copytree(self.project / "2026-01-10-first", self.project / "2026-01-10-other")
+        for first, other in (("rejected", "open"), ("open", "rejected")):
+            with self.subTest(first=first):
+                self.earlier_table(first)
+                self.earlier_table(other, "2026-01-10-other")
+                self.assertEqual(self.grouped()[0]["brief-too-vague"]["other_state"], "rejected")
+
+    def test_items_that_are_older_than_a_source_stop_the_grouping(self):
+        self.grouped()
+        self.save_pull_request(9)
+        path = self.run_folder / "learn" / "pr-9.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["comments"] = {"totalCount": 1, "nodes": [{"author": None, "url": "c1", "body": "A new comment."}]}
+        path.write_text(json.dumps(data), encoding="utf-8")
+        code, _, err = call("group", "--run", self.run_folder)
+        self.assertEqual(code, 2)
+        self.assertIn("run collect again", err)
+        self.assertFalse((self.run_folder / "learn" / "groups.json").exists())
 
 
 class LeakCheckTest(LearnCase):
@@ -704,6 +766,32 @@ class PostTest(LearnCase):
         self.gh.assert_not_called()
         self.assertFalse((self.run_folder / "learn" / "posted.jsonl").exists())
 
+    def test_a_path_that_only_a_line_of_the_log_names_stops_the_check_and_the_post(self):
+        (self.run_folder / "runs.jsonl").write_text(json.dumps(
+            {"group": "B", "pr": None, "files": ["src/ledger_export.py"], "out_of_scope": [{"file": "src/tax_table.py"}]}
+        ) + "\n", encoding="utf-8")
+        draft = self.drafts / "brief-too-vague.md"
+        clean = draft.read_text(encoding="utf-8")
+        for name in ("ledger_export.py", "tax_table.py"):
+            with self.subTest(name=name):
+                draft.write_text(clean + "\nSee %s.\n" % name, encoding="utf-8")
+                self.assertEqual(call("check", "--run", self.run_folder, draft)[0], 1)
+                code, out, _ = call("post", "--run", self.run_folder, "--key", "brief-too-vague")
+                self.assertEqual(code, 1)
+                self.assertIn("a file path of the project: " + name, out)
+        self.gh.assert_not_called()
+
+    def test_a_new_fetch_stops_the_post_until_the_items_are_grouped_again(self):
+        for answer in ((1, "", "no sign-in"), (0, json.dumps({"data": {"repository": {"pullRequest": {"number": 8}}}}), "")):
+            with self.subTest(answer=answer[0]):
+                self.grouped()
+                with mock.patch.object(learn, "run_gh", return_value=answer):
+                    call("fetch", "--run", self.run_folder, "--repo", "acme/myapp", "--pr", "8")
+                code, _, err = call("post", "--run", self.run_folder, "--key", "brief-too-vague")
+                self.assertEqual(code, 2)
+                self.assertIn("run collect, sort the new items, run group", err)
+        self.gh.assert_not_called()
+
     def test_a_pull_request_that_is_not_saved_stops_the_post(self):
         reason = "pull request 9 of the records or the worklist is not saved"
         for name, text in (("runs.jsonl", '{"pr": 9}\n'), ("returns/B-builder.json", '{"pr": 9}'),
@@ -997,7 +1085,8 @@ class FetchTest(LearnCase):
                 self.assertEqual(self.draft(text)[0], 0)
 
     def test_the_query_asks_for_what_the_check_reads(self):
-        for field in ("author { __typename login }", "isResolved path", "reviews(last: 100) { totalCount"):
+        for field in ("author { __typename login }", "isResolved path", "reviews(last: 100) { totalCount",
+                      "login } body url } }\n    reviewThreads"):
             self.assertIn(field, learn.QUERY)
         self.assertEqual(learn.QUERY.count("__typename login"), 4)
 

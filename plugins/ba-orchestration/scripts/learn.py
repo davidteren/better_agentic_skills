@@ -10,33 +10,37 @@
 DIR is a run folder (it holds WORKLIST.md). Each command but post writes only in DIR/learn/.
 
 fetch asks GitHub one time for each pull request (one GraphQL query through "gh api graphql") and
-saves the answer as learn/pr-<N>.json: the review threads, the comments and the commits. Without
+saves the answer as learn/pr-<N>.json: the review threads, the reviews, the comments and the commits.
+It removes learn/groups.json first, also when a pull request then fails: that file is of the old answers. Without
 --pr it takes the numbers from returns/*.json and runs.jsonl. With --pr it reads only the numbers
 that --pr gives. A number that it cannot read (for
 example the number of an issue) gets one "error:" line. The other numbers are still read and saved,
 and the exit code is then 2.
 
 collect writes learn/items.jsonl new, one lesson item on each line, from "What to change next run"
-in reports/RETRO.md, from returns/*-verifier.json and from the saved pull requests. It gives each
+in reports/RETRO.md, from the verifier records (the lines of runs.jsonl and returns/*-verifier.json)
+and from the saved pull requests. The same fact in two records is one item. It gives each
 item an id that stays the same, and it sets the theme of the facts that it knows (a "run:" key).
-It prints the theme keys that this run and the earlier runs use, so that the sort can use them again.
+It prints the theme keys that this run and the other runs use, so that the sort can use them again.
 
 group reads the items and learn/themes.json (written by a model: {"<id>": {"theme": "<key>",
 "scope": "plugin" or "project"}}; the theme "none" means no lesson), of this run and of each
-earlier run folder of the same project that holds learn/items.jsonl. It counts each theme, reads
-the "State" column of the earlier learn/proposals.md files and the keys of the earlier
-learn/posted.jsonl files, and writes learn/groups.json. An item with no theme stops it (exit 1, one
+other run folder of the same project that holds learn/items.jsonl, also one with a later name. It
+counts each theme, reads the "State" column of the learn/proposals.md files and the keys of the
+learn/posted.jsonl files of the other runs, and writes learn/groups.json. The state of the newest day
+wins. On the same day, a state that is not "open" wins. An item with no theme stops it (exit 1, one
 "unsorted:" line for each). An item whose own scope is not the scope of themes.json counts as
-project. A theme that has a project item, in this run or in an earlier run, stays in the project.
-When an item of an earlier run cannot be read or is not sorted, each theme counts as project: the
+project. A theme that has a project item, in this run or in another run, stays in the project.
+When an item of another run cannot be read or is not sorted, each theme counts as project: the
 theme can be a project theme there. Each of the three gives one "note:" line. A broken line in
-learn/items.jsonl of this run stops group (exit 1). collect, and a group that stops, remove an old
-learn/groups.json, so post cannot use it.
+learn/items.jsonl of this run stops group (exit 1). When the retro, a record or a saved pull request
+changed after collect, group stops too (exit 2): run collect again. fetch, collect, and a group that
+stops, remove an old learn/groups.json, so post cannot use it.
 
 check is the leak check. It reads the draft FILE and prints one "refused:" line for each text that
 must not go into the public repository of the plugin: the name of the project, of the run folder
 and of its repository, a login of a person, a file path or file name of a review thread or a record
-("files" and "out_of_scope" in returns/*.json), a number such as #12, a commit id, a web address
+("files" and "out_of_scope" in returns/*.json and in runs.jsonl), a number such as #12, a commit id, a web address
 outside the repository of the plugin, an @name, a home path, an email address, a token. It also finds
 a name that is split by Markdown, HTML or a line break, or that is encoded. It changes nothing. A run
 of the plugin's own repository keeps its name, its numbers and its paths: the project folder has the
@@ -101,7 +105,7 @@ QUERY = """query($owner: String!, $name: String!, $number: Int!) {
     mergeCommit { oid }
     commits(last: 100) { totalCount nodes { commit { oid } } }
     comments(first: 100) { totalCount nodes { author { __typename login } body url } }
-    reviews(last: 100) { totalCount nodes { author { __typename login } } }
+    reviews(last: 100) { totalCount nodes { author { __typename login } body url } }
     reviewThreads(first: 100) { totalCount nodes { isResolved path
       comments(first: 50) { totalCount nodes { author { __typename login } body url } } } }
   } }
@@ -195,10 +199,8 @@ def login(node):
     return (node.get("author") or {}).get("login") or "unknown"
 
 
-# fetch
-
-def record_numbers(run):
-    """Return (the pull request numbers of the records, one problem for each place that can hide a number)."""
+def read_records(run):
+    """Return ([(place, record)] of runs.jsonl and of returns/*.json, one problem for each that cannot be read)."""
     records, problems = [], []
     if (run / "runs.jsonl").is_file():
         try:
@@ -215,6 +217,14 @@ def record_numbers(run):
             records.append(("returns/" + path.name, read_json(path)))
         except (OSError, ValueError):
             problems.append("returns/%s cannot be read" % path.name)
+    return records, problems
+
+
+# fetch
+
+def record_numbers(run):
+    """Return (the pull request numbers of the records, one problem for each place that can hide a number)."""
+    records, problems = read_records(run)
     numbers = set()
     for place, record in records:
         number = record.get("pr", "") if isinstance(record, dict) else ""
@@ -267,6 +277,7 @@ def fetch(run, repo, numbers):
         return 0
     owner, name = repo.split("/")
     (run / "learn").mkdir(exist_ok=True)
+    (run / "learn" / "groups.json").unlink(missing_ok=True)  # it is of the old answers, also when a fetch fails
     failed = 0  # One pull request that cannot be read does not lose the others.
     for number in numbers:
         path = run / "learn" / ("pr-%d.json" % number)
@@ -295,10 +306,10 @@ def fetch(run, repo, numbers):
     return 2 if failed else 0
 
 
-def earlier_runs(run):
-    """Return the earlier run folders of the same project that hold learn/items.jsonl, oldest first."""
+def other_runs(run):
+    """Return the other run folders of the same project that hold learn/items.jsonl, in the order of their names."""
     return sorted((folder for folder in run.parent.iterdir()
-                   if folder.is_dir() and folder.name < run.name and (folder / "learn" / "items.jsonl").is_file()),
+                   if folder.name != run.name and (folder / "learn" / "items.jsonl").is_file()),
                   key=lambda folder: folder.name)
 
 
@@ -323,14 +334,16 @@ def retro_items(run):
 
 
 def verifier_items(run):
+    """Return (the items of each verifier record, one line for each record that cannot be read)."""
+    records, skipped = read_records(run)
     found = []
-    for path in sorted((run / "returns").glob("*-verifier.json")):
-        try:
-            record = read_json(path)
-        except ValueError:
-            record = None
+    for place, record in records:
+        is_file = place.endswith("-verifier.json")
         if not isinstance(record, dict):
-            print("skipped: %s is not a record" % path.name, file=sys.stderr)
+            if is_file:
+                skipped.append("%s is not a record" % place)
+            continue
+        if not is_file and record.get("role") != "verifier":
             continue
         facts = []
         for unit in record.get("units") or []:
@@ -350,7 +363,7 @@ def verifier_items(run):
             found.append({"id": item_id("verifier", record.get("group"), theme, text), "source": "verifier",
                           "group": record.get("group"), "pr": record.get("pr"), "text": text,
                           "theme": theme, "scope": "plugin"})
-    return found
+    return found, skipped
 
 
 def pull_request_items(data):
@@ -358,9 +371,11 @@ def pull_request_items(data):
     commits = [node.get("commit", {}).get("oid", "") for node in nodes(data, "commits")]
     commits += [(data.get("mergeCommit") or {}).get("oid", ""), data.get("headRefOid") or ""]
     all_commits = (data.get("commits") or {}).get("totalCount", 0) <= len(nodes(data, "commits"))
-    for comment in nodes(data, "comments"):
-        found.append({"id": item_id("comment", comment.get("url")), "source": "comment", "pr": number,
-                      "author": login(comment), "text": short(comment.get("body")), "theme": "", "scope": ""})
+    written = [("comment", comment) for comment in nodes(data, "comments")]
+    written += [("review", review) for review in nodes(data, "reviews") if short(review.get("body"))]
+    for source, entry in written:
+        found.append({"id": item_id(source, entry.get("url")), "source": source, "pr": number,
+                      "author": login(entry), "text": short(entry.get("body")), "theme": "", "scope": ""})
     for thread in nodes(data, "reviewThreads"):
         comments = nodes(thread, "comments")
         if not comments:
@@ -370,6 +385,7 @@ def pull_request_items(data):
         found.append({"id": item_id("thread", comments[0].get("url")), "source": "thread", "pr": number,
                       "path": thread.get("path"), "author": login(comments[0]), "text": short(comments[0].get("body")),
                       "resolved": bool(thread.get("isResolved")), "replies": len(comments) - 1,
+                      "reply_texts": [short(comment.get("body")) for comment in comments[1:]],
                       "fix_commits": named, "theme": "", "scope": ""})
         for sha in named:
             # With a cut commit list, a commit that is not in the list proves nothing.
@@ -382,33 +398,44 @@ def pull_request_items(data):
     return found
 
 
-def collect(run):
+def gather(run):
+    """Return (the lesson items, the items of the retro or None, one line for each source that cannot be read)."""
     retro = retro_items(run)
-    items = (retro or []) + verifier_items(run)
+    items, skipped = verifier_items(run)
+    items = (retro or []) + items
     for path, data in saved_files(run):
         if data is None:
-            print("skipped: learn/%s cannot be read, so it gave no item: delete it and run fetch again" % path.name,
-                  file=sys.stderr)
+            skipped.append("learn/%s cannot be read, so it gave no item: delete it and run fetch again" % path.name)
         else:
             items += pull_request_items(data)
     unique = {}
     for item in items:
         item["run"] = run.name
         unique.setdefault(item["id"], item)
+    return list(unique.values()), retro, skipped
+
+
+def item_lines(items):
+    return "".join(json.dumps(item, ensure_ascii=False, sort_keys=True) + "\n" for item in items)
+
+
+def collect(run):
+    items, retro, skipped = gather(run)
+    for line in skipped:
+        print("skipped: " + line, file=sys.stderr)
     (run / "learn").mkdir(exist_ok=True)
     (run / "learn" / "groups.json").unlink(missing_ok=True)  # it is of the old items
-    lines = [json.dumps(item, ensure_ascii=False, sort_keys=True) for item in unique.values()]
-    (run / "learn" / "items.jsonl").write_text("".join(line + "\n" for line in lines), encoding="utf-8")
+    (run / "learn" / "items.jsonl").write_text(item_lines(items), encoding="utf-8")
     counts = {}
-    for item in unique.values():
+    for item in items:
         counts[item["source"]] = counts.get(item["source"], 0) + 1
     if retro is None:
         print("retro: reports/RETRO.md is not written yet, so it gave no item")
     elif not retro:
         print('retro: no item under "What to change next run" in reports/RETRO.md')
     print("collected: %s (%s)" % (
-        count(len(unique), "item"), ", ".join("%s %d" % pair for pair in sorted(counts.items())) or "none"))
-    known = {item["theme"] for folder in earlier_runs(run) + [run] for item in sorted_items(folder)[0]}
+        count(len(items), "item"), ", ".join("%s %d" % pair for pair in sorted(counts.items())) or "none"))
+    known = {item["theme"] for folder in other_runs(run) + [run] for item in sorted_items(folder)[0]}
     print("known themes: %s" % (", ".join(sorted(key for key in known if not key.startswith("run:"))) or "none"))
     themes = run / "learn" / "themes.json"
     try:
@@ -416,7 +443,7 @@ def collect(run):
     except (ValueError, TypeError):
         named = set()
     print("to sort: %s with no theme yet" % count(sum(
-        1 for item in unique.values() if not item["theme"] and item["id"] not in named), "item"))
+        1 for item in items if not item["theme"] and item["id"] not in named), "item"))
     return 0
 
 
@@ -460,7 +487,7 @@ def sorted_items(folder):
     return done, problems, notes
 
 
-def earlier_states(folder):
+def table_states(folder):
     """Return {key: state} from the table in learn/proposals.md."""
     path, states, key_cell = folder / "learn" / "proposals.md", {}, None
     if not path.is_file():
@@ -500,30 +527,37 @@ def group(run):
         print(line)
     if problems:
         return 1
-    earlier = earlier_runs(run)
-    seen_earlier, states, in_project, unread = {}, {}, set(), False
-    for folder in earlier:
+    if (run / "learn" / "items.jsonl").read_text(encoding="utf-8") != item_lines(gather(run)[0]):
+        return fail("learn/items.jsonl is not of the retro, the records and the saved pull requests of now: "
+                    "run collect again")
+    others = other_runs(run)
+    seen_other, states, days, in_project, unread = {}, {}, {}, set(), False
+    for folder in others:
         old, old_problems, _ = sorted_items(folder)
         if old_problems == [BROKEN_SORT]:
-            print("earlier run %s: left out, its learn/themes.json is not a JSON object" % folder.name)
+            print("other run %s: left out, its learn/themes.json is not a JSON object" % folder.name)
         elif old_problems:
-            print("earlier run %s: %s left out (not sorted, or wrong)" % (folder.name, count(len(old_problems), "item")))
+            print("other run %s: %s left out (not sorted, or wrong)" % (folder.name, count(len(old_problems), "item")))
         if old_problems:
             unread = True
             print("note: a project theme of %s can be unknown, so each theme of this run counts as project. Repair its "
                   "learn/items.jsonl and learn/themes.json, and run group again" % folder.name)
         for item in old:
-            seen_earlier.setdefault(item["theme"], []).append(folder.name)
+            seen_other.setdefault(item["theme"], []).append(folder.name)
             if item["scope"] == "project":
                 in_project.add(item["theme"])
-        states.update(earlier_states(folder))
+        for key, state in table_states(folder).items():
+            # Names of one day give no order, so there an open state never hides a decided one.
+            if days.get(key) == folder.name[:10] and state.startswith("open"):
+                continue
+            states[key], days[key] = state, folder.name[:10]
     # The record of the script wins over a state that a person writes in a table.
     for folder in sorted(run.parent.iterdir(), key=lambda folder: folder.name):
-        if folder.name < run.name:
+        if folder.name != run.name:
             keys, broken = posted_keys(folder)
             states.update((key, "posted %s" % url) for key, url in keys.items())
             for problem in broken:
-                print("note: %s (earlier run %s), so post refuses each draft" % (problem, folder.name))
+                print("note: %s (other run %s), so post refuses each draft" % (problem, folder.name))
     themes = []
     for key in sorted({item["theme"] for item in items}):
         own = [item for item in items if item["theme"] == key]
@@ -531,7 +565,7 @@ def group(run):
         to_plugin = plugin == len(own) and key not in in_project and not unread
         if plugin and not to_plugin and not unread:
             print("note: %s holds both scopes, so it stays in the project" % key)
-        runs = seen_earlier.get(key, [])
+        runs = seen_other.get(key, [])
         state = states.get(key, "")
         repeated = len(own) + len(runs) >= MIN_REPEAT
         from_retro = any(item["source"] == "retro" for item in own)
@@ -539,21 +573,21 @@ def group(run):
             "key": key,
             # Only a theme with no project item goes to the public repository of the plugin.
             "scope": "plugin" if to_plugin else "project",
-            "seen_here": len(own), "seen_earlier": len(runs), "earlier_runs": sorted(set(runs)),
-            "repeated": repeated, "from_retro": from_retro, "earlier_state": state,
+            "seen_here": len(own), "seen_other": len(runs), "other_runs": sorted(set(runs)),
+            "repeated": repeated, "from_retro": from_retro, "other_state": state,
             "propose": (repeated or from_retro) and re.match("[a-z]*", state).group() in ("", "open"),
             "items": [item["id"] for item in own], "sample": own[0]["text"],
         })
-    themes.sort(key=lambda theme: (-(theme["seen_here"] + theme["seen_earlier"]), theme["key"]))
-    result = {"run": run.name, "earlier_runs": [folder.name for folder in earlier], "themes": themes}
+    themes.sort(key=lambda theme: (-(theme["seen_here"] + theme["seen_other"]), theme["key"]))
+    result = {"run": run.name, "other_runs": [folder.name for folder in others], "themes": themes}
     (run / "learn" / "groups.json").write_text(json.dumps(result, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     for theme in themes:
         if theme["propose"]:
-            print("propose: %s (%s): seen %d in this run, %d in earlier runs%s" % (
-                theme["key"], theme["scope"], theme["seen_here"], theme["seen_earlier"],
+            print("propose: %s (%s): seen %d in this run, %d in other runs%s" % (
+                theme["key"], theme["scope"], theme["seen_here"], theme["seen_other"],
                 ", from the retro" if theme["from_retro"] else ""))
-        elif theme["earlier_state"] and (theme["repeated"] or theme["from_retro"]):
-            print("decided: %s: %s in an earlier run" % (theme["key"], theme["earlier_state"]))
+        elif theme["other_state"] and (theme["repeated"] or theme["from_retro"]):
+            print("decided: %s: %s in another run" % (theme["key"], theme["other_state"]))
     print("grouped: %s, %d to propose, %d seen one time" % (
         count(len(themes), "theme"), sum(1 for theme in themes if theme["propose"]),
         sum(1 for theme in themes if not theme["repeated"] and not theme["from_retro"])))
@@ -574,14 +608,11 @@ def name_pattern(name):
 def record_paths(run):
     """Return the file paths that the records name in "files" and "out_of_scope"."""
     paths = []
-    for path in sorted((run / "returns").glob("*.json")):
-        try:
-            record = read_json(path)
-        except (OSError, ValueError):
-            continue  # record_numbers gives the reason, and the draft is refused
-        if isinstance(record, dict):
-            entries = (record.get("files") or []) + (record.get("out_of_scope") or [])
-            paths += [str(entry.get("file") if isinstance(entry, dict) else entry).split(":")[0] for entry in entries]
+    for _, record in read_records(run)[0]:  # record_numbers gives the problems, and the draft is refused
+        for part in ("files", "out_of_scope") if isinstance(record, dict) else ():
+            entries = record.get(part) or []
+            for entry in [entries] if isinstance(entries, str) else entries:
+                paths.append(str(entry.get("file") if isinstance(entry, dict) else entry).split(":")[0])
     return paths
 
 
@@ -726,6 +757,9 @@ def post(run, key, issue):
         return fail("--key is not a theme key: %s" % key)
     if issue is not None and issue < 1:
         return fail("--comment-on is not an issue number: %d" % issue)
+    if not (run / "learn" / "groups.json").is_file():
+        return fail("learn/groups.json is not there. fetch and collect remove it: run collect, sort the new items, "
+                    "run group, and post again")
     draft = run / "learn" / "drafts" / (key.replace(":", "-") + ".md")
     try:
         text = draft.read_text(encoding="utf-8")

@@ -32,7 +32,8 @@ from pathlib import Path
 
 USE = "use: plan_coverage.py <plan.md> <pull-request.diff> [--run-name NAME]"
 RUN_ONLY_NAMES = ("ORCHESTRATOR.md", "WORKLIST.md", "runs.jsonl", "STATE.md", "LOCK", "LIMIT", "QUEUE.md",
-                  "RULES.md", "DECISIONS.md", "SUMMARY.md", "RETRO.md")
+                  "RULES.md", "DECISIONS.md", "SUMMARY.md", "RETRO.md",
+                  "github-writes.jsonl")
 RUN_ONLY_FOLDERS = ("plans", "reports", "returns", "state", "briefs")
 LAST_LINE = "This check reads file names only. It cannot say that a unit is done. Read the diff next."
 

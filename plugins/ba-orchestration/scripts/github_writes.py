@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""Check a commit before a GitHub reply names it, and log the GitHub writes of a run.
+
+  github_writes.py check-commit --repo DIR --commit SHA --branch NAME
+  github_writes.py log --run DIR --helper NAME --kind KIND --target URL [--commit SHA] [--note TEXT]
+  github_writes.py unlogged --run DIR < urls
+
+check-commit tells if the commit SHA is on the branch NAME of the remote
+"origin". It asks the remote for the branch, fetches that one branch, and tests
+if SHA is an ancestor of the head of the branch. The fetch updates
+refs/remotes/origin/NAME. It changes no file and no local branch. NAME is the
+branch without "origin/": the head branch of the pull request, or the branch
+that the pull request merged into. SHA is 7 to 40 hex characters.
+
+log appends one JSON line to github-writes.jsonl in the run folder DIR: the
+time (UTC), the helper, the kind and the target, and the commit and the note
+when they are given. URL is the https URL of the thing that was written.
+
+unlogged reads URLs from standard input, one on each line, and prints each one
+that is not the target of a line in the log. A missing log counts as empty.
+For log and unlogged, DIR must hold WORKLIST.md, as each run folder does.
+
+Exit 0: the commit is on the remote branch, the line was written, or every URL
+is in the log. Exit 1: check-commit refused, with one "refused:" line (the
+commit is not on the branch, it is not one commit of this repository, or the
+remote has no such branch), or unlogged printed one "unlogged:" line for each
+URL that the log does not hold. Exit 2: the command did not do its work (bad
+arguments, git failed, the log cannot be read or written). Post no reply that
+names the commit on exit 1 or exit 2 of check-commit.
+
+Python 3.9 or later, standard library only.
+"""
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+LOG_NAME = "github-writes.jsonl"
+KINDS = ("comment", "reply", "label", "review-request", "pull-request", "issue", "edit", "merge")
+SHA = re.compile(r"[0-9a-fA-F]{7,40}")
+
+
+def fail(message):
+    print("error: %s" % message, file=sys.stderr)
+    return 2
+
+
+def refuse(message):
+    print("refused: %s" % message)
+    return 1
+
+
+def run_git(repo, args):
+    """Return the finished process, or an error string when git did not run."""
+    env = dict(os.environ)
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    try:
+        return subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True, text=True, env=env, timeout=120,
+        )
+    except FileNotFoundError:
+        return "git is not on PATH"
+    except subprocess.TimeoutExpired:
+        return "git timed out: %s" % args[0]
+
+
+def first_line(result):
+    lines = (result.stderr or result.stdout).strip().splitlines()
+    return lines[0][:200] if lines else "exit %d" % result.returncode
+
+
+def check_commit(repo, commit, branch):
+    if not SHA.fullmatch(commit):
+        return refuse("%s is not a commit id (7 to 40 hex characters)" % commit)
+    ref = "refs/heads/%s" % branch
+    tracking = "refs/remotes/origin/%s" % branch
+    # check-ref-format also refuses a pattern such as "*", which ls-remote would match against every branch.
+    steps = (
+        ("format", ["check-ref-format", ref]),
+        ("remote", ["ls-remote", "--exit-code", "--heads", "origin", ref]),
+        ("fetch", ["fetch", "--quiet", "origin", "+%s:%s" % (ref, tracking)]),
+        ("commit", ["rev-parse", "--verify", "--quiet", "%s^{commit}" % commit]),
+    )
+    full = commit
+    for name, args in steps:
+        result = run_git(repo, args)
+        if isinstance(result, str):
+            return fail(result)
+        if result.returncode == 0:
+            if name == "commit":
+                full = result.stdout.strip()
+            continue
+        if name == "format":
+            return fail("not a branch name: %s" % branch)
+        if name == "remote" and result.returncode == 2:
+            hint = " (give the name without origin/)" if branch.startswith("origin/") else ""
+            return refuse("origin has no branch %s%s" % (branch, hint))
+        if name == "commit":
+            # The fetch ran first, so a commit that is on the remote branch is known here.
+            return refuse("%s is not one commit of this repository, so it is not on origin/%s" % (commit, branch))
+        return fail("git %s failed: %s" % (args[0], first_line(result)))
+    inside = run_git(repo, ["merge-base", "--is-ancestor", full, tracking])
+    if isinstance(inside, str):
+        return fail(inside)
+    if inside.returncode == 0:
+        print("on remote: %s origin/%s" % (full, branch))
+        return 0
+    if inside.returncode == 1:
+        return refuse("%s is not on origin/%s. Push it to that branch or correct --branch, then run the check again." % (full, branch))
+    return fail("git merge-base failed: %s" % first_line(inside))
+
+
+def log_write(run, helper, kind, target, commit, note):
+    helper = helper.strip()
+    target = target.strip()
+    if not helper:
+        return fail("--helper is empty")
+    if not target.startswith("https://"):
+        return fail("the target is not an https URL: %s" % target)
+    if commit and not SHA.fullmatch(commit):
+        return fail("%s is not a commit id (7 to 40 hex characters)" % commit)
+    line = {
+        "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "helper": helper,
+        "kind": kind,
+        "target": target,
+    }
+    if commit:
+        line["commit"] = commit
+    if note:
+        line["note"] = note
+    data = (json.dumps(line, ensure_ascii=False) + "\n").encode("utf-8")
+    try:
+        # One write on an append-only handle: two helpers that log at the same moment do not mix their lines.
+        handle = os.open(str(run / LOG_NAME), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+        try:
+            os.write(handle, data)
+        finally:
+            os.close(handle)
+    except OSError as error:
+        return fail("cannot write %s: %s" % (LOG_NAME, error))
+    print("logged: %s %s" % (kind, target))
+    return 0
+
+
+def logged_targets(run):
+    """Return the set of targets in the log, or an error string."""
+    path = run / LOG_NAME
+    if not path.exists():
+        return set()
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError) as error:
+        return "cannot read %s: %s" % (LOG_NAME, error)
+    targets = set()
+    for number, line in enumerate(lines, 1):
+        if not line.strip():
+            continue
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            return "line %d of %s is not JSON" % (number, LOG_NAME)
+        if not isinstance(entry, dict) or not isinstance(entry.get("target"), str):
+            return "line %d of %s has no target" % (number, LOG_NAME)
+        targets.add(entry["target"])
+    return targets
+
+
+def unlogged(run, text):
+    targets = logged_targets(run)
+    if isinstance(targets, str):
+        return fail(targets)
+    urls = list(dict.fromkeys(line.strip() for line in text.splitlines() if line.strip()))
+    missing = [url for url in urls if url not in targets]
+    for url in missing:
+        print("unlogged: %s" % url)
+    if missing:
+        return 1
+    print("all logged: %d" % len(urls))
+    return 0
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(description="Check a commit before a reply names it, and log GitHub writes.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    check = commands.add_parser("check-commit", help="exit 0 only when the commit is on the remote branch")
+    check.add_argument("--repo", required=True, help="a checkout or worktree of the repository")
+    check.add_argument("--commit", required=True, help="the commit id that the reply names")
+    check.add_argument("--branch", required=True, help="the branch on origin, without origin/")
+    log = commands.add_parser("log", help="append one line to github-writes.jsonl")
+    log.add_argument("--run", required=True, help="the run folder")
+    log.add_argument("--helper", required=True, help="<group>-<role>, or orchestrator")
+    log.add_argument("--kind", required=True, choices=KINDS)
+    log.add_argument("--target", required=True, help="the https URL of the thing that was written")
+    log.add_argument("--commit", help="the commit id that a reply names")
+    log.add_argument("--note", help="a label name, a reviewer name or a few words")
+    missing = commands.add_parser("unlogged", help="print each URL on standard input that the log does not hold")
+    missing.add_argument("--run", required=True, help="the run folder")
+    return parser
+
+
+def main(argv=None):
+    try:
+        args = build_parser().parse_args(argv)
+    except SystemExit as error:
+        return 0 if error.code == 0 else 2
+    folder = Path(args.repo if args.command == "check-commit" else args.run).expanduser()
+    if not folder.is_dir():
+        return fail("not a folder: %s" % folder)
+    if args.command != "check-commit" and not (folder / "WORKLIST.md").is_file():
+        return fail("not a run folder: %s (no WORKLIST.md)" % folder)
+    try:
+        if args.command == "check-commit":
+            return check_commit(folder, args.commit, args.branch)
+        if args.command == "log":
+            return log_write(folder, args.helper, args.kind, args.target, args.commit, args.note)
+        return unlogged(folder, sys.stdin.read())
+    except Exception as error:  # a crash must never look like a commit that is on the remote
+        return fail("unexpected failure in github_writes.py: %r" % error)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

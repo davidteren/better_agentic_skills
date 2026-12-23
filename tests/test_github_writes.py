@@ -1,0 +1,192 @@
+"""Check the commit check and the GitHub write log (plugins/ba-orchestration/scripts/github_writes.py)."""
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from script_loader import ROOT, SCRIPTS  # noqa: E402
+
+SCRIPT = SCRIPTS / "github_writes.py"
+URL = "https://github.com/example/project/pull/7#issuecomment-1"
+KINDS = ("comment", "reply", "label", "review-request", "pull-request", "issue", "edit", "merge")
+
+
+def git(cwd, *args):
+    result = subprocess.run(
+        ["git", "-c", "init.templateDir=", "-C", str(cwd), *args],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        raise AssertionError("%s\n%s" % (" ".join(args), result.stderr))
+    return result
+
+
+def clone(origin, path):
+    git(origin.parent, "clone", str(origin), str(path))
+    git(path, "config", "user.email", "test@example.com")
+    git(path, "config", "user.name", "Test")
+    return path
+
+
+def commit(repo, text):
+    (repo / "readme.txt").write_text(text + "\n", encoding="utf-8")
+    git(repo, "add", "readme.txt")
+    git(repo, "commit", "-m", text)
+    return git(repo, "rev-parse", "HEAD").stdout.strip()
+
+
+class Base(unittest.TestCase):
+    def folder(self):
+        root = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, str(root), True)
+        return root
+
+    def run_folder(self):
+        run = self.folder()
+        (run / "WORKLIST.md").write_text("", encoding="utf-8")
+        return run
+
+    def run_script(self, *args, stdin=None):
+        return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, input=stdin)
+
+    def log(self, run, *extra, kind="reply", target=URL):
+        return self.run_script("log", "--run", str(run), "--helper", "A-builder", "--kind", kind,
+                               "--target", target, *extra)
+
+    def lines(self, run):
+        return [json.loads(line) for line in (run / "github-writes.jsonl").read_text().splitlines()]
+
+
+class CheckCommitTest(Base):
+    def setUp(self):
+        root = self.folder()
+        self.origin = root / "origin.git"
+        self.origin.mkdir()
+        git(self.origin, "init", "--bare", "-b", "main")
+        self.repo = clone(self.origin, root / "repo")
+        git(self.repo, "checkout", "-b", "main")
+        commit(self.repo, "one")
+        git(self.repo, "push", "origin", "main")
+        git(self.repo, "checkout", "-b", "feature")
+        self.pushed = commit(self.repo, "two")
+        git(self.repo, "push", "origin", "feature")
+
+    def check(self, sha, branch, repo=None):
+        return self.run_script("check-commit", "--repo", str(repo or self.repo), "--commit", sha, "--branch", branch)
+
+    def test_a_pushed_commit_passes(self):
+        for sha in (self.pushed, self.pushed[:7]):
+            result = self.check(sha, "feature")
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(result.stdout.strip(), "on remote: %s origin/feature" % self.pushed)
+
+    def test_a_commit_that_is_not_pushed_is_refused(self):
+        local = commit(self.repo, "three")
+        result = self.check(local, "feature")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("refused: %s is not on origin/feature. Push it to that branch or correct --branch, then run the check again." % local, result.stdout)
+
+    def test_a_commit_on_another_branch_is_refused_until_it_is_merged(self):
+        self.assertEqual(self.check(self.pushed, "main").returncode, 1)
+        git(self.repo, "checkout", "main")
+        git(self.repo, "merge", "--no-ff", "feature", "-m", "merge")
+        git(self.repo, "push", "origin", "main")
+        self.assertEqual(self.check(self.pushed, "main").returncode, 0)
+
+    def test_a_commit_that_only_the_remote_has_is_fetched(self):
+        other = clone(self.origin, self.repo.parent / "other")
+        git(other, "checkout", "feature")
+        remote_only = commit(other, "four")
+        git(other, "push", "origin", "feature")
+        result = self.check(remote_only, "feature")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_an_unknown_commit_and_a_name_are_refused(self):
+        unknown = self.check("0123456789abcdef0123", "feature")
+        self.assertEqual(unknown.returncode, 1, unknown.stdout + unknown.stderr)
+        self.assertIn("is not one commit of this repository", unknown.stdout)
+        name = self.check("HEAD", "feature")
+        self.assertEqual(name.returncode, 1)
+        self.assertIn("refused: HEAD is not a commit id", name.stdout)
+
+    def test_a_branch_that_the_remote_does_not_have_is_refused(self):
+        result = self.check(self.pushed, "gone")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("refused: origin has no branch gone", result.stdout)
+        hinted = self.check(self.pushed, "origin/feature")
+        self.assertEqual(hinted.returncode, 1)
+        self.assertIn("(give the name without origin/)", hinted.stdout)
+
+    def test_a_check_that_cannot_run_exits_2(self):
+        pattern = self.check(self.pushed, "*")
+        self.assertEqual(pattern.returncode, 2)
+        self.assertIn("not a branch name", pattern.stderr)
+        git(self.repo, "remote", "remove", "origin")
+        self.assertEqual(self.check(self.pushed, "feature").returncode, 2)
+        self.assertEqual(self.check(self.pushed, "feature", repo=self.repo / "missing").returncode, 2)
+        self.assertEqual(self.run_script("check-commit", "--repo", str(self.repo)).returncode, 2)
+
+
+class LogTest(Base):
+    def test_log_appends_one_line_for_each_write(self):
+        run = self.run_folder()
+        first = self.log(run, "--commit", "abc1234", "--note", "fixed")
+        self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+        self.assertEqual(first.stdout.strip(), "logged: reply %s" % URL)
+        self.assertEqual(self.log(run, kind="label", target="https://github.com/example/project/pull/7").returncode, 0)
+        one, two = self.lines(run)
+        self.assertEqual(list(one), ["at", "helper", "kind", "target", "commit", "note"])
+        self.assertRegex(one["at"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+        self.assertEqual((one["helper"], one["kind"], one["target"], one["commit"]), ("A-builder", "reply", URL, "abc1234"))
+        self.assertEqual(list(two), ["at", "helper", "kind", "target"])
+
+    def test_every_kind_is_accepted(self):
+        run = self.run_folder()
+        for kind in KINDS:
+            self.assertEqual(self.log(run, kind=kind).returncode, 0, kind)
+        self.assertEqual([line["kind"] for line in self.lines(run)], list(KINDS))
+
+    def test_a_bad_line_is_not_written(self):
+        run = self.run_folder()
+        self.assertEqual(self.log(run, kind="push").returncode, 2)
+        self.assertEqual(self.log(run, target="pull request 7").returncode, 2)
+        self.assertEqual(self.log(run, "--commit", "HEAD").returncode, 2)
+        self.assertEqual(self.log(run / "missing").returncode, 2)
+        bare = self.folder()
+        self.assertEqual(self.log(bare).returncode, 2)
+        self.assertFalse((bare / "github-writes.jsonl").exists())
+        self.assertFalse((run / "github-writes.jsonl").exists())
+
+
+class UnloggedTest(Base):
+    def unlogged(self, run, text):
+        return self.run_script("unlogged", "--run", str(run), stdin=text)
+
+    def test_unlogged_names_each_url_that_the_log_does_not_hold(self):
+        run = self.run_folder()
+        other = "https://github.com/example/project/pull/7#discussion_r2"
+        missing = self.unlogged(run, URL + "\n")
+        self.assertEqual((missing.returncode, missing.stdout.strip()), (1, "unlogged: %s" % URL))
+        self.log(run)
+        result = self.unlogged(run, "%s\n\n%s\n%s\n" % (URL, other, other))
+        self.assertEqual((result.returncode, result.stdout.strip()), (1, "unlogged: %s" % other))
+        clean = self.unlogged(run, URL + "\n")
+        self.assertEqual((clean.returncode, clean.stdout.strip()), (0, "all logged: 1"))
+
+    def test_a_log_that_cannot_be_read_exits_2(self):
+        run = self.run_folder()
+        (run / "github-writes.jsonl").write_text("not json\n", encoding="utf-8")
+        result = self.unlogged(run, URL + "\n")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("line 1 of github-writes.jsonl is not JSON", result.stderr)
+        (run / "github-writes.jsonl").write_text('{"kind": "reply"}\n', encoding="utf-8")
+        self.assertEqual(self.unlogged(run, URL + "\n").returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -347,17 +347,27 @@ def read_lines(runs_path):
             yield value
 
 
+def later_fix_round(record, line):
+    """True when the record counts more fix rounds than the line: a later hand-back that kept its ended_at."""
+    new, old = record.get("fix_rounds"), line.get("fix_rounds")
+    return TYPES["integer"](new) and TYPES["integer"](old) and new > old
+
+
 def recorded_state(runs_path, record):
     """Return (state, old_helper_id). state is "new", "same" or "earlier-helper".
 
     A line with the same group, role and ended_at is the same hand-back record. It is the record of an
     earlier helper when this call names a helper id and the line holds another id or none.
     When this call names no helper id, the two cannot be told apart, and the line counts as the same.
+    A line with the same ended_at and a lower fix_rounds is an earlier hand-back, not this one. This holds
+    for any helper id.
     """
     for line in read_lines(runs_path):
         if (line.get("group"), line.get("role"), line.get("ended_at")) != (
                 record.get("group"), record.get("role"), record.get("ended_at")):
             continue
+        if later_fix_round(record, line):
+            continue  # a fix-round hand-back that kept its ended_at: this line is an earlier hand-back
         old_id = line.get("helper_id")
         new_id = record.get("helper_id")
         if new_id is not None and old_id != new_id:

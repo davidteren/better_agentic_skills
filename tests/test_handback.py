@@ -499,6 +499,41 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertEqual(third.returncode, 0)
         self.assertEqual(len(self.lines(folder)), 1)
 
+    def test_a_fix_round_record_with_the_old_ended_at_adds_a_line(self):
+        folder = self.make_run()
+        first = run("record", folder, self.returns_file(folder, fix_rounds=0), "--helper-id", "a1b2c3")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        path = self.returns_file(folder, fix_rounds=1, head="9f8e7d6")
+        second = run("record", folder, path, "--helper-id", "a1b2c3")
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertFalse(second.stdout.startswith("already recorded"), second.stdout)
+        lines = self.lines(folder)
+        self.assertEqual([(line["fix_rounds"], line["head"]) for line in lines], [(0, "0a1b2c3"), (1, "9f8e7d6")])
+        again = run("record", folder, path, "--helper-id", "a1b2c3")
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertTrue(again.stdout.startswith("already recorded"), again.stdout)
+        self.assertEqual(self.lines(folder), lines)
+
+    def test_a_record_with_the_old_ended_at_and_no_higher_fix_rounds_is_the_same(self):
+        folder = self.make_run()
+        self.record_valid(folder)
+        for changes in (dict(fix_rounds=2, head="9f8e7d6"), dict(fix_rounds=1)):
+            result = run("record", folder, self.returns_file(folder, **changes), "--helper-id", "a1b2c3")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(result.stdout.startswith("already recorded"), result.stdout)
+            self.assertEqual(len(self.lines(folder)), 1)
+
+    def test_recorded_state_needs_two_integers_to_see_a_later_round(self):
+        runs = self.make_run() / "runs.jsonl"
+        key = {"group": "A", "role": "builder", "ended_at": "2026-01-15T12:00:00Z"}
+        for old, new, wanted in ((None, 1, "same"), (0, None, "same"), (0, True, "same"), (0, 1, "new")):
+            runs.write_text(json.dumps(dict(key, fix_rounds=old)) + "\n")
+            self.assertEqual(handback.recorded_state(runs, dict(key, fix_rounds=new))[0], wanted, (old, new))
+        runs.write_text(json.dumps(dict(key, fix_rounds=0, helper_id="a1b2c3")) + "\n")
+        for new, wanted in ((1, "new"), (0, "earlier-helper")):
+            record = dict(key, fix_rounds=new, helper_id="zz9")
+            self.assertEqual(handback.recorded_state(runs, record)[0], wanted, new)
+
     def test_record_finds_the_record_of_an_earlier_helper(self):
         folder = self.make_run()
         self.record_valid(folder)

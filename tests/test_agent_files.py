@@ -144,6 +144,20 @@ class AgentFileTest(unittest.TestCase):
         self.assertIn("Edit", tools)
 
 
+class TurnLimitTest(unittest.TestCase):
+    """The turn limits come from measured runs (issue #47)."""
+
+    LIMITS = {"ba-planner": "90", "ba-builder": "200"}
+
+    def test_limits_and_their_source(self):
+        for name, limit in self.LIMITS.items():
+            with self.subTest(agent=name):
+                text = (PLUGIN / "agents" / (name + ".md")).read_text(encoding="utf-8")
+                self.assertEqual(frontmatter(text).get("maxTurns"), limit)
+                self.assertNotIn("starting guess", text)
+                self.assertIn("value of %s comes from two measured runs on 3 Dec 2026" % limit, text)
+
+
 class TemplatesNameTheAgentsTest(unittest.TestCase):
     def test_templates_name_the_agents(self):
         files = [TEMPLATES / "ORCHESTRATOR.main-branch.md", TEMPLATES / "ORCHESTRATOR.integration-branch.md",

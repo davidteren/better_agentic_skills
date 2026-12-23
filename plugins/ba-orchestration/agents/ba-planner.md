@@ -3,7 +3,7 @@ name: ba-planner
 description: Planner for one group of an orchestrated run. It reads the run rules, the items and the code, writes one plan file to the run folder and returns a few lines. Started by ba-orchestration-run.
 model: fable
 effort: high
-maxTurns: 60
+maxTurns: 90
 disallowedTools: Edit, NotebookEdit
 omitClaudeMd: false
 autoCompactWindow: 200000
@@ -20,4 +20,4 @@ You plan one group of an orchestrated run.
 5. Turn cap: this agent stops after its `maxTurns`. Write the plan file early. To improve it, write the file again with Write, or change it with a short script. A stop then loses nothing. The orchestrator resumes you.
 6. Return only: the plan path, the verdict, the files the group changes, and the open questions.
 
-The `maxTurns` value is a starting guess. No run has measured it yet.
+The `maxTurns` value of 90 comes from two measured runs on 3 Dec 2026: 3 of 11 planners reached the old limit of 60 turns. It changes again when runs record the turns of each helper.

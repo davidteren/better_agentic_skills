@@ -395,8 +395,8 @@
           <thead><tr><th>Role</th><th>Default model</th><th>Turn cap</th><th>What it does</th></tr></thead>
           <tbody>
             <tr><td>Orchestrator</td><td class="m">one tier below strongest, medium</td><td class="m">none</td><td>Starts the helpers, tracks the state, and records each decision. It is the session you start.</td></tr>
-            <tr><td>Planner</td><td class="m">strongest, high</td><td class="m">60</td><td>Finds the code, reproduces each defect, and writes a plan a cheaper model can build from. It gives one recommendation for every choice.</td></tr>
-            <tr><td>Builder</td><td class="m">one tier below strongest, medium</td><td class="m">150</td><td>Builds from the plan, one commit per item. Runs the tests and the reviews, then opens the pull request. As a subagent it leaves <code>/ce-code-review</code> and <code>/fit-review</code> to the orchestrator.</td></tr>
+            <tr><td>Planner</td><td class="m">strongest, high</td><td class="m">90</td><td>Finds the code, reproduces each defect, and writes a plan a cheaper model can build from. It gives one recommendation for every choice.</td></tr>
+            <tr><td>Builder</td><td class="m">one tier below strongest, medium</td><td class="m">200</td><td>Builds from the plan, one commit per item. Runs the tests and the reviews, then opens the pull request. As a subagent it leaves <code>/ce-code-review</code> and <code>/fit-review</code> to the orchestrator.</td></tr>
             <tr><td>Verifier</td><td class="m">middle tier, medium</td><td class="m">40</td><td>Reads the pull request with a fresh context and checks it against the plan, file by file.</td></tr>
           </tbody>
         </table>

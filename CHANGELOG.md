@@ -2,6 +2,12 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.15 (23 Dec 2026)
+
+The turn limits of the planner and the builder now come from measured runs.
+
+- The planner's turn limit is 90, not 60. The builder's is 200, not 150. Two runs on 3 Dec 2026 gave the numbers: 3 of 11 planners reached 60 turns, and 3 builders reached 150 (issue #47).
+
 ## 0.8.14 (23 Dec 2026)
 
 A brief and the run rules now carry what a builder needs from the project: when to hand back, the labels, the services that CI uses and the review rules.

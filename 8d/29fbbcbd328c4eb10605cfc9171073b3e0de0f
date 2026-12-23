@@ -1,0 +1,41 @@
+CHANGELOG.md
+  s_f4f386bb92f243::t_f59dfd362af081 11,13-14
+README.md
+  s_f4f386bb92f243::t_40f2cefbcd061b 151
+plugins/ba-orchestration/README.md
+  s_f4f386bb92f243::t_f5c979200b871e 46,111
+plugins/ba-orchestration/docs/FILES.md
+  s_f4f386bb92f243::t_0bce06867273b7 304-308
+plugins/ba-orchestration/scripts/learn.py
+  s_f4f386bb92f243::t_b42a2accc736ed 27-32,36-51,56-58,62-63,66-67,98,102,108,187-188,191-192,254-262,278,283,292,296-297,345-349,353,375,394-399,405,415-416,424-425,432,441,443-444,449-450,460-463,479-482,492-498,500,509,512,515,518-519,521-527,532-533,542,545,558-559,575-588,600-604,608-610,631,639-640,649-655,671,691,693,704-705,735-744,759-763,768,771-773,776-778,780
+plugins/ba-orchestration/skills/ba-orchestration-learn/SKILL.md
+  s_f4f386bb92f243::t_ba2ee637e4d56b 62-63,78-79,120-124,131-133,136-138,141-144,149-152
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_f4f386bb92f243::t_07b168a5e92d61 223
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_f4f386bb92f243::t_cafe7ff02f966d 213
+tests/fixtures/learn/myapp/2026-02-01-second/learn/pr-7.json
+  s_f4f386bb92f243::t_038d4204ecf33d 12
+tests/fixtures/learn/myapp/2026-02-01-second/returns/A-verifier.json
+  s_f4f386bb92f243::t_1379f918dd161a 7,21-30
+tests/test_learn.py
+  s_f4f386bb92f243::t_56ea9dc0cbb885 107,127-137,268,290,300,304-313,327-373,389-393,503-505,508-542,563,580,649,673-674,795-799,805-808,813,843-877,930-956
+tests/test_learn_wiring.py
+  s_f4f386bb92f243::t_2e3932fbd72e5c 53-54,88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8d29fbbcbd328c4eb10605cfc9171073b3e0de0f",
+  "prompts": {},
+  "sessions": {
+    "s_f4f386bb92f243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7d6e978-fc2c-462c-866f-d75bfccfbc1c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

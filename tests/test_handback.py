@@ -774,6 +774,18 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertEqual(line["parked_choices"], [])
         self.assertEqual((line["tools_used"], line["tools_skipped"]), ([], []))
 
+    def test_record_missing_always_says_the_orchestrator_wrote_the_line(self):
+        folder = self.make_run()
+        builder = ["--tool-used", "ce-code-review", "--tool-used", "fit-review", "--tool-used", "cubic-loop",
+                   "--gate-model", "Fable 5.2", "--gate-effort", "high", "--pr", "12", "--complete"]
+        for role, flags in (("planner", ["--plan-path", "/x/A-plan.md"]), ("builder", builder),
+                            ("verifier", ["--pr", "1"])):
+            result = run("record-missing", folder, "--group", "A", "--role", role, "--model", "Opus 5.5",
+                         "--effort", "medium", "--outcome", "no record", *flags)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([(line["role"], line["written_by"]) for line in self.lines(folder)],
+                         [(role, "orchestrator") for role in ("planner", "builder", "verifier")])
+
     def test_plan_ready(self):
         report = PLANS / "finished-validate-report.md"
         one = run("plan-ready", PLANS / "finished-plan.md", "--validate-report", report)

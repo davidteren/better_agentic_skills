@@ -33,6 +33,7 @@ Some names are fixed text that the scripts and skills look for: the plan heading
 - **Records:** each plan and report names the model that made it. Each helper leaves a checked hand-back record. The orchestrator makes the `runs.jsonl` line from it and adds the cost numbers. The last phase writes `reports/RETRO.md`. Coming: a "Proposed improvements" section learned from the review findings ([issue #22](https://github.com/davidteren/better_agentic_skills/issues/22)).
 - **Verify step:** before a group counts as done, a verifier with a fresh context checks its pull request against the plan. A group built with no plan has nothing to check against. It ends as `pr-open #N (not verified: no plan)`.
 - **One orchestrator:** the `LOCK` file stops a second orchestrator session on the same run. A lock with no sign of life for 120 minutes is stale, and a new start takes it over.
+- **Handoff:** the orchestrator keeps `HANDOFF.md` in the run folder current. A new session, also on another account, can finish a run that stopped from that file and the run folder alone. After a usage limit, that session still waits for the reset time of the limited model. The setting `handoff: false` turns it off.
 - **Requires:** other plugins and tools (compound-engineering, expectation-fit, and the `cubic` command with `/cubic-loop`). A context retrieval tool such as Augment is optional: without it, helpers use exact search (`grep`, `rg`). See "Requires" in [the plugin README](../README.md#requires). The prepare and run skills check them at the start. A run stops when a required one is missing, unless `DECISIONS.md` lists it under "Skipped review lenses".
 - **Hard stops:** by default, a run never merges into or pushes to the main branch. It never tags, releases, force-pushes or creates a label. It never commits the run folder, and it never stops to ask you. These are rules in `RULES.md` that every helper follows, not a technical block. A project can relax some of them with run rule switches. To enforce the branch and tag stops for real, use GitHub branch protection or a ruleset. Releases and labels have no such control; limit them through the account's permissions. The full list is in [the plugin README](../README.md#hard-stops).
 - **Agent files:** planners start as the plugin's `ba-planner` agent, builders as `ba-builder` and verifiers as `ba-run-verifier`. A helper that reaches `maxTurns` returns a partial result and is resumed with `SendMessage`. Plugin agents ignore `hooks`, `mcpServers` and `permissionMode`.
@@ -61,6 +62,7 @@ The rules a run follows are the templates in this plugin: `RULES.md` and the two
 | `RULES.md` | The rules for every helper, and the hard stops |
 | `DECISIONS.md` | Open and made decisions, and the choices the run took |
 | `STATE.md` | A log, with a stop block before each stop |
+| `HANDOFF.md` | For a new session: the three handoff lines, the state of each group, the steps left and the start prompt |
 | `LOCK` | The session that runs this run now |
 | `LOCK.mutex` | An empty file for the operating system lock |
 | `LIMIT` | The usage limit of each model and its reset time, written by `runstate.py limit` |

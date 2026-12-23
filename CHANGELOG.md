@@ -2,6 +2,16 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.19 (23 Dec 2026)
+
+The orchestrator of a run now keeps a handoff file, `HANDOFF.md`, current in the run folder, so a new session can finish a run that stopped from the files alone (issue #44).
+
+- New file `HANDOFF.md` in the run folder. It starts with the three handoff lines and ends with the line to paste into a new session. Between them: the run state, the state and the pull request of each group, the steps left, what needs you, the hard stops, and how to take over the run. It also works for a session on another account (issue #44).
+- The orchestrator writes it again at each state moment and before each stop, after `WORKLIST.md` and the stop block and before it releases the lock (issue #44).
+- New template `HANDOFF.md`, the form. The run skill copies it to `tools/HANDOFF.md` at each start, so a run that was prepared with an older version gets it at its next start (issue #44).
+- New config key `handoff`, default `true`. It is valid in the user file and in the project file, and the project file wins. `handoff: false` turns the file off. A run reads the setting at each start. `ba_config.py show` prints it (issue #44).
+- A limit that stays: after a usage limit, a session on another account still waits for the reset time of the limited model, because the file `LIMIT` names no account (issue #44).
+
 ## 0.8.18 (23 Dec 2026)
 
 Two runs can no longer start planners at the same moment (issue #57).

@@ -927,7 +927,14 @@ class VerifyTests(Base):
         self.one()
         self.p.prs[1]["isDraft"] = True
         self.assertEqual(self.status(1)[0], 1)
-        self.assertFalse((self.p.run / "land" / "ready.json").exists())
+        ready = self.p.run / "land" / "ready.json"
+        self.assertFalse(ready.exists())
+        self.p.prs[1]["isDraft"] = False
+        self.assertEqual(self.status(1)[0], 0)
+        before = ready.read_text(encoding="utf-8")
+        self.main_moves()
+        self.assertEqual(self.status(1)[0], 1)
+        self.assertEqual(ready.read_text(encoding="utf-8"), before)
 
     def test_a_word_that_git_cannot_check_exits_2(self):
         self.merged()

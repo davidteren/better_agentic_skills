@@ -7,7 +7,7 @@ Changes to the `ba-orchestration` plugin, newest first. The version is the one i
 The hand-back record tool closes three gaps that two runs found (issue #49).
 
 - `handback.py record` adds a line for a fix-round record that kept the `ended_at` of an earlier line, when its `fix_rounds` is higher. Before, it answered "already recorded", and the orchestrator wrote the line by hand. No line is replaced or removed.
-- `handback.py record` keeps a review as used when an earlier builder line of the group holds it as used and a later finished record gives a first-return reason for it again. It prints a note. Before, it refused the record.
+- `handback.py record` keeps a review as used when an earlier line of the same builder holds it as used and a later finished record gives a first-return reason for it again. It prints a note with the helper id and the head of that line. A record of another helper is still refused. Before, it refused the record.
 - A verifier record can hold `prs`: each pull request that was checked, with its head commit. `pr` and `head` stay and repeat the first entry. Old records and old lines stay valid.
 - `record-missing` already marks each line `written_by: orchestrator`. A test now guards it.
 

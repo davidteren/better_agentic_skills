@@ -213,21 +213,27 @@ def cubic_loop_pending(record):
 
 
 def keep_lens_state(record, runs_path):
-    """Keep a review as used when an earlier builder line of the group holds it in tools_used.
+    """Keep a review as used when an earlier line of the same builder holds it in tools_used.
 
     A later hand-back (a resume, a fix round) sometimes gives a first-return reason again. The review
-    ran, so the line says used. A review skipped for another reason (a DECISIONS.md waiver) stays
-    skipped. A partial record is left as it is. Changes the record in place and returns the reviews it
-    kept. The returns file is not changed.
+    ran, so the line says used. A line of another helper does not count: a new builder can hold code that
+    no review saw. A line or a record with no helper id counts. A review skipped for another reason (a
+    DECISIONS.md waiver) stays skipped. A partial record is left as it is. Changes the record in place and
+    returns each kept review with the latest line that holds it. The returns file is not changed.
     """
     waiting = lenses_left_to_run(record) + (["cubic-loop"] if cubic_loop_pending(record) else [])
     if not waiting:
-        return []
-    done = set()
+        return {}
+    other_reason = {tool_name(row["tool"]) for row in record["tools_skipped"]
+                    if row["reason"].strip().lower() not in (SUBAGENT_REASON, CUBIC_FIRST_RETURN_REASON)}
+    holders = {}
     for line in read_lines(runs_path):
-        if (line.get("group"), line.get("role")) == (record.get("group"), "builder"):
-            done.update(tool_name(name) for name in line.get("tools_used") or [] if isinstance(name, str))
-    kept = [lens for lens in waiting if lens in done]
+        new, old = record.get("helper_id"), line.get("helper_id")
+        same_helper = not new or not old or new == old
+        if (line.get("group"), line.get("role")) == (record.get("group"), "builder") and same_helper:
+            holders.update((tool_name(name), line) for name in line.get("tools_used") or [] if isinstance(name, str))
+    kept = {lens: holders[lens] for lens in REVIEW_LENSES
+            if lens in waiting and lens in holders and lens not in other_reason}
     if kept:
         used = record.get("tools_used", [])
         have = {tool_name(name) for name in used}
@@ -690,9 +696,10 @@ def cmd_record(args):
         line = line_for(record, load_schema(role))
         append_line(runs, line)
         if kept:
-            print("note: kept %s as used: an earlier builder line of group %s holds %s as used. "
-                  "The returns file is not changed." % (", ".join(kept), record["group"],
-                                                        "them" if len(kept) > 1 else "it"), file=sys.stderr)
+            holders = dict.fromkeys("helper id %s, head %s" % tuple(json.dumps(old.get(key)) for key in ("helper_id", "head"))
+                                    for old in kept.values())
+            print("note: kept %s as used, from an earlier builder line of group %s (%s). The returns file is "
+                  "not changed." % (", ".join(kept), record["group"], "; ".join(holders)), file=sys.stderr)
     return 0, line
 
 

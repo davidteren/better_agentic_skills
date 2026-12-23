@@ -205,6 +205,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertEqual(line["tools_skipped"], [])
         self.assertEqual(line["tools_used"], ["cubic", "ce-code-review", "fit-review", "cubic-loop"])
         self.assertIn("kept ce-code-review, fit-review, cubic-loop as used", later.stderr)
+        self.assertIn('helper id "a1b2c3", head %s' % json.dumps(self.lines(folder)[0]["head"]), later.stderr)
         self.assertEqual(path.read_text(), text)
         path = self.returns_file(folder, partial=True, tools_skipped=SKIPS,
                                  **dict(LATER, ended_at="2026-01-15T17:00:00Z"))
@@ -224,6 +225,67 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
             self.assertEqual(result.returncode, 1)
             self.assertIn("for the orchestrator", result.stderr)
             self.assertEqual(len(self.lines(folder)), count)
+
+    def test_a_line_of_another_helper_does_not_keep_the_reviews(self):
+        folder = self.make_run()
+        self.record_valid(folder)
+        path = self.returns_file(folder, tools_skipped=SKIPS, **LATER)
+        other = run("record", folder, path, "--helper-id", "d4e5f6")
+        self.assertEqual(other.returncode, 1)
+        self.assertIn("for the orchestrator", other.stderr)
+        self.assertEqual(len(self.lines(folder)), 1)
+        no_id = run("record", folder, path)
+        self.assertEqual(no_id.returncode, 0, no_id.stderr)
+        self.assertEqual(self.lines(folder)[1]["tools_skipped"], [])
+
+    def test_a_line_with_no_helper_id_keeps_the_reviews(self):
+        folder = self.make_run()
+        first = run("record", folder, self.returns_file(folder))
+        self.assertEqual(first.returncode, 0, first.stderr)
+        path = self.returns_file(folder, tools_skipped=SKIPS, **LATER)
+        result = run("record", folder, path, "--helper-id", "a1b2c3")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("helper id null", result.stderr)
+
+    def test_only_the_exact_first_return_reason_is_kept(self):
+        for reasons in (["subagent: other words"], [handback.SUBAGENT_REASON, "not installed (DECISIONS.md)"]):
+            with self.subTest(reasons=reasons):
+                folder = self.make_run()
+                self.record_valid(folder)
+                skips = [{"tool": "ce-code-review", "reason": reason} for reason in reasons]
+                path = self.returns_file(folder, tools_skipped=skips,
+                                         **dict(LATER, tools_used=["fit-review", "cubic-loop"]))
+                result = run("record", folder, path, "--helper-id", "a1b2c3")
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(len(self.lines(folder)), 1)
+
+    def test_kept_reviews_have_one_entry_each_in_a_fixed_order(self):
+        folder = self.make_run()
+        self.record_valid(folder)
+        path = self.returns_file(folder, tools_skipped=SKIPS[::-1] + SKIPS[:1], **LATER)
+        result = run("record", folder, path, "--helper-id", "a1b2c3")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        line = self.lines(folder)[1]
+        self.assertEqual(line["tools_used"], ["cubic", "ce-code-review", "fit-review", "cubic-loop"])
+        self.assertEqual(line["tools_skipped"], [])
+
+    def test_the_rule_text_agrees_with_the_kept_reviews(self):
+        templates = P / "skills" / "ba-orchestration-prepare" / "references" / "templates"
+        for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
+            text = (templates / name).read_text(encoding="utf-8")
+            for words in ("the same helper id, or one of the two has none",
+                          "A new builder of the group is not this case: `record` refuses its record.",
+                          'Step 3 refuses the record while a "subagent:" skip is left that the exception above does not cover.',
+                          "this holds only when `prs` of the line names each pull request of the group with its "
+                          "current head. If it does not, leave the group at `pr-open #N` and go to step 2.",
+                          'copy the brief to `briefs/<group>-verifier-2.md` and replace each "Pull request:" line there.'):
+                self.assertIn(words, text, name)
+            self.assertNotIn("replace all of these lines", text, name)
+        rules = (templates / "RULES.md").read_text(encoding="utf-8")
+        for words in ("write `fix_rounds` as 0, not null, when no fix round ran",
+                      "an earlier line of your group from the same helper holds",
+                      '`cat "<diff 1>" "<diff 2>" > "${TMPDIR:-/tmp}/<project>-<run folder>-<group>-all.diff"`'):
+            self.assertIn(words, rules)
 
     def test_a_waived_review_stays_skipped_on_a_later_record(self):
         folder = self.make_run()

@@ -8,7 +8,7 @@ The orchestrator's rules now cover its own limits and who writes the close.
 
 - The orchestrator writes `reports/SUMMARY.md` and `reports/RETRO.md` itself, one write each. A helper may draft the text and return it in its reply. In one run Claude Code refused both files from a helper, and the run ended with no summary (issue #43).
 - Before it starts or resumes a builder, the orchestrator counts every running builder, fix rounds and resumed builders included. The caps do not change: two in main-branch mode, one in integration-branch mode (issue #51).
-- After a "Revise first" verdict from `/fit-validate-plan`, the check runs again on the revised plan. A group is built only when it is `plan-go` and its last check does not say "Revise first". After two re-checks from the orchestrator that still end with "Revise first", the group gets `plan-no-go` (issue #51).
+- After a "Revise first" verdict from `/fit-validate-plan`, the check runs again on the revised plan. A group is built only when it is `plan-go` and its last check does not say "Revise first". If the report still says so, or is still missing, after two re-checks from the orchestrator, the group gets `plan-no-go` (issue #51).
 
 ## 0.8.12 (9 Dec 2026)
 

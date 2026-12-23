@@ -42,7 +42,7 @@ Findings of the project's own reviewer for each pull request: <pull request: rev
 
 ## GitHub writes
 
-Writes in `github-writes.jsonl`: <n>. Writes from the account of the run on the pull requests of the run that the file does not hold: <one line for each: the pull request, the URL or the label or the reviewer, and the time; or "none"; or "not compared, <why>">. Make the list with the commands in "GitHub writes" in `ORCHESTRATOR.md`.
+Writes in `github-writes.jsonl`: <n>. Writes from the account of the run on the pull requests of the run that the file does not hold: <one line for each: the pull request, the URL or the label or the reviewer, and the time; or "none"; or "not compared, <why>">. Make the list with the commands in "GitHub writes" in `ORCHESTRATOR.md`. If that file has no such section, write "not compared, the run was prepared before version 0.8.17".
 
 ## Decisions
 

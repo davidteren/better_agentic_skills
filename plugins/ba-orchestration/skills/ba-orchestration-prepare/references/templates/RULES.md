@@ -129,8 +129,14 @@ A GitHub write is a comment, a reply on a review thread, a label, a review reque
 
    `<branch>` is the head branch of the pull request, without `origin/`. After the pull request has merged, give the branch that it merged into. `<commit>` is the commit id as the reply names it, 7 to 40 hex characters. Run the check once for each commit that the reply names.
    - Exit 0: the commit is on that branch of `origin`. Post the reply.
-   - Exit 1: the check refused, and the line that starts with `refused:` says why. Do not post a reply that names the commit. If the line says that the commit is not on the branch, and the pull request is open, push the commit to that branch and run the check again. If the line names the commit id or the branch, correct that argument and run the check again. If the check still refuses, or the pull request has merged, push nothing: post the reply with what changed and with no commit id, and write the `refused:` line in `open_questions` of your hand-back record. The orchestrator writes it in `STATE.md`.
+   - Exit 1: the check refused, and the line that starts with `refused:` says why. Do not post a reply that names the commit. Act on the fixed words of that line, then run the check again:
+     - `is not on origin/`: while the pull request is open, push the commit to its branch. If `--branch` is wrong, or the pull request has merged, correct `--branch` and push nothing.
+     - `is not a commit id` or `is not one commit of this repository`: correct `--commit`.
+     - `origin has no branch`: correct `--branch`.
+
+     If the check still refuses, or there is nothing to correct, push nothing more: post the reply with what changed and with no commit id, and write the `refused:` line in `open_questions` of your hand-back record. The orchestrator writes it in `STATE.md`.
    - Exit 2: the check did not run, and the message on standard error says why. If the message names an argument or a folder, correct it. Run the check one more time. If it fails again, post the reply with what changed and with no commit id, and write the error in `open_questions` of your hand-back record. The orchestrator writes the error in `STATE.md`.
+   - The orchestrator has no worktree and no hand-back record. It gives the project folder as `--repo`, and it writes the `refused:` line or the error in `STATE.md`.
 2. **Log each write.** After each GitHub write that you make, run:
 
    ```sh

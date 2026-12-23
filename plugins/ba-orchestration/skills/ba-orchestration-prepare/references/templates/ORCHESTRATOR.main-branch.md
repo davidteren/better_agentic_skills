@@ -185,7 +185,7 @@ David merges after the run has stopped, so most merges happen when no orchestrat
    urls="$(gh api --paginate "repos/<owner>/<repo>/issues/<number>/comments" --jq '.[] | select(.user.login == "<account>") | .html_url' && gh api --paginate "repos/<owner>/<repo>/pulls/<number>/comments" --jq '.[] | select(.user.login == "<account>") | .html_url')" && printf '%s\n' "$urls" | python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/github_writes.py" unlogged --run "<orchestration folder>/<project>/<run folder>"
    ```
 
-   - Exit 0: the log holds each comment and each reply that the account made on the pull request.
+   - Exit 0: the log holds each comment and each reply that the account made on the pull request. `all logged: 0` means that the account made none there. If you know of one, check `<account>` and `<number>`.
    - Exit 1 with `unlogged:` lines: each line is a comment or a reply from the account that the log does not hold.
    - Another result (a `gh` command failed, or exit 2): the comparison did not run. Write "not compared" and the error in the retro.
 4. List the labels and the review requests that the account made on the same pull request:

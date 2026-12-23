@@ -153,6 +153,8 @@ def lens_pairs(values, flag):
 
 
 def write(args):
+    # shortcut: no lock, because the sessions of one gate write one after the other. A lost lens entry makes
+    # check refuse. Add a lock when two sessions write for one commit at the same time.
     repo = args.repo
     ran = {name: counts(text, "--ran") for name, text in lens_pairs(args.ran, "--ran").items()}
     skipped = lens_pairs(args.skipped, "--skipped")

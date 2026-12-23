@@ -212,6 +212,30 @@ def cubic_loop_pending(record):
                for row in record.get("tools_skipped", []))
 
 
+def keep_lens_state(record, runs_path):
+    """Keep a review as used when an earlier builder line of the group holds it in tools_used.
+
+    A later hand-back (a resume, a fix round) sometimes gives a first-return reason again. The review
+    ran, so the line says used. A review skipped for another reason (a DECISIONS.md waiver) stays
+    skipped. A partial record is left as it is. Changes the record in place and returns the reviews it
+    kept. The returns file is not changed.
+    """
+    waiting = lenses_left_to_run(record) + (["cubic-loop"] if cubic_loop_pending(record) else [])
+    if not waiting:
+        return []
+    done = set()
+    for line in read_lines(runs_path):
+        if (line.get("group"), line.get("role")) == (record.get("group"), "builder"):
+            done.update(tool_name(name) for name in line.get("tools_used") or [] if isinstance(name, str))
+    kept = [lens for lens in waiting if lens in done]
+    if kept:
+        used = record.get("tools_used", [])
+        have = {tool_name(name) for name in used}
+        record["tools_skipped"] = [row for row in record["tools_skipped"] if tool_name(row["tool"]) not in kept]
+        record["tools_used"] = used + [lens for lens in kept if lens not in have]
+    return kept
+
+
 def verifier_rule_errors(record):
     errors = []
     if not record["partial"] and record["head"] is None:
@@ -629,6 +653,7 @@ def cmd_record(args):
         if isinstance(record, dict) and recorded_state(runs, record)[0] == "same":
             return 0, "already recorded: %s %s %s" % (record.get("group"), record.get("role"), record.get("ended_at"))
         return 1, _errors_message(path, errors, USE_MISSING)
+    kept = keep_lens_state(record, runs)
     left = lenses_left_to_run(record)
     if left:
         return 1, ("%s: the builder left %s for the orchestrator (reason \"subagent: ...\"). Run %s yourself at "
@@ -653,6 +678,10 @@ def cmd_record(args):
                        "Use record-missing." % (path, old_id or "no helper id", record["ended_at"]))
         line = line_for(record, load_schema(role))
         append_line(runs, line)
+        if kept:
+            print("note: kept %s as used: an earlier builder line of group %s holds %s as used. "
+                  "The returns file is not changed." % (", ".join(kept), record["group"],
+                                                        "them" if len(kept) > 1 else "it"), file=sys.stderr)
     return 0, line
 
 

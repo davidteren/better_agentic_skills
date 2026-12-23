@@ -118,5 +118,23 @@ class LearnCloseTest(unittest.TestCase):
         self.assertIn("`learn.py` (it collects the lessons of a run", text)
 
 
+class LearnDocsTest(unittest.TestCase):
+    DOCS = [ROOT / "README.md", PLUGIN / "docs" / "README.md", PLUGIN / "docs" / "IMPROVEMENTS.md",
+            ROOT / "docs" / "index.html"]
+
+    def test_the_docs_describe_the_step_without_the_coming_label(self):
+        for path in self.DOCS:
+            text = flat(path)
+            with self.subTest(path=str(path.relative_to(ROOT))):
+                self.assertIn("ba-orchestration-learn", text)
+                self.assertNotIn("Coming: recursive self-improvement", text)
+                self.assertNotIn("Coming: each run learns", text)
+                self.assertNotIn('Coming: a "Proposed improvements"', text)
+                self.assertNotIn("Coming: proposed rules", text)
+
+    def test_the_changelog_names_the_skill(self):
+        self.assertIn("ba-orchestration-learn", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()

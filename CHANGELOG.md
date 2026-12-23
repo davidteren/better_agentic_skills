@@ -2,6 +2,18 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.21 (23 Dec 2026)
+
+A run learns from its reviews (issues #54 and #22).
+
+- New skill `ba-orchestration-learn`. It collects the lessons of a run (the retro items, the verifier records, and the review threads and commits of each pull request), groups the ones that repeat in this run and in earlier runs of the same project, and writes `learn/proposals.md` in the run folder: one proposal for each repeated lesson, with a target and a draft change.
+- New script `learn.py` with the commands `fetch` (one GitHub query for each pull request), `collect`, `group`, `check` and `post`. A model only sorts the items into themes and writes the proposals.
+- `learn.py check` is a leak check for a draft that goes to this public repository. It refuses the name of the project and of its repository, a login of a person, a file path or file name of the project, a number of an issue or a pull request, a commit id, a web address outside this repository, an `@name`, a home path, an email address and a token. It also finds a name that is split or encoded. It knows only the names that it can read in the run folder, so read each draft.
+- The skill posts nothing on its own. `learn.py post` runs the leak check first, and the skill runs it only when the user of the session typed the yes for that draft in that session. In a run, the orchestrator never posts. The skill asks two questions: which proposals the user accepts, and then "Post <key>?" for each accepted draft that it shows.
+- `learn.py post` refuses each draft while the script cannot know that its list of names is complete, for example when a pull request of the run is not saved, a record is broken, or a pull request has more than 100 threads or comments, or more than 50 comments in one thread. There is no option to post all the same: the user can post by hand.
+- The close of a run calls the skill before the summary and after the retro. `reports/SUMMARY.md` gets the section "Proposed improvements". Each line of "What to change next run" in the retro starts with `plugin:` or `project:`.
+- A run that was prepared before this version keeps its own rules. You can still call `/ba-orchestration-learn` on its run folder.
+
 ## 0.8.20 (23 Dec 2026)
 
 The review gate is one skill, and each reviewed head commit gets a gate record (issue #56).

@@ -34,6 +34,10 @@ Which brief was too vague? Quote it.
 
 - <the brief file, the quoted words, and what the helper did because of them; or "none">
 
+## Project reviewer
+
+Findings of the project's own reviewer for each pull request: <pull request: reviewer: n, or "not started, <why>", or "no answer", or "the project has no reviewer">. Take each one from the "Project reviewer" lines in `reports/<group>.md`.
+
 ## Decisions
 
 Choices the run took: <n>. Kept: <n>. Changed: <n>. Not read: <n>. Parked choices: <n>.

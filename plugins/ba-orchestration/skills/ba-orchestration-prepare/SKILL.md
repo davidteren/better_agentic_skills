@@ -127,6 +127,15 @@ line. Do not use context retrieval or read the working files.
      port, the setting that points the local gate at that port, and the command that stops it.
      Install nothing, pull no image and start no server. The owner approves an install and does it.
      If you cannot read the CI config or one version, note that with the reason. Do not guess a version.
+   - **Review rules and reviewer.** Find the review rule files of the project: for example `REVIEW.md`,
+     `CODING_STANDARDS.md`, `.github/copilot-instructions.md`, a rules folder of a coding tool, or a file that
+     `AGENTS.md` names for reviews. Find the project's own reviewer: a review agent or a review skill in the
+     repository, or a hosted reviewer that a comment or a label on the pull request starts (the CI config shows
+     it). Mark a hosted reviewer "free" only when the project's rules say that a review costs no money and no
+     paid quota, or when the user says so now. If the rules do not say it, ask the user one time. With no yes,
+     mark it "do not start". A reviewer that a label starts is "free" only when that label is also one of the
+     labels of the run. A bot that starts by itself on each pull request is one of the review bots, not this
+     reviewer.
 2. **Collect the work.** The issue tracker and the open pull requests for the goal. For a project with no
    tracker, use its board (`STATUS.md`, a roadmap). Read each item's text, not only its title.
 3. **Find the code each item changes.** Use context retrieval first, then exact search. With the remote-only
@@ -165,6 +174,12 @@ line. Do not use context retrieval or read the working files.
      installs a server of that version and prepares again, or adds its start command, its port and its stop
      command to the line in `RULES.md` before the run starts. Add the same open question when the CI config
      or one version was not read.
+   - Fill "Project review rules and reviewer" in `RULES.md` from step 1, and write the review rule files in each
+     builder brief. Write a reviewer that runs in the repository (a review agent or a review skill) with the
+     review steps of builder rule 5, not on the "Project reviewer" line. For a hosted reviewer that is marked
+     "do not start", add an open question to `DECISIONS.md`: the default "do not start", and that the owner
+     can change the mark on its line in `RULES.md` to "free" before the run starts. The run never starts a
+     paid bot.
    - Replace every `<orchestration folder>` with the orchestration folder, as a full path. `ba_config.py` refuses
      a folder with a space, a tab, a quote, a backslash, `$` or a backtick (also the default one), so the commands
      work without quotes. If the path holds one anyway, stop and tell the user.

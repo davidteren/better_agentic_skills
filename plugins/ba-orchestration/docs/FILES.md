@@ -154,6 +154,8 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 
 **Local services:** one line for each service that CI runs: the version CI uses, the local version, and, when the two differ, the command, the port and the stop command of a matching local server. The prepare skill fills it and installs nothing. Each local gate of the run uses that server. A builder starts it only with that command. It uses a server that already answers on the port only when that server has the version CI uses. It writes each server that it started in its report, and a "Local gate version" line when the gate ran against another version.
 
+**Project review rules and reviewer:** the review rule files of the project and its hosted reviewer. The builder and the orchestrator read the rule files before a local review. The builder starts a hosted reviewer only when it is marked "free", after the pull request is open, and it writes the result or "no answer" in its report. A run never starts a paid bot. A reviewer that runs in the repository is one of the review steps of builder rule 5. The prepare skill fills the section.
+
 **Hard stops:** a run never merges into or pushes to the main branch. It never tags, releases, force-pushes or creates a label. It never commits the run folder, and it never stops to ask. The full list is in [the plugin README](../README.md#hard-stops).
 
 ## `DECISIONS.md`
@@ -217,6 +219,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - A helper that continues the work of an earlier one gets a copy named `briefs/<group>-<role>-<n>.md`.
 - A builder brief says when to hand back: after the local gate and the push, and after CI on the head commit has ended when the pull request is open. A stop for a limit is the one exception. It carries the labels of the run, with "Add no other label". Each planner brief and each builder brief names the helper's own scratch folder in the temp folder.
 - A builder brief points to "Local services" in `RULES.md` for the services of the local gate.
+- A builder brief names the review rule files of the project as required reading.
 
 ## `reports/`
 
@@ -226,8 +229,10 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - `/fit-plan-assist` writes no report unless the planner asks it to. The planner may note that it ran in the plan or the hand-back.
 - `reports/SUMMARY.md`: one line per group, the count of deferred findings for each group, "Decisions for David", what still waits, a "Models used" table.
 - `reports/SUMMARY.md` also names each server that the run started, with the command that stops it, and each group whose local gate ran against another version than CI. It takes them from "Servers started" and "Local gate version" in each builder's report.
+- `reports/SUMMARY.md` also names each reviewer of the project that was not started or that gave no answer.
 - `reports/<group>-triage.md`: the builder's triage file: open threads, what is fixed, what is next. Written at the end of review round 1, updated each round. A builder that continues the work starts from it.
 - `reports/RETRO.md`: in the form of `tools/RETRO.md`: what worked, what cost the most (from `runs_cost.py`), the hand-backs the orchestrator wrote, what to change next time. Its lessons also go to [LEARNINGS.md](LEARNINGS.md).
+- `reports/RETRO.md` also counts the findings of the project's own reviewer for each pull request. It takes them from the "Project reviewer" lines in each builder's report.
 
 ## `returns/`
 

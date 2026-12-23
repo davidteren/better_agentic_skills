@@ -126,6 +126,16 @@ A verifier's record:
 3. Before the local gate starts, write each server that you started in `reports/<group>.md`, under "Servers started": the command, the port and the command that stops it. If you started none, write "Servers started: none". Leave a server running, because a later group uses it. The summary gives the owner the command that stops it.
 4. The orchestrator has no report file and no hand-back record of its own. It adds its lines of rules 2 and 3 to `STATE.md`, each one starting with "summary:", and copies them into `reports/SUMMARY.md` when it writes that file.
 
+## Project review rules and reviewer
+
+Review rule files: <the review rule files of the project, one path each, or "none">.
+Project reviewer: <one line for each hosted reviewer of the project's own that does not start by itself: its name, how to start it, and "free" or "do not start". Or "none".>
+
+1. Read each review rule file before you build and before a local review. Check the diff against each one. This holds for the builder. It holds for the orchestrator too, when it runs `/ce-code-review` and `/fit-review` for a builder.
+2. A hosted reviewer that is marked "free": after the pull request is open, the builder starts it one time, in the way that its line says. Then the builder waits for it and answers every thread, as for each other review bot (builder rule 7). If the start fails, or the reviewer has given no result when CI on the head commit has ended and the other review bots have answered, write "no answer" in the line of rule 4 and in `open_questions` of the hand-back record, and continue. Do not start it a second time.
+3. Never start a hosted reviewer that is marked "do not start". Never start a paid bot in its place. A hosted reviewer with no mark counts as "do not start". Never make a label to start a reviewer: add only a label from "Labels for this run".
+4. Write one line for each reviewer of the project in `reports/<group>.md`: a hosted one from the line above, and one that runs in the repository as a review step of builder rule 5. The forms are "Project reviewer findings: <name>: <n>", "Project reviewer: <name>: not started, <why>" and "Project reviewer: <name>: no answer". If the project has no reviewer, write "Project reviewer: none". Write a number only when the reviewer gave a result: 0 means that it ran and found nothing.
+
 <project rules: anything this project needs that is not above>
 
 ## What cannot be undone

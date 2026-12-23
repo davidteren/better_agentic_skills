@@ -37,7 +37,7 @@ Context tokens are the size of a helper's context at its last step, as the harne
 
 A helper cannot see its own count. A helper is stopped by the turn limit in its agent file, if the run uses agent files. The orchestrator checks this table after each hand-back: the helper's number is in its notice, and the run's sum is the `run total` line of `runs_cost.py`.
 
-The row "The reviews of one group" covers the agents that the top-level reviews of one group start: the reviewer agents of `/ce-code-review` and `/fit-review`. After the reviews of a group, the orchestrator adds the `subagent_tokens` of their notices, compares the sum with this row, and writes `reviews: <n> context tokens` in the entry of the group under "Notes for each group". The cap for the whole run does not count them.
+The row "The reviews of one group" covers the agents that the top-level reviews of one group start: the reviewer agents of `/ce-code-review` and `/fit-review`. After the reviews of a group, the orchestrator adds the `subagent_tokens` of their notices, compares the sum with this row, and writes `reviews: N context tokens`, where N is the sum, in the entry of the group under "Notes for each group". The cap for the whole run does not count them.
 
 ## Notes for each group
 

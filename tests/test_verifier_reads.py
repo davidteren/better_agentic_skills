@@ -1,6 +1,7 @@
 """Check what a verifier reads, and the budget text (issue #48)."""
 
 import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -30,6 +31,12 @@ def rule(text, number):
     return match.group(1) if match else ""
 
 
+def awk(program, text):
+    """Run one awk program on `text` and return the lines it prints."""
+    result = subprocess.run(["awk", program], input=text.encode("utf-8"), stdout=subprocess.PIPE, check=True)
+    return result.stdout.decode("utf-8").splitlines()
+
+
 class VerifierReadsTest(unittest.TestCase):
     def setUp(self):
         self.rules = read(TEMPLATES / "RULES.md")
@@ -45,6 +52,27 @@ class VerifierReadsTest(unittest.TestCase):
             with self.subTest(words=words):
                 self.assertIn(words, rule_1)
         self.assertNotIn("and the builder's report `reports/<group>.md`", rule_1)
+
+    def test_rule_1_lists_only_real_headings(self):
+        command = re.search(r"``awk '([^']+)' <the plan>``", rule(self.verifier, 1))
+        self.assertIsNotNone(command)
+        plan = "\n".join([
+            "# Plan", "## Unit U1",
+            "```markdown", "## In a fence", "```",
+            "   ```sh", "# in an indented fence", "   ```",
+            "~~~~markdown", "## In a tilde fence", "```", "# nested", "```", "~~~~",
+            "````markdown", "```", "## In a long fence", "```", "````",
+            "## Unit U2", ""])
+        self.assertEqual(awk(command.group(1), plan), ["1: # Plan", "2: ## Unit U1", "20: ## Unit U2"])
+
+    def test_the_first_line_of_the_rules_agrees_with_rule_1(self):
+        self.assertIn("Every planner and builder reads this file first. A verifier reads only the part that the "
+                      "command in its brief prints.", self.rules)
+
+    def test_the_sample_record_follows_rule_7(self):
+        sample = re.search(r'^\{.*"role": "verifier".*$', self.rules, re.M).group(0)
+        self.assertIn('"out_of_scope": []', sample)
+        self.assertIn('"unchecked_claims": []', sample)
 
     def test_rule_5_searches_the_report(self):
         rule_5 = rule(self.verifier, 5)
@@ -68,6 +96,16 @@ class VerifierReadsTest(unittest.TestCase):
         self.assertEqual(self.rules.count("Labels for this run:"), 1)
         self.assertEqual(len(re.findall(r"^## (?:%s)" % "|".join(PRINTED), self.rules, re.M)), 4)
 
+    def test_the_command_of_the_brief_prints_the_part_of_the_verifier(self):
+        lines = awk(re.search(r"awk '([^']+)' ", self.brief).group(1), self.rules)
+        self.assertTrue(lines[0].startswith("Base branch:"))
+        self.assertIn("Labels for this run:", lines[0])
+        headings = [line[3:] for line in lines if line.startswith("## ")]
+        self.assertEqual(len(headings), len(PRINTED))
+        for heading, start in zip(headings, PRINTED):
+            with self.subTest(heading=start):
+                self.assertTrue(heading.startswith(start))
+
     def test_the_brief_and_the_agent_file_agree_with_the_rules(self):
         self.assertIn('Read only its "Units and files" table and the section of each unit (verifier rule 1;',
                       self.brief)
@@ -85,7 +123,9 @@ class VerifierReadsTest(unittest.TestCase):
         self.assertNotIn("first guess", self.agent)
 
     def test_the_other_roles_write_for_the_verifier(self):
-        self.assertIn("Give each unit its own heading", rule(section(self.rules, "Rules for a planner"), 5))
+        planner_5 = rule(section(self.rules, "Rules for a planner"), 5)
+        self.assertIn("Give each unit its own heading", planner_5)
+        self.assertIn("name that section in the unit's section", planner_5)
         self.assertIn("Write the full path of the file and the reason on one line",
                       rule(section(self.rules, "Rules for a builder"), 11))
 
@@ -96,6 +136,7 @@ class BudgetTextTest(unittest.TestCase):
         self.assertIn("| The reviews of one group | <250,000 context tokens, or the project's value> |", budget)
         self.assertIn("a measure, not a stop", budget)
         self.assertIn('under "Notes for each group"', budget)
+        self.assertIn("`reviews: N context tokens`, where N is the sum", budget)
         self.assertIn("| One verifier | <60,000 context tokens, or the project's value> |", budget)
 
     def test_retro_measures_and_sets_no_share(self):

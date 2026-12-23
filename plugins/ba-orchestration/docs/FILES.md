@@ -40,6 +40,7 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 | `PLAN-CLAIM.mutex` (root) | `runstate.py`. It is empty. | The operating system lock |
 | `LIMIT` | `runstate.py limit`, for the orchestrator. | The orchestrator, the status skill |
 | `state/<group>-<role>.json` | `runstate.py`, for that helper only. | The orchestrator, the status skill |
+| `resources/<id>.json` | `resources.py start`, for the process that it started. | `resources.py status` and `close`, the orchestrator |
 | `briefs/<group>-<role>.md` | The prepare skill. The orchestrator adds late facts before it sends it. | That helper |
 | `plans/<group>-plan.md` | One planner per group. | The builder and the verifier of that group |
 | `reports/<group>.md` | The builder (or planner) of that group. | The orchestrator, the verifier, you |
@@ -312,11 +313,34 @@ The learn skill (`/ba-orchestration-learn`) and `learn.py` write here. The first
 
 `land.py plan` writes `land/plan.json` when the land skill starts: the repository, the main branch, and one entry for each pull request in the merge order (`number`, `title`, `url`, `state`, `head_branch`, `base_branch`, `head`, which is the head commit at that time, and `below`, the number of the pull request below it in a stack). `land.py status` and `land.py verify` read it. A new `plan` call removes it first, so a call that is refused leaves no plan. `land/seen.json` holds the time (seconds since 1970) at which `land.py plan` or `land.py status` first saw each head commit. `status` is not ready in the first 3 minutes after that time, because the checks and the review bots of a new commit do not all show at once. If you remove the file, `status` waits again. A time in the future (a wrong clock) is refused until you remove that entry. `land/ready.json` holds the head commit and the commit of the main branch at the last `ready:` line of each pull request. `land.py verify` gives a note when the merge has other commits. A run that never used the land skill has no such folder. Each base change, update and merge of the land skill, and each reply that it posts itself, adds a line to `github-writes.jsonl` with the `helper` value `land`. A reply of `/ce-babysit-pr` has no line. When the log command itself fails, the change on GitHub stays and has no line: the report of the skill says so.
 
+## `resources/`
+
+`resources/<id>.json` is the record of one process that the run started: a local server or another background command. `resources.py start` writes it when it starts the command, and again when the command ends. Nothing else changes it. The command must stay in the foreground while it runs and must have no shell syntax. For a command that returns at once (a daemon start, a container), the record says `exited` while the server runs, and the close-out cannot stop it.
+
+| Field | Meaning |
+|---|---|
+| `schema_version` | 1 |
+| `id` | The first 8 characters of the token. It is also the file name |
+| `owner` | `<group>-<role>` of the helper that started the process, or `orchestrator` |
+| `label` | A short text that says what the process is |
+| `command` | The command and its arguments. When a line says `unknown`, the owner compares it with the output of `ps`. Do not put a secret in a command |
+| `pid` | The process id of the command |
+| `start` | The start time of the process, as the system gives it. On Linux: the boot id and field 22 of `/proc/<pid>/stat`. On macOS: the text of `ps -o lstart=` in UTC. `null` when it could not be read |
+| `token` | 32 random hex characters. The command and its child processes carry it in the environment variable `BA_ORCHESTRATION_RESOURCE` |
+| `started_at` | When the command started, in UTC |
+| `run` | The path of the run folder. A record that was copied to another run folder, or a run folder that was moved, gives `unknown` |
+| `host` | The name of the computer. When it is not the name of this computer, an absent process is `unknown`, not `exited`, unless the record has an `ended_at` |
+| `ended_at`, `exit_status` | Written when the command ends. A negative status is the number of the signal that ended it. A record with no `ended_at` is a process that still runs, or one whose `start` command was stopped before it could write |
+
+`resources.py status` prints one line for each record. `live`: the process id, the start time and the token all fit. `exited`: the process is gone, or another process has its id now. `unknown`: there is no proof. For example, one of the three could not be read, the process id and the start time fit and the token is not there, or the record comes from another run folder or another computer. On macOS some processes do not show their environment, so they are always `unknown`: a program of the system (such as `/bin/sh`), and a server that sets its own process title. SIGTERM to the `start` command that runs such a server stops it. `resources.py close` sends SIGTERM to each live process and its process group, waits 30 seconds at most, and prints the same lines. It sends no signal to a process that is `unknown`, and none to a process of a helper whose state is not `done` or `stopped`. It never sends SIGKILL. A process that stays after the wait is named in the output, and the owner stops it.
+
+Both commands also print one line for each helper state file. That line says `unknown` when the helper has no live process record, because a helper inside the harness has no process of its own. It never says `exited`. A helper line with a live process record does not prove that the helper still works.
+
 ## `tools/`
 
 The run skill copies the plugin's `scripts/` and `schema/` folders into `tools/` at each start, also on a resume. It also copies the retro form to `tools/RETRO.md` and the handoff form to `tools/HANDOFF.md`. Helpers read plain files, and a worktree or a side session cannot see the plugin folder.
 
-The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `transcript_cost.py`, `ba_config.py`, `plan_coverage.py` (the file check of the verify step), `check_deps.py`, `check_checkout.py` (the checkout preflight), `worktree_cleanup.py` (removes a builder worktree only when it is clean and its commits are in the base), `github_writes.py` (the commit check before a reply, and the log of GitHub writes), `gate_record.py` (it writes and checks the gate record of a head commit), `learn.py` (it collects the lessons of a run, groups them, and checks a draft for leaks) and `land.py` (it checks the merge order of the pull requests of a run, one pull request before its merge, and one after it). The copy replaces older files, so a resumed run uses the installed version.
+The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `transcript_cost.py`, `ba_config.py`, `plan_coverage.py` (the file check of the verify step), `check_deps.py`, `check_checkout.py` (the checkout preflight), `worktree_cleanup.py` (removes a builder worktree only when it is clean and its commits are in the base), `github_writes.py` (the commit check before a reply, and the log of GitHub writes), `gate_record.py` (it writes and checks the gate record of a head commit), `learn.py` (it collects the lessons of a run, groups them, and checks a draft for leaks) and `land.py` (it checks the merge order of the pull requests of a run, one pull request before its merge, and one after it). The copy also holds `resources.py` (it records each process that the run starts, says if the process is live, and stops the processes of the run at the close-out). The copy replaces older files, so a resumed run uses the installed version.
 
 ## `runs.jsonl`
 

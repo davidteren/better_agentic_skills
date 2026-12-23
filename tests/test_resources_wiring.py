@@ -1,0 +1,74 @@
+"""The texts that tell a run when to use `resources.py` (issue #59)."""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from script_loader import ROOT  # noqa: E402
+
+P = ROOT / "plugins" / "ba-orchestration"
+T = P / "skills" / "ba-orchestration-prepare" / "references" / "templates"
+RUN = "<orchestration folder>/<project>/<run folder>"
+RUN_FILES = (T / "ORCHESTRATOR.main-branch.md", T / "ORCHESTRATOR.integration-branch.md")
+
+
+def section(path, heading):
+    """The text of one `## ` section, with each run of white space as one space."""
+    text = path.read_text(encoding="utf-8")
+    start = text.index("\n## %s\n" % heading)
+    end = text.find("\n## ", start + 1)
+    return " ".join(text[start:end if end != -1 else len(text)].split())
+
+
+class WiringTest(unittest.TestCase):
+    def test_the_run_skill_closes_before_it_releases_the_lock(self):
+        skill = P / "skills" / "ba-orchestration-run" / "SKILL.md"
+        end = section(skill, "Ending the session")
+        close = "python3 <run folder>/tools/scripts/resources.py close <run folder>"
+        self.assertLess(end.index("write the state"), end.index(close))
+        self.assertLess(end.index(close), end.index("Then release the lock."))
+        self.assertIn("If a new orchestrator session takes over now, do not run it", end)
+        self.assertIn("Exit code 1 means that a process of the run is left or unknown", end)
+        self.assertIn("Do not stop such a process yourself", end)
+        self.assertIn("copy each line that starts with `process:`", end)
+        self.assertIn("Do not copy the lines that start with `helper process:`", end)
+        self.assertIn("Exit code 2 means that the check did not run", end)
+        self.assertIn("Exit code 0 means that no process of the run is left", end)
+        self.assertIn("has not said done or stopped, and that helper is gone", end)
+        self.assertIn("The release of the lock does not prove that the processes ended.", end)
+
+    def test_a_start_reads_the_processes_of_the_run(self):
+        start = section(P / "skills" / "ba-orchestration-run" / "SKILL.md", "Every start, in order")
+        self.assertIn("python3 <run folder>/tools/scripts/resources.py status <run folder>", start)
+        self.assertIn("with no push in that time, is gone. If it runs, wait for it.", start)
+        self.assertIn("does not prove that the helper still works", start)
+        self.assertIn('A helper line that says "unknown" proves nothing', start)
+
+    def test_both_run_files_close_in_phase_3(self):
+        for path in RUN_FILES:
+            with self.subTest(file=path.name):
+                close = section(path, "Phase 3: close")
+                command = "resources.py close " + RUN + "`"
+                self.assertLess(close.index(command), close.index("7. Release the lock"))
+                self.assertLess(close.index(command), close.index("Name each server that the run started"))
+                self.assertIn('"Processes left: none"', close)
+                self.assertIn("do not stop one yourself", close)
+                self.assertIn("copy each line that starts with `process:`", close)
+                self.assertIn("Do not copy the lines that start with `helper process:`", close)
+                self.assertIn('"not running after the close-out"', close)
+                self.assertIn("has not said done or stopped, and that helper is gone", close)
+                helpers = section(path, "How helpers run")
+                self.assertIn("resources.py start " + RUN + " --owner orchestrator --label", helpers)
+                self.assertIn("Never stop a process that the run did not start", helpers)
+
+    def test_the_rules_start_a_server_through_the_script(self):
+        rules = section(T / "RULES.md", "Local services")
+        self.assertIn("resources.py start " + RUN + " --owner <group>-<role> --label", rules)
+        self.assertIn("Leave a server running, because a later group uses it.", rules)
+        self.assertIn("Never stop a process that you did not start", rules)
+        self.assertIn("must stay in the foreground while the server runs", rules)
+
+
+if __name__ == "__main__":
+    unittest.main()

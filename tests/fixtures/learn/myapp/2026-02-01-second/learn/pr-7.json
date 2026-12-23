@@ -107,5 +107,10 @@
    }
   ]
  },
- "repo": "acme/myapp"
+ "repo": "acme/myapp",
+ "author": null,
+ "reviews": {
+  "totalCount": 0,
+  "nodes": []
+ }
 }

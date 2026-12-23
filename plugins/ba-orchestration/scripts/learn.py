@@ -28,7 +28,9 @@ the "State" column of the earlier learn/proposals.md files and the keys of the e
 learn/posted.jsonl files, and writes learn/groups.json. An item with no theme stops it (exit 1, one
 "unsorted:" line for each). An item whose own scope is not the scope of themes.json counts as
 project. A theme that has a project item, in this run or in an earlier run, stays in the project.
-Each of the two gives one "note:" line. collect, and a group that stops, remove an old
+When an item of an earlier run cannot be read or is not sorted, each theme counts as project: the
+theme can be a project theme there. Each of the three gives one "note:" line. A broken line in
+learn/items.jsonl of this run stops group (exit 1). collect, and a group that stops, remove an old
 learn/groups.json, so post cannot use it.
 
 check is the leak check. It reads the draft FILE and prints one "refused:" line for each text that
@@ -44,10 +46,10 @@ the saved pull requests. When this list is not complete, it refuses each draft, 
 line that gives each reason: runs.jsonl or the folder returns is not there; a record, or a line of
 runs.jsonl, cannot be read or has no number and no null in "pr"; a pull request of the records or of
 WORKLIST.md is not saved; a saved file cannot be read; the last fetch of a saved file failed; a saved
-file holds only a part of the threads or comments; no pull request of the project is saved. No edit of
-the draft helps there. Run the fetch that the line names, and check again. If the reason stays (fetch
-reads only the first 100 threads, 100 comments and 50 comments of each thread), the user can post by
-hand. The check does not know a name in look-alike letters of another alphabet, a customer or a class
+file holds only a part of the threads, comments or reviews, or names no author; no pull request of the
+project is saved. No edit of the draft helps there. Run the fetch that the line names, and check again.
+If the reason stays (fetch reads only 100 threads, 100 comments, 100 reviews and 50 comments of each
+thread), the user can post by hand. The check does not know a name in look-alike letters of another alphabet, a customer or a class
 name. So the user reads each draft.
 
 post runs the same check on learn/drafts/<KEY>.md (":" in KEY becomes "-"; the first line is
@@ -92,14 +94,14 @@ SCOPES = ("plugin", "project")
 STATES = ("open", "accepted", "rejected", "posted")
 THEME = re.compile(r"(?:run:)?[a-z0-9]+(?:-[a-z0-9]+)*")
 REPO = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
-# shortcut: the first 100 threads, comments and commits of a pull request; add pages when a "cut:" line shows up.
+# shortcut: 100 threads, comments, reviews and commits of a pull request; add pages when a "cut:" line shows up.
 QUERY = """query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
     number headRefOid author { __typename login }
     mergeCommit { oid }
     commits(last: 100) { totalCount nodes { commit { oid } } }
     comments(first: 100) { totalCount nodes { author { __typename login } body url } }
-    reviews(last: 100) { nodes { author { __typename login } } }
+    reviews(last: 100) { totalCount nodes { author { __typename login } } }
     reviewThreads(first: 100) { totalCount nodes { isResolved path
       comments(first: 50) { totalCount nodes { author { __typename login } body url } } } }
   } }
@@ -131,7 +133,7 @@ NUMBER = re.compile(r"(?<![\w/])(?:#|GH-|(?:PR|pull request|issue)s?\s+#?)\d+", 
 COMMIT_ID = re.compile(r"(?<![0-9A-Za-z])(?=[a-f]*[0-9])(?=[0-9]*[a-f])[0-9a-f]{7,40}(?![0-9A-Za-z])")
 PLUGIN_PLACE = r"(?:https?://)?(?:www\.)?github\.com/%s(?![\w-]|\.\w)" % re.escape(PLUGIN_REPO)
 # Only the name of the repository and an issue number are taken out. The rest of a link is still checked.
-PLUGIN_TEXT = re.compile(r"(?:%s|(?<![\w./-])%s(?![\w-]|\.\w))(?:#\d+|/(?:issues|pull)/\d+|/commit/[0-9a-f]+)?"
+PLUGIN_TEXT = re.compile(r"(?:%s|(?<![\w./-])%s(?![\w-]|\.\w))(?:#\d+|/(?:issues|pull)/\d+|/commit/[0-9a-f]+)?/?"
                          % (PLUGIN_PLACE, re.escape(PLUGIN_REPO)), re.I)
 # File names that many projects have, so they name no project.
 GENERAL_FILES = {"readme.md", "agents.md", "claude.md", "changelog.md", "contributing.md", "license", "makefile",
@@ -169,14 +171,6 @@ def parse_lines(path):
         elif line.strip():
             problems.append("line %d of %s is not a JSON object" % (number, path.name))
     return found, problems
-
-
-def read_lines(path):
-    """Return the JSON objects of a .jsonl file. A broken line is left out, with one "skipped:" line."""
-    found, problems = parse_lines(path) if path.is_file() else ([], [])
-    for problem in problems:
-        print("skipped: " + problem, file=sys.stderr)
-    return [entry for _, entry in found]
 
 
 def short(text):
@@ -240,7 +234,7 @@ def record_numbers(run):
 
 def cut_parts(data):
     """Return the parts of a saved pull request that hold names and that are not complete, or do not say so."""
-    parts = [(name, data) for name in ("reviewThreads", "comments")]
+    parts = [(name, data) for name in ("reviewThreads", "comments", "reviews")]
     parts += [("comments of a thread", thread) for thread in nodes(data, "reviewThreads")]
     cut = []
     for name, holder in parts:
@@ -430,8 +424,9 @@ def collect(run):
 
 def sorted_items(folder):
     """Return (items with a theme and a scope, problems, notes). The theme of themes.json wins. Two scopes give project."""
-    items = read_lines(folder / "learn" / "items.jsonl")
-    path, themes, problems = folder / "learn" / "themes.json", {}, []
+    entries, problems = parse_lines(folder / "learn" / "items.jsonl")
+    items, problems = [entry for _, entry in entries], ["refused: " + problem for problem in problems]
+    path, themes = folder / "learn" / "themes.json", {}
     if path.is_file():
         try:
             themes = read_json(path)
@@ -506,13 +501,17 @@ def group(run):
     if problems:
         return 1
     earlier = earlier_runs(run)
-    seen_earlier, states, in_project = {}, {}, set()
+    seen_earlier, states, in_project, unread = {}, {}, set(), False
     for folder in earlier:
         old, old_problems, _ = sorted_items(folder)
         if old_problems == [BROKEN_SORT]:
             print("earlier run %s: left out, its learn/themes.json is not a JSON object" % folder.name)
         elif old_problems:
             print("earlier run %s: %s left out (not sorted, or wrong)" % (folder.name, count(len(old_problems), "item")))
+        if old_problems:
+            unread = True
+            print("note: a project theme of %s can be unknown, so each theme of this run counts as project. Repair its "
+                  "learn/items.jsonl and learn/themes.json, and run group again" % folder.name)
         for item in old:
             seen_earlier.setdefault(item["theme"], []).append(folder.name)
             if item["scope"] == "project":
@@ -529,8 +528,8 @@ def group(run):
     for key in sorted({item["theme"] for item in items}):
         own = [item for item in items if item["theme"] == key]
         plugin = sum(1 for item in own if item["scope"] == "plugin")
-        to_plugin = plugin == len(own) and key not in in_project
-        if plugin and not to_plugin:
+        to_plugin = plugin == len(own) and key not in in_project and not unread
+        if plugin and not to_plugin and not unread:
             print("note: %s holds both scopes, so it stays in the project" % key)
         runs = seen_earlier.get(key, [])
         state = states.get(key, "")
@@ -605,7 +604,6 @@ def known_names(run):
     for data in saved:
         if str(data.get("repo", "")).lower() != PLUGIN_REPO.lower():
             names["the repository of the project"].update(str(data.get("repo", "")).split("/"))
-        # shortcut: the last 100 reviews; a reviewer before them who wrote no comment is not known.
         people = [data] + nodes(data, "comments") + nodes(data, "reviews")
         people += [comment for thread in nodes(data, "reviewThreads") for comment in nodes(thread, "comments")]
         names["the login of a person"].update(
@@ -638,6 +636,8 @@ def unknown_names(run):
         else:
             if data.get("stale"):
                 reasons.append("the last fetch of learn/%s failed, so the file is old" % path.name)
+            if "author" not in data:  # null is an answer of GitHub: a deleted account
+                reasons.append("learn/%s names no author, so it is of an older fetch" % path.name)
             reasons += ["learn/%s holds only a part of the %s" % (path.name, part) for part in cut_parts(data)]
     files = {path.name for path, _ in saved}
     worklist = (run / "WORKLIST.md").read_text(encoding="utf-8")
@@ -690,13 +690,15 @@ def leak_problems(run, text):
                 add(place, match, what)
         plain = PLUGIN_TEXT.sub(" ", place)
         no_url = URL.sub(lambda url: " " * len(url.group(0)), place)
-        for where, pattern in ((place, URL), (no_url, BARE_URL), (plain, URL)):  # plain: an address in a plugin link
+        for where, pattern in ((place, URL), (no_url, BARE_URL), (plain, URL), (plain, BARE_URL)):
+            # plain: an address in a plugin link
             for match in pattern.finditer(where):
                 if not re.match(PLUGIN_PLACE, match.group(0), re.I) or "/.." in match.group(0):
                     add(where, match, "a URL outside the repository of the plugin")
-        for match in OTHER_REPO_NUMBER.finditer(no_url):
-            if match.group(1).lower() != PLUGIN_REPO.lower():
-                add(no_url, match, "an issue or a pull request of another repository")
+        for where in (no_url, plain):
+            for match in OTHER_REPO_NUMBER.finditer(where):
+                if match.group(1).lower() != PLUGIN_REPO.lower():
+                    add(where, match, "an issue or a pull request of another repository")
         for where in (plain, CAMEL.sub(" ", plain)):
             for what, pattern in checks:
                 for match in pattern.finditer(where):

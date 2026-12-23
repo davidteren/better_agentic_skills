@@ -91,7 +91,8 @@ with an older version), `<scripts>` is `${CLAUDE_PLUGIN_ROOT}/scripts`.
    item that step 3 must do again. It writes `learn/groups.json` and prints one `propose:` line for each theme to
    propose: a theme that was seen two times or more over this run and the earlier runs of the project, and each
    theme of a retro item. A theme that an earlier run decided (`decided:`) is not proposed again.
-   Keep each `decided:`, `note:` and `earlier run` line for step 5.
+   Keep each `decided:`, `note:` and `earlier run` line for step 5. When a `note:` line says that an earlier run makes
+   each theme count as `project`, go on: that run needs a repair by the user before a lesson can go to the plugin.
 5. **Write the proposals.** Write `learn/proposals.md` new: the title `# Proposed improvements` and one table.
    Each theme of `learn/groups.json` with `"propose": true` gets one row.
 

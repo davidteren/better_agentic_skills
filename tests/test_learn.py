@@ -84,7 +84,8 @@ class LearnCase(unittest.TestCase):
         folder = (run or self.run_folder) / "learn"
         folder.mkdir(exist_ok=True)
         (folder / ("pr-%d.json" % number)).write_text(json.dumps(
-            {"number": number, "repo": repo, "comments": {"totalCount": 0, "nodes": []},
+            {"number": number, "repo": repo, "author": None, "comments": {"totalCount": 0, "nodes": []},
+             "reviews": {"totalCount": 0, "nodes": []},
              "reviewThreads": {"totalCount": 0, "nodes": []}}), encoding="utf-8")
 
     def clean_records(self, run=None):
@@ -171,12 +172,6 @@ class CollectTest(LearnCase):
         self.assertEqual(call("collect", "--run", self.run_folder)[0], 0)
         retro = {item["text"]: item["scope"] for item in self.items() if item["source"] == "retro"}
         self.assertEqual(retro, {"Name the base branch.": "plugin", "Add a test.": "project"})
-
-    def test_a_broken_line_is_named(self):
-        call("collect", "--run", self.run_folder)
-        with (self.run_folder / "learn" / "items.jsonl").open("a", encoding="utf-8") as handle:
-            handle.write("{broken\n")
-        self.assertIn("skipped: line 13 of items.jsonl is not a JSON object", call("group", "--run", self.run_folder)[2])
 
     def test_a_crash_is_a_tool_fault_and_not_a_refusal(self):
         (self.run_folder / "returns" / "X-verifier.json").write_text('{"units": 5}', encoding="utf-8")
@@ -371,6 +366,27 @@ class GroupTest(LearnCase):
         self.assertEqual(call("group", "--run", self.run_folder)[0], 1)
         self.assertFalse(groups.exists())
 
+    def test_an_earlier_run_that_cannot_be_read_in_full_keeps_each_theme_in_the_project(self):
+        folder = self.project / "2026-01-10-first" / "learn"
+        self.assertIn("plugin", {theme["scope"] for theme in self.grouped()[0].values()})
+        items, themes = [(folder / name).read_text(encoding="utf-8") for name in ("items.jsonl", "themes.json")]
+        for name, text in (("themes.json", "[]"), ("themes.json", "{}"), ("items.jsonl", items + '{"id": "x", "sco\n')):
+            with self.subTest(name=name, text=text[-20:]):
+                (folder / "items.jsonl").write_text(items, encoding="utf-8")
+                (folder / "themes.json").write_text(themes, encoding="utf-8")
+                (folder / name).write_text(text, encoding="utf-8")
+                found, out = self.regrouped()
+                self.assertEqual({theme["scope"] for theme in found.values()}, {"project"})
+                self.assertIn("note: a project theme of 2026-01-10-first can be unknown", out)
+
+    def test_a_broken_item_line_of_this_run_stops_the_grouping(self):
+        self.grouped()
+        with (self.run_folder / "learn" / "items.jsonl").open("a", encoding="utf-8") as file:
+            file.write('{"id": "x", "sco\n')
+        code, out, _ = call("group", "--run", self.run_folder)
+        self.assertEqual(code, 1)
+        self.assertIn("of items.jsonl is not a JSON object", out)
+
     def test_an_earlier_run_with_a_broken_sort_is_named(self):
         (self.project / "2026-01-10-first" / "learn" / "themes.json").write_text("[]", encoding="utf-8")
         self.assertEqual(call("collect", "--run", self.run_folder)[0], 0)
@@ -535,11 +551,17 @@ class LeakCheckTest(LearnCase):
 
     def test_an_address_inside_a_plugin_link_is_refused(self):
         plugin = "https://github.com/davidteren/better_agentic_skills"
-        for inner in ("x://myapp/sam-dev/lib/billing.py", "https://customer.example/x"):
+        for inner in ("x://myapp/sam-dev/lib/billing.py", "https://customer.example/x", "www.customer.example/x",
+                      "customer.example/x", "a%20www.customer.example"):
             with self.subTest(inner=inner):
                 code, out, _ = self.draft("# A title\n\nSee %s/issues/new?body=%s\n" % (plugin, inner))
                 self.assertEqual(code, 1)
                 self.assertIn("a URL outside", out)
+        for link in ("%s/issues?q=customer/shop%%2312", "%s/issues/new?title=customer/shop#12", "%s/customer/shop#12"):
+            with self.subTest(link=link):
+                code, out, _ = self.draft("# A title\n\nSee %s\n" % (link % plugin))
+                self.assertEqual(code, 1)
+                self.assertIn("another repository: customer/shop#12", out)
 
     def edit_path(self, path):
         """Give each review thread of the saved pull request this path."""
@@ -745,6 +767,7 @@ class PostTest(LearnCase):
         for part, change in (
                 ("reviewThreads", lambda data: data["reviewThreads"]),
                 ("comments", lambda data: data["comments"]),
+                ("reviews", lambda data: data["reviews"]),
                 ("comments of a thread", lambda data: data["reviewThreads"]["nodes"][-1]["comments"])):
             for total in (900, None, "2"):
                 with self.subTest(part=part, total=total):
@@ -752,6 +775,12 @@ class PostTest(LearnCase):
                     change(data)["totalCount"] = total
                     path.write_text(json.dumps(data), encoding="utf-8")
                     self.refused_post("learn/pr-7.json holds only a part of the %s." % part)
+        for key, reason in (("reviews", "holds only a part of the reviews."), ("author", "names no author, so it is of an older fetch.")):
+            with self.subTest(older_fetch=key):
+                data = json.loads(good)
+                del data[key]
+                path.write_text(json.dumps(data), encoding="utf-8")
+                self.refused_post("learn/pr-7.json " + reason)
         data = json.loads(good)
         data["commits"]["totalCount"] = 900  # a commit holds no name that the check reads
         path.write_text(json.dumps(data), encoding="utf-8")
@@ -896,7 +925,8 @@ class RunGhTest(unittest.TestCase):
 class FetchTest(LearnCase):
     def answer(self, number, threads=0, total=None):
         nodes = [{"isResolved": True, "path": "a/b.py", "comments": {"totalCount": 0, "nodes": []}}] * threads
-        pull = {"number": number, "commits": {"totalCount": 0, "nodes": []}, "comments": {"totalCount": 0, "nodes": []},
+        pull = {"number": number, "author": None, "reviews": {"totalCount": 0, "nodes": []},
+                "commits": {"totalCount": 0, "nodes": []}, "comments": {"totalCount": 0, "nodes": []},
                 "reviewThreads": {"totalCount": threads if total is None else total, "nodes": nodes}}
         return 0, json.dumps({"data": {"repository": {"pullRequest": pull}}}), ""
 
@@ -944,13 +974,14 @@ class FetchTest(LearnCase):
                 self.assertEqual(self.draft(text)[0], 0)
 
     def test_the_query_asks_for_what_the_check_reads(self):
-        for field in ("author { __typename login }", "isResolved path", "reviews(last: 100)"):
+        for field in ("author { __typename login }", "isResolved path", "reviews(last: 100) { totalCount"):
             self.assertIn(field, learn.QUERY)
         self.assertEqual(learn.QUERY.count("__typename login"), 4)
 
     def test_fetch_names_a_cut_commit_list(self):
         code, text, error = self.answer(8)
-        with mock.patch.object(learn, "run_gh", return_value=(code, text.replace('"commits": {"totalCount": 0', '"commits": {"totalCount": 300'), error)):
+        text = text.replace('"commits": {"totalCount": 0', '"commits": {"totalCount": 300')
+        with mock.patch.object(learn, "run_gh", return_value=(code, text, error)):
             out = call("fetch", "--run", self.run_folder, "--repo", "acme/myapp", "--pr", "8")[1]
         self.assertIn("cut: pull request 8 has more commits", out)
 

@@ -423,7 +423,11 @@ class StatusTests(Base):
 
     def test_two_merge_bases_ask_for_an_update(self):
         first = self.one()
-        on_main = self.main_moves()
+        # Each side adds the same file, so main has the same files as each merge base: a compare with one base is empty.
+        git(self.p.work, "checkout", "--quiet", "main")
+        self.p.commit("a.txt", "feat/a")
+        git(self.p.work, "commit", "--quiet", "--amend", "-m", "The same file on main")
+        on_main = git(self.p.work, "rev-parse", "HEAD")
         git(self.p.work, "merge", "--quiet", "--no-ff", "-m", "Merge the branch", first)
         self.p.push("main")
         git(self.p.work, "checkout", "--quiet", "feat/a")
@@ -434,6 +438,12 @@ class StatusTests(Base):
         code, out, _ = self.status(1)
         self.assertEqual(code, 1, out)
         self.assertIn("refused: #1 does not hold the last changes of main", out)
+
+    def test_a_pull_request_that_is_not_in_the_plan_exits_2(self):
+        self.one()
+        code, _, err = self.status(9)
+        self.assertEqual(code, 2)
+        self.assertIn("#9 is not in the plan. Run `land.py plan` again with it.", err)
 
     def test_a_git_command_that_fails_exits_2(self):
         self.one()

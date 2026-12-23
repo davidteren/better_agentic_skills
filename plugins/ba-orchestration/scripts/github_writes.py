@@ -90,11 +90,12 @@ def first_line(result):
 
 
 def refuse_or_shallow(repo, commit, branch, message):
+    # The command in the message holds no branch name: a branch name can hold shell characters.
     # A shallow clone does not hold the old commits, so "not found" and "no ancestor" prove nothing there.
     if run_git(repo, ["rev-parse", "--is-shallow-repository"]).stdout.strip() == "true":
         return fail("the clone is shallow, so the check cannot tell if %s is on origin/%s. "
                     "Push the commit if it is not pushed. The owner of the clone can deepen it with: "
-                    "git fetch --unshallow origin %s" % (commit, branch, branch))
+                    "git fetch --unshallow origin" % (commit, branch))
     return refuse(message)
 
 

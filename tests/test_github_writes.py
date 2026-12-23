@@ -126,8 +126,9 @@ class CheckCommitTest(Base):
         result = self.check(self.pushed, "feature", repo=shallow)
         self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
         self.assertIn("the clone is shallow", result.stderr)
-        command = result.stderr.split("deepen it with: git ")[1].split()
-        git(shallow, *command)
+        # A branch name can hold shell characters, so the command to copy does not hold it.
+        self.assertTrue(result.stderr.endswith("deepen it with: git fetch --unshallow origin\n"), result.stderr)
+        git(shallow, "fetch", "--unshallow", "origin")
         self.assertEqual(self.check(self.pushed, "feature", repo=shallow).returncode, 0)
 
     def test_the_check_creates_no_local_tag(self):

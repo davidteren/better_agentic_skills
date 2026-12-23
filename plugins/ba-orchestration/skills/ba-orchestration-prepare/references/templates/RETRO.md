@@ -22,7 +22,9 @@ Helpers that passed a cap in the "Budget" table: <list, or "none">.
 
 The usage limit: how many hours did the limit cost? <hours from the limit stop to the next start, the model, and which groups waited; or "no limit stop">.
 
-Verify step: for each verified group, the verifier's context tokens as a share of the builder's: <group: n%, or "no verify step">. The agreed limit is 25%.
+Verify step: for each verifier line in `runs.jsonl`, the group, the verifier's context tokens and the changed lines of the pull request (additions plus deletions, from `gh pr view <number> --repo <repository> --json additions,deletions`): <group: n context tokens, m changed lines, or "no verify step">. No limit is set for these numbers yet: they are there to set the "One verifier" cap from measured runs.
+
+Top-level reviews: for each group, the sum of the context tokens of the review agents, from the note of the group in `WORKLIST.md`: <group: n context tokens, under or over the row "The reviews of one group" of the "Budget" table, or "not recorded">. If the worklist has no such row, give the sum only.
 
 ## Hand-backs
 

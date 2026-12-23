@@ -1,5 +1,7 @@
 """Check the commit check and the GitHub write log (plugins/ba-orchestration/scripts/github_writes.py)."""
 
+import contextlib
+import io
 import json
 import shutil
 import subprocess
@@ -7,9 +9,10 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from script_loader import ROOT, SCRIPTS  # noqa: E402
+from script_loader import ROOT, SCRIPTS, load_script  # noqa: E402
 
 SCRIPT = SCRIPTS / "github_writes.py"
 URL = "https://github.com/example/project/pull/7#issuecomment-1"
@@ -136,6 +139,31 @@ class CheckCommitTest(Base):
         self.assertEqual(self.check(self.pushed, "feature").returncode, 2)
         self.assertEqual(self.check(self.pushed, "feature", repo=self.repo / "missing").returncode, 2)
         self.assertEqual(self.run_script("check-commit", "--repo", str(self.repo)).returncode, 2)
+
+    def test_a_git_that_breaks_exits_2_and_never_passes(self):
+        real = subprocess.run
+        script = load_script("github_writes")
+
+        def broken(command, failure):
+            def run(args, **options):
+                if command not in args:
+                    return real(args, **options)
+                if isinstance(failure, Exception):
+                    raise failure
+                return subprocess.CompletedProcess(args, failure, "", "fatal: broken")
+            return run
+
+        errors = (FileNotFoundError("git"), subprocess.TimeoutExpired("git", 1), RuntimeError("broken"), 128)
+        for command in ("ls-remote", "fetch", "merge-base"):
+            for failure in errors:
+                with self.subTest(command=command, failure=failure):
+                    out, err = io.StringIO(), io.StringIO()
+                    with mock.patch.object(script.subprocess, "run", broken(command, failure)), \
+                            contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                        code = script.main(["check-commit", "--repo", str(self.repo), "--commit", self.pushed,
+                                            "--branch", "feature"])
+                    self.assertEqual((code, out.getvalue()), (2, ""))
+                    self.assertTrue(err.getvalue().startswith("error: "), err.getvalue())
 
 
 class LogTest(Base):

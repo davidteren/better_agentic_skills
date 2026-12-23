@@ -80,6 +80,12 @@ class LearnCase(unittest.TestCase):
         groups = json.loads((self.run_folder / "learn" / "groups.json").read_text(encoding="utf-8"))
         return {theme["key"]: theme for theme in groups["themes"]}, out
 
+    def save_pull_request(self, number, run=None, repo="acme/myapp"):
+        folder = (run or self.run_folder) / "learn"
+        folder.mkdir(exist_ok=True)
+        (folder / ("pr-%d.json" % number)).write_text(json.dumps(
+            {"number": number, "repo": repo, "comments": {"nodes": []}, "reviewThreads": {"nodes": []}}), encoding="utf-8")
+
     def draft(self, text, run=None):
         path = Path(self.temp.name) / "draft.md"
         path.write_text(text, encoding="utf-8")
@@ -417,8 +423,12 @@ class LeakCheckTest(LearnCase):
                 self.assertEqual((code, out[:6]), (0, "clean:"), out)
 
     def test_a_check_with_no_saved_pull_request_says_what_it_does_not_know(self):
+        self.assertIn("note: pull request 8 of the records is not saved.", self.draft("# A title\n\nText.\n")[1])
+        self.save_pull_request(8)
         self.assertNotIn("note:", self.draft("# A title\n\nText.\n")[1])
-        (self.run_folder / "learn" / "pr-7.json").unlink()
+        for name in ("runs.jsonl", "learn/pr-7.json", "learn/pr-8.json"):
+            (self.run_folder / name).unlink()
+        shutil.rmtree(self.run_folder / "returns")
         code, out, _ = self.draft("# A title\n\nText.\n")
         self.assertEqual(code, 0)
         self.assertIn("note: no pull request of the project is saved", out)
@@ -441,11 +451,26 @@ class LeakCheckTest(LearnCase):
         own = Path(self.temp.name) / "better_agentic_skills" / "2026-03-01-own"
         own.mkdir(parents=True)
         (own / "WORKLIST.md").write_text("# Worklist\n", encoding="utf-8")
+        self.save_pull_request(84, own, learn.PLUGIN_REPO)
         text = "# A title\n\nSee #54 and plugins/ba-orchestration/scripts/learn.py in better_agentic_skills.\n"
         self.assertEqual(self.draft(text, own)[0], 0)
         code, out, _ = self.draft(text + "\nIt is in /Users/someone/x.\n", own)
         self.assertEqual(code, 1)
         self.assertIn("a home path", out)
+
+    def test_a_folder_with_the_name_of_the_plugin_and_no_readable_pull_request_is_not_the_plugin(self):
+        own = Path(self.temp.name) / "better_agentic_skills" / "2026-03-01-own"
+        own.mkdir(parents=True)
+        (own / "WORKLIST.md").write_text("# Worklist\n", encoding="utf-8")
+        text = "# A title\n\nSee #54, the commit 0a1b2c3d and better_agentic_skills.\n"
+        code, out, _ = self.draft(text, own)
+        self.assertEqual(code, 1)
+        for expected in ("a number of an issue", "a commit id", "the name of the project"):
+            self.assertIn(expected, out)
+        self.save_pull_request(84, own, learn.PLUGIN_REPO)
+        self.assertEqual(self.draft(text, own)[0], 0)
+        (own / "learn" / "pr-85.json").write_text("{", encoding="utf-8")
+        self.assertEqual(self.draft(text, own)[0], 1)
 
     def test_a_folder_with_the_name_of_the_plugin_and_another_repository_is_not_the_plugin(self):
         own = Path(self.temp.name) / "better_agentic_skills" / "2026-03-01-own"
@@ -488,6 +513,7 @@ class PostTest(LearnCase):
         self.grouped()
         self.drafts = self.run_folder / "learn" / "drafts"
         self.drafts.mkdir()
+        self.save_pull_request(8)
         (self.drafts / "brief-too-vague.md").write_text(
             "# Name the base branch in a brief\n\n## What\n\nA brief did not name the base branch.\n", encoding="utf-8")
         self.gh = mock.patch.object(learn, "run_gh", return_value=(
@@ -526,6 +552,39 @@ class PostTest(LearnCase):
         self.assertIn("the name of the project", out)
         self.gh.assert_not_called()
         self.assertFalse((self.run_folder / "learn" / "posted.jsonl").exists())
+
+    def refused_post(self, reason):
+        code, out, _ = call("post", "--run", self.run_folder, "--key", "brief-too-vague")
+        self.assertEqual(code, 1)
+        self.assertEqual(out.count("refused:"), 1)
+        self.assertIn("refused: " + reason, out)
+        self.assertIn("Run fetch first.", out)
+        self.gh.assert_not_called()
+        self.assertFalse((self.run_folder / "learn" / "posted.jsonl").exists())
+
+    def test_a_pull_request_of_the_records_that_is_not_saved_stops_the_post(self):
+        (self.run_folder / "learn" / "pr-8.json").unlink()
+        self.refused_post("pull request 8 of the records is not saved")
+
+    def test_no_saved_pull_request_of_the_project_stops_the_post(self):
+        (self.run_folder / "runs.jsonl").unlink()
+        shutil.rmtree(self.run_folder / "returns")
+        for number in (7, 8):
+            self.save_pull_request(number, repo=learn.PLUGIN_REPO)
+        self.refused_post("no pull request of the project is saved")
+        for number in (7, 8):
+            (self.run_folder / "learn" / ("pr-%d.json" % number)).unlink()
+        self.refused_post("no pull request of the project is saved")
+
+    def test_a_saved_pull_request_that_cannot_be_read_stops_the_post(self):
+        path = self.run_folder / "learn" / "pr-8.json"
+        good = json.loads(path.read_text(encoding="utf-8"))
+        for text in ("{", "[]", json.dumps(dict(good, number=9)), json.dumps(dict(good, repo="")),
+                     json.dumps({key: good[key] for key in good if key != "repo"}),
+                     json.dumps(dict(good, comments=None)), json.dumps(dict(good, reviewThreads=None))):
+            with self.subTest(text=text):
+                path.write_text(text, encoding="utf-8")
+                self.refused_post("learn/pr-8.json cannot be read")
 
     def test_a_project_lesson_and_an_unknown_key_are_not_posted(self):
         (self.drafts / "missing-test.md").write_text("# A title\n\nA body.\n", encoding="utf-8")

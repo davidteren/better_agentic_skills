@@ -34,17 +34,19 @@ and of its repository, a login of a person, a file path or file name of a review
 such as #12, a commit id, a web address outside the repository of the plugin, an @name, a home path, an email
 address, a token. It also finds a name that is split by Markdown, HTML or a line break, or that is
 encoded. It changes nothing. A run of the plugin's own repository keeps its name, its numbers and
-its paths: the project folder has the name of the plugin, and no saved pull request is of another
-repository.
-The check knows only the names that it can read. With no saved pull request of the project it knows
-no login, no path and no repository, and it prints a "note:" line after "clean:". It does not know
+its paths: the project folder has the name of the plugin, and at least one pull request is saved, and each one is of
+the repository of the plugin.
+The check knows only the names that it can read. It prints a "note:" line after "clean:" when a pull
+request that the records name is not saved, when a saved file cannot be read, or when no pull
+request of the project is saved: a login, a path or a repository is then not known. It does not know
 a name in look-alike letters of another alphabet, a customer or a class name. So the user reads
 each draft.
 
 post runs the same check on learn/drafts/<KEY>.md (":" in KEY becomes "-"; the first line is
 "# <title>"), and only then makes one issue in the repository of the plugin, or one comment on the
 issue N (the comment starts with the title). It refuses a key that is not a plugin lesson in learn/groups.json, and a key that
-learn/posted.jsonl holds. It logs the write in github-writes.jsonl.
+learn/posted.jsonl holds. It also refuses each draft in the cases of the "note:" line of check: run
+fetch first. There is no option to post all the same. It logs the write in github-writes.jsonl.
 Run post only when the user of the session typed the yes for that key in that session.
 
 Exit 0: done, or the draft is clean. Exit 1: refused, with one "refused:" or "unsorted:" line for
@@ -481,11 +483,12 @@ def name_pattern(name):
 
 def known_names(run):
     """Return the names that a draft must not hold, by kind, or None for a run of the plugin itself."""
-    saved = pull_requests(run)
+    saved = [data or {} for _, data in saved_files(run)]
     repos = {str(data.get("repo", "")).lower() for data in saved}
     # The name, the numbers and the paths of the plugin are public. Both signs must agree: the name of the
-    # project folder, and each saved pull request. One of them alone must not switch the check off.
-    if run.parent.name.lower() == PLUGIN_REPO.split("/")[1].lower() and repos <= {PLUGIN_REPO.lower()}:
+    # project folder, and each saved pull request. One of them alone must not switch the check off, and with
+    # no saved pull request, or with one that cannot be read, there is no proof.
+    if run.parent.name.lower() == PLUGIN_REPO.split("/")[1].lower() and repos == {PLUGIN_REPO.lower()}:
         return None
     names = {"the name of the project": {run.parent.name}, "the name of the run folder": {run.name},
              "the repository of the project": set(), "the login of a person": set(), "a file path of the project": set()}
@@ -501,6 +504,33 @@ def known_names(run):
         names["the login of a person"].update(
             login(node) for node in people if (node.get("author") or {}).get("__typename") == "User")
     return names
+
+
+def saved_files(run):
+    """Return (path, data) for each learn/pr-<N>.json. The data is None when a name can be missing from the file."""
+    found = []
+    for path in sorted((run / "learn").glob("pr-*.json")):
+        try:
+            data = read_json(path)
+            good = (path.name == "pr-%d.json" % data["number"] and REPO.fullmatch(data["repo"])
+                    and all(isinstance(data[part]["nodes"], list) for part in ("reviewThreads", "comments")))
+        except (OSError, ValueError, KeyError, TypeError):
+            good = False
+        found.append((path, data if good else None))
+    return found
+
+
+def unknown_names(run):
+    """Return one reason for each place where the leak check misses the names of the project."""
+    saved = saved_files(run)
+    names = known_names(run)
+    reasons = ["learn/%s cannot be read" % path.name for path, data in saved if data is None]
+    files = {path.name for path, _ in saved}
+    reasons += ["pull request %d of the records is not saved" % number
+                for number in record_numbers(run) if "pr-%d.json" % number not in files]
+    if not reasons and names is not None and not names["the repository of the project"]:
+        reasons.append("no pull request of the project is saved")
+    return reasons
 
 
 def clean_text(text):
@@ -564,10 +594,10 @@ def check(run, path):
     if problems:
         return 1
     print("clean: %s" % path)
-    names = known_names(run)
-    if names is not None and not names["the repository of the project"]:
-        print("note: no pull request of the project is saved, so the check knows no login, no file path and no repository "
-              "of it. Run fetch first, or read the draft for them.")
+    reasons = unknown_names(run)
+    if reasons:
+        print("note: %s. So the check does not know each login, file path and repository, and post refuses the draft. "
+              "Run fetch first." % "; ".join(reasons))
     return 0
 
 
@@ -594,6 +624,9 @@ def post(run, key, issue):
     if not title.startswith("# ") or not title[2:].strip() or not body.strip():
         return fail('the draft does not start with "# <title>" and a body: %s' % draft)
     problems = leak_problems(run, text)
+    reasons = unknown_names(run)
+    if reasons:  # a post cannot be taken back, so a check that misses names is not enough
+        problems.append("%s. So the leak check does not know each name of the project. Run fetch first." % "; ".join(reasons))
     for line in problems:
         refuse(line)
     if problems:

@@ -50,7 +50,7 @@ class LearnSkillTest(unittest.TestCase):
         text = flat(SKILL)
         self.assertIn("Never change a draft only to get around a refusal: remove the text that it names.", text)
         self.assertIn("A clean check is not a proof: it knows only the names that it can read in the run folder.", text)
-        self.assertIn("and the `note:` line of the check if there is one.", text)
+        self.assertIn("If the check printed a `note:` line, do step 1 again and do not ask: the post is refused.", text)
         self.assertIn("Its draft change is in `learn/proposals.md` only.", text)
         self.assertIn("Read no other computer and no other project.", text)
 

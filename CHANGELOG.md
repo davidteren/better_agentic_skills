@@ -2,6 +2,20 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.22 (23 Dec 2026)
+
+A run's pull requests land in order (issue #55).
+
+- New skill `ba-orchestration-land`. It takes the open pull requests of a run to merged, one at a time, lowest of a stack first. For each one it waits for the checks and the review bots, answers every review thread, sets the base to the main branch after the pull request below it merged, and updates the branch only when the main branch brings a change.
+- It merges only when the owner of the repository types the go-ahead in that session. One yes covers one pull request at the head commit that the question names. In an orchestrated run the skill never merges. The `allow_merge_main` setting does not change this (issue #11 stays open).
+- It always merges with a merge commit, and it passes the head commit to GitHub, so a head that moved after the question is refused.
+- New script `land.py` with the commands `plan`, `status` and `verify`. It reads GitHub and fetches in a checkout. It changes nothing on GitHub. `plan` checks the order against the stack and the files of each pull request and writes `land/plan.json` in the run folder. `status` says if one pull request is ready: its place in the order, its base, the last changes of the main branch, the checks, the review threads and the gate record of the head commit. `verify` checks a merged pull request: the merge is a merge commit on the main branch, and each commit that a comment or a reply of this account names is on the main branch.
+- A new head commit is not ready in the first 3 minutes after `plan` or `status` first saw it, because its checks and review bots do not all show at once. The script keeps these times in `land/seen.json` in the run folder. It does not use the time of the commit, because the computer that makes the commit sets that time.
+- When the script cannot know something (a cut list of threads, a missing field, a fetch that failed), it stops with exit 2 and the pull request is not ready.
+- A head commit with no gate record is not ready. This is the case for a run that was prepared before version 0.8.20. The owner runs `/ba-orchestration-gate` with `run:<run>` on it, or types that this pull request merges without a gate record. If the run folder has no gate script, only the second way works. A gate record that is there and fails always refuses.
+- After each merge the skill removes the local worktree and the local branch when they are clean. The branch on GitHub stays.
+- After the last merge the skill calls `/ba-orchestration-learn`.
+
 ## 0.8.21 (23 Dec 2026)
 
 A run learns from its reviews (issues #54 and #22).

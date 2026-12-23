@@ -13,12 +13,13 @@ BUILDER = PLUGIN / "agents" / "ba-builder.md"
 GATE = PLUGIN / "skills" / "ba-orchestration-gate" / "SKILL.md"
 
 WIRING = {
-    RULES: ["/fit-plan-assist", "/fit-validate-plan mode:agent", "/ba-orchestration-gate", "plan:<path>",
-            "mode:new-commits", "/fit-audit", "/fit-from-pr-learnings", "/ce-code-review"],
-    PREPARE: ["/fit-plan-assist", "/fit-validate-plan mode:agent", "/ba-orchestration-gate", "plan:<path>"],
+    RULES: ["/fit-plan-assist", "/fit-validate-plan mode:agent", "/ba-orchestration-gate",
+            "plan:<the group's plan file>", "mode:new-commits", "/fit-audit", "/fit-from-pr-learnings", "/ce-code-review"],
+    PREPARE: ["/fit-plan-assist", "/fit-validate-plan mode:agent", "/ba-orchestration-gate", "builder rule 5"],
     PLANNER: ["/fit-plan-assist", "/fit-validate-plan mode:agent"],
-    BUILDER: ["/ba-orchestration-gate", "plan:<path>", "lenses:cubic-loop", "mode:new-commits", "/ce-code-review"],
-    # The gate skill holds the review calls. tests/test_gate_wiring.py checks their order.
+    BUILDER: ["/ba-orchestration-gate", "Rule 5 gives each call in full", "the builder call of rule 5",
+              "the later-commit call of rule 5", "/ce-code-review"],
+    # Rule 5 of RULES.md holds the arguments of each gate call. The gate skill holds the review calls. tests/test_gate_wiring.py checks their order.
     GATE: ["/ce-code-review", "/fit-review mode:agent", "plan:<path>", "prior:<path to the last report>",
            "/cubic-loop", "mode:new-commits"],
 }

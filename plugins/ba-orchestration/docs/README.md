@@ -8,7 +8,7 @@ A way to do a batch of work (a release, a set of issues, a stage) with little of
 
 0. **Set up** (`/ba-orchestration-setup`), once per computer and per project: choose the orchestration folder and which hard stops the project allows. This writes the config files.
 1. **Prepare** (`/ba-orchestration-prepare`): group the work by the code it changes, set the order, and give each group a model and effort. This writes a run folder.
-2. **Run** (`/ba-orchestration-run`): one orchestrator session starts a planner for each group, then a builder for each one. It never stops to ask. Each head commit goes through the review gate (`/ba-orchestration-gate`, which also works outside a run) before its pull request opens. That is a run rule: no hook enforces it.
+2. **Run** (`/ba-orchestration-run`): one orchestrator session starts a planner for each group, then a builder for each one. It never stops to ask. Each head commit goes through the review gate (`/ba-orchestration-gate`, which also works outside a run) before its pull request opens. That is a run rule: no hook enforces it. A run that was prepared before version 0.8.20 keeps its old rules and writes no gate record.
 3. **Watch** (`/ba-orchestration-status`): a short overview of every run, from any folder.
 4. **Review:** you read one summary with "Decisions for David", then merge.
 

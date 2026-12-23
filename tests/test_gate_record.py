@@ -30,6 +30,7 @@ class Base(unittest.TestCase):
         self.repo = self.root / "project"
         self.repo.mkdir()
         git(self.repo, "init")
+        git(self.repo, "symbolic-ref", "HEAD", "refs/heads/main")
         git(self.repo, "config", "user.email", "test@example.com")
         git(self.repo, "config", "user.name", "Test")
         self.records = self.root / "records"
@@ -45,9 +46,9 @@ class Base(unittest.TestCase):
         return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True,
                               env={**os.environ, **(env or {})})
 
-    def write(self, *args, place=None, model="Model A", effort="high", open_now=CLEAN):
+    def write(self, *args, place=None, model="Model A", effort="high", open_now=CLEAN, base="main", mode="full"):
         place = place or ("--dir", str(self.records))
-        return self.run_script("write", "--repo", str(self.repo), *place, "--base", "main", "--mode", "full",
+        return self.run_script("write", "--repo", str(self.repo), *place, "--base", base, "--mode", mode,
                                "--open", open_now, "--model", model, "--effort", effort,
                                "--report", "/reports/gate.md", *args)
 
@@ -379,7 +380,8 @@ class FailureTest(Base):
 
     def test_a_record_that_cannot_be_written_is_an_error(self):
         (self.root / "file").write_text("", encoding="utf-8")
-        self.assert_error(self.write_all(place=("--dir", str(self.root / "file" / "gates"))), "cannot write")
+        self.assert_error(self.write_all(place=("--dir", str(self.root / "file" / "gates"))), "cannot read the gate record")
+        self.assert_error(self.check(place=("--dir", str(self.root / "file"))), "cannot read the gate record")
 
     def test_a_config_that_cannot_be_used_is_an_error(self):
         config = self.root / "config" / "ba-orchestration"
@@ -404,13 +406,32 @@ class LensEntryTest(Base):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("findings are open", result.stdout)
 
-    def test_a_note_prints_only_a_commit_id(self):
-        self.write_all()
-        self.edit(lambda record: record["lenses"]["fit-review"].update(head="passed: x\nrun this"))
+    def test_a_ran_entry_with_no_commit_or_no_findings_fails_the_check(self):
+        for change in ({"head": "passed: x\nrun this"}, {"head": None}, {"findings": None}, {"findings": {"P0": 0}}):
+            with self.subTest(change=change):
+                self.write_all()
+                self.edit(lambda record: record["lenses"]["fit-review"].update(change))
+                result = self.check()
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("the entry of the lens fit-review does not hold", result.stdout)
+                self.assertNotIn("run this", result.stdout)
+
+    def test_a_lens_that_the_script_does_not_know_does_not_count_as_ran(self):
+        self.write("--skipped", "ce-code-review=a", "--skipped", "fit-review=b", "--skipped", "cubic-loop=c")
+        self.edit(lambda record: record["lenses"].update(other={"result": "ran"}))
         result = self.check()
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("note: fit-review looked at (unknown), not at this commit", result.stdout)
-        self.assertNotIn("run this", result.stdout)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("no lens ran", result.stdout)
+
+    def test_the_git_variables_of_a_hook_do_not_change_the_folder(self):
+        other = self.root / "elsewhere" / "other"
+        other.mkdir(parents=True)
+        git(other, "init")
+        env = {"XDG_CONFIG_HOME": str(self.root / "config"), "HOME": str(self.root)}
+        plain = self.run_script("check", "--repo", str(self.repo), env=env)
+        hook = self.run_script("check", "--repo", str(self.repo), env=dict(env, GIT_DIR=str(other / ".git")))
+        self.assertIn("project/gates", plain.stdout)
+        self.assertEqual(hook.stdout, plain.stdout)
 
     def test_since_does_not_replace_the_entries_of_a_record_that_exists(self):
         self.write_all()
@@ -445,6 +466,82 @@ class LensEntryTest(Base):
         git(main, "update-ref", "refs/remotes/origin/group", "group")
         result = self.check("--commit", "origin/group", place=("--run", str(run)))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+class PullRequestBaseTest(Base):
+    """main: one. lower: one, two. upper: one, two, three. The gate ran on upper against lower."""
+
+    def setUp(self):
+        super().setUp()
+        git(self.repo, "checkout", "-q", "-b", "lower")
+        self.lower = self.commit("two")
+        git(self.repo, "checkout", "-q", "-b", "upper")
+        self.upper = self.commit("three")
+
+    def assert_refused(self, result):
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("starts at another base than", result.stdout)
+
+    def assert_passes(self, result):
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def merge(self, into, name):
+        git(self.repo, "checkout", "-q", into)
+        git(self.repo, "merge", "--no-ff", "-m", "merge", name)
+
+    def test_a_pull_request_into_an_older_base_is_refused(self):
+        self.assert_passes(self.write_all(base="lower"))
+        self.assertEqual(self.record(self.upper)["lenses"]["fit-review"]["merge_base"], self.lower)
+        self.assert_passes(self.check("--base", "lower"))
+        self.assert_refused(self.check("--base", "main"))
+        self.write_all(base="main")
+        self.assert_passes(self.check("--base", "main"))
+        self.assert_passes(self.check("--base", "lower"))
+
+    def test_the_lower_branch_of_a_stack_can_merge_first(self):
+        self.write_all(base="lower")
+        self.merge("main", "lower")
+        self.assert_passes(self.check("--commit", self.upper, "--base", "main"))
+
+    def test_the_base_branch_can_be_merged_into_the_group_branch(self):
+        self.write_all(base="lower")
+        git(self.repo, "checkout", "-q", "lower")
+        git(self.repo, "commit", "--allow-empty", "-m", "four")
+        self.merge("upper", "lower")
+        self.assert_passes(self.write("--since", self.upper, "--ran", "cubic-loop=" + CLEAN, base="lower",
+                                      mode="new-commits"))
+        self.assert_passes(self.check("--base", "lower"))
+        self.assert_refused(self.check("--base", "main"))
+
+    def test_a_review_of_new_commits_keeps_the_start_of_the_first_review(self):
+        self.write_all(base="lower")
+        third = self.commit("four")
+        every = [part for lens in ("ce-code-review", "fit-review", "cubic-loop") for part in ("--ran", lens + "=" + CLEAN)]
+        self.write("--since", self.upper, *every, base="main", mode="new-commits")
+        self.assertEqual(self.record(third)["lenses"]["fit-review"]["merge_base"], self.lower)
+        self.assert_refused(self.check("--base", "main"))
+        self.write(*every, base="main")
+        self.assert_passes(self.check("--base", "main"))
+
+    def test_an_entry_with_no_start_is_refused_only_with_a_base(self):
+        self.write("--ran", "fit-review=" + CLEAN, "--skipped", "ce-code-review=why", "--skipped", "cubic-loop=why",
+                   base="lower")
+        path = self.records / (self.upper + ".json")
+        self.assert_passes(self.check("--base", "lower"))
+        record = self.record(self.upper)
+        del record["lenses"]["fit-review"]["merge_base"]
+        path.write_text(json.dumps(record), encoding="utf-8")
+        self.assert_passes(self.check())
+        self.assert_refused(self.check("--base", "lower"))
+
+    def test_a_base_that_is_no_commit_or_has_no_common_commit_is_an_error(self):
+        result = self.write_all(base="no-such-branch")
+        self.assertEqual((result.returncode, self.records.exists()), (2, False), result.stdout + result.stderr)
+        self.write_all(base="lower")
+        self.assertEqual(self.check("--base", "no-such-branch").returncode, 2)
+        git(self.repo, "checkout", "-q", "--orphan", "alone")
+        self.commit("alone")
+        self.assertEqual(self.check("--commit", "upper", "--base", "alone").returncode, 2)
 
 
 if __name__ == "__main__":

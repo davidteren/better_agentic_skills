@@ -213,11 +213,11 @@ line. Do not use context retrieval or read the working files.
      plugin's `ba-planner`, `ba-builder` and `ba-run-verifier` agents, with the model and effort from `WORKLIST.md` on the call. Keep the Expectation
      Fit calls in the `RULES.md` template: `/fit-plan-assist` once before the plan file; `/fit-validate-plan
      mode:agent` after the plan (and after a second opinion if the run uses one); the review gate as one call of
-     `/ba-orchestration-gate` once per head, with `base:<base branch>` and `plan:<path>` (that skill holds the
+     `/ba-orchestration-gate` once per head, with the full calls of builder rule 5 (that skill holds the
      lenses and their order); never default interactive mode for those skills; no mid-build `/fit-review`, no per-group
      `/fit-audit`, and no `/fit-from-pr-learnings` in the run. A builder subagent does not open the pull request:
      the orchestrator runs the two judging lenses of the gate on the strongest model at `high` and sends the
-     findings back, the builder applies them and runs the gate with `base:<base branch>` and `lenses:cubic-loop`
+     findings back, the builder applies them and runs the builder call of rule 5
      in its own worktree, and then the orchestrator runs the record check (`gate_record.py check`) and opens the pull request.
    - Run rule switches: if `ba_config.py show` printed a switch as `true (project)`, change only the clause of the
      matching line in "Hard stops" of `RULES.md` that names it, to say what this project allows (for example

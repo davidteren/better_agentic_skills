@@ -27,7 +27,7 @@ When a config file cannot be read, the items are not known: the gate stops (step
   worktree that holds the branch (`git worktree list`). If no worktree holds it, stop and say so. The gate makes no
   worktree and changes no checkout.
 - `base:<branch>`: the base branch of the pull request. Default: the default branch of `origin`
-  (`git symbolic-ref --short refs/remotes/origin/HEAD`).
+  (`git symbolic-ref --short refs/remotes/origin/HEAD`). Step 1 turns it into `<base>`.
 - `plan:<path>`: optional. The plan file that the branch builds. `/fit-review` reads it.
 - `mode:full` (default) or `mode:new-commits`. See step 3.
 - `lenses:all` (default), `lenses:judging` or `lenses:cubic-loop`. `judging` is the two judging lenses,
@@ -35,7 +35,8 @@ When a config file cannot be read, the items are not known: the gate stops (step
   orchestrated run").
 - `run:<run folder>`: optional, the full path of the run folder. The gate is part of an orchestrated run. The
   records go to `gates/` in that run folder, and the scripts come from `tools/scripts/` in that run folder.
-- `report:<path>`: optional. Where the report goes. Default: the `report` field of the record that step 2 finds
+- `report:<path>`: optional. Where the report goes: a path outside the repository and outside each of its worktrees
+  (`git worktree list`). Stop when it is inside one. Default: the `report` field of the record that step 2 finds
   (the record of the head, else the record of `<since>`), so a later call adds to the same report. With no such
   record: `<records folder>/<head commit at the start>.md`.
 - `skip:<lens>=<reason>`: optional, one for each lens. A lens that nobody runs for this head. See step 4.
@@ -60,12 +61,17 @@ When a config file cannot be read, the items are not known: the gate stops (step
 
 1. **The head.** Go to the worktree. `git status --porcelain` must print nothing. If it prints a line, stop and
    say so: a review of work that is not committed names no commit. Read the head: `git rev-parse HEAD`.
-2. **The record so far.** Run `python3 "<scripts>/gate_record.py" check --repo "<worktree>" <place>`.
+   Then get the base: `git fetch origin "+refs/heads/<branch>:refs/remotes/origin/<branch>"`, with the branch name of
+   `base:` without `origin/`. `<base>` is `origin/<branch>`. When the repository has no `origin`, `<base>` is the
+   local branch. When the fetch fails, stop and say so.
+2. **The record so far.** Run `python3 "<scripts>/gate_record.py" check --repo "<worktree>" <place> --base "<base>"`.
    - Exit 2: stop, and give the `error:` line.
    - The line `folder: <path>` is the records folder.
    - A line `last-recorded: <commit>` names the nearest earlier commit that has a record of this branch. A
      record of another branch does not count. Call it `<since>`. Its record is `<records folder>/<since>.json`,
-     and the `report` field of that record is the last report.
+     and the `report` field of that record is the last report. Then run the check again with `--commit <since>`.
+   - A line "the review of the lens <lens> starts at another base", in one of the two checks: the base changed after
+     that review, or the entry does not say where the review started.
    - No line says "no gate record names the commit": the head has a record already.
 3. **The range.**
    - `mode:full`: each lens of `lenses:` reviews the whole branch against the base.
@@ -73,13 +79,15 @@ When a config file cannot be read, the items are not known: the gate stops (step
      (`<seen>..HEAD`). Read the entry in the record of the head, else in the record of `<since>`. An entry that
      names the head: nothing to review for that lens. A lens with no `ran` entry there reviews the whole branch
      against the base: say so in the report.
-   - In `mode:new-commits`, each lens of `lenses:` reviews the whole branch in two cases, and the record gets `full`:
+   - In `mode:new-commits`, each lens of `lenses:` reviews the whole branch in three cases, and the record gets `full`:
      - There is no `<since>` and the head has no record (the first gate of the branch, or a history that was
        rewritten). Reason: "No record names an earlier commit of this branch."
      - The commits that the lens must review add a code file, change more than about 50 lines of code, or change a
-       public contract (a skill name, a file format, a schema field). Reason: "The new commits are too large for a review of new
-       commits only."
-   - In these two cases, give the reason in the report and in the reply. With `lenses:all` or `lenses:judging`, add:
+       public contract (a skill name, a file format, a schema field). Reason: "The new commits are too large for a review of
+       new commits only."
+     - A lens of `lenses:` has a line "starts at another base" in step 2. Reason: "The base of the branch changed after
+       the last review."
+   - In these three cases, give the reason in the report and in the reply. With `lenses:all` or `lenses:judging`, add:
      "So the lenses reviewed the whole branch." With `lenses:cubic-loop`, never say that this is a full gate. Add:
      "`/cubic-loop` looked at the whole branch. The judging lenses did not look at the new commits. A top-level
      session must run the gate with `mode:full lenses:judging` on this head."
@@ -97,7 +105,8 @@ When a config file cannot be read, the items are not known: the gate stops (step
    head (in a run: a lens that `DECISIONS.md` waives), never for a lens that the other session runs. Any other
    lens outside `lenses:` gets no entry from this call.
 5. **Run the lenses, in this order.** First run the project's author self-check, if the project's rules name one.
-   It is not a lens of the record. Write its result in the report.
+   With `lenses:judging`, do not run it: the builder ran it before its first return. It is not a lens of the record.
+   Write its result in the report.
    1. `/ce-code-review` on the range. Review only, no fix.
    2. `/fit-review mode:agent` on the range, with `plan:<path>` when a plan is given. In `mode:new-commits`, also
       pass `prior:<path to the last report>`: the `/fit-review` report that the last gate report names.
@@ -135,10 +144,10 @@ When a config file cannot be read, the items are not known: the gate stops (step
    at the start when that head has a record now (step 2 found one, or the first write of step 5 made one). Else
    it is `<since>` of step 2. With no such commit, add no `--since`. Exit 1 or 2: the gate
    has not passed. Give the line that the script printed.
-8. **Check and reply.** Run the check of step 2 again. Reply with: `passed` or each `refused:` line, each
+8. **Check and reply.** Run the check of step 2 again, with `--base`. Reply with: `passed` or each `refused:` line, each
    `skipped:` line, each `note:` line (a lens that looked at another commit), the open counts, the report path,
-   the record path, and the model and effort. When the check refuses for open findings, the session that owns the commits fixes the P0 and P1 findings, commits, and runs
-   the gate again with `mode:new-commits`. With `lenses:judging`, change nothing: give the findings to the session
+   the record path, and the model and effort. When the check refuses for open findings, the session that owns the
+   commits fixes the P0 and P1 findings, commits, and runs the gate again with `mode:new-commits`. With `lenses:judging`, change nothing: give the findings to the session
    that owns the commits. There the line "the record has no entry for the lens cubic-loop" is expected, because
    the other session adds that lens.
 
@@ -146,27 +155,27 @@ When a config file cannot be read, the items are not known: the gate stops (step
 
 Two sessions share one gate, because a builder subagent cannot run the judging lenses and the builder owns every
 commit. Both pass `run:<run folder>`. The first call names the `report:` path, and each later call takes that
-path from the record, so both add to one report and one record.
+path from the record, so both add to one report and one record. Builder rule 5 in the `RULES.md` of the run gives each
+call in full.
 
-1. The orchestrator, at the top level, on the model that the run rules name:
-   `/ba-orchestration-gate worktree:<the builder's worktree> base:<base branch> plan:<path> mode:full lenses:judging run:<run folder> report:<run folder>/reports/<group>-gate.md`.
-   It sends the findings to the builder.
-2. The builder applies the findings and commits. Then, in its worktree:
-   `/ba-orchestration-gate base:<base branch> mode:full lenses:cubic-loop run:<run folder>`. It adds
-   `skip:<lens>=<reason>` for each lens that `DECISIONS.md` waives.
+1. The orchestrator, at the top level, on the model that the run rules name, makes the judging call (`mode:full
+   lenses:judging`). It sends the findings to the builder.
+2. The builder applies the findings and commits. Then it makes the builder call (`mode:full lenses:cubic-loop`). It
+   adds `skip:<lens>=<reason>` for each lens that `DECISIONS.md` waives.
    The judging lenses did not look at the commits that apply the findings. The record says so: each lens entry
    holds the commit that the lens looked at.
-3. Before each later push of fixes, the builder runs the same call with `mode:new-commits`. Then it pushes the
-   head that the record names.
+3. Before each later push of fixes, the builder makes the later-commit call (the same call with `mode:new-commits`). Then
+   it pushes the head that the record names.
 
 ## The check before a pull request
 
 ```sh
-python3 "<scripts>/gate_record.py" check --repo "<worktree>" <place> [--commit <commit>]
+python3 "<scripts>/gate_record.py" check --repo "<worktree>" <place> --base "<base>" [--commit <commit>]
 ```
 
 - Exit 0: a record names the commit, it holds each lens as ran or as skipped with a reason, one lens or more ran,
-  and no P0 or P1 finding is open.
+  each review starts at `<base>`, and no P0 or P1 finding is open. `<base>` is the base of the pull request, also when
+  it changed after the review.
 - Exit 1: refused. Each `refused:` line gives one reason. Open no pull request.
 - Exit 2: the check did not do its work. Open no pull request.
 

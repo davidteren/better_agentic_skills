@@ -14,7 +14,7 @@ The skill ba-orchestration-gate writes it. The folder is never inside the reposi
                        --base REF --mode full|new-commits
                        [--ran LENS=P0,P1,P2,P3 ...] [--skipped LENS=REASON ...] [--unfinished LENS ...]
                        --open P0,P1,P2,P3 --model NAME --effort LEVEL --report PATH
-  gate_record.py check --repo DIR [--run DIR | --dir DIR] [--commit SHA]
+  gate_record.py check --repo DIR [--run DIR | --dir DIR] [--commit SHA] [--base REF]
 
 write adds lenses to the record of the head commit (--head, or HEAD of --repo). A lens
 is ce-code-review, fit-review or cubic-loop. --ran gives the number of findings that the
@@ -32,10 +32,17 @@ its record must name the same branch. It is not used when the head has a record 
 When the head has a record, write with no --ran and no --skipped keeps every lens entry and
 writes the new open counts. "open_by" in the record says which session gave the open counts:
 its model, its effort, the head and the time.
+--base must name a commit. Each lens entry that ran holds "merge_base": the commit where the
+range that the lens reviewed starts, which is the merge base of --base and the head. With
+--mode new-commits a lens that has a ran entry already looked only at later commits, so it
+keeps the merge_base of that entry.
 
 check passes when a record names the commit (--commit, or HEAD of --repo), the record
 holds every lens as ran or as skipped with a reason, one lens or more ran, and no P0 and
-no P1 finding is open. It writes nothing. When no record names the commit, it also prints
+no P1 finding is open. It writes nothing. With --base, it also refuses when the review of a
+lens starts at another base: the merge_base of each entry that ran must be the merge base of
+--base and the commit, or an ancestor of it. Give --base when a pull request opens: a pull
+request into an older base shows commits that no lens looked at. When no record names the commit, it also prints
 "last-recorded: SHA" for the nearest earlier commit that has a record of the branch that
 --repo has checked out, if there is one.
 It prints "folder: PATH" first. On a pass it prints one "note:" line for each lens that
@@ -44,7 +51,7 @@ looked at another commit than the one checked, with that commit, and one
 
 Exit 0: the record was written, or the check passed. Exit 1: refused, with one
 "refused:" line for each reason. Exit 2: the command did not do its work (bad arguments,
-git failed, the folder is inside the repository, a record cannot be read or written, a crash).
+git failed, --base names no commit, the folder is inside the repository, a record cannot be read or written, a crash).
 Open no pull request on exit 1 or exit 2 of check.
 
 Python 3.9 or later, standard library only.
@@ -69,7 +76,7 @@ BLOCKING = ("P0", "P1")
 MODES = ("full", "new-commits")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 COUNTS = re.compile(r"\d+,\d+,\d+,\d+")
-HEX = re.compile(r"[0-9a-f]{7,64}")
+HEX = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 WALK = 500  # how many earlier commits check reads to find the last recorded one
 
 
@@ -88,6 +95,13 @@ def commit_id(repo, name):
     result = git(repo, "rev-parse", "--verify", "--quiet", "--end-of-options", name + "^{commit}")
     if result.returncode != 0 or not result.stdout.strip():
         raise Problem("%s is not a commit of the repository %s" % (name, repo))
+    return result.stdout.strip()
+
+
+def merge_base(repo, base, commit):
+    result = git(repo, "merge-base", commit_id(repo, base), commit)
+    if result.returncode != 0:
+        raise Problem("%s and %s have no common commit" % (base, commit))
     return result.stdout.strip()
 
 
@@ -124,7 +138,7 @@ def read_record(path):
     """Return the record, or None when there is no such file. Raise Problem when it cannot be read."""
     try:
         record = json.loads(path.read_text(encoding="utf-8"))
-    except (FileNotFoundError, NotADirectoryError):
+    except FileNotFoundError:
         return None
     except (OSError, ValueError) as error:
         raise Problem("cannot read the gate record %s: %s" % (path, error))
@@ -191,9 +205,15 @@ def write(args):
         lenses = earlier["lenses"]
     else:
         lenses = {}
+    start = merge_base(repo, args.base.strip(), head)
     by = {"head": head, "model": args.model.strip(), "effort": args.effort, "time": now}
     for name, found in ran.items():
-        lenses[name] = dict(by, result="ran", findings=found)
+        old = lenses.get(name)
+        if args.mode == "new-commits" and isinstance(old, dict) and old.get("result") == "ran":
+            start_of_lens = old.get("merge_base")  # it looked at later commits only, so its range starts where it did
+        else:
+            start_of_lens = start
+        lenses[name] = dict(by, result="ran", findings=found, merge_base=start_of_lens)
     for name, reason in skipped.items():
         lenses[name] = dict(by, result="skipped", reason=reason)
     for name in args.unfinished:
@@ -245,10 +265,23 @@ def last_recorded(repo, folder, commit):
     return None
 
 
+def complete(entry):
+    """True when an entry that ran names a commit and holds a number of findings for each priority."""
+    found = entry.get("findings")
+    return bool(HEX.fullmatch(str(entry.get("head")))) and isinstance(found, dict) \
+        and all(isinstance(found.get(level), int) for level in PRIORITIES)
+
+
+def reaches(repo, seen, start):
+    """True when a review that starts at the commit seen holds every commit after start."""
+    return bool(HEX.fullmatch(str(seen))) and git(repo, "merge-base", "--is-ancestor", seen, start).returncode == 0
+
+
 def check(args):
     repo = args.repo
     folder = records_folder(repo, args.run, args.dir)
     commit = commit_id(repo, args.commit or "HEAD")
+    start = merge_base(repo, args.base, commit) if args.base is not None else None
     path = folder / (commit + ".json")
     print("folder: %s" % folder)
     record = read_record(path)
@@ -266,7 +299,12 @@ def check(args):
             reasons.append("the record has no entry for the lens %s" % name)
         elif entry["result"] == "skipped" and not str(entry.get("reason", "")).strip():
             reasons.append("the lens %s is skipped with no reason" % name)
-    if not any(isinstance(entry, dict) and entry.get("result") == "ran" for entry in lenses.values()):
+        elif entry["result"] == "ran" and not complete(entry):
+            reasons.append("the entry of the lens %s does not hold its commit and its findings" % name)
+        elif entry["result"] == "ran" and start and not reaches(repo, entry.get("merge_base"), start):
+            reasons.append("the review of the lens %s starts at another base than %s. Run the gate again with mode:full"
+                           % (name, args.base))
+    if not any(isinstance(lenses.get(name), dict) and lenses[name].get("result") == "ran" for name in LENSES):
         reasons.append("no lens ran")
     still = ["%s: %s" % (level, record["open"].get(level)) for level in BLOCKING if record["open"].get(level) != 0]
     if still:
@@ -280,8 +318,7 @@ def check(args):
         if lenses[name]["result"] == "skipped":
             print("skipped: %s: %s" % (name, lenses[name]["reason"]))
         elif lenses[name].get("head") != commit:
-            seen = str(lenses[name].get("head"))
-            print("note: %s looked at %s, not at this commit" % (name, seen[:12] if HEX.fullmatch(seen) else "(unknown)"))
+            print("note: %s looked at %s, not at this commit" % (name, lenses[name]["head"][:12]))
     return 0
 
 
@@ -308,11 +345,14 @@ def build_parser():
     writer.add_argument("--effort", required=True, choices=EFFORTS)
     writer.add_argument("--report", required=True, help="the path of the gate report")
     checker.add_argument("--commit", help="the commit to check (default: HEAD of --repo)")
+    checker.add_argument("--base", help="the base of the pull request: refuse a review that starts at another base")
     return parser
 
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
+    for name in github_writes.OTHER_REPO:  # ba_config starts git too, and --repo names the repository
+        os.environ.pop(name, None)
     try:
         for name in ("repo", "run", "dir"):
             if getattr(args, name) is not None:

@@ -671,6 +671,13 @@ class PostTest(LearnCase):
         self.assertIn('"kind": "comment"', (self.run_folder / "learn" / "posted.jsonl").read_text(encoding="utf-8"))
         self.assertTrue(self.gh.call_args[0][1].startswith("**Name the base branch in a brief**\n\n## What"))
 
+    def test_a_comment_needs_an_issue_number(self):
+        code, _, err = call("post", "--run", self.run_folder, "--key", "brief-too-vague", "--comment-on", "0")
+        self.assertEqual(code, 2)
+        self.assertIn("--comment-on is not an issue number: 0", err)
+        self.gh.assert_not_called()
+        self.assertFalse((self.run_folder / "learn" / "posted.jsonl").exists())
+
     def test_a_second_post_of_one_key_is_refused(self):
         call("post", "--run", self.run_folder, "--key", "brief-too-vague")
         code, out, _ = call("post", "--run", self.run_folder, "--key", "brief-too-vague")

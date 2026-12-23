@@ -49,8 +49,8 @@ WORKLIST.md is not saved; a saved file cannot be read; the last fetch of a saved
 file holds only a part of the threads, comments or reviews, or names no author; no pull request of the
 project is saved. No edit of the draft helps there. Run the fetch that the line names, and check again.
 If the reason stays (fetch reads only 100 threads, 100 comments, 100 reviews and 50 comments of each
-thread), the user can post by hand. The check does not know a name in look-alike letters of another alphabet, a customer or a class
-name. So the user reads each draft.
+thread), the user can post by hand. The check does not know a name in look-alike letters of another
+alphabet, a customer or a class name. So the user reads each draft.
 
 post runs the same check on learn/drafts/<KEY>.md (":" in KEY becomes "-"; the first line is
 "# <title>"), and only then makes one issue in the repository of the plugin, or one comment on the
@@ -724,6 +724,8 @@ def check(run, path):
 def post(run, key, issue):
     if not THEME.fullmatch(key):
         return fail("--key is not a theme key: %s" % key)
+    if issue is not None and issue < 1:
+        return fail("--comment-on is not an issue number: %d" % issue)
     draft = run / "learn" / "drafts" / (key.replace(":", "-") + ".md")
     try:
         text = draft.read_text(encoding="utf-8")

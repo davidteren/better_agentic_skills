@@ -100,6 +100,7 @@ The fix is item 5 of [issue #5](https://github.com/davidteren/better_agentic_ski
 | Skill | `skills/ba-orchestration-prepare/` | Groups the work and writes the run folder. Its templates are in `references/templates/`. |
 | Skill | `skills/ba-orchestration-run/` | Starts or resumes a run and runs it to the end. |
 | Skill | `skills/ba-orchestration-status/` | Shows the state of every run. |
+| Skill | `skills/ba-orchestration-gate/` | Runs the review gate on one head commit: the review lenses in their fixed order, one report, and the gate record. It also works outside a run. |
 | Script | `scripts/ba_config.py` | Reads the config files. Prints the orchestration folder (`folder`) and every setting with its source (`show`). Writes the config templates and the folder (`write-user`, `write-project`, `init-folder`). |
 | Script | `scripts/check_deps.py` | Checks the plugins and tools a run needs. The prepare and run skills call it at the start. |
 | Script | `scripts/check_checkout.py` | Reports a checkout that is behind the main branch, has unpushed commits on the main branch, is on another branch, or is dirty. It fetches and does not update the checkout. Prepare stops on a finding. A run warns, and tells planners to read the remote base branch. |

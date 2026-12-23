@@ -53,10 +53,14 @@ class OrchestratorRulesTest(unittest.TestCase):
                               "Build a group only when its status is `plan-go` and its last plan check does not "
                               'say "Revise first".', plan)
                 self.assertIn('"plan re-check <n>: <group>"', plan)
-                self.assertIn("after two re-checks that you sent, set `plan-no-go`", plan)
+                self.assertIn('still says "Revise first" or is still missing after two re-checks that you sent, '
+                              'set `plan-no-go`', plan)
+                self.assertIn("Count those lines for each group. The planner's own second check (planner rule 9) "
+                              "is not in this count.", plan)
                 build = section(path, "Phase 2: build")
                 self.assertIn('If it says "Revise first", or if it is missing, set the group back to `planning`', build)
-                self.assertIn('remove the "waits for" note and set its status from its plan', build)
+                self.assertIn('remove the "waits for" note and set its status from its plan and its planner rows in '
+                              '"Parked", in the order that "Parked groups", item 5, gives.', build)
                 self.assertIn('a plan check that says "Revise first": the group keeps `planning`',
                               section(path, "How helpers run"))
         self.assertIn('the verdict is `no-go` or the plan check does not say "Revise first"', section(RUN, "Every start, in order"))

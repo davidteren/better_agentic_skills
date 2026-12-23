@@ -284,6 +284,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         rules = (templates / "RULES.md").read_text(encoding="utf-8")
         for words in ("write `fix_rounds` as 0, not null, when no fix round ran",
                       "an earlier line of your group from the same helper holds",
+                      '...<head commit of the highest>" --jq .behind_by` prints 0 for each lower one',
                       '`gh api "repos/<repository>/compare/<base of the lowest>...<head commit of the highest>" '
                       '-H "Accept: application/vnd.github.diff" > '
                       '"${TMPDIR:-/tmp}/<project>-<run folder>-<group>-all.diff"`',

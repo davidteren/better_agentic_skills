@@ -582,6 +582,27 @@ class PostTest(LearnCase):
                 path.unlink() if old is None else path.write_text(old, encoding="utf-8")
         self.assertEqual(call("post", "--run", self.run_folder, "--key", "brief-too-vague")[0], 0)
 
+    def test_each_pull_request_of_a_verifier_record_counts(self):
+        record = self.run_folder / "returns" / "B-verifier.json"
+        record.write_text('{"pr": 7, "prs": [{"pr": 7}, {"pr": 9}]}', encoding="utf-8")
+        self.assertEqual(learn.record_numbers(self.run_folder), ([7, 9], []))
+        self.refused_post("pull request 9 of the records or the worklist is not saved")
+        for rows in ('"9"', "null", '{"pr": 9}', "[9]", "[{}]", '[{"pr": "9"}]', '[{"pr": null}]', '[{"pr": 0}]',
+                     '[{"pr": true}]'):
+            with self.subTest(rows=rows):
+                record.write_text('{"pr": 7, "prs": %s}' % rows, encoding="utf-8")
+                self.refused_post('returns/B-verifier.json has an entry in "prs" with no pull request number')
+
+    def test_each_number_of_a_status_cell_counts(self):
+        path = self.run_folder / "WORKLIST.md"
+        for cell in ("PR-Open #9", "verified#9", "needs-fix  #9", "**merged** #9", "merged #7, #9", "merged (PR #9)",
+                     "final, not verified #9"):
+            with self.subTest(cell=cell):
+                path.write_text("| 1 | B | %s |\n" % cell, encoding="utf-8")
+                self.refused_post("pull request 9 of the records or the worklist is not saved")
+        path.write_text("| 1 | Count merged cells (#9) | merged #7 | #9 |\n", encoding="utf-8")  # numbers of issues
+        self.assertEqual(call("post", "--run", self.run_folder, "--key", "brief-too-vague")[0], 0)
+
     def test_records_that_are_not_there_stop_the_post(self):
         (self.run_folder / "runs.jsonl").unlink()
         self.refused_post("runs.jsonl is not there")

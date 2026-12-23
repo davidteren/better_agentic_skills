@@ -100,7 +100,9 @@ QUERY = """query($owner: String!, $name: String!, $number: Int!) {
 
 NOT_COMPLETE = ("So the leak check can miss a name of the project, and post refuses the draft. Run fetch first. "
                 "If the reason stays, the user can post by hand.")
-LISTED = re.compile(r"\b(?:pr-open|verified|needs-fix|merged) #(\d+)")  # the states of WORKLIST.md
+# A status cell of WORKLIST.md that starts with a state, or a state with its number at any other place.
+LISTED = re.compile(r"\|[\s*_`]*(?:pr-open|verified|needs-fix|merged)\b[^|\n]*"
+                    r"|\b(?:pr-open|verified|needs-fix|merged)\s*#\d+", re.I)
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 URL = re.compile(r"(?<![a-z0-9])[a-z][a-z0-9+.-]*://[^\s<>()\[\]\"'`]+", re.I)
 # A web address with no scheme. A path that starts with a file name, such as "a.py/b", is refused too.
@@ -228,6 +230,13 @@ def record_numbers(run):
             numbers.add(number)
         elif number is not None:
             problems.append('%s has no pull request number and no null in "pr"' % place)
+        rows = record.get("prs", []) if isinstance(record, dict) else []  # a group with more than one pull request
+        for row in rows if isinstance(rows, list) else [None]:
+            number = row.get("pr") if isinstance(row, dict) else None
+            if type(number) is int and number > 0:
+                numbers.add(number)
+            else:
+                problems.append('%s has an entry in "prs" with no pull request number' % place)
     return sorted(numbers), problems
 
 
@@ -569,7 +578,8 @@ def unknown_names(run):
         else:
             reasons += ["learn/%s holds only a part of the %s" % (path.name, part) for part in cut_parts(data)]
     files = {path.name for path, _ in saved}
-    listed = {int(number) for number in LISTED.findall((run / "WORKLIST.md").read_text(encoding="utf-8"))}
+    worklist = (run / "WORKLIST.md").read_text(encoding="utf-8")
+    listed = {int(number) for cell in LISTED.findall(worklist) for number in re.findall(r"#(\d+)", cell)}
     reasons += ["pull request %d of the records or the worklist is not saved" % number
                 for number in sorted(listed.union(numbers)) if "pr-%d.json" % number not in files]
     if not reasons and names is not None and not names["the repository of the project"]:

@@ -22,7 +22,8 @@ def section(path, heading):
 class LocalServicesTest(unittest.TestCase):
     def test_rules_template_has_the_section(self):
         rules = section(TEMPLATES / "RULES.md", "Local services")
-        for text in ("the version CI uses and the local version",
+        for text in ("the version CI uses and the local version (of the server that the local gate connects to)",
+                     "When the two differ, or the local version is not known,",
                      '"CI services: not known, <why>"',
                      "Each local gate of the run uses the matching local server when a line names one.",
                      "Start the server only with the command on that line, on the port on that line.",
@@ -30,7 +31,7 @@ class LocalServicesTest(unittest.TestCase):
                      "If the line has no setting, do not start the server: do as rule 2 says.",
                      "Use it only when it is the version CI uses.",
                      "Install nothing, and pull no image.",
-                     '"Local gate version: <service>: local <version>, CI <version>"',
+                     '"Local gate version: <service>: local <version or not known>, CI <version>"',
                      'under "Servers started": the command, the port and the command that stops it',
                      '"Servers started: none"',
                      'to `STATE.md`, each one starting with "summary:"'):
@@ -45,7 +46,8 @@ class LocalServicesTest(unittest.TestCase):
         steps = section(PREPARE, "Steps")
         for text in ("**CI services.** Read the CI config",
                      "with a command that only reads",
-                     "not of a client tool",
+                     "The local version is the version of the server that the local gate connects to.",
+                     'the local version is "version not known", not a match',
                      "Install nothing, pull no image and start no server.",
                      "Do not guess a version.",
                      "its port, the setting that points the local gate at that port and its stop command to the line",

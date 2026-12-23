@@ -120,10 +120,13 @@ line. Do not use context retrieval or read the working files.
    policy, the review bots, the hard rules. The project's file wins over this skill.
    - **CI services.** Read the CI config (for example `.github/workflows/*.yml`, `.circleci/config.yml` or
      `.gitlab-ci.yml`) and list each service that CI runs, with its version: a `services:` entry, a container
-     image tag, or a version in a setup step. Read the local version of each one with a command that only reads
-     and that gives the version of the server, not of a client tool (for example `postgres --version`,
-     `redis-server --version`, or the image tag in the project's compose file). Where the two differ, look
-     for a server of the CI version that is already on this computer. Note the command that starts it, a free
+     image tag, or a version in a setup step. The local version is the version of the server that the
+     local gate connects to. Find the address the gate uses (a setting, the test config or the compose file), and
+     ask the server at that address for its version with a command that only reads (for example `SHOW
+     server_version` or `redis-cli INFO server`). An installed program or an image tag shows only what is
+     installed, not what the gate uses. If no server answers at that address, or you cannot read its version,
+     the local version is "version not known", not a match. Where the two differ, or the local version is not
+     known, look for a server of the CI version that is already on this computer. Note the command that starts it, a free
      port, the setting that points the local gate at that port, and the command that stops it.
      Install nothing, pull no image and start no server. The owner approves an install and does it.
      If you cannot read the CI config or one version, note that with the reason. Do not guess a version.

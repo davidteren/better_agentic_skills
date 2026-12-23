@@ -14,7 +14,7 @@ Agent file: <`ba-planner` or `ba-builder`>.
 - <Planner only: a section "Key files" in the plan, with the 5 to 10 files a builder must read first, and a section "Units and files".>
 - The hand-back record `<orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`, in the form of `<orchestration folder>/<project>/<run folder>/tools/schema/<role>-return.schema.json`. Check it with `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/handback.py check <orchestration folder>/<project>/<run folder>/returns/<group>-<role>.json`.
 - Return only these lines: <planner: the plan path, the verdict, the files the group changes, the open questions. Builder, first return: the branch, the head commit, `pr: none`, the items closed, the items dropped, the open questions. After the pull request is open: the pull request number, the items closed, the items dropped, the open questions.>
-- <Builder: Hand back only after the local gate has ended and the push is on the remote. After the pull request is open, wait until CI on the head commit has ended. A stop for a limit (section 5) is the one exception: write the record with `partial` set to `true` and hand back.>
+- <Builder: Hand back only after the local gate has ended and the push is on the remote. After the pull request is open, wait until CI on the head commit has ended. An early stop (section 5) is the one exception: write the record with `partial` set to `true` and hand back.>
 
 ## 3. Tools and sources
 
@@ -32,7 +32,7 @@ Agent file: <`ba-planner` or `ba-builder`>.
 - Files that another group also changes: <the rows of "Files that more than one group changes" that name this group, or "none">. Anchor your edits by heading, and do not move text that is not yours.
 - <Planner: change no code and open no pull request.>
 - <Builder: Labels: <the labels of this run, copied from "Labels for this run" in `RULES.md`>. Add no other label.>
-- Scratch files: use only your own folder `"${TMPDIR:-/tmp}/<run folder>-<group>-<role>/"`. Delete only your own scratch folder.
+- Scratch files: use only your own folder `"${TMPDIR:-/tmp}/<project>-<run folder>-<group>-<role>/"`. Delete only your own scratch folder.
 - The hard stops in `RULES.md`. No step that needs the owner's yes.
 
 ## 5. Stop rule

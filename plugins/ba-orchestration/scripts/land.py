@@ -17,13 +17,17 @@ plan    Read each pull request and check the order of the --pr values, which is 
         request under it in a stack). It prints two lines for each one: the state, the head commit and the
         branches, then the title and the URL. A `note:` line names two pull requests that change the same files and
         that are not in one stack, or a pull request whose list of files is cut. A wrong order also prints
-        `suggested: N N ...`. It writes no file when it refuses.
-status  The check before one merge. It fetches the main branch and the head branch (no other local change).
+        `suggested: N N ...`. When it refuses, it writes no plan. It also notes the time at which it first saw each
+        head commit in land/seen.json.
+status  The check before one merge. It fetches the main branch and the head branch, and it can add the head commit
+        to land/seen.json (no other local change).
         It refuses when an earlier pull request of the plan is not merged, when the base is not the main branch,
         when the pull request is a draft or has a conflict, when the main branch holds changes that the head does
         not hold (update it), when a check waits or failed, when a review thread has no answer (it is not resolved
-        and its last comment is not a submitted one from the account of this session), when the head commit is less
-        than 3 minutes old (its checks and review bots do not all show yet), or when no gate record passes.
+        and its last comment is not a submitted one from the account of this session), when `plan` or `status` first
+        saw the head commit less than 3 minutes ago (its checks and review bots do not all show yet; the time of the
+        commit itself proves nothing, because the computer that makes the commit sets it), or when no gate record
+        passes.
         A pull request with no checks, and a reviewer who asks for changes, give a `note:` line.
         The gate record of the head must pass (gate_record.py check with --base). When the head has no record and
         is a merge of the main branch that git makes with no conflict, the record of the commit below that merge
@@ -124,6 +128,23 @@ def gh_json(args):
         raise Stop("gh %s gave no JSON" % " ".join(args[:3]))
 
 
+def short(ref):
+    """The name for a message. Git itself gets the full ref: a tag or a local branch can be named origin/main too."""
+    return ref[len("refs/remotes/"):]
+
+
+def first_seen(run, heads):
+    """Note the time now for each head commit that land/seen.json does not hold. Return all the times."""
+    path = run / "land" / "seen.json"
+    seen = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    new = {head: int(time.time()) for head in heads if head not in seen}
+    if new:
+        seen.update(new)
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps(seen, indent=2) + "\n", encoding="utf-8")
+    return seen
+
+
 def view(repo, number, fields):
     return gh_json(["pr", "view", str(number), "--repo", repo, "--json", fields])
 
@@ -219,8 +240,8 @@ def plan(run, repo, numbers, main):
         refuse(problem)
     if problems:
         return 1
+    first_seen(run, [entry["head"] for entry in entries if entry["state"] == "OPEN"])
     path = run / "land" / "plan.json"
-    path.parent.mkdir(exist_ok=True)
     data = {"repo": repo, "main": main, "written_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "order": entries}
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
@@ -281,7 +302,7 @@ def gate(run, checkout, main_ref, number, head, allow_missing_gate_record):
         code, out, error = run_script("gate_record.py", ["check", "--repo", str(checkout), "--run", str(run),
                                                          "--commit", commit, "--base", main_ref])
         if code == 0:
-            more = "" if commit == head else " (the head adds only a clean merge of %s)" % main_ref
+            more = "" if commit == head else " (the head adds only a clean merge of %s)" % short(main_ref)
             notes = ["gate: %s" % line for line in out.splitlines() if line.startswith(("skipped:", "note:"))]
             return [], notes, "gate: pass %s%s" % (commit, more)
         if code != 1:
@@ -350,7 +371,7 @@ def threads(repo, number):
 def status(run, checkout, number, allow_missing_gate_record):
     data, index, entry = read_plan(run, checkout, number)
     repo, main = data["repo"], data["main"]
-    main_ref = "origin/%s" % main
+    main_ref = "refs/remotes/origin/%s" % main
     for earlier in data["order"][:index]:
         now = view(repo, earlier["number"], "state,baseRefName")
         if now["state"] != "MERGED" or now["baseRefName"] != main:
@@ -389,9 +410,9 @@ def status(run, checkout, number, allow_missing_gate_record):
     elif brings_changes(checkout, main_ref, head):
         problems.append("#%d does not hold the last changes of %s. Update it, wait for the checks, then run status "
                         "again." % (number, main))
-    if time.time() - int(git_out(checkout, "log", "-1", "--format=%ct", head)) < SETTLE_SECONDS:
-        problems.append("the head of #%d is less than %d minutes old, so not each check and review bot shows. Run "
-                        "status again in some minutes." % (number, SETTLE_SECONDS // 60))
+    if time.time() - first_seen(run, [head])[head] < SETTLE_SECONDS:
+        problems.append("this script first saw the head of #%d less than %d minutes ago, so not each check and review "
+                        "bot shows. Run status again in %d minutes." % (number, SETTLE_SECONDS // 60, SETTLE_SECONDS // 60))
     if pr["reviewDecision"] == "CHANGES_REQUESTED":
         notes.append("a reviewer of #%d asks for changes." % number)
     waiting, failed, count = checks(pr["statusCheckRollup"])
@@ -437,7 +458,7 @@ def own_comments(repo, number):
 def verify(run, checkout, number):
     data, _, _ = read_plan(run, checkout, number)
     repo, main = data["repo"], data["main"]
-    main_ref = "origin/%s" % main
+    main_ref = "refs/remotes/origin/%s" % main
     pr = view(repo, number, "state,baseRefName,mergeCommit")
     if pr["state"] != "MERGED":
         return refuse("#%d is not merged." % number)
@@ -450,7 +471,7 @@ def verify(run, checkout, number):
     fetch(checkout, [main])
     if git(checkout, "merge-base", "--is-ancestor", merge, main_ref).returncode != 0:
         raise Stop("the merge commit %s of #%d is not on %s after a fetch. Is --checkout a checkout of %s?"
-                   % (merge, number, main_ref, repo))
+                   % (merge, number, short(main_ref), repo))
     problems, named = [], {}
     if len(git_out(checkout, "rev-list", "--parents", "-n", "1", merge).split()) != 3:
         problems.append("#%d was merged with a squash or a rebase, not with a merge commit. The gate check of a pull "
@@ -469,7 +490,7 @@ def verify(run, checkout, number):
         code, out, error = run_script("github_writes.py", ["check-commit", "--repo", str(checkout), "--commit", full,
                                                            "--branch", main])
         if code == 1:
-            problems.append("%s names %s. That commit is not on %s." % (url, full, main_ref))
+            problems.append("%s names %s. That commit is not on %s." % (url, full, short(main_ref)))
         elif code != 0:
             raise Stop("github_writes.py check-commit did not run: %s" % last_line(error or out))
     for problem in problems:
@@ -477,7 +498,7 @@ def verify(run, checkout, number):
     if problems:
         return 1
     print("verified: #%d is on %s with the merge commit %s. Commit ids checked: %d, all on %s."
-          % (number, main_ref, merge, len(named), main_ref))
+          % (number, short(main_ref), merge, len(named), short(main_ref)))
     return 0
 
 

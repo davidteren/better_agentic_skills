@@ -132,7 +132,7 @@ class Base(unittest.TestCase):
         root = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, str(root), True)
         self.p = Project(root)
-        # Each commit of these tests is new. One test sets the real age limit back.
+        # Each head commit of these tests is new. The tests of the wait set the real limit back.
         for name, fake in (("run_gh", self.p.gh), ("run_script", self.p.script), ("SETTLE_SECONDS", 0)):
             patcher = mock.patch.object(land, name, fake)
             patcher.start()
@@ -229,6 +229,26 @@ class PlanTests(Base):
         self.assertIn("note: #1 and #3 are not in one stack and both change: feat-a.txt.", out)
         self.assertNotIn("#1 and #2 are not", out)
         self.assertNotIn("only a part", out)
+
+    def test_only_open_pull_requests_of_two_stacks_give_a_note(self):
+        self.stack()
+        for number in (1, 2):
+            self.p.prs[number]["files"] = [{"path": "same.txt"}]
+        self.assertNotIn("note:", self.plan(1, 2)[1])
+        self.p.pr(3, "feat/a", state="MERGED", files=[{"path": "same.txt"}])
+        self.assertNotIn("note:", self.plan(3, 1, 2)[1])
+
+    def test_a_circle_is_refused_with_no_suggested_order(self):
+        self.stack()
+        self.p.prs[1]["baseRefName"] = "feat/b"
+        code, out, _ = self.plan(1, 2)
+        self.assertEqual(code, 1, out)
+        self.assertNotIn("suggested:", out)
+
+    def test_a_refused_plan_writes_no_file(self):
+        self.stack()
+        self.assertEqual(self.plan(2, 1)[0], 1)
+        self.assertFalse((self.p.run / "land").exists())
 
     def test_a_cut_list_of_files_gives_a_note(self):
         self.stack()
@@ -448,12 +468,115 @@ class StatusTests(Base):
 
     def test_a_new_head_waits_for_its_checks_to_show(self):
         self.one()
-        with mock.patch.object(land, "SETTLE_SECONDS", 180):
+        now = land.time.time()
+        with mock.patch.object(land, "SETTLE_SECONDS", 180), mock.patch.object(land.time, "time") as clock:
+            clock.return_value = now + 181
+            self.assertEqual(self.status(1)[0], 0)
+            # The commit is from the year 2020 and its push is new, so only the first sight counts.
+            with mock.patch.dict("os.environ", {"GIT_COMMITTER_DATE": "2020-01-01T00:00:00Z"}):
+                self.p.gates[self.p.commit("fix.txt", "fix")] = PASS
+            self.p.prs[1]["headRefOid"] = self.p.push("feat/a")
             code, out, _ = self.status(1)
             self.assertEqual(code, 1)
-            self.assertIn("refused: the head of #1 is less than 3 minutes old", out)
-            with mock.patch.object(land.time, "time", return_value=land.time.time() + 181):
-                self.assertEqual(self.status(1)[0], 0)
+            self.assertIn("refused: this script first saw the head of #1 less than 3 minutes ago", out)
+            self.assertNotIn("ready:", out)
+            clock.return_value += 100
+            self.assertEqual(self.status(1)[0], 1)
+            clock.return_value += 80
+            self.assertEqual(self.status(1)[0], 0)
+
+    def test_a_head_with_no_known_time_waits(self):
+        self.one()
+        seen = self.p.run / "land" / "seen.json"
+        with mock.patch.object(land, "SETTLE_SECONDS", 180):
+            seen.unlink()
+            code, out, _ = self.status(1)
+            self.assertEqual(code, 1)
+            self.assertIn("first saw the head of #1 less than 3 minutes ago", out)
+            for text in ("{", json.dumps({self.p.prs[1]["headRefOid"]: None})):
+                with self.subTest(text=text):
+                    seen.write_text(text, encoding="utf-8")
+                    self.assertEqual(self.status(1)[0], 2)
+
+    def test_a_tag_or_a_local_branch_with_the_name_of_the_main_branch_is_not_read(self):
+        head = self.one()
+        self.main_moves()
+        self.p.gates[head] = PASS
+        for kind in ("tag", "branch"):
+            with self.subTest(kind=kind):
+                git(self.p.work, kind, "origin/main", head)
+                code, out, _ = self.status(1)
+                self.assertEqual(code, 1, out)
+                self.assertIn("refused: #1 does not hold the last changes of main.", out)
+                git(self.p.work, kind, "--delete" if kind == "tag" else "-D", "origin/main")
+
+    def test_the_gate_check_gets_the_full_name_of_the_main_branch(self):
+        self.one()
+        with mock.patch.object(land, "run_script", side_effect=self.p.script) as script:
+            self.assertEqual(self.status(1)[0], 0)
+        args = script.call_args[0][1]
+        self.assertEqual(args[args.index("--base") + 1], "refs/remotes/origin/main")
+
+    def test_a_commit_status_of_the_older_kind_counts(self):
+        self.one()
+        for state, code, line in (("SUCCESS", 0, "checks: 1 passed"), ("PENDING", 1, "#1 waits for checks: ci"),
+                                  ("EXPECTED", 1, "#1 waits for checks: ci"), ("ERROR", 1, "#1 has failed checks: ci"),
+                                  (None, 1, "#1 has failed checks: ci")):
+            with self.subTest(state=state):
+                self.p.prs[1]["statusCheckRollup"] = [{"__typename": "StatusContext", "context": "ci", "state": state}]
+                found, out, _ = self.status(1)
+                self.assertEqual(found, code, out)
+                self.assertIn(line, out)
+
+    def test_a_plain_pass_has_no_note(self):
+        self.one()
+        self.assertNotIn("note:", self.status(1)[1])
+
+    def test_a_fetch_that_fails_exits_2_and_names_it(self):
+        self.one()
+        git(self.p.work, "remote", "set-url", "origin", str(self.p.work / "gone"))
+        code, _, err = self.status(1)
+        self.assertEqual(code, 2)
+        self.assertIn("git fetch failed", err)
+
+    def test_a_folder_that_is_no_checkout_or_no_run_exits_2(self):
+        self.one()
+        code, _, err = self.land("status", "--run", self.p.run, "--checkout", self.p.run, "--pr", 1)
+        self.assertEqual(code, 2)
+        self.assertIn("not a git checkout", err)
+        (self.p.run / "WORKLIST.md").unlink()
+        code, _, err = self.status(1)
+        self.assertEqual(code, 2)
+        self.assertIn("not a run folder", err)
+
+    def test_an_answer_with_no_threads_no_login_or_no_next_page_exits_2(self):
+        self.one()
+        good = json.loads(self.p.gh(["api", "graphql"])[1])
+
+        def broken(change):
+            answer = json.loads(json.dumps(good))
+            change(answer["data"], answer["data"]["repository"]["pullRequest"])
+            return lambda args, text=None: (
+                (0, json.dumps(answer), "") if args[:2] == ["api", "graphql"] else self.p.gh(args, text))
+
+        for change, words in (
+                (lambda data, pr: data.update(viewer=None), "gave no review threads"),
+                (lambda data, pr: pr.update(reviewThreads=None), "gave no review threads"),
+                (lambda data, pr: pr["reviewThreads"].update(pageInfo={"hasNextPage": True}), "gave no next page")):
+            with self.subTest(words=words), mock.patch.object(land, "run_gh", broken(change)):
+                code, _, err = self.status(1)
+                self.assertEqual(code, 2)
+                self.assertIn(words, err)
+
+    def test_a_diff_that_does_not_run_exits_2(self):
+        self.one()
+        self.main_moves()
+        real = land.git
+        failed = subprocess.CompletedProcess([], 128, "", "fatal: broken")
+        with mock.patch.object(land, "git", lambda path, *args: failed if args[0] == "diff" else real(path, *args)):
+            code, _, err = self.status(1)
+        self.assertEqual(code, 2)
+        self.assertIn("git diff failed", err)
 
     def test_a_reviewer_who_asks_for_changes_is_a_note(self):
         self.one()
@@ -558,11 +681,41 @@ class VerifyTests(Base):
         self.assertEqual(code, 1)
         self.assertIn("That commit is not on origin/main.", out)
 
+    def test_what_it_cannot_read_exits_2_and_is_named(self):
+        self.merged()
+        self.p.comments = [{}]
+        for start, words in ((["api", "user"], "gh api user failed"), (["api", "--paginate"], "gh api repos/")):
+            def gh(args, text=None):
+                return (1, "", "HTTP 502") if args[:2] == start else self.p.gh(args, text)
+            with self.subTest(words=words), mock.patch.object(land, "run_gh", gh):
+                code, _, err = self.verify(1)
+                self.assertEqual(code, 2)
+                self.assertIn(words, err)
+        self.p.prs[1]["mergeCommit"] = None
+        code, _, err = self.verify(1)
+        self.assertEqual(code, 2)
+        self.assertIn("names no merge commit", err)
+
+    def test_a_commit_check_that_does_not_run_exits_2(self):
+        self.merged()
+        self.p.comments = [["owner", URL, "Fixed in %s." % git(self.p.work, "rev-parse", "main")]]
+        self.assertEqual(self.verify(1)[0], 0)
+        with mock.patch.object(land, "run_script", return_value=(2, "", "error: broken")):
+            code, _, err = self.verify(1)
+        self.assertEqual(code, 2)
+        self.assertIn("check-commit did not run", err)
+
     def test_a_squash_merge_is_refused(self):
         self.merged(squash=True)
         code, out, _ = self.verify(1)
         self.assertEqual(code, 1)
         self.assertIn("refused: #1 was merged with a squash or a rebase", out)
+
+    def test_a_tag_with_the_name_of_the_main_branch_is_not_read(self):
+        self.merged()
+        git(self.p.work, "tag", "origin/main", "main~1")
+        code, out, err = self.verify(1)
+        self.assertEqual(code, 0, out + err)
 
     def test_a_pull_request_that_merged_into_another_branch_is_refused(self):
         self.merged()

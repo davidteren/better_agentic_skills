@@ -84,7 +84,7 @@ The run then tells each helper to record that review in `tools_skipped`, with yo
 
 ### Known limit: two review skills hang inside a helper
 
-`/ce-code-review` and `/fit-review` start their own reviewer agents, and a helper subagent cannot start agents. So the orchestrator runs these two reviews itself, at the top level, on the builder's head commit.
+`/ce-code-review` and `/fit-review` start their own reviewer agents, and a helper subagent cannot start agents. So the orchestrator runs these two reviews itself, at the top level, on the builder's head commit. It calls `/ba-orchestration-gate` with `lenses:judging` for them, and the builder calls it with `lenses:cubic-loop`.
 
 - The builder lists them in `tools_skipped` with the reason "subagent: the orchestrator runs it".
 - The orchestrator moves both names to `tools_used` in the builder's record before it records the hand-back. `handback.py record` refuses the record until it does. On a later finished hand-back of that builder, `record` keeps a review as used when an earlier line of the group from the same helper (or when one of the two has no helper id) holds it in `tools_used` and the record gives the first-return reason again.
@@ -178,6 +178,39 @@ A project can relax some hard stops with a switch in its project file `.ba-orche
 ### Enforce a hard stop for real
 
 The hard stops are rules that agents follow, not a block. To enforce one for real, protect the branch on GitHub: branch protection or a ruleset can refuse a direct push, a force-push or a merge without review, and a tag ruleset can refuse tag changes. GitHub has no such control for releases or new labels; limit those through the account's permissions. Deny rules in your Claude Code settings can add another layer.
+
+## Check the gate record in your own hook
+
+The plugin ships no hook for this check. The record check is a command, so your own hook can call it. This example is a `PreToolUse` hook for the Bash tool. It refuses `gh pr create` when the record check does not pass: for example, no gate record names the head commit, a lens has no entry, or a P0 or P1 finding is open.
+
+Save this as `~/.claude/hooks/gate-check.sh` and make it executable. Set `GATE_RECORD` to the path of `scripts/gate_record.py` in your copy of the plugin.
+
+```sh
+#!/bin/sh
+# Refuse "gh pr create" when no gate record names the head commit.
+GATE_RECORD="$HOME/path/to/ba-orchestration/scripts/gate_record.py"
+input=$(cat)
+case "$input" in
+  *"gh pr create"*) ;;
+  *) exit 0 ;;
+esac
+if ! out=$(python3 "$GATE_RECORD" check --repo "${CLAUDE_PROJECT_DIR:-$PWD}" 2>&1); then
+  echo "$out" >&2
+  exit 2
+fi
+```
+
+Then name it in `.claude/settings.local.json` of the project, so that the hook runs only in that project:
+
+```json
+{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "~/.claude/hooks/gate-check.sh"}]}]}}
+```
+
+- Exit code 2 of a `PreToolUse` hook refuses the tool call, and Claude gets the lines that the check printed.
+- The example looks for the words in the whole hook input. So it also refuses a command that only names `gh pr create`, for example in a file that it writes.
+- The check reads the head of the folder in `CLAUDE_PROJECT_DIR`. When the branch is in a worktree, give the path of the worktree to `--repo`.
+- For a branch of an orchestrated run, add `--run "<run folder>"`: the records are in that run folder.
+- Nobody has run this example in a real session yet.
 
 ## Not yet verified
 

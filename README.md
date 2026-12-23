@@ -6,7 +6,7 @@ Website: [davidteren.github.io/better_agentic_skills](https://davidteren.github.
 
 ## What
 
-The first plugin is `ba-orchestration`. It runs a batch of work (a release, a set of issues, a stage) with one orchestrator session. The orchestrator starts planner helpers on the strongest model and builder helpers on a cheaper one. The orchestrator runs `/ce-code-review` and `/fit-review` on the strongest model, each builder then runs `/cubic-loop` in its own worktree, and the orchestrator opens the pull requests. You review and merge them.
+The first plugin is `ba-orchestration`. It runs a batch of work (a release, a set of issues, a stage) with one orchestrator session. The orchestrator starts planner helpers on the strongest model and builder helpers on a cheaper one. The orchestrator runs `/ce-code-review` and `/fit-review` on the strongest model, each builder then runs `/cubic-loop` in its own worktree, and the orchestrator opens the pull requests. The skill `ba-orchestration-gate` runs these reviews and writes a gate record for each head commit. In a run that this version prepares, no pull request opens without that record. You review and merge them.
 
 | Skill | What it does |
 |---|---|

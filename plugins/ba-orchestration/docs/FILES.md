@@ -16,6 +16,7 @@ Some names are fixed text that the scripts and skills look for: the heading "Dec
 | `<orchestration folder>/PLAN-CLAIM` | The planning claim: the one run that may start planners now. Written by `runstate.py plan-claim`. It exists while a run holds the claim. A file that cannot be read holds for no run, and the next `plan-claim` replaces it. |
 | `<orchestration folder>/PLAN-CLAIM.mutex` | An empty file for the operating system lock on `PLAN-CLAIM`. It stays. |
 | `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` | One run folder. |
+| `<orchestration folder>/<project>/gates/` | The gate records of the head commits that were reviewed outside a run, one `<commit>.json` for each. Written by `gate_record.py write`. |
 | `~/.config/ba-orchestration/config.yml` | The user config file (`$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is an absolute path). It names the orchestration folder, and it can hold `handoff`. Written by the setup skill. |
 | `<main checkout>/.ba-orchestration.yml` | The project config file, in `.gitignore`. It must be a plain file that git does not track: the scripts refuse a tracked file or a symbolic link. Its own orchestration folder, `handoff`, and the run rule switches, which relax hard stops in the next run's `RULES.md`. Written by the setup skill. |
 | A copy in a record repository | Optional. A copy you make yourself, never in the project's own repository. This plugin makes no copy. |
@@ -48,6 +49,7 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 | `runs.jsonl.lock` | `handback.py` and `transcript_cost.py`. It is empty. | The operating system lock |
 | `github-writes.jsonl` | Each helper and the orchestrator, one line for each GitHub write, with `github_writes.py log`. | The retro |
 | `returns/<group>-<role>.json` | That helper, when it ends. | The orchestrator |
+| `gates/<commit>.json` | `gate_record.py write`, which the gate skill calls in the orchestrator session and in the builder. | `gate_record.py check`, before a pull request opens |
 | `tools/` | The run skill, at each start. | Every helper |
 | `QUEUE.md` (root) | Any session that prepares, starts or ends a run. | You, the status skill |
 
@@ -280,11 +282,20 @@ Only one run plans at a time. The planning claim keeps that rule when two runs s
 - A missing or bad record, or the record of an earlier helper of the same group and role: the orchestrator writes the line itself with `handback.py record-missing`. The line is marked `written_by: orchestrator`. The orchestrator does not send the helper back.
 - `record-missing` flags: a planner line needs `--plan-path`, and a complete planner line also needs `--verdict`. A complete builder line needs `--tool-used` for `ce-code-review`, `fit-review` and `cubic-loop`. The orchestrator also passes `--gate-model` and `--gate-effort` for the session that ran them. The script stores that pair when both are given, and a line without them stays valid. A verifier line needs `--pr`, is never complete, and gets the result `unknown`.
 
+## `gates/`
+
+- `gates/<full commit id>.json`: the gate record of one head commit. The gate skill (`/ba-orchestration-gate`) writes it with `gate_record.py write`. The first write makes the folder.
+- The fields are `schema_version`, `repository`, `branch`, `head`, `base`, `mode` (`full` or `new-commits`), `since` (the earlier recorded commit that this record started from, or `null`), `lenses`, `open` (the open findings by priority, `P0` to `P3`), `report` (the path of the gate report) and `time`.
+- `lenses` holds one entry for each lens (`ce-code-review`, `fit-review`, `cubic-loop`). `result` is `ran` with `findings` by priority, or `skipped` with `reason`. Each entry also holds `head` (the commit that the lens looked at), and the `model`, `effort` and `time` of the session that ran it.
+- Two sessions add to one record: the orchestrator writes the two judging lenses, and the builder writes `cubic-loop`. When `/cubic-loop` or a fix adds a commit, the record of the new head starts from the entries of the earlier record. So the `head` of a lens entry can be an earlier commit than the `head` of the record.
+- `gate_record.py check` passes (exit 0) only when a record names the commit, each lens is there as ran or as skipped with a reason, one lens or more ran, and no P0 or P1 finding is open. Exit 1 is a refusal with one `refused:` line for each reason. Exit 2 is a fault of the tools. The orchestrator runs the check before it opens a pull request. The check writes nothing.
+- Outside a run, the records are in `<orchestration folder>/<project>/gates/`. A record is never inside the repository.
+
 ## `tools/`
 
 The run skill copies the plugin's `scripts/` and `schema/` folders into `tools/` at each start, also on a resume. It also copies the retro form to `tools/RETRO.md` and the handoff form to `tools/HANDOFF.md`. Helpers read plain files, and a worktree or a side session cannot see the plugin folder.
 
-The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `transcript_cost.py`, `ba_config.py`, `plan_coverage.py` (the file check of the verify step), `check_deps.py`, `check_checkout.py` (the checkout preflight), `worktree_cleanup.py` (removes a builder worktree only when it is clean and its commits are in the base) and `github_writes.py` (the commit check before a reply, and the log of GitHub writes). The copy replaces older files, so a resumed run uses the installed version.
+The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `transcript_cost.py`, `ba_config.py`, `plan_coverage.py` (the file check of the verify step), `check_deps.py`, `check_checkout.py` (the checkout preflight), `worktree_cleanup.py` (removes a builder worktree only when it is clean and its commits are in the base), `github_writes.py` (the commit check before a reply, and the log of GitHub writes) and `gate_record.py` (it writes and checks the gate record of a head commit). The copy replaces older files, so a resumed run uses the installed version.
 
 ## `runs.jsonl`
 

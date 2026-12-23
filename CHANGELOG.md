@@ -2,6 +2,16 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.20 (23 Dec 2026)
+
+The review gate is one skill, and each reviewed head commit gets a gate record (issue #56).
+
+- New skill `ba-orchestration-gate`. It runs the review lenses on one head commit in their fixed order, writes one report, and writes the gate record. Inputs: a worktree or a branch, a base branch, an optional plan file, and the mode `full` or `new-commits`. The skill itself makes no commit. It also works outside a run.
+- New script `gate_record.py`. `write` adds the lenses and the open findings to the record of a head commit: one JSON file for each commit, in `gates/` in the run folder, or in `<orchestration folder>/<project>/gates/` outside a run. `check` exits 0 only when a record names the commit, each lens ran or is skipped with a reason, one lens or more ran, and no P0 or P1 finding is open.
+- In a run, the orchestrator calls the skill with `lenses:judging`, the builder calls it with `lenses:cubic-loop`, and the orchestrator runs `gate_record.py check` before it opens the pull request. The order of the lenses is now in the gate skill only.
+- No hook for this check ships. The plugin README shows how your own hook can call the check before a pull request is created.
+- A run that was prepared before this version keeps its own rules and writes no gate record. The run skill and `ba-builder.md` say so in one guard sentence.
+
 ## 0.8.19 (23 Dec 2026)
 
 The orchestrator of a run now keeps a handoff file, `HANDOFF.md`, current in the run folder, so a new session can finish a run that stopped from the files alone (issue #44).

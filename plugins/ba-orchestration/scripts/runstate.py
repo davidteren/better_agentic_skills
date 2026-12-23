@@ -207,10 +207,10 @@ def _create_lock(path, session, now, data=None):
 
 @contextlib.contextmanager
 def _mutex(run, name="LOCK.mutex"):
-    """Hold an OS file lock while one command reads and changes LOCK.
+    """Hold an OS file lock while one command reads and changes LOCK or PLAN-CLAIM.
 
-    Without it, a release or heartbeat that read LOCK could delete or overwrite a lock that
-    another session took over between the read and the write.
+    Without it, a command that read the file (a release, a heartbeat, a renewed claim) could delete or
+    overwrite one that another session or run took over between the read and the write.
     """
     with open(str(Path(run) / name), "a") as handle:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
@@ -257,13 +257,13 @@ def _acquire(run, session, now):
 
 
 def _take_stale(path, stale, session, now, data=None):
-    """Take over a stale LOCK so that only one of two racing starts wins.
+    """Take over a stale LOCK or PLAN-CLAIM so that only one of two racing starts wins.
 
     The stale file is moved aside with one rename: only one start can move it. If the moved file is not the
-    stale lock this start judged (another start already replaced it), it is put back without overwriting, and
-    this start loses. If it cannot be put back because a LOCK exists again, that LOCK wins. If it cannot be
-    put back for another reason, it stays beside LOCK under its moved name, so no lock is lost. The new LOCK
-    is then made with one link, so a second creator also loses.
+    stale file this start judged (another start already replaced it), it is put back without overwriting, and
+    this start loses. If it cannot be put back because the file exists again, that file wins. If it cannot be
+    put back for another reason, it stays in the same folder under its moved name, so nothing is lost. The new
+    file is then made with one link, so a second creator also loses.
     """
     aside = path.with_name("%s.taken-by-%s" % (path.name, session))
     try:

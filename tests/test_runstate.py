@@ -493,6 +493,34 @@ class PlanClaimTest(RunMixin, unittest.TestCase):
         self.assertEqual(runstate.release(one, "session-1"), (0, "lock released; planning claim released"))
         self.assertFalse((orch / "PLAN-CLAIM").exists())
 
+    def test_a_release_waits_for_the_claim_mutex(self):
+        import threading
+        orch, one, two = self.two_runs()
+        runstate.plan_claim(one, "session-1", NOW)
+        results = []
+        worker = threading.Thread(target=lambda: results.append(runstate.plan_release(one, "session-1")))
+        with runstate._mutex(orch, runstate.CLAIM_MUTEX):
+            worker.start()
+            worker.join(0.3)
+            self.assertTrue(worker.is_alive())
+            runstate.write_json(orch / "PLAN-CLAIM", runstate._new_claim(two, "session-2", NOW))
+        worker.join(10)
+        self.assertEqual(results[0][0], 1)
+        self.assertEqual(self.claim(orch)["run"], str(two))
+
+    def test_a_release_leaves_an_unreadable_claim(self):
+        orch, one, _two = self.two_runs()
+        path = orch / "PLAN-CLAIM"
+        path.write_text("not json", encoding="utf-8")
+        code, message = runstate.plan_release(one, "session-1")
+        self.assertEqual(code, 1)
+        self.assertIn("cannot be read", message)
+        self.assertEqual(path.read_text(encoding="utf-8"), "not json")
+        code, message = runstate.release(one, "session-1")
+        self.assertEqual(code, 0)
+        self.assertIn("lock released", message)
+        self.assertEqual(path.read_text(encoding="utf-8"), "not json")
+
     def test_the_run_lock_release_says_when_the_claim_stays(self):
         orch, one, _two = self.two_runs()
         runstate.plan_claim(one, "session-1", NOW)

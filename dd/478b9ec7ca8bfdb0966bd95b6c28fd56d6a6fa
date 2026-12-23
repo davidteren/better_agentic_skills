@@ -1,0 +1,21 @@
+plugins/ba-orchestration/scripts/resources.py
+  s_f4f386bb92f243::t_0ee2c8305fc5a2 299-300
+tests/test_resources.py
+  s_f4f386bb92f243::t_f24081bc87aba6 16,200-211,498-529
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dd478b9ec7ca8bfdb0966bd95b6c28fd56d6a6fa",
+  "prompts": {},
+  "sessions": {
+    "s_f4f386bb92f243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7d6e978-fc2c-462c-866f-d75bfccfbc1c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

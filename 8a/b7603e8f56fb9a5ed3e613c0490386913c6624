@@ -1,0 +1,21 @@
+tests/test_github_writes.py
+  s_f4f386bb92f243::t_51455924b22bee 65,95,112-120,124,150,209-215,232-238,271-278
+plugins/ba-orchestration/scripts/github_writes.py
+  s_f4f386bb92f243::t_1906cb3d04f9ad 24-30,44-45,61-65,69,72,74,88-107,113,156-157,213-215,218-219,223-224
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8ab7603e8f56fb9a5ed3e613c0490386913c6624",
+  "prompts": {},
+  "sessions": {
+    "s_f4f386bb92f243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7d6e978-fc2c-462c-866f-d75bfccfbc1c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

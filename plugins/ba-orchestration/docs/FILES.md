@@ -262,6 +262,7 @@ Only one run plans at a time. The planning claim keeps that rule when two runs s
 - `reports/<group>.md`: the builder's details: commits, gate results, findings and fixes, a "Deferred" list (each deferred finding with its reason and its tracking item), deviations from the plan. A file outside the plan stands there with its full path and its reason on one line.
 - `reports/<group>.md` also holds "Servers started", a "Local gate version" line for each service whose local gate ran against another version than CI, and one "Project reviewer" line for each reviewer of the project.
 - `reports/<group>-verify.md`: the verifier's report. It holds the verifier's model, the head commit, the result, and one line per unit with the quoted line. It also holds the files outside the plan, the hard stops, and the claims it could not check. A second verify replaces it.
+- `reports/<group>-gate.md`: the gate report. The gate skill writes it, one section for each call. It holds the range, the result of each lens, and the open findings.
 - `reports/<group>-fit-validate-plan.md`: the plan validation report from `/fit-validate-plan mode:agent`.
 - `/fit-plan-assist` writes no report unless the planner asks it to. The planner may note that it ran in the plan or the hand-back.
 - `reports/SUMMARY.md`: one line per group, the count of deferred findings for each group, "Decisions for David", what still waits, a "Models used" table.
@@ -289,7 +290,7 @@ Only one run plans at a time. The planning claim keeps that rule when two runs s
 - `lenses` holds one entry for each lens (`ce-code-review`, `fit-review`, `cubic-loop`). `result` is `ran` with `findings` by priority, or `skipped` with `reason`. Each entry also holds `head` (the commit that the lens looked at), and the `model`, `effort` and `time` of the session that ran it.
 - Two sessions add to one record: the orchestrator writes the two judging lenses, and the builder writes `cubic-loop`. When `/cubic-loop` or a fix adds a commit, the record of the new head starts from the entries of the earlier record. So the `head` of a lens entry can be an earlier commit than the `head` of the record.
 - `gate_record.py check` passes (exit 0) only when a record names the commit, each lens is there as ran or as skipped with a reason, one lens or more ran, and no P0 or P1 finding is open. Exit 1 is a refusal with one `refused:` line for each reason. Exit 2 is a fault of the tools. The orchestrator runs the check before it opens a pull request. The check writes nothing.
-- Outside a run, the records are in `<orchestration folder>/<project>/gates/`. A record is never inside the repository.
+- Outside a run, the records are in `<orchestration folder>/<project>/gates/`. The gate report is there too, as `<head commit at the start>.md`, unless the caller gives another path with `report:`. A record is never inside the repository.
 
 ## `tools/`
 

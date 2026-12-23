@@ -61,7 +61,8 @@ message on line 1, and on line 2: "Fix that file (the line the message names, if
 `/ba-orchestration-run <path>` again, or start with the full path of the run folder."
 
 With no path: list the run folders under the orchestration folder (newest first for each project),
-and ask which one. Skip a folder whose name starts with `.`. This is the only question the skill may ask.
+and ask which one. Skip a folder whose name starts with `.`, and `gates/` (the gate records of reviews
+outside a run). This is the only question the skill may ask.
 
 ## Checks before the run (stop if check 0, 1, 2, 3 or 5 fails)
 

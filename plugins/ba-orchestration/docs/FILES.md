@@ -213,6 +213,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - `briefs/<group>-verifier.md`: the verifier's brief, from the `BRIEF.verifier.md` template, with the same five sections. The orchestrator adds the pull request and head commit as its last line. The second verify uses a copy, `briefs/<group>-verifier-2.md`.
 - The file is what is sent. The orchestrator adds late facts to the file, saves it, and sends only "Read the brief file and do it".
 - A helper that continues the work of an earlier one gets a copy named `briefs/<group>-<role>-<n>.md`.
+- A builder brief says when to hand back: after the local gate and the push, and after CI on the head commit has ended when the pull request is open. A stop for a limit is the one exception. It carries the labels of the run, with "Add no other label". Each planner brief and each builder brief names the helper's own scratch folder in the temp folder.
 
 ## `reports/`
 

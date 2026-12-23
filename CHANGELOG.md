@@ -2,6 +2,14 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.14 (23 Dec 2026)
+
+A brief and the run rules now carry what a builder needs from the project: when to hand back, the labels, the services that CI uses and the review rules.
+
+- A builder brief says: hand back only after the local gate has ended and the push is on the remote, and wait until CI on the head commit has ended after the pull request is open. A stop for a limit is the one exception (issue #45).
+- A builder brief carries the labels of the run, with "Add no other label" (issue #45).
+- Each planner brief and each builder brief names the helper's own scratch folder in the temp folder, with "Delete only your own scratch folder" (issue #45).
+
 ## 0.8.13 (23 Dec 2026)
 
 The orchestrator's rules now cover its own limits and who writes the close.

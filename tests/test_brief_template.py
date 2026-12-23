@@ -25,6 +25,16 @@ class BriefTemplateTest(unittest.TestCase):
     def test_brief_asks_for_key_files(self):
         self.assertIn("5 to 10 files", self.brief)
 
+    def test_brief_says_when_to_hand_back_and_names_the_labels_and_the_scratch_folder(self):
+        for text in ("Hand back only after the local gate has ended and the push is on the remote.",
+                     "After the pull request is open, wait until CI on the head commit has ended.",
+                     "A stop for a limit (section 5) is the one exception:",
+                     'copied from "Labels for this run" in `RULES.md`',
+                     "Add no other label.",
+                     '"${TMPDIR:-/tmp}/<run folder>-<group>-<role>/"',
+                     "Delete only your own scratch folder."):
+            self.assertIn(text, self.brief, text)
+
     def test_orchestrator_templates_save_the_brief_first(self):
         for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
             text = (T / name).read_text()

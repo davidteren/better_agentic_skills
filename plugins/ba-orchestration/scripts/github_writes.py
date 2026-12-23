@@ -21,12 +21,13 @@ that is not the target of a line in the log. A missing log counts as empty.
 For log and unlogged, DIR must hold WORKLIST.md, as each run folder does.
 
 Exit 0: the commit is on the remote branch, the line was written, or every URL
-is in the log. Exit 1: check-commit refused, with one "refused:" line (the
-commit is not on the branch, it is not one commit of this repository, or the
-remote has no such branch), or unlogged printed one "unlogged:" line for each
-URL that the log does not hold. Exit 2: the command did not do its work (bad
-arguments, git failed, the log cannot be read or written). Post no reply that
-names the commit on exit 1 or exit 2 of check-commit.
+is in the log. Exit 1: check-commit refused, with one "refused:" line (SHA is
+not a commit id, it is not one commit of this repository, the commit is not on
+the branch, or the remote has no such branch), or unlogged printed one
+"unlogged:" line for each URL that the log does not hold. Exit 2: the command
+did not do its work (bad arguments (for log, also a bad commit id), git failed,
+the log cannot be read or written). Post no reply that names the commit on
+exit 1 or exit 2 of check-commit.
 
 Python 3.9 or later, standard library only.
 """
@@ -39,6 +40,8 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+import check_checkout
 
 LOG_NAME = "github-writes.jsonl"
 KINDS = ("comment", "reply", "label", "review-request", "pull-request", "issue", "edit", "merge")
@@ -55,19 +58,20 @@ def refuse(message):
     return 1
 
 
-def run_git(repo, args):
-    """Return the finished process, or an error string when git did not run."""
-    env = dict(os.environ)
-    env["GIT_TERMINAL_PROMPT"] = "0"
+class GitDidNotRun(Exception):
+    pass
+
+
+def run_git(repo, args, env=None):
     try:
         return subprocess.run(
             ["git", "-C", str(repo), *args],
-            capture_output=True, text=True, env=env, timeout=120,
+            capture_output=True, text=True, env=env or check_checkout.base_env(), timeout=check_checkout.DEFAULT_TIMEOUT,
         )
     except FileNotFoundError:
-        return "git is not on PATH"
+        raise GitDidNotRun("git is not on PATH")
     except subprocess.TimeoutExpired:
-        return "git timed out: %s" % args[0]
+        raise GitDidNotRun("git timed out: %s" % args[0])
 
 
 def first_line(result):
@@ -81,40 +85,32 @@ def check_commit(repo, commit, branch):
     ref = "refs/heads/%s" % branch
     tracking = "refs/remotes/origin/%s" % branch
     # check-ref-format also refuses a pattern such as "*", which ls-remote would match against every branch.
-    steps = (
-        ("format", ["check-ref-format", ref]),
-        ("remote", ["ls-remote", "--exit-code", "--heads", "origin", ref]),
-        ("fetch", ["fetch", "--quiet", "origin", "+%s:%s" % (ref, tracking)]),
-        ("commit", ["rev-parse", "--verify", "--quiet", "%s^{commit}" % commit]),
-    )
-    full = commit
-    for name, args in steps:
-        result = run_git(repo, args)
-        if isinstance(result, str):
-            return fail(result)
-        if result.returncode == 0 and name != "commit":
-            continue
-        if result.returncode == 0 and result.stdout.startswith(commit.lower()):
-            # Without this test, git takes a branch or a tag with the name SHA before the commit SHA.
-            full = result.stdout.strip()
-            continue
-        if name == "format":
-            return fail("not a branch name: %s" % branch)
-        if name == "remote" and result.returncode == 2:
-            hint = " (give the name without origin/)" if branch.startswith("origin/") else ""
-            return refuse("origin has no branch %s%s" % (branch, hint))
-        if name == "commit":
-            # The fetch ran first, so a commit that is on the remote branch is known here.
-            return refuse("%s is not one commit of this repository, so it is not on origin/%s" % (commit, branch))
-        return fail("git %s failed: %s" % (args[0], first_line(result)))
+    if run_git(repo, ["check-ref-format", ref]).returncode != 0:
+        return fail("not a branch name: %s" % branch)
+    env = check_checkout.ssh_env(repo, check_checkout.base_env(), check_checkout.DEFAULT_TIMEOUT)
+    if isinstance(env, str):
+        return fail("git %s" % env)
+    remote = run_git(repo, ["ls-remote", "--exit-code", "--heads", "origin", ref], env)
+    if remote.returncode == 2:
+        hint = " (give the name without origin/)" if branch.startswith("origin/") else ""
+        return refuse("origin has no branch %s%s" % (branch, hint))
+    if remote.returncode != 0:
+        return fail("git ls-remote failed: %s" % first_line(remote))
+    fetch = run_git(repo, ["fetch", "--quiet", "--no-tags", "origin", "+%s:%s" % (ref, tracking)], env)
+    if fetch.returncode != 0:
+        return fail("git fetch failed: %s" % first_line(fetch))
+    # The fetch ran first, so a commit that is on the remote branch is known here.
+    found = run_git(repo, ["rev-parse", "--verify", "--quiet", "%s^{commit}" % commit])
+    full = found.stdout.strip()
+    # Without the second test, git takes a branch or a tag with the name SHA before the commit SHA.
+    if found.returncode != 0 or not full.startswith(commit.lower()):
+        return refuse("%s is not one commit of this repository. Give the full commit id." % commit)
     inside = run_git(repo, ["merge-base", "--is-ancestor", full, tracking])
-    if isinstance(inside, str):
-        return fail(inside)
     if inside.returncode == 0:
         print("on remote: %s origin/%s" % (full, branch))
         return 0
     if inside.returncode == 1:
-        return refuse("%s is not on origin/%s. Push it to that branch or correct --branch, then run the check again." % (full, branch))
+        return refuse("%s is not on origin/%s (it is not pushed there, or --branch is wrong)" % (full, branch))
     return fail("git merge-base failed: %s" % first_line(inside))
 
 
@@ -157,7 +153,8 @@ def logged_targets(run):
     if not path.exists():
         return set()
     try:
-        lines = path.read_text(encoding="utf-8").splitlines()
+        # Not splitlines(): a note can hold a character such as U+2028, which it also takes as a line end.
+        lines = path.read_text(encoding="utf-8").split("\n")
     except (OSError, UnicodeDecodeError) as error:
         return "cannot read %s: %s" % (LOG_NAME, error)
     targets = set()
@@ -212,17 +209,19 @@ def main(argv=None):
         args = build_parser().parse_args(argv)
     except SystemExit as error:
         return 0 if error.code == 0 else 2
-    folder = Path(args.repo if args.command == "check-commit" else args.run).expanduser()
-    if not folder.is_dir():
-        return fail("not a folder: %s" % folder)
-    if args.command != "check-commit" and not (folder / "WORKLIST.md").is_file():
-        return fail("not a run folder: %s (no WORKLIST.md)" % folder)
     try:
+        folder = Path(args.repo if args.command == "check-commit" else args.run).expanduser()
+        if not folder.is_dir():
+            return fail("not a folder: %s" % folder)
         if args.command == "check-commit":
             return check_commit(folder, args.commit, args.branch)
+        if not (folder / "WORKLIST.md").is_file():
+            return fail("not a run folder: %s (no WORKLIST.md)" % folder)
         if args.command == "log":
             return log_write(folder, args.helper, args.kind, args.target, args.commit, args.note)
         return unlogged(folder, sys.stdin.read())
+    except GitDidNotRun as error:
+        return fail(error)
     except Exception as error:  # a crash must never look like a commit that is on the remote
         return fail("unexpected failure in github_writes.py: %r" % error)
 

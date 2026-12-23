@@ -62,7 +62,7 @@ class Base(unittest.TestCase):
                                "--target", target, *extra)
 
     def lines(self, run):
-        return [json.loads(line) for line in (run / "github-writes.jsonl").read_text().splitlines()]
+        return [json.loads(line) for line in (run / "github-writes.jsonl").read_text(encoding="utf-8").split("\n") if line]
 
 
 class CheckCommitTest(Base):
@@ -92,7 +92,7 @@ class CheckCommitTest(Base):
         local = commit(self.repo, "three")
         result = self.check(local, "feature")
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("refused: %s is not on origin/feature. Push it to that branch or correct --branch, then run the check again." % local, result.stdout)
+        self.assertIn("refused: %s is not on origin/feature (it is not pushed there, or --branch is wrong)" % local, result.stdout)
 
     def test_a_commit_on_another_branch_is_refused_until_it_is_merged(self):
         self.assertEqual(self.check(self.pushed, "main").returncode, 1)
@@ -109,10 +109,19 @@ class CheckCommitTest(Base):
         result = self.check(remote_only, "feature")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_the_check_creates_no_local_tag(self):
+        other = clone(self.origin, self.repo.parent / "other")
+        git(other, "checkout", "feature")
+        tagged = commit(other, "five")
+        git(other, "tag", "v1")
+        git(other, "push", "origin", "feature", "v1")
+        self.assertEqual(self.check(tagged, "feature").returncode, 0)
+        self.assertEqual(git(self.repo, "tag").stdout, "")
+
     def test_an_unknown_commit_and_a_name_are_refused(self):
         unknown = self.check("0123456789abcdef0123", "feature")
         self.assertEqual(unknown.returncode, 1, unknown.stdout + unknown.stderr)
-        self.assertIn("is not one commit of this repository", unknown.stdout)
+        self.assertIn("is not one commit of this repository. Give the full commit id.", unknown.stdout)
         name = self.check("HEAD", "feature")
         self.assertEqual(name.returncode, 1)
         self.assertIn("refused: HEAD is not a commit id", name.stdout)
@@ -138,6 +147,7 @@ class CheckCommitTest(Base):
         git(self.repo, "remote", "remove", "origin")
         self.assertEqual(self.check(self.pushed, "feature").returncode, 2)
         self.assertEqual(self.check(self.pushed, "feature", repo=self.repo / "missing").returncode, 2)
+        self.assertEqual(self.check(self.pushed, "feature", repo="~unknownuser/x").returncode, 2)
         self.assertEqual(self.run_script("check-commit", "--repo", str(self.repo)).returncode, 2)
 
     def test_a_git_that_breaks_exits_2_and_never_passes(self):
@@ -196,6 +206,13 @@ class LogTest(Base):
         self.assertFalse((bare / "github-writes.jsonl").exists())
         self.assertFalse((run / "github-writes.jsonl").exists())
 
+    def test_a_log_that_cannot_be_written_exits_2(self):
+        run = self.run_folder()
+        (run / "github-writes.jsonl").mkdir()
+        result = self.log(run)
+        self.assertEqual((result.returncode, result.stdout), (2, ""))
+        self.assertIn("cannot write github-writes.jsonl", result.stderr)
+
 
 class UnloggedTest(Base):
     def unlogged(self, run, text):
@@ -211,6 +228,13 @@ class UnloggedTest(Base):
         self.assertEqual((result.returncode, result.stdout.strip()), (1, "unlogged: %s" % other))
         clean = self.unlogged(run, URL + "\n")
         self.assertEqual((clean.returncode, clean.stdout.strip()), (0, "all logged: 1"))
+
+    def test_a_note_with_a_unicode_line_separator_keeps_the_log_readable(self):
+        run = self.run_folder()
+        self.assertEqual(self.log(run, "--note", "one\u2028two").returncode, 0)
+        self.assertEqual([line["note"] for line in self.lines(run)], ["one\u2028two"])
+        result = self.unlogged(run, URL + "\n")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_a_log_that_cannot_be_read_exits_2(self):
         run = self.run_folder()
@@ -243,6 +267,14 @@ class RuleTextTest(unittest.TestCase):
             self.assertIn("`%s`" % kind, writes)
         self.assertIn('run the commit check of "GitHub writes" below. The reply names the commit only when the check exits 0',
                       section(rules, "Rules for a builder"))
+
+    def test_the_rules_act_on_the_words_that_the_script_prints(self):
+        writes = section(TEMPLATES / "RULES.md", "GitHub writes (every helper and the orchestrator)")
+        script = SCRIPT.read_text(encoding="utf-8")
+        for words in ("is not on origin/", "is not a commit id", "is not one commit of this repository",
+                      "origin has no branch"):
+            self.assertIn("`%s`" % words, writes)
+            self.assertIn(words, script)
 
     def test_both_orchestrator_forms_hold_the_same_section(self):
         main = section(TEMPLATES / "ORCHESTRATOR.main-branch.md", "GitHub writes")

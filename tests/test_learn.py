@@ -433,6 +433,18 @@ class GroupTest(LearnCase):
         self.assertEqual(code, 0, out)
         self.assertIn("other run 2026-01-10-first: left out, its learn/themes.json is not a JSON object", out)
 
+    def test_a_folder_with_learn_data_that_is_not_complete_keeps_each_theme_in_the_project(self):
+        first = self.project / "2026-01-10-first"
+        for name in ("WORKLIST.md", "learn/items.jsonl"):
+            with self.subTest(missing=name):
+                text = (first / name).read_text(encoding="utf-8")
+                (first / name).unlink()
+                themes, out = self.grouped()
+                self.assertIn("other run 2026-01-10-first: left out, it holds learn data and no %s\n" % name, out)
+                self.assertEqual({theme["scope"] for theme in themes.values()}, {"project"})
+                self.assertEqual({theme["seen_other"] for theme in themes.values()}, {0})
+                (first / name).write_text(text, encoding="utf-8")
+
     def test_each_other_run_counts_also_one_with_a_later_name(self):
         shutil.move(str(self.project / "2026-01-10-first"), str(self.project / "2026-02-01-third"))
         themes, _ = self.grouped()

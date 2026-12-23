@@ -25,13 +25,14 @@ It prints the theme keys that this run and the other runs use, so that the sort 
 
 group reads the items and learn/themes.json (written by a model: {"<id>": {"theme": "<key>",
 "scope": "plugin" or "project"}}; the theme "none" means no lesson), of this run and of each
-other run folder of the same project that holds learn/items.jsonl, also one with a later name. It
+other folder of the same project that holds learn data, also one with a later name. It
 counts each theme, reads the "State" column of the learn/proposals.md files and the keys of the
 learn/posted.jsonl files of the other runs, and writes learn/groups.json. The state of the newest day
 wins. On the same day, a state that is not "open" wins. An item with no theme stops it (exit 1, one
 "unsorted:" line for each). An item whose own scope is not the scope of themes.json counts as
 project. A theme that has a project item, in this run or in another run, stays in the project.
-When an item of another run cannot be read or is not sorted, each theme counts as project: the
+When an item of another run cannot be read or is not sorted, or a folder with learn data has no
+WORKLIST.md or no learn/items.jsonl, each theme counts as project: the
 theme can be a project theme there. Each of the three gives one "note:" line. A broken line in
 learn/items.jsonl of this run stops group (exit 1). When the retro, a record or a saved pull request
 changed after collect, group stops too (exit 2): run collect again. fetch, collect, and a group that
@@ -117,6 +118,7 @@ QUERY = """query($owner: String!, $name: String!, $number: Int!) {
 }"""
 
 BROKEN_SORT = "refused: learn/themes.json is not a JSON object"
+INCOMPLETE = "it holds learn data and no "
 # A status cell of WORKLIST.md that starts with a state, or a state with its number at any other place.
 LISTED = re.compile(r"\|[\s*_`]*(?:pr-open|verified|needs-fix|merged)\b[^|\n]*"
                     r"|\b(?:pr-open|verified|needs-fix|merged)\s*#\d+", re.I)
@@ -312,9 +314,9 @@ def fetch(run, repo, numbers):
 
 
 def other_runs(run):
-    """Return the other run folders of the same project that hold learn/items.jsonl, in the order of their names."""
+    """Return each other folder of the same project that holds learn data, in the order of the names."""
     return sorted((folder for folder in run.parent.iterdir()
-                   if folder.name != run.name and (folder / "learn" / "items.jsonl").is_file()),
+                   if folder.name != run.name and any((folder / "learn").glob("*"))),
                   key=lambda folder: folder.name)
 
 
@@ -456,6 +458,9 @@ def collect(run):
 
 def sorted_items(folder):
     """Return (items with a theme and a scope, problems, notes). The theme of themes.json wins. Two scopes give project."""
+    missing = [name for name in ("WORKLIST.md", "learn/items.jsonl") if not (folder / name).is_file()]
+    if missing:  # a folder with learn data can hold a project theme, so this is not "no items"
+        return [], [INCOMPLETE + " and no ".join(missing)], []
     entries, problems = parse_lines(folder / "learn" / "items.jsonl")
     items, problems = [entry for _, entry in entries], ["refused: " + problem for problem in problems]
     path, themes = folder / "learn" / "themes.json", {}
@@ -541,6 +546,8 @@ def group(run):
         old, old_problems, _ = sorted_items(folder)
         if old_problems == [BROKEN_SORT]:
             print("other run %s: left out, its learn/themes.json is not a JSON object" % folder.name)
+        elif old_problems and old_problems[0].startswith(INCOMPLETE):
+            print("other run %s: left out, %s" % (folder.name, old_problems[0]))
         elif old_problems:
             print("other run %s: %s left out (not sorted, or wrong)" % (folder.name, count(len(old_problems), "item")))
         if old_problems:

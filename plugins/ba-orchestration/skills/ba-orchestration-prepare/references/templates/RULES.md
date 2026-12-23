@@ -135,7 +135,7 @@ A GitHub write is a comment, a reply on a review thread, a label, a review reque
      - `origin has no branch`: correct `--branch`.
 
      If the check still refuses, or there is nothing to correct, push nothing more: post the reply with what changed and with no commit id, and write the `refused:` line in `open_questions` of your hand-back record. The orchestrator writes it in `STATE.md`.
-   - Exit 2: the check did not run, and the message on standard error says why. If the message names an argument or a folder, correct it. Run the check one more time. If it fails again, post the reply with what changed and with no commit id, and write the error in `open_questions` of your hand-back record. The orchestrator writes the error in `STATE.md`.
+   - Exit 2: the check did not run, or it cannot tell (a shallow clone), and the message on standard error says why. If the message names an argument or a folder, correct it. Run the check one more time. If it fails again, post the reply with what changed and with no commit id, and write the error in `open_questions` of your hand-back record. The orchestrator writes the error in `STATE.md`.
    - The orchestrator has no worktree and no hand-back record. It gives the project folder as `--repo`, and it writes the `refused:` line or the error in `STATE.md`.
 2. **Log each write.** After each GitHub write that you make, run:
 

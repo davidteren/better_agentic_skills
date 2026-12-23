@@ -168,7 +168,9 @@ class WriteAndCheckTest(Base):
     def test_bad_arguments_write_nothing(self):
         for args in (("--ran", "my-review=0,0,0,0"), ("--ran", "fit-review=0,0"), ("--ran", "fit-review=none"),
                      ("--skipped", "fit-review="), (),
-                     ("--ran", "fit-review=0,0,0,0", "--skipped", "fit-review=why")):
+                     ("--ran", "fit-review=0,0,0,0", "--skipped", "fit-review=why"),
+                     ("--ran", "fit-review=0,1,0,0", "--ran", "fit-review=0,0,0,0"),
+                     ("--skipped", "fit-review=why", "--skipped", "fit-review=other")):
             with self.subTest(args=args):
                 result = self.write(*args)
                 self.assertEqual(result.returncode, 2, result.stdout)

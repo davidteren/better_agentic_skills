@@ -207,7 +207,7 @@ Then name it in `.claude/settings.local.json` of the project, so that the hook r
 ```
 
 - Exit code 2 of a `PreToolUse` hook refuses the tool call, and Claude gets the lines that the check printed.
-- The example looks for the words in the whole hook input. So it also refuses a command that only names `gh pr create`, for example in a file that it writes.
+- The example looks for the words in the whole hook input. So it also refuses a command that only names `gh pr create`, for example in a file that it writes. It does not see a pull request that another tool, a script or a variable opens.
 - The check reads the head of the folder in `CLAUDE_PROJECT_DIR`. When the branch is in a worktree, give the path of the worktree to `--repo`.
 - For a branch of an orchestrated run, add `--run "<run folder>"`: the records are in that run folder.
 - Nobody has run this example in a real session yet.

@@ -148,6 +148,8 @@ def lens_pairs(values, flag):
         name, mark, rest = value.partition("=")
         if name not in LENSES or not mark or not rest.strip():
             raise Problem("%s takes LENS=VALUE, and LENS is one of %s. Got: %s" % (flag, ", ".join(sorted(LENSES)), value))
+        if name in pairs:
+            raise Problem("%s names the lens %s two times" % (flag, name))
         pairs[name] = rest.strip()
     return pairs
 

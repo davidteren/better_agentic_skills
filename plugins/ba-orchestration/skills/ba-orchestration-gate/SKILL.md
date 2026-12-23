@@ -19,7 +19,7 @@ repeat the order.
 | cubic-loop | user skill, required | `/cubic-loop` in local mode |
 
 A missing item does not stop the gate. The lens that needs it is written to the record as skipped, with the reason.
-The install commands are in "Requires" in the plugin's `README.md`.
+When a config file cannot be read, the items are not known: the gate stops (step 4). The install commands are in "Requires" in the plugin's `README.md`.
 
 ## Inputs
 

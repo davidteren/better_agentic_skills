@@ -2,6 +2,12 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.13 (23 Dec 2026)
+
+The orchestrator keeps its own limits, and the close of a run always gives a summary.
+
+- The orchestrator writes `reports/SUMMARY.md` and `reports/RETRO.md` itself, one write each. A helper may draft the text and return it in its reply. In one run Claude Code refused both files from a helper, and the run ended with no summary (issue #43).
+
 ## 0.8.12 (9 Dec 2026)
 
 A builder fixes a finding while it holds the context, and a merge keeps the commit of each item.

@@ -38,7 +38,7 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 | `plans/<group>-plan.md` | One planner per group. | The builder and the verifier of that group |
 | `reports/<group>.md` | The builder (or planner) of that group. | The orchestrator, the verifier, you |
 | `reports/<group>-verify.md` | The verifier of that group. | The orchestrator, you |
-| `reports/SUMMARY.md`, `reports/RETRO.md` | The orchestrator, in the last phase. | You, the next run |
+| `reports/SUMMARY.md`, `reports/RETRO.md` | The orchestrator, in the last phase. A helper may draft the text, but it does not write the files. | You, the next run |
 | `runs.jsonl` | The orchestrator, one line per helper hand-back, made by `handback.py` from the helper's record. | The retro, the cost report |
 | `runs.jsonl.lock` | `handback.py` and `transcript_cost.py`. It is empty. | The operating system lock |
 | `returns/<group>-<role>.json` | That helper, when it ends. | The orchestrator |

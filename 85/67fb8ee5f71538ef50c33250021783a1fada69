@@ -1,0 +1,25 @@
+plugins/ba-orchestration/scripts/learn.py
+  s_f4f386bb92f243::t_29e73e71da8699 37-41,48-49,486,489-491,509-535,597-600,627-629
+plugins/ba-orchestration/skills/ba-orchestration-learn/SKILL.md
+  s_f4f386bb92f243::t_38cf7919de340c 120-121,137-147
+tests/test_learn.py
+  s_f4f386bb92f243::t_da5f17d0eb5aec 83-88,426-427,429-431,454,461-474,516,556-588
+tests/test_learn_wiring.py
+  s_f4f386bb92f243::t_73612859b59455 53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8567fb8ee5f71538ef50c33250021783a1fada69",
+  "prompts": {},
+  "sessions": {
+    "s_f4f386bb92f243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7d6e978-fc2c-462c-866f-d75bfccfbc1c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -4,7 +4,8 @@
 Two files, both optional:
 
 - The user file: $XDG_CONFIG_HOME/ba-orchestration/config.yml, or
-  ~/.config/ba-orchestration/config.yml. It holds the default orchestration folder.
+  ~/.config/ba-orchestration/config.yml. It holds the default orchestration folder, and
+  it can hold handoff.
 - The project file: .ba-orchestration.yml in the root of the project's main checkout
   (the folder that holds the .git folder). It holds overrides for that project and the
   run rule switches. Each switch relaxes one hard stop in the RULES.md of the next run.
@@ -15,6 +16,10 @@ Two files, both optional:
 
 The project file wins over the user file, and the user file wins over the built-in
 defaults. With no file, the folder is ~/Projects/orchestration and every hard stop applies.
+
+`handoff` (true or false, default true) is valid in both files. When true, the orchestrator
+of a run keeps HANDOFF.md in the run folder current, so a new session can finish the run from
+the files alone. The run skill reads it at each start of a run.
 
 The files use a small part of YAML: one `key: value` per line, comments with `#`,
 `true` or `false`, and strings with or without quotes. No nesting and no lists.
@@ -58,8 +63,10 @@ RULE_SWITCHES = {
     "allow_new_labels": "no new labels",
 }
 FOLDER_KEY = "orchestration_folder"
-USER_KEYS = {FOLDER_KEY}
-PROJECT_KEYS = {FOLDER_KEY} | set(RULE_SWITCHES)
+# Not a run rule switch: it is valid in both files, it defaults to true, and the run reads it at each start.
+HANDOFF_KEY = "handoff"
+USER_KEYS = {FOLDER_KEY, HANDOFF_KEY}
+PROJECT_KEYS = {FOLDER_KEY, HANDOFF_KEY} | set(RULE_SWITCHES)
 
 REFERENCES = Path(__file__).resolve().parent.parent / "skills"
 SETUP_REFERENCES = REFERENCES / "ba-orchestration-setup" / "references"
@@ -125,7 +132,7 @@ def _value(text, key, path, number):
         value, quoted = text.split(" #", 1)[0].strip(), False
     if not value:
         raise ConfigError(path, number, "the key '%s' has no value" % key)
-    if key in RULE_SWITCHES:
+    if key in RULE_SWITCHES or key == HANDOFF_KEY:
         if quoted or value not in ("true", "false"):
             raise ConfigError(path, number, "'%s' takes true or false, not '%s'" % (key, value))
         return value == "true"
@@ -217,6 +224,7 @@ def load(cwd):
     """
     settings = {FOLDER_KEY: (DEFAULT_FOLDER, "default")}
     settings.update({key: (False, "default") for key in RULE_SWITCHES})
+    settings[HANDOFF_KEY] = (True, "default")
     for key, value in read_file(user_path(), USER_KEYS).items():
         settings[key] = (value, "user")
     project = project_path(cwd)
@@ -388,12 +396,16 @@ def show(cwd):
     project = project_path(cwd)
     print("Project file: %s" % (("%s%s" % (project, "" if project.is_file() else " (none)")) if project
                                 else "(not in a main checkout)"))
-    for key in [FOLDER_KEY] + list(RULE_SWITCHES):
+    for key in [FOLDER_KEY, HANDOFF_KEY] + list(RULE_SWITCHES):
         value, source = settings[key]
         shown = str(value).lower() if isinstance(value, bool) else value
         about = " When true, RULES.md relaxes the hard stop: %s." % RULE_SWITCHES[key] if key in RULE_SWITCHES else ""
+        if key == HANDOFF_KEY:
+            about = (" When true, the orchestrator keeps HANDOFF.md in the run folder current. "
+                     "A change applies at the next start of a run.")
         print("%s: %s (%s).%s" % (key, shown, source, about))
-    print("The prepare skill writes the switches into the run's RULES.md. A change applies to the next run you prepare.\n"
+    print("The prepare skill writes the switches into the run's RULES.md. "
+          "A change to a switch applies to the next run you prepare.\n"
           "Nothing blocks the hard stops technically. To enforce the branch stops (push, force-push, merge),\n"
           "use GitHub branch protection or a ruleset. Tags need a tag ruleset. Releases and labels have no such control.")
 

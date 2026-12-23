@@ -13,3 +13,9 @@
 # space, tab, quote, backslash, $ or backtick in it.
 # Default: ~/Projects/orchestration
 orchestration_folder: <orchestration folder>
+
+# The handoff file. With true (the default), the orchestrator of a run keeps HANDOFF.md in
+# the run folder current: where the run is, the steps left, and the line to paste into a new
+# session. Remove the "#" from the next line to turn it off. A change applies at the next
+# start of a run.
+# handoff: false

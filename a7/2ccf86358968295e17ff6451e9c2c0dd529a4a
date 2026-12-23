@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_1c77c919513f6d::t_7d6f1bf3f37a70 11
+plugins/ba-orchestration/docs/FILES.md
+  s_1c77c919513f6d::t_e3dffb3a90cff9 69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a72ccf86358968295e17ff6451e9c2c0dd529a4a",
+  "prompts": {},
+  "sessions": {
+    "s_1c77c919513f6d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a93f78baa3b6adcad",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

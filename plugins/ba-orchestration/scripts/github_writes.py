@@ -92,9 +92,11 @@ def check_commit(repo, commit, branch):
         result = run_git(repo, args)
         if isinstance(result, str):
             return fail(result)
-        if result.returncode == 0:
-            if name == "commit":
-                full = result.stdout.strip()
+        if result.returncode == 0 and name != "commit":
+            continue
+        if result.returncode == 0 and result.stdout.startswith(commit.lower()):
+            # Without this test, git takes a branch or a tag with the name SHA before the commit SHA.
+            full = result.stdout.strip()
             continue
         if name == "format":
             return fail("not a branch name: %s" % branch)

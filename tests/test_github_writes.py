@@ -114,6 +114,12 @@ class CheckCommitTest(Base):
         self.assertEqual(name.returncode, 1)
         self.assertIn("refused: HEAD is not a commit id", name.stdout)
 
+    def test_a_branch_named_like_a_commit_id_does_not_stand_in_for_it(self):
+        git(self.repo, "branch", "abcdef1", self.pushed)
+        result = self.check("abcdef1", "feature")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("refused: abcdef1 is not one commit of this repository", result.stdout)
+
     def test_a_branch_that_the_remote_does_not_have_is_refused(self):
         result = self.check(self.pushed, "gone")
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)

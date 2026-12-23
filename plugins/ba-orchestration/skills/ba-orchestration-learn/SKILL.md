@@ -66,8 +66,8 @@ with an older version), `<scripts>` is `${CLAUDE_PLUGIN_ROOT}/scripts`.
    `--pr <number>` for each number of `pr:`. It asks GitHub one time for each pull request and saves
    `learn/pr-<number>.json`. A `cut:` line means that a large pull request was not read to its end. If the command
    fails (exit 2) and each `error:` line names a pull request, those were not read and the others are saved: go on
-   with step 2. Keep each `cut:`, `error:` and `skipped:` line for step 5. On an `error:` line of another kind, stop (rule 10).
-   If `gh` is not there, or it has no sign-in, or `repo` is not known, do not run this step: keep the line
+   with step 2. Keep each `cut:`, `error:` and `skipped:` line for step 5. On an `error:` line of another kind, stop
+   (rule 10). If `gh` is not there, or it has no sign-in, or `repo` is not known, do not run this step: keep the line
    "pull requests: not read (<reason>)" for step 5 and go on with step 2.
 2. **Collect.** Run `python3 "<scripts>/learn.py" collect --run "<run>"`. It writes `learn/items.jsonl`, one
    item on each line. It prints the count of the items that have no theme yet, and the theme keys that are in use.
@@ -139,20 +139,22 @@ with an older version), `<scripts>` is `${CLAUDE_PLUGIN_ROOT}/scripts`.
     not ask: the post is refused. If the line stays (step 1 reads only the first part of a large pull request, and it
     does not repair a record), tell the user the reason and that the user can post the draft by hand, and leave this
     key. With no `note:` line, go on. Then ask: "Post <key>? A post cannot be taken back." Only a yes to that question
-    runs `python3 "<scripts>/learn.py" post --run "<run>" --key "<key>"`, with `--comment-on <number>` for a comment. A comment starts with the title of the draft in bold. After a
-    `posted:` line, set the state of the row to `posted`, with the address that the script printed. Exit 2 after a
-    `posted:` line means that the post is there: report the `error:` line, which says what was not recorded, and do
-    not post that key again. Exit 2 with "gh failed" means that the post can be there: tell the user to look at the
-    issues of the plugin before a second try. If the post is there, set the state of the row to `posted` with its
-    address, and do not post that key again. With another `error:` line or a `refused:` line, nothing was posted.
+    runs `python3 "<scripts>/learn.py" post --run "<run>" --key "<key>"`, with `--comment-on <number>` for a comment. A
+    comment starts with the title of the draft in bold. After a `posted:` line, set the state of the row to `posted`,
+    with the address that the script printed. Exit 2 after a `posted:` line means that the post is there: report the
+    `error:` line, which says what was not recorded, and do not post that key again. Exit 2 with "gh failed" means that
+    the post can be there: tell the user to look at the issues of the plugin before a second try. If the post is there,
+    set the state of the row to `posted` with its address, and do not post that key again. With another `error:` line
+    or a `refused:` line, nothing was posted.
 
 ## In an orchestrated run
 
 The orchestrator calls the skill two times at the close: before it writes the summary, and after it writes the retro.
 Each call does steps 1 to 7 and returns one line: the count of proposals, the count of lines under "Not read" and
-the path of `learn/proposals.md`. The second call keeps the themes of the first one, so it sorts only the retro items. The orchestrator copies the table
-into the summary under "Proposed improvements". After the merges, the user calls the skill in a session of his own.
-That call also reads the review threads and the fix commits that came after the close, and only that call can post.
+the path of `learn/proposals.md`. The second call keeps the themes of the first one, so it sorts only the retro items.
+The orchestrator copies the table into the summary under "Proposed improvements". After the merges, the user calls the
+skill in a session of his own. That call also reads the review threads and the fix commits that came after the close,
+and only that call can post.
 
 ## Files
 

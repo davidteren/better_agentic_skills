@@ -23,7 +23,7 @@ class ProjectReviewerTest(unittest.TestCase):
     def test_rules_template_has_the_section(self):
         rules = section(TEMPLATES / "RULES.md", "Project review rules and reviewer")
         for text in ("Review rule files: <the review rule files of the project",
-                     "Project reviewer: <one line for each hosted reviewer of the project's own",
+                     "Hosted reviewer: <one line for each hosted reviewer of the project's own",
                      "Read each review rule file before you build and before a local review.",
                      "It holds for the orchestrator too",
                      "after the pull request is open, the builder starts it one time",
@@ -31,11 +31,13 @@ class ProjectReviewerTest(unittest.TestCase):
                      'Never start a hosted reviewer that is marked "do not start".',
                      "Never start a paid bot in its place.",
                      'A hosted reviewer with no mark counts as "do not start".',
+                     'Do not add a label that starts such a reviewer, also when "Labels for this run" names it',
                      "Never make a label to start a reviewer:",
                      '"Project reviewer findings: <name>: <n>"',
                      '"Project reviewer: <name>: not started, <why>"',
                      '"Project reviewer: <name>: no answer"',
-                     '"Project reviewer: none"'):
+                     'each review step of builder rule 5 that carries the words "(the project\'s own reviewer)"',
+                     'Write "Project reviewer: none" only when the "Hosted reviewer" line says "none"'):
             self.assertIn(text, rules, text)
 
     def test_the_section_is_above_the_project_rules(self):
@@ -51,6 +53,8 @@ class ProjectReviewerTest(unittest.TestCase):
                      "only when that label is also one of the labels of the run",
                      'Fill "Project review rules and reviewer" in `RULES.md` from step 1',
                      "with the review steps of builder rule 5",
+                     'write "(the project\'s own reviewer)" after that step',
+                     'also adds that existing label to "Labels for this run" in `RULES.md` and to each builder brief',
                      "The run never starts a paid bot."):
             self.assertIn(text, steps, text)
 
@@ -66,6 +70,8 @@ class ProjectReviewerTest(unittest.TestCase):
                 new_line = "Before you run `/ce-code-review` and `/fit-review` for a builder (the next bullet)"
                 self.assertIn(new_line + ', read each file under "Review rule files" in '
                               '"Project review rules and reviewer" of `RULES.md`.', hands_back)
+                self.assertIn("Do this after the switch to the strongest model that the next bullet describes, "
+                              "and only when at least one of the two reviews runs.", hands_back)
                 self.assertLess(hands_back.index("1. Read the helper's record"), hands_back.index(new_line))
                 self.assertLess(hands_back.index(new_line), hands_back.index("A finished builder record"))
 
@@ -75,11 +81,13 @@ class ProjectReviewerTest(unittest.TestCase):
                 close = section(path, "Phase 3: close")
                 self.assertIn('Copy each "Project reviewer" line that says "not started" or "no answer" from '
                               "each `reports/<group>.md`, with its group", close)
+                self.assertIn('"<group>: project reviewer not reported"', close)
 
     def test_retro_counts_the_findings_for_each_pull_request(self):
         retro = section(TEMPLATES / "RETRO.md", "Project reviewer")
         self.assertIn("Findings of the project's own reviewer for each pull request:", retro)
         self.assertIn('"no answer"', retro)
+        self.assertIn('"not reported"', retro)
         self.assertIn('the "Project reviewer" lines in `reports/<group>.md`', retro)
 
 

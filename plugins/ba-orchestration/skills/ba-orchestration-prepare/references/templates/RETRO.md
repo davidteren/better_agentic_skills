@@ -36,7 +36,7 @@ Which brief was too vague? Quote it.
 
 ## Project reviewer
 
-Findings of the project's own reviewer for each pull request: <pull request: reviewer: n, or "not started, <why>", or "no answer", or "the project has no reviewer">. Take each one from the "Project reviewer" lines in `reports/<group>.md`.
+Findings of the project's own reviewer for each pull request: <pull request: reviewer: n, or "not started, <why>", or "no answer", or "not reported", or "the project has no reviewer">. Take each one from the "Project reviewer" lines in `reports/<group>.md`.
 
 ## Decisions
 

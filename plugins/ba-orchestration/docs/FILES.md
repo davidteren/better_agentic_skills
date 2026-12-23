@@ -152,7 +152,7 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 
 **Merge rules** (integration-branch mode only, and only when you allowed agent merges for this run): merge one pull request at a time, with a merge commit and never a squash, so each item keeps its commit. Merge only when the review gate, the checks, a reply on each thread and the labels are done, and the group is `verified #N` or got no planner. Merge the main branch forward with a merge commit, never a squash. Never merge the integration branch into the main branch.
 
-**Local services:** one line for each service that CI runs: the version CI uses, the local version, and, when the two differ, the command, the port and the stop command of a matching local server. The prepare skill fills it and installs nothing. Each local gate of the run uses that server. A builder starts it only with that command. It uses a server that already answers on the port only when that server has the version CI uses. It writes each server that it started in its report, and a "Local gate version" line when the gate ran against another version.
+**Local services:** one line for each service that CI runs: the version CI uses, the local version, and, when the two differ, the command, the port, the setting that points the local gate at that port and the stop command of a matching local server. The prepare skill fills it and installs nothing. Each local gate of the run uses that server. A builder starts it only with that command. It uses a server that already answers on the port only when that server has the version CI uses. It writes each server that it started in its report, and a "Local gate version" line when the gate ran against another version.
 
 **Project review rules and reviewer:** the review rule files of the project and its hosted reviewer. The builder and the orchestrator read the rule files before a local review. The builder starts a hosted reviewer only when it is marked "free", after the pull request is open, and it writes the result or "no answer" in its report. A run never starts a paid bot. A reviewer that runs in the repository is one of the review steps of builder rule 5. The prepare skill fills the section.
 
@@ -224,6 +224,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 ## `reports/`
 
 - `reports/<group>.md`: the builder's details: commits, gate results, findings and fixes, a "Deferred" list (each deferred finding with its reason and its tracking item), deviations from the plan.
+- `reports/<group>.md` also holds "Servers started", a "Local gate version" line for each service whose local gate ran against another version than CI, and one "Project reviewer" line for each reviewer of the project.
 - `reports/<group>-verify.md`: the verifier's report. It holds the verifier's model, the head commit, the result, and one line per unit with the quoted line. It also holds the files outside the plan, the hard stops, and the claims it could not check. A second verify replaces it.
 - `reports/<group>-fit-validate-plan.md`: the plan validation report from `/fit-validate-plan mode:agent`.
 - `/fit-plan-assist` writes no report unless the planner asks it to. The planner may note that it ran in the plan or the hand-back.

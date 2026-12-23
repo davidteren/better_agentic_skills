@@ -26,6 +26,8 @@ class LocalServicesTest(unittest.TestCase):
                      '"CI services: not known, <why>"',
                      "Each local gate of the run uses the matching local server when a line names one.",
                      "Start the server only with the command on that line, on the port on that line.",
+                     "Run each local gate command with the setting on that line",
+                     "If the line has no setting, do not start the server: do as rule 2 says.",
                      "Use it only when it is the version CI uses.",
                      "Install nothing, and pull no image.",
                      '"Local gate version: <service>: local <version>, CI <version>"',
@@ -46,6 +48,7 @@ class LocalServicesTest(unittest.TestCase):
                      "not of a client tool",
                      "Install nothing, pull no image and start no server.",
                      "Do not guess a version.",
+                     "its port, the setting that points the local gate at that port and its stop command to the line",
                      'Fill "Local services" in `RULES.md` from the CI services of step 1'):
             self.assertIn(text, steps, text)
 
@@ -53,6 +56,7 @@ class LocalServicesTest(unittest.TestCase):
         sources = section(TEMPLATES / "BRIEF.md", "3. Tools and sources")
         self.assertIn('<Builder: the services for the local gate: "Local services" in `RULES.md`.', sources)
         self.assertIn("Install nothing.>", sources)
+        self.assertIn("the command, the port and the gate setting of a matching local server", sources)
 
     def test_summary_names_each_server_the_run_started(self):
         for path in RUN_FILES:
@@ -62,7 +66,12 @@ class LocalServicesTest(unittest.TestCase):
                               "`reports/<group>.md`.", close)
                 self.assertIn("the command that stops it", close)
                 self.assertIn('"<group>: servers not reported"', close)
+                self.assertIn('Read also the lines of `STATE.md` that start with "summary:"', close)
                 self.assertIn('Copy each "Local gate version" line with its group', close)
+
+    def test_the_gate_of_the_orchestrator_follows_the_section(self):
+        close = section(TEMPLATES / "ORCHESTRATOR.integration-branch.md", "Phase 3: close")
+        self.assertIn('Follow "Local services" in `RULES.md`.', close)
 
 
 if __name__ == "__main__":

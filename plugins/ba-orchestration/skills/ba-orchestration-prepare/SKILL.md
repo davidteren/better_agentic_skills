@@ -171,15 +171,17 @@ line. Do not use context retrieval or read the working files.
      each builder brief can point to it. When a version differs and no matching server is installed, write that
      on the line, and add an open question to `DECISIONS.md`: the service, the version CI uses, and the default
      "the run uses the local version, and CI checks the other one". Add the way to change it: the owner
-     installs a server of that version and prepares again, or adds its start command, its port and its stop
-     command to the line in `RULES.md` before the run starts. Add the same open question when the CI config
+     installs a server of that version and prepares again, or adds its start command, its port, the setting that
+     points the local gate at that port and its stop command to the line in `RULES.md` before the run starts. Add the same open question when the CI config
      or one version was not read.
    - Fill "Project review rules and reviewer" in `RULES.md` from step 1, and write the review rule files in each
      builder brief. Write a reviewer that runs in the repository (a review agent or a review skill) with the
-     review steps of builder rule 5, not on the "Project reviewer" line. For a hosted reviewer that is marked
+     review steps of builder rule 5, not on the "Hosted reviewer" line, and
+     write "(the project's own reviewer)" after that step. For a hosted reviewer that is marked
      "do not start", add an open question to `DECISIONS.md`: the default "do not start", and that the owner
-     can change the mark on its line in `RULES.md` to "free" before the run starts. The run never starts a
-     paid bot.
+     can change the mark on its line in `RULES.md` to "free" before the run starts. For a reviewer that a label
+     starts, add that the owner also adds that existing label to "Labels for this run" in `RULES.md` and to each
+     builder brief. The run never starts a paid bot.
    - Replace every `<orchestration folder>` with the orchestration folder, as a full path. `ba_config.py` refuses
      a folder with a space, a tab, a quote, a backslash, `$` or a backtick (also the default one), so the commands
      work without quotes. If the path holds one anyway, stop and tell the user.

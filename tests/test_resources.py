@@ -4,6 +4,7 @@ Every process that these tests signal is one that the test itself started. A cle
 only after the script's own proof (process id, start time and token) says that it is the test's process.
 """
 import contextlib
+import fcntl
 import io
 import json
 import os
@@ -344,11 +345,17 @@ class StatusTest(RunMixin, unittest.TestCase):
             token = fields.pop("token", "%02x" % index * 16)
             names.append(self.write_record(folder, fields.pop("pid"), fields.pop("start"), token=token, **fields))
         (folder / "resources" / "broken.json").write_text("{not json", encoding="utf-8")
+        for key in ("pid", "start", "token", "id", "helper", "label", "run", "host", "started_at"):
+            name = self.write_record(folder, os.getpid(), OLD_START, token="%02x" % (100 + len(names)) * 16)
+            data = json.loads((folder / "resources" / name).read_text(encoding="utf-8"))
+            del data[key]
+            (folder / "resources" / name).write_text(json.dumps(data), encoding="utf-8")
+            names.append(name)
         with self.no_signal():
             code, out, _err = call("status", folder)
             closed, _out, err = call("close", folder, "--wait", "0")
         self.assertEqual(code, 0)
-        self.assertEqual(len(set(names)), len(cases) + 1)
+        self.assertEqual(len(set(names)), len(cases) + 10)
         for name in names:
             self.assertIn("process: resources/%s unreadable record: unknown" % name, out)
         self.assertEqual(closed, 1)
@@ -540,7 +547,7 @@ class CloseTest(RunMixin, unittest.TestCase):
         folder = self.new_run()
         _wrapper, record = self.start(folder, SLEEP)
         with self.no_signal(), mock.patch.object(resources.os, "getpgid", return_value=record["pid"] + 1):
-            self.assertFalse(resources.send_signal(folder, record))
+            self.assertIn("the proof or the permission was gone", resources.send_signal(folder, record))
         self.assertTrue(self.alive(record["pid"]))
 
     def test_close_stops_the_process_of_a_helper_that_is_done(self):
@@ -555,12 +562,14 @@ class CloseTest(RunMixin, unittest.TestCase):
         folder = self.new_run()
         self.helper(folder, "done")
         self.start(folder, SLEEP, helper="alpha-builder")
-        real = resources.carriers
+        real, readings = resources.carriers, []
 
         def resume():
-            """The first reading of the process list: the helper starts to work again just after it."""
+            """The second reading of the process list, just before the signal: the helper starts to work again."""
             found = real()
-            self.helper(folder, "started")
+            readings.append(found)
+            if len(readings) == 2:
+                self.helper(folder, "started")
             return found
 
         with self.no_signal(), mock.patch.object(resources, "carriers", side_effect=resume):
@@ -586,6 +595,61 @@ class CloseTest(RunMixin, unittest.TestCase):
         self.assertTrue(self.alive(record["pid"]))
         self.assertEqual(run("close", folder, "--session", "session-other").returncode, 0)
         self.assertFalse(self.alive(record["pid"]))
+
+    @staticmethod
+    def take_over(folder):
+        """What a second session does with a stale LOCK."""
+        lock = json.loads((folder / "LOCK").read_text(encoding="utf-8"))
+        runstate.write_json(folder / "LOCK", dict(lock, session="session-other"))
+
+    @staticmethod
+    def mutex_is_free(folder):
+        with (folder / "LOCK.mutex").open("a") as handle:
+            try:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return False
+            return True
+
+    def test_close_sends_no_signal_when_the_lock_was_taken_over_before_the_first_one(self):
+        folder = self.new_run()
+        self.start(folder, SLEEP)
+        self.assertEqual(runstate.main(["acquire", str(folder), "--session", "session-mine"]), 0)
+        real = resources.carriers
+
+        def carriers():
+            self.assertTrue(self.mutex_is_free(folder))  # the slow reading never keeps another session waiting
+            self.take_over(folder)
+            return real()
+
+        with self.no_signal(), mock.patch.object(resources, "carriers", side_effect=carriers):
+            code, out, err = call("close", folder, "--session", "session-mine", "--wait", 0)
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("you do not hold the lock any more (held by session session-other)", err)
+        self.assertIn("SIGTERM went to: no process.", err)
+
+    def test_close_sends_no_more_signals_when_the_lock_is_taken_over_between_two(self):
+        folder = self.new_run()
+        self.assertEqual(runstate.main(["acquire", str(folder), "--session", "session-mine"]), 0)
+        for _ in range(2):
+            self.start(folder, SLEEP)
+        started = {record["pid"] for record in self.records(folder)}
+        real, sent, free = os.killpg, [], []
+
+        def killpg(pid, signum):
+            if signum:
+                sent.append(pid)
+                free.append(self.mutex_is_free(folder))
+                self.take_over(folder)
+            return real(pid, signum)
+
+        with mock.patch.object(resources.os, "killpg", side_effect=killpg):
+            code, out, err = call("close", folder, "--session", "session-mine")
+        self.assertEqual((code, out, len(sent)), (2, "", 1))
+        self.assertLessEqual(set(sent), started)
+        self.assertEqual(free, [False])  # no other session can take the lock between the check and the signal
+        self.assertRegex(err, r"SIGTERM went to: [0-9a-f]{8} pid %d\. " % sent[0])
+        self.assertTrue(self.alive((started - set(sent)).pop()))
 
     def test_a_reused_process_id_is_exited_and_gets_no_signal(self):
         folder = self.new_run()
@@ -637,7 +701,7 @@ class CloseTest(RunMixin, unittest.TestCase):
         shutil.copytree(str(first / "resources"), str(second / "resources"))
         with self.no_signal():
             code, out, _err = call("close", second, "--wait", "0")
-            self.assertFalse(resources.send_signal(second, record))
+            self.assertIn("the proof or the permission was gone", resources.send_signal(second, record))
         self.assertEqual(code, 1)
         self.assertIn("pid %d unknown (the record names another run folder: not signalled)\n" % record["pid"], out)
         self.assertTrue(self.alive(record["pid"]))
@@ -669,7 +733,7 @@ class CloseTest(RunMixin, unittest.TestCase):
                       "ppid=,command= -p %d` shows its parent. If the parent is the `resources.py start` command of "
                       "this run, SIGTERM to the parent stops this process" % (child.pid, child.pid), out.stdout)
         self.assertIsNone(child.poll())
-        self.assertFalse(resources.send_signal(folder, self.records(folder)[0]))
+        self.assertIn("the proof or the permission was gone", resources.send_signal(folder, self.records(folder)[0]))
         self.assertIsNone(child.poll())
 
     def test_a_process_with_the_token_and_another_start_time_is_reported_and_gets_no_signal(self):
@@ -688,16 +752,16 @@ class CloseTest(RunMixin, unittest.TestCase):
         _wrapper, record = self.start(folder, SLEEP)
         with mock.patch.object(resources.os, "killpg") as killpg, mock.patch.object(resources.os, "kill") as kill:
             with mock.patch.object(resources, "read_start", return_value=OLD_START):
-                self.assertFalse(resources.send_signal(folder, record))
+                self.assertIn("the proof or the permission was gone", resources.send_signal(folder, record))
             with mock.patch.object(resources, "read_start", return_value=None):
-                self.assertFalse(resources.send_signal(folder, record))
-                self.assertFalse(resources.send_signal(folder, dict(record, start=None)))  # None is no proof
+                self.assertIn("the proof or the permission was gone", resources.send_signal(folder, record))
+                self.assertIn("the proof or the permission was gone", resources.send_signal(folder, dict(record, start=None)))  # None is no proof
             with mock.patch.object(resources, "carriers", return_value=None):
-                self.assertFalse(resources.send_signal(folder, record))
+                self.assertIn("the proof or the permission was gone", resources.send_signal(folder, record))
             with mock.patch.object(resources, "carriers", return_value={}):
-                self.assertFalse(resources.send_signal(folder, record))
+                self.assertIn("the proof or the permission was gone", resources.send_signal(folder, record))
             killpg.assert_not_called()
-            self.assertTrue(resources.send_signal(folder, record))
+            self.assertIsNone(resources.send_signal(folder, record))
         killpg.assert_called_once_with(record["pid"], signal.SIGTERM)
         kill.assert_not_called()
 

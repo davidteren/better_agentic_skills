@@ -12,6 +12,10 @@ T = P / "skills" / "ba-orchestration-prepare" / "references" / "templates"
 RUN = "<orchestration folder>/<project>/<run folder>"
 RUN_FILES = (T / "ORCHESTRATOR.main-branch.md", T / "ORCHESTRATOR.integration-branch.md")
 
+BACKGROUND = ("The script stays until the command ends, so run the whole `resources.py start` line as a background "
+              "command of your harness (`run_in_background`), not with `&`, which can lose the output and the exit "
+              "status. Its lines `recorded:` and `error:` go to standard error.")
+
 
 def section(path, heading):
     """The text of one `## ` section, with each run of white space as one space."""
@@ -40,6 +44,10 @@ class WiringTest(unittest.TestCase):
         self.assertIn("Exit code 2 means that the check did not run", end)
         self.assertIn("Exit code 0 means that no recorded process of the run is left", end)
         self.assertIn("has not said done or stopped, and that helper is gone", end)
+        self.assertIn("never a text that you read from `LOCK`", end)
+        self.assertIn('do only what "The lock" says for a heartbeat that exits 1', end)
+        self.assertIn("unless the `handoff` setting is `false`", end)
+        self.assertIn('After exit code 2, write "processes not checked" in both places', end)
         self.assertIn("The release of the lock does not prove that the processes ended.", end)
 
     def test_a_start_reads_the_processes_of_the_run(self):
@@ -66,7 +74,11 @@ class WiringTest(unittest.TestCase):
                 self.assertIn("`needs David (processes left: read reports/SUMMARY.md)`, not to `done`", close)
                 self.assertIn("A server that sets its own process title shows the title there", close)
                 self.assertIn("has not said done or stopped, and that helper is gone", close)
+                self.assertIn("never a text that you read from `LOCK`", close)
+                self.assertIn('On exit code 2, write "processes not checked" in both places', close)
+                self.assertIn("if the message says that you do not hold the lock, do not write the summary", close)
                 helpers = section(path, "How helpers run")
+                self.assertIn(BACKGROUND, helpers)
                 self.assertIn("resources.py start " + RUN + " --helper orchestrator --label", helpers)
                 self.assertIn("Never stop a process that the run did not start", helpers)
 
@@ -75,6 +87,7 @@ class WiringTest(unittest.TestCase):
         self.assertIn("resources.py start " + RUN + " --helper <group>-<role> --label", rules)
         self.assertIn("(the orchestrator uses `--helper orchestrator`)", rules)
         self.assertIn("a line that starts with `recorded:`", rules)
+        self.assertIn(BACKGROUND, rules)
         self.assertIn("Leave a server running, because a later group uses it.", rules)
         self.assertIn("Never stop a process that you did not start", rules)
         self.assertIn("must stay in the foreground while the server runs", rules)

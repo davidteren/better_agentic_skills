@@ -22,7 +22,9 @@ close   Sends SIGTERM to each live process of the run, waits for them to end (30
         process of a helper whose state is not `done` or `stopped`, because that helper may still work.
         For a helper that is gone, check that its work is committed and pushed, write its state
         (`runstate.py helper <run folder> <group> <role> stopped`), and close again. With --session it
-        stops nothing and exits 2 when that session does not hold the LOCK of the run.
+        stops nothing and exits 2 when that session does not hold the LOCK of the run. It reads the LOCK
+        again before each signal. When the session lost it in the meantime, it sends no more signals, names
+        the processes that got one, and exits 2.
         Exit code 0: no recorded process of the run is left. A server that was started without the
         script is not seen: read "Servers started" in the reports. Exit code 1: one is left, or one is
         unknown.
@@ -61,7 +63,7 @@ import sys
 import time
 from pathlib import Path
 
-from runstate import (GROUP_RE, ROLE_RE, UsageError, age_text, check_run, held_lock, helper_states, parse_time,
+from runstate import (GROUP_RE, ROLE_RE, UsageError, _mutex, age_text, check_run, held_lock, helper_states, parse_time,
                       time_text, utc_now, write_json)
 
 ENV_NAME = "BA_ORCHESTRATION_RESOURCE"
@@ -227,7 +229,8 @@ def _valid(data, stem):
             and all(isinstance(data.get(key), str) for key in ("run", "host"))
             and _is_time(data.get("started_at"))
             and (data.get("ended_at") is None or _is_time(data["ended_at"]))
-            and (data.get("start") is None
+            and "start" in data
+            and (data["start"] is None
                  or isinstance(data["start"], str) and START_RE.fullmatch(data["start"]) is not None))
 
 
@@ -290,25 +293,42 @@ def record_state(run, record, carrying):
     return word, sorted(with_token - (set() if word == "exited" else {pid})), why
 
 
-def send_signal(run, record):
-    """Send SIGTERM to the process group of a record. True when it was sent.
+class LockLostError(Exception):
+    """Another session took the LOCK of the run over while `close` ran."""
+
+
+def send_signal(run, record, session=None):
+    """Send SIGTERM to the process group of a record. Return None when it was sent, else the reason why not.
 
     This is the one place where a signal leaves the script for a process that is not its own child.
     It reads the proof again, just before the signal: no proof, no signal. `start` makes each process the
-    leader of a group of its own, so a process that leads no group gets no signal.
+    leader of a group of its own, so a process that leads no group gets no signal. Then it reads the state of
+    the helper and, with a session, the LOCK. It holds the mutex of the LOCK over that and the signal, so no
+    other session can take the run over in between. The slow `ps` is outside the mutex.
     A gap of an instant stays between the last read and the signal. No call closes it on macOS. It needs the
     whole group to end and its id to be given out again in that instant.
     """
-    pid = record["pid"]
+    pid, helper = record["pid"], record["helper"]
+    no_proof = "not signalled: the proof or the permission was gone at the second check"
     if record_state(run, record, carriers())[0] != "live":
-        return False
-    try:
-        if os.getpgid(pid) != pid:
-            return False
-        os.killpg(pid, signal.SIGTERM)
-    except (ProcessLookupError, PermissionError):
-        return False
-    return True
+        return no_proof
+    with _mutex(run) if session is not None else contextlib.nullcontext():
+        lost = held_lock(run, session)[1] if session is not None else None
+        if lost:
+            raise LockLostError(lost)
+        moments = {name[:-len(".json")]: state for name, state in helper_states(run)}
+        state = moments.get(helper)
+        if helper != ORCHESTRATOR and (state is None or state["moment"] not in ENDED_MOMENTS):
+            return ("not signalled: its helper has not said done or stopped (state: %s). If the helper is gone, "
+                    "check that its work is saved, write its state as stopped, and close again"
+                    % (_safe(state["moment"]) if state else "unreadable" if helper in moments else "missing"))
+        try:
+            if os.getpgid(pid) != pid:
+                return no_proof
+            os.killpg(pid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):
+            return no_proof
+    return None
 
 
 def _safe(text):
@@ -393,29 +413,25 @@ def _report(run, now, notes=None):
     return lines + helper_lines(run, states, now), open_count
 
 
-def close(run, wait, now):
-    """Stop the live processes of the run. Return (lines, exit code)."""
+def close(run, wait, now, session=None):
+    """Stop the live processes of the run. Return (lines, exit code). With a session: only while it holds the lock."""
     carrying = carriers()
     notes, targets = {}, []
     for _name, record in read_records(run):
         if record is None or record_state(run, record, carrying)[0] != "live":
             continue
-        helper = record["helper"]
-        # Read here and not once at the top: a helper can resume while the records before this one are read.
-        moments = {name[:-len(".json")]: state for name, state in helper_states(run)}
-        state = moments.get(helper)
         if record["token"] == os.environ.get(ENV_NAME):
             notes[record["id"]] = "not signalled: this command runs inside it"
-        elif helper != ORCHESTRATOR and (state is None or state["moment"] not in ENDED_MOMENTS):
-            notes[record["id"]] = ("not signalled: its helper has not said done or stopped (state: %s). If the "
-                                   "helper is gone, check that its work is saved, write its state as stopped, "
-                                   "and close again" % (_safe(state["moment"]) if state else
-                                                        "unreadable" if helper in moments else "missing"))
-        elif send_signal(run, record):
+            continue
+        try:
+            why_not = send_signal(run, record, session)
+        except LockLostError as error:
+            sent = ", ".join("%s pid %d" % (target["id"], target["pid"]) for target in targets) or "no process"
+            raise UsageError("you do not hold the lock any more (%s). No more signals are sent. SIGTERM went to: %s. "
+                             "The session that holds the lock closes the run" % (_safe(str(error)), sent))
+        if why_not is None:
             targets.append(record)
-            notes[record["id"]] = "SIGTERM sent, still live after %d s" % wait
-        else:
-            notes[record["id"]] = "not signalled: the proof or the permission was gone at the second check"
+        notes[record["id"]] = why_not or "SIGTERM sent, still live after %d s" % wait
     deadline = time.monotonic() + wait
     while targets:
         carrying = carriers()
@@ -551,7 +567,7 @@ def main(argv=None):
                 if lock is None:
                     raise UsageError("you do not hold the lock (%s). Nothing was stopped: the session that holds the "
                                      "lock closes the run" % why)
-            lines, code = close(run, args.wait, utc_now())
+            lines, code = close(run, args.wait, utc_now(), args.session)
     except UsageError as error:
         print("error: %s" % error, file=sys.stderr)
         return 2

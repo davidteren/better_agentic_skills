@@ -307,7 +307,8 @@ First stop each helper, only after its work is committed and pushed, and write t
 fresh" says.
 
 Then stop the processes that the run started:
-`python3 <run folder>/tools/scripts/resources.py close <run folder> --session <session>`.
+`python3 <run folder>/tools/scripts/resources.py close <run folder> --session <session>`,
+with your own session text ("The lock", item 6), never a text that you read from `LOCK`.
 It can run again: at the end of a run, `ORCHESTRATOR.md` ran it before the summary.
 
 - If a new orchestrator session takes over now, do not run it: the helpers still work, and the new session reads
@@ -328,11 +329,13 @@ It can run again: at the end of a run, `ORCHESTRATOR.md` ran it before the summa
   committed and pushed, write its state (`python3 <run folder>/tools/scripts/runstate.py helper <run folder>
   <group> <role> stopped --note "the close-out: the helper is gone"`), and run the command again.
 - Exit code 2 means that the check did not run. Write "Processes left: not checked" and the message into the stop
-  block and into your last message, do not say that the run is closed, and go on to the release. If the message
-  says that you do not hold the lock, write nothing in the run folder.
-- After exit code 1 or 2 with the lock in your hands, write `HANDOFF.md` again ("The handoff"): put "Processes
-  left: see reports/SUMMARY.md" under "What needs David", or the lines themselves when there is no summary. Where
-  the `QUEUE.md` row would say `done`, set it to `needs David (processes left: read reports/SUMMARY.md)`.
+  block and into your last message, do not say that the run is closed, and go on to the release. But if the
+  message says that you do not hold the lock, do only what "The lock" says for a heartbeat that exits 1.
+- After exit code 1 or 2 with the lock in your hands, write `HANDOFF.md` again, unless the `handoff` setting is
+  `false` ("The handoff"): put "Processes left: see reports/SUMMARY.md" under "What needs David", or the lines
+  themselves when there is no summary. With each `handoff` setting: where the `QUEUE.md` row would say `done`, set
+  it to `needs David (processes left: read reports/SUMMARY.md)`. After exit code 2, write "processes not checked"
+  in both places, not "processes left".
 
 The release of the lock does not prove that the processes ended.
 

@@ -2,36 +2,46 @@
 """Record each process that an orchestrated run starts, say if it is live, and stop them at the close-out.
 
 Usage:
-  resources.py start <run folder> --owner <group>-<role>|orchestrator --label TEXT -- COMMAND [ARG ...]
+  resources.py start <run folder> --helper <group>-<role>|orchestrator --label TEXT -- COMMAND [ARG ...]
   resources.py status <run folder>
-  resources.py close <run folder> [--wait SECONDS]
+  resources.py close <run folder> [--wait SECONDS] [--session SESSION]
 
 start   Runs COMMAND in a session of its own and stays until COMMAND ends, so start it in the background.
         It writes <run folder>/resources/<id>.json: the process id, the start time of the process, a
-        token that it puts in the environment of COMMAND and, at the end, the exit status. It passes
-        SIGTERM, SIGINT and SIGHUP on to COMMAND. Its exit code is the exit code of COMMAND (128 plus
-        the signal number when a signal ended it), or 2 when nothing was started.
+        token that it puts in the environment of COMMAND and, at the end, the exit status. Then it prints
+        one line that starts with `recorded:` on standard error. It passes SIGTERM, SIGINT and SIGHUP on
+        to COMMAND. Its exit code is the exit code of COMMAND (128 plus the signal number when a signal
+        ended it). Exit code 2 with a line that starts with `error:` on standard error and no `recorded:`
+        line comes from the script: nothing was started, or the record could not be written and COMMAND
+        was stopped. A COMMAND can also exit 2 itself: then the `recorded:` line is there.
 status  Prints one line for each record (live, exited or unknown) and one line for each helper state
         file. It writes nothing and sends no signal. Exit code 0.
-close   Sends SIGTERM to each live process of the run, waits (30 seconds unless --wait says another
-        time), and prints the same lines as status. It can run again: a second call finds nothing to
-        stop. It does not stop a process of a helper whose state is not `done` or `stopped`, because
-        that helper may still work. For a helper that is gone, check that its work is committed and
-        pushed, write its state (`runstate.py helper <run folder> <group> <role> stopped`), and close again.
-        Exit code 0: no process of the run is left. Exit code 1: one is left, or one is unknown.
+close   Sends SIGTERM to each live process of the run, waits for them to end (30 seconds unless --wait says
+        another time; the reads of the process list and of the exit status come on top), and prints the
+        same lines as status. It can run again: a second call finds nothing to stop. It does not stop a
+        process of a helper whose state is not `done` or `stopped`, because that helper may still work.
+        For a helper that is gone, check that its work is committed and pushed, write its state
+        (`runstate.py helper <run folder> <group> <role> stopped`), and close again. With --session it
+        stops nothing and exits 2 when that session does not hold the LOCK of the run.
+        Exit code 0: no recorded process of the run is left. A server that was started without the
+        script is not seen: read "Servers started" in the reports. Exit code 1: one is left, or one is
+        unknown.
 
 The rule: no proof, no signal. A signal goes only to a process with the process id of a record, the
 start time of that record, and the token of that record in its environment, and only when the record was
 written for this run folder. A process id that no process has, or that another process took (another start
-time), is "exited" when the record comes from this computer. In every other case the process is "unknown"
-and gets no signal. A record is a claim that each helper can write, so an `ended_at` never hides a process
-that still has the process id and the start time. A helper that runs inside the harness (a subagent) has
-no process of its own: its line says "unknown", never "exited". A live process of a helper does not prove
-that the helper still works, so that line says only that the process is live.
+time), is "exited" when the record comes from this computer or has an `ended_at`. When a process of its
+process group still runs, the line says so and the record counts as left, but no signal goes to that
+process alone. In every other case the process is "unknown", with the reason, and gets no signal. A record
+is a claim that each helper can write, so an `ended_at` never hides a process that still has the process id
+and the start time. A helper that runs inside the harness (a subagent) has no process of its own: its line
+says "not seen", never "exited". A live process of a helper does not prove that the helper still works, so
+that line says only that the process is live.
 
 On macOS some processes do not show their environment: a program of the system (/bin/sh, /bin/sleep), and
 a server that sets its own process title. They are "unknown", so `close` does not stop them. SIGTERM to
-the `start` command that runs the server stops it.
+the `start` command that runs the server stops it. On Linux a server that writes its title over its
+environment can lose the token in the same way (not verified).
 
 Start time: on Linux, field 22 of /proc/<pid>/stat with the boot id in front. On macOS, `ps -o lstart=`.
 Token: on Linux, /proc/<pid>/environ. On macOS, `ps -E`. On another system `start` refuses.
@@ -39,6 +49,7 @@ Token: on Linux, /proc/<pid>/environ. On macOS, `ps -E`. On another system `star
 Exit code 2: wrong use, or something is broken. Standard library only, Python 3.9 or later.
 """
 import argparse
+import contextlib
 import json
 import os
 import platform
@@ -50,8 +61,8 @@ import sys
 import time
 from pathlib import Path
 
-from runstate import (GROUP_RE, ROLE_RE, UsageError, age_text, check_run, helper_states, parse_time, time_text,
-                      utc_now, write_json)
+from runstate import (GROUP_RE, ROLE_RE, UsageError, age_text, check_run, held_lock, helper_states, parse_time,
+                      time_text, utc_now, write_json)
 
 ENV_NAME = "BA_ORCHESTRATION_RESOURCE"
 FOLDER = "resources"
@@ -60,12 +71,20 @@ ENDED_MOMENTS = ("done", "stopped")
 START_POLL = 0.2
 DEFAULT_WAIT = 30
 MAX_WAIT = 300
+MAX_LABEL = 200
 POLL_SECONDS = 0.25
 TOKEN_RE = re.compile(ENV_NAME + r"=([0-9a-f]{32})(?![0-9a-f])")
 START_RE = re.compile(r"[0-9a-f-]{36} [0-9]+"  # Linux: the boot id and the clock ticks
                       r"|[A-Z][a-z]{2} [A-Z][a-z]{2} [0-9]{1,2} [0-9]{2}:[0-9]{2}:[0-9]{2} [0-9]{4}")  # macOS
 MAX_PID = 2 ** 31 - 1
 GONE = object()  # read_start: no process has this id now
+GROUP_LEFT = "Its process group still has a process"
+NO_LIST = "the process list cannot be read"
+NO_START = "the start time cannot be read"
+NO_START_IN_RECORD = "the record has no start time"
+NO_TOKEN = "the token is not in its environment"
+OTHER_RUN = "the record names another run folder"
+OTHER_HOST = "the record names another computer"
 
 
 def _ps(*args):
@@ -204,7 +223,7 @@ def _valid(data, stem):
     return (isinstance(data, dict) and isinstance(data.get("pid"), int) and 1 < data["pid"] <= MAX_PID
             and isinstance(data.get("token"), str) and re.fullmatch(r"[0-9a-f]{32}", data["token"]) is not None
             and data.get("id") == stem and stem == data["token"][:8]
-            and all(isinstance(data.get(key), str) and data[key].isprintable() for key in ("owner", "label"))
+            and all(isinstance(data.get(key), str) and data[key].isprintable() for key in ("helper", "label"))
             and all(isinstance(data.get(key), str) for key in ("run", "host"))
             and _is_time(data.get("started_at"))
             and (data.get("ended_at") is None or _is_time(data["ended_at"]))
@@ -231,40 +250,68 @@ def read_records(run):
     return sorted(out, key=lambda item: (item[1] is None, (item[1] or {}).get("started_at", ""), item[0]))
 
 
+def group_has_member(pid):
+    """True when a process group with this id has a process, also a zombie. Signal 0 delivers nothing."""
+    try:
+        os.killpg(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass  # there is one, and this user may not signal it
+    return True
+
+
 def record_state(run, record, carrying):
-    """(word, others): word is live, exited or unknown. others: the other processes that carry the token."""
+    """(word, others, why): word is live, exited or unknown. others: the other processes that carry the token.
+    why: the reason for unknown, or GROUP_LEFT. Nothing of the record is left only at ("exited", [], None)."""
     pid = record["pid"]
     with_token = set((carrying or {}).get(record["token"], ()))
     start = read_start(pid)
-    word = "unknown"
+    word, why = "unknown", None
     if start is not GONE and (start is None or record["start"] is None):
         if record.get("ended_at") and carrying is not None and pid not in with_token:
             word = "exited"  # the `start` command saw the end, and nothing here says otherwise
+        else:
+            why = NO_START if start is None else NO_START_IN_RECORD
     elif start == record["start"]:
-        if pid in with_token and record["run"] == str(run):  # a record that was copied from another run is no proof
+        if record["run"] != str(run):  # a record that was copied from another run is no proof
+            why = OTHER_RUN
+        elif pid not in with_token:
+            why = NO_LIST if carrying is None else NO_TOKEN
+        else:
             word = "live"
     elif record.get("ended_at") or record["host"] == platform.node():
         word = "exited"  # no process has the process id, or it belongs to another process now
-    return word, sorted(with_token - (set() if word == "exited" else {pid}))
+        # A process id is given out again only when no group has that id, so only GONE needs the question.
+        if start is GONE and group_has_member(pid):
+            why = GROUP_LEFT
+    else:
+        why = OTHER_HOST
+    return word, sorted(with_token - (set() if word == "exited" else {pid})), why
 
 
 def send_signal(run, record):
     """Send SIGTERM to the process group of a record. True when it was sent.
 
     This is the one place where a signal leaves the script for a process that is not its own child.
-    It reads the proof again, just before the signal: no proof, no signal.
+    It reads the proof again, just before the signal: no proof, no signal. `start` makes each process the
+    leader of a group of its own, so a process that leads no group gets no signal.
     """
     pid = record["pid"]
     if record_state(run, record, carriers())[0] != "live":
         return False
     try:
-        if os.getpgid(pid) == pid:
-            os.killpg(pid, signal.SIGTERM)  # `start` made the process the leader of its own group
-        else:
-            os.kill(pid, signal.SIGTERM)
+        if os.getpgid(pid) != pid:
+            return False
+        os.killpg(pid, signal.SIGTERM)
     except (ProcessLookupError, PermissionError):
         return False
     return True
+
+
+def _safe(text):
+    """Text that another program chose, for one line of output: a line break in it must not make a new line."""
+    return text if text.isprintable() else ascii(text)
 
 
 def _exit_text(record):
@@ -274,37 +321,43 @@ def _exit_text(record):
     return "exit status %d" % status if status >= 0 else "ended by signal %d" % -status
 
 
-def process_line(record, word, others, note=None):
-    text = 'process: %s %s "%s" pid %d %s' % (record["id"], record["owner"], record["label"], record["pid"], word)
+def process_line(record, word, others, why, note=None):
+    pid = record["pid"]
+    text = 'process: %s %s "%s" pid %d %s' % (record["id"], record["helper"], record["label"], pid, word)
     if word == "exited":
         text += " (%s)" % _exit_text(record)
+        if why:
+            text += ". %s (%s). `ps -A -o pid=,pgid=,command=` shows the members of group %d" % (
+                why, note or "not signalled", pid)
     elif word == "unknown":
-        text += " (no proof that it is the process of the record%s)" % (
-            ". Before that: " + note if note else ": not signalled")
+        text += " (%s%s)" % (why, ". Before that: " + note if note else ": not signalled")
+        if why not in (OTHER_RUN, OTHER_HOST):
+            text += (". Next step: `ps -o ppid=,command= -p %d` shows its parent. If the parent is the `resources.py "
+                     "start` command of this run, SIGTERM to the parent stops this process" % pid)
     elif note:
         text += " (%s)" % note
     if others:
-        text += ". Other processes with its token: pid %s" % ", ".join(str(pid) for pid in others)
+        text += ". Other processes with its token: pid %s" % ", ".join(str(other) for other in others)
     return text
 
 
 def helper_lines(run, states, now):
     """One line for each helper state file. A helper is never "exited": a script cannot see a subagent."""
     live = {}
-    for record, word, _others in states:
+    for record, word in states:
         if word == "live":
-            live[record["owner"]] = live.get(record["owner"], 0) + 1
+            live[record["helper"]] = live.get(record["helper"], 0) + 1
     lines = []
     for name, state in helper_states(run):
-        owner = name[:-len(".json")]
-        count = live.get(owner, 0)
+        helper = name[:-len(".json")]
+        count = live.get(helper, 0)
         if state is None:
-            head = "helper process: %s (state unreadable)" % owner
+            head = "helper process: %s (state unreadable)" % _safe(helper)
         else:
             head = "helper process: %s (%s, %s ago)" % (
-                owner, state["moment"], age_text((now - parse_time(state["at"])).total_seconds()))
+                _safe(helper), _safe(state["moment"]), age_text((now - parse_time(state["at"])).total_seconds()))
         if not count:
-            lines.append(head + ": unknown (it has no live process record. A helper inside the harness has no "
+            lines.append(head + ": not seen (no process record of it is live. A helper inside the harness has no "
                                 "process of its own)")
         else:
             lines.append(head + ": %d live process record%s (this does not prove that the helper still works)"
@@ -318,15 +371,18 @@ def _report(run, now, notes=None):
     lines, states, open_count = [], [], 0
     for name, record in read_records(run):
         if record is None:
-            lines.append("process: resources/%s unreadable record: unknown (not signalled. The owner reads the "
-                         "file and removes it when its "
-                         "process is gone)" % name)
+            if name:
+                lines.append("process: resources/%s unreadable record: unknown (not signalled. The owner reads the "
+                             "file and removes it when its process is gone)" % _safe(name))
+            else:
+                lines.append("process: resources/ folder unreadable: unknown (not signalled. No record can be read, so "
+                             "a process of the run can be left. Repair the folder. Do not remove it)")
             open_count += 1
             continue
-        word, others = record_state(run, record, carrying)
-        states.append((record, word, others))
-        lines.append(process_line(record, word, others, (notes or {}).get(record["id"])))
-        open_count += 1 if word != "exited" or others else 0
+        word, others, why = record_state(run, record, carrying)
+        states.append((record, word))
+        lines.append(process_line(record, word, others, why, (notes or {}).get(record["id"])))
+        open_count += 1 if word != "exited" or others or why else 0
     if not lines:
         lines.append("process: none (no records)")
     if carrying is None:
@@ -343,15 +399,15 @@ def close(run, wait, now):
     for _name, record in read_records(run):
         if record is None or record_state(run, record, carrying)[0] != "live":
             continue
-        owner = record["owner"]
-        state = moments.get(owner)
+        helper = record["helper"]
+        state = moments.get(helper)
         if record["token"] == os.environ.get(ENV_NAME):
             notes[record["id"]] = "not signalled: this command runs inside it"
-        elif owner != ORCHESTRATOR and (state is None or state["moment"] not in ENDED_MOMENTS):
+        elif helper != ORCHESTRATOR and (state is None or state["moment"] not in ENDED_MOMENTS):
             notes[record["id"]] = ("not signalled: its helper has not said done or stopped (state: %s). If the "
                                    "helper is gone, check that its work is saved, write its state as stopped, "
-                                   "and close again" % (state["moment"] if state else
-                                                        "unreadable" if owner in moments else "missing"))
+                                   "and close again" % (_safe(state["moment"]) if state else
+                                                        "unreadable" if helper in moments else "missing"))
         elif send_signal(run, record):
             targets.append(record)
             notes[record["id"]] = "SIGTERM sent, still live after %d s" % wait
@@ -361,7 +417,7 @@ def close(run, wait, now):
     while targets:
         carrying = carriers()
         states = [record_state(run, record, carrying) for record in targets]
-        if all(word == "exited" and not others for word, others in states) or time.monotonic() >= deadline:
+        if all(state == ("exited", [], None) for state in states) or time.monotonic() >= deadline:
             break
         time.sleep(POLL_SECONDS)
     gone = [record["id"] for record in targets if record_state(run, record, carrying)[0] == "exited"]
@@ -374,23 +430,24 @@ def close(run, wait, now):
     return lines, 1 if open_count else 0
 
 
-def check_owner(run, owner):
-    if owner == ORCHESTRATOR:
-        return owner
-    if not re.fullmatch("%s-%s" % (GROUP_RE, ROLE_RE), owner or ""):
-        raise UsageError("bad owner: %r. Use <group>-<role>, or %s" % (owner, ORCHESTRATOR))
-    if not (run / "state" / (owner + ".json")).is_file():
+def check_helper(run, helper):
+    if helper == ORCHESTRATOR:
+        return helper
+    if not re.fullmatch("%s-%s" % (GROUP_RE, ROLE_RE), helper or ""):
+        raise UsageError("bad helper: %r. Use <group>-<role>, or %s" % (helper, ORCHESTRATOR))
+    if not (run / "state" / (helper + ".json")).is_file():
         raise UsageError("no helper state file for %s. A helper writes its state first (runstate.py helper) and "
-                         "uses its own <group>-<role>. Only the orchestrator uses %s" % (owner, ORCHESTRATOR))
-    return owner
+                         "uses its own <group>-<role>. Only the orchestrator uses %s" % (helper, ORCHESTRATOR))
+    return helper
 
 
-def start(run, owner, label, command, now):
+def start(run, helper, label, command, now):
     """Run the command, record it, wait for it. Return its exit code."""
-    owner = check_owner(run, owner)
-    label = " ".join((label or "").split())[:200]
-    if not label or '"' in label or not label.isprintable():
-        raise UsageError("give --label a short text with no double quote and no control character")
+    helper = check_helper(run, helper)
+    label = " ".join((label or "").split())
+    if not label or len(label) > MAX_LABEL or '"' in label or not label.isprintable():
+        raise UsageError("give --label a text of 1 to %d characters with no double quote and no control character"
+                         % MAX_LABEL)
     if not command:
         raise UsageError("no command: put it after --")
     if not isinstance(read_start(os.getpid()), str) or carriers() is None:
@@ -408,7 +465,7 @@ def start(run, owner, label, command, now):
     except OSError as error:
         raise UsageError("cannot start %s: %s. Nothing was started" % (command[0], error))
     started = read_start(child.pid)
-    record = {"schema_version": 1, "id": token[:8], "owner": owner, "label": label, "command": command,
+    record = {"schema_version": 1, "id": token[:8], "helper": helper, "label": label, "command": command,
               "pid": child.pid, "start": started if isinstance(started, str) else None, "token": token,
               "started_at": time_text(now), "run": str(run), "host": platform.node()}
     failure = None
@@ -419,6 +476,9 @@ def start(run, owner, label, command, now):
         pending.append(signal.SIGTERM)
         print("error: cannot write the record %s: %s. The command gets SIGTERM" % (path, error), file=sys.stderr,
               flush=True)  # now, because a command that ignores SIGTERM keeps this script here
+    else:
+        with contextlib.suppress(OSError):  # a closed standard error is no reason to leave the command alone
+            print("recorded: %s pid %d" % (record["id"], child.pid), file=sys.stderr, flush=True)
     while True:
         code = child.poll()
         if code is not None:
@@ -445,14 +505,16 @@ def build_parser():
     parser = argparse.ArgumentParser(
         description="Record the processes that an orchestrated run starts, and stop them at the close-out.")
     sub = parser.add_subparsers(dest="command")
-    begin = sub.add_parser("start")
+    begin = sub.add_parser("start", usage="resources.py start <run folder> --helper <group>-<role>|orchestrator "
+                                          "--label TEXT -- COMMAND [ARG ...]")
     begin.add_argument("run_folder")
-    begin.add_argument("--owner", required=True)
+    begin.add_argument("--helper", required=True)
     begin.add_argument("--label", required=True)
     sub.add_parser("status").add_argument("run_folder")
     end = sub.add_parser("close")
     end.add_argument("run_folder")
     end.add_argument("--wait", type=int, default=DEFAULT_WAIT)
+    end.add_argument("--session")
     return parser
 
 
@@ -475,12 +537,17 @@ def main(argv=None):
         if (args.command == "start") != (command_line is not None):
             raise UsageError("`start` takes a command after --, and only `start` does")
         if args.command == "start":
-            return start(run, args.owner, args.label, command_line, utc_now())
+            return start(run, args.helper, args.label, command_line, utc_now())
         if args.command == "status":
             lines, code = _report(run, utc_now())[0], 0
         else:
             if not 0 <= args.wait <= MAX_WAIT:
                 raise UsageError("--wait takes 0 to %d seconds" % MAX_WAIT)
+            if args.session is not None:
+                lock, why = held_lock(run, args.session)
+                if lock is None:
+                    raise UsageError("you do not hold the lock (%s). Nothing was stopped: the session that holds the "
+                                     "lock closes the run" % why)
             lines, code = close(run, args.wait, utc_now())
     except UsageError as error:
         print("error: %s" % error, file=sys.stderr)
@@ -490,8 +557,8 @@ def main(argv=None):
         return 2
     print("\n".join(lines))
     if code:
-        print("close-out not complete: a process of the run is left or unknown. See the lines above.",
-              file=sys.stderr)
+        print("close-out not complete: a process of the run is left or unknown. See the lines above that start with "
+              "\"process:\".", file=sys.stderr)
     return code
 
 

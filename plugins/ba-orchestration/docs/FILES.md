@@ -315,26 +315,34 @@ The learn skill (`/ba-orchestration-learn`) and `learn.py` write here. The first
 
 ## `resources/`
 
-`resources/<id>.json` is the record of one process that the run started: a local server or another background command. `resources.py start` writes it when it starts the command, and again when the command ends. Nothing else changes it. The command must stay in the foreground while it runs and must have no shell syntax. For a command that returns at once (a daemon start, a container), the record says `exited` while the server runs, and the close-out cannot stop it.
+`resources/<id>.json` is the record of one process that the run started: a local server or another background command. `resources.py start` writes it when it starts the command, and again when the command ends. When the first record is written, it prints one line that starts with `recorded:` on standard error. Nothing else changes it. The command must stay in the foreground while it runs and must have no shell syntax. For a command that returns at once (a daemon start, a container), the record says `exited` while the server runs, and the close-out cannot stop it.
 
 | Field | Meaning |
 |---|---|
 | `schema_version` | 1 |
 | `id` | The first 8 characters of the token. It is also the file name |
-| `owner` | `<group>-<role>` of the helper that started the process, or `orchestrator` |
+| `helper` | `<group>-<role>` of the helper that started the process, or `orchestrator` |
 | `label` | A short text that says what the process is |
-| `command` | The command and its arguments. When a line says `unknown`, the owner compares it with the output of `ps`. Do not put a secret in a command |
+| `command` | The command and its arguments. When a line says `unknown`, the owner compares it with the output of `ps`. A server that sets its own process title shows the title there. Do not put a secret in a command |
 | `pid` | The process id of the command |
 | `start` | The start time of the process, as the system gives it. On Linux: the boot id and field 22 of `/proc/<pid>/stat`. On macOS: the text of `ps -o lstart=` in UTC. `null` when it could not be read |
 | `token` | 32 random hex characters. The command and its child processes carry it in the environment variable `BA_ORCHESTRATION_RESOURCE` |
 | `started_at` | When the command started, in UTC |
 | `run` | The path of the run folder. A record that was copied to another run folder, or a run folder that was moved, gives `unknown` |
 | `host` | The name of the computer. When it is not the name of this computer, an absent process is `unknown`, not `exited`, unless the record has an `ended_at` |
-| `ended_at`, `exit_status` | Written when the command ends. A negative status is the number of the signal that ended it. A record with no `ended_at` is a process that still runs, or one whose `start` command was stopped before it could write |
+| `ended_at`, `exit_status` | Written when the command ends. When the process id has no process, or another one, a record with an `ended_at` is `exited`, also when it comes from another computer. A negative status is the number of the signal that ended it. A record with no `ended_at` is a process that still runs, or one whose `start` command was stopped before it could write |
 
-`resources.py status` prints one line for each record. `live`: the process id, the start time and the token all fit. `exited`: the process is gone, or another process has its id now. `unknown`: there is no proof. For example, one of the three could not be read, the process id and the start time fit and the token is not there, or the record comes from another run folder or another computer. On macOS some processes do not show their environment, so they are always `unknown`: a program of the system (such as `/bin/sh`), and a server that sets its own process title. SIGTERM to the `start` command that runs such a server stops it. `resources.py close` sends SIGTERM to each live process and its process group, waits 30 seconds at most, and prints the same lines. It sends no signal to a process that is `unknown`, and none to a process of a helper whose state is not `done` or `stopped`. It never sends SIGKILL. A process that stays after the wait is named in the output, and the owner stops it.
+`resources.py status` prints one line for each record.
 
-Both commands also print one line for each helper state file. That line says `unknown` when the helper has no live process record, because a helper inside the harness has no process of its own. It never says `exited`. A helper line with a live process record does not prove that the helper still works.
+- `live`: the process id, the start time and the token all fit.
+- `exited`: the process is gone, or another process has its id now. If a process of its process group still runs, the line says "Its process group still has a process", and `close` counts the record as left. That process has no proof of its own, so it gets no signal.
+- `unknown`: there is no proof, and the line gives the reason. The start time or the process list cannot be read, the record has no start time, the token is not in the environment of the process, or the record names another run folder or another computer.
+
+On macOS some processes do not show their environment, so they are always `unknown`: a program of the system (such as `/bin/sh`), and a server that sets its own process title. On Linux, a server that writes its title over its environment can lose the token in the same way (not verified). `ps -o ppid=,command= -p <pid>` shows the parent of such a process. When the parent is the `resources.py start` command of this run, SIGTERM to that parent stops the server.
+
+`resources.py close` sends SIGTERM to each live process and its process group, waits for them to end (30 seconds, or the time of `--wait`; the reads of the process list and of the exit status come on top), and prints the same lines. It sends no signal to a process that is `unknown`, and none to a process of a helper whose state is not `done` or `stopped`. It never sends SIGKILL. A process that stays after the wait is named in the output, and the owner stops it. With `--session`, it stops nothing and exits 2 when that session does not hold the `LOCK`. Exit code 0 means that no recorded process is left. A server that was started without the script is not seen.
+
+Both commands also print one line for each helper state file. That line says `not seen` when the helper has no live process record, because a helper inside the harness has no process of its own. It never says `exited`. A helper line with a live process record does not prove that the helper still works.
 
 ## `tools/`
 
@@ -438,6 +446,7 @@ The run skill writes these status texts:
 - `needs David (dependency check: config file unreadable)`: a settings file cannot be read.
 - `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`: the run ended with groups that are not verified.
 - `needs David (<p> parked: answer in DECISIONS.md, then start the run again)`: the run ended with a parked group or a parked question.
+- `needs David (processes left: read reports/SUMMARY.md)`: `resources.py close` ended with exit code 1 or 2 at the end of the run.
 - `needs David (could not merge a group with a merge commit: read reports/SUMMARY.md, then start the run again)`: a run with an integration branch could not merge a group with a merge commit. It built no more groups.
 - `waiting`, with "Start after" set to "now: the orchestrator's context was full": a run outside the desktop app that needs a new orchestrator session.
 - `waiting (limit until <date>)`: the usage limit stopped the run. "Start after" names the model and the reset time: `<model> is limited until <date>`. The command `runstate.py limit` writes it. The row can start before that time when its next work needs no limited model, such as a builder for a `plan-go` group, or a group on a "Plan fallback" model that no limit holds. If that next work is planning, start it only once no other run is planning.

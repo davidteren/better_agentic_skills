@@ -306,21 +306,35 @@ older version, whose `ORCHESTRATOR.md` does not name the file.
 First stop each helper, only after its work is committed and pushed, and write the state as "Keep the state
 fresh" says.
 
-Then stop the processes that the run started: `python3 <run folder>/tools/scripts/resources.py close <run folder>`.
-It can run again: at the end of a run, `ORCHESTRATOR.md` ran it before the summary. If a new orchestrator session
-takes over now, do not run it: the helpers still work, and the new session reads the same records. Exit code 0
-means that no process of the run is left. Exit code 1 means that a process of the run is left or unknown. Then
-copy each line that starts with `process:` and says live, unknown, unreadable or "Other processes" into the stop
-block of `STATE.md` and into your last message, and do not say that the run is closed. Do not copy the lines that
-start with `helper process:`. Do not stop such a process yourself: the owner does that. A line that says unknown
-is no proof: the owner compares the command of `ps -o command= -p <pid>` with the `command` in
-`resources/<id>.json` before stopping that process. If a line says that a helper has not said done or stopped,
-and that helper is gone, check that its work is committed and pushed, write its state
-(`python3 <run folder>/tools/scripts/runstate.py helper <run folder> <group> <role> stopped --note "the close-out:
-the helper is gone"`), and run the command again. Exit code 2 means that the check did not run:
-write "Processes left: not checked" and the message into the stop block and into your last message, do not say
-that the run is closed, and go on to the release. The release of the lock does not prove that the processes
-ended.
+Then stop the processes that the run started:
+`python3 <run folder>/tools/scripts/resources.py close <run folder> --session <session>`.
+It can run again: at the end of a run, `ORCHESTRATOR.md` ran it before the summary.
+
+- If a new orchestrator session takes over now, do not run it: the helpers still work, and the new session reads
+  the same records.
+- If you do not hold the lock (a heartbeat said so, or you never took it), do not run it. The session that holds
+  the lock closes the run.
+- Exit code 0 means that no recorded process of the run is left. A server that was started without the script is
+  not in that answer: read "Servers started" in the reports.
+- Exit code 1 means that a process of the run is left or unknown. Copy each line that starts with `process:` and
+  says live, unknown, unreadable, "Its process group still has a process" or "Other processes" into the stop block
+  of `STATE.md` and into your last message, and do not say that the run is closed. Do not copy the lines that start
+  with `helper process:`. Do not stop a process of a copied line yourself: the owner does that.
+- A line that says unknown is no proof. It gives the reason and, when there is one, the next step for the owner:
+  copy both. Add for the owner: compare the command of `ps -o command= -p <pid>` with the `command` in
+  `resources/<id>.json` before you stop that process. A server that sets its own process title shows the title
+  there, so the commands differ: then its parent is the proof.
+- If a line says that a helper has not said done or stopped, and that helper is gone, check that its work is
+  committed and pushed, write its state (`python3 <run folder>/tools/scripts/runstate.py helper <run folder>
+  <group> <role> stopped --note "the close-out: the helper is gone"`), and run the command again.
+- Exit code 2 means that the check did not run. Write "Processes left: not checked" and the message into the stop
+  block and into your last message, do not say that the run is closed, and go on to the release. If the message
+  says that you do not hold the lock, write nothing in the run folder.
+- After exit code 1 or 2 with the lock in your hands, write `HANDOFF.md` again ("The handoff"): put "Processes
+  left: see reports/SUMMARY.md" under "What needs David", or the lines themselves when there is no summary. Where
+  the `QUEUE.md` row would say `done`, set it to `needs David (processes left: read reports/SUMMARY.md)`.
+
+The release of the lock does not prove that the processes ended.
 
 Then release the lock. The release is the last write in the run folder ("The lock"). If this
 computer has a session-end skill, run it after that release: it is the last step, and it writes nothing in the
@@ -357,11 +371,7 @@ this order:
      `blocked`, `parked`, `waiting`, `merged`, `verified #N`, `skipped` or `plan-no-go`, start nothing for this line:
      the helper stopped on purpose, or its work is over. Else do not start that work from zero. First find out if the helper
      still runs (a side session, or new pushes on its branch). A helper whose state is more than 120 minutes old,
-     with no push in that time, is gone. If it runs, wait for it. Also read the processes of the run: `python3
-     <run folder>/tools/scripts/resources.py status <run folder>`. Do not start a second server for a service
-     that has a live process there. A live process record of a helper does not prove that the helper still
-     works, because a helper leaves its server running for a later group. A helper line that says "unknown"
-     proves nothing, because the script cannot see a helper inside the harness. If it is gone, start one helper with a copy of
+     with no push in that time, is gone. If it runs, wait for it. If it is gone, start one helper with a copy of
      its brief ("Briefs" in `ORCHESTRATOR.md`), and add to the copy: "Continue from `<moment>`. Read
      `state/<group>-<role>.json`, the triage file and the report first." For a planner's line, first run
      `handback.py plan-ready` on its plan. If it exits 0, and the verdict is `no-go` or the plan check does not say
@@ -369,6 +379,11 @@ this order:
      helper" there): take its verdict, record the hand-back and pass each "(parked)" row as `--parked-choice`, then do "Parked groups", and
      start no planner. A parked group is not set to `plan-go`. A planner's line whose group row says `plan-go`
      starts no planner.
+   - At every start, read the processes of the run too: `python3 <run folder>/tools/scripts/resources.py status
+     <run folder>`. Do not start a second server for a service that has a live process there. A live process
+     record of a helper does not prove that the helper still works, because a helper leaves its server running for
+     a later group. A helper line that says "not seen" proves nothing, because the script cannot see a helper
+     inside the harness.
    - A `needs-fix #N` row, or a `pr-open #N` row whose builder is done: "Verify step" in `ORCHESTRATOR.md` says
      what may start, from the count of verifier lines in `runs.jsonl` and the head commit. A row that says "final"
      starts nothing.

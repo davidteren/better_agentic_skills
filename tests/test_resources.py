@@ -76,10 +76,10 @@ class RunMixin:
     def records(self, folder):
         return [record for _name, record in resources.read_records(folder) if record]
 
-    def start(self, folder, command, owner="orchestrator", label="a test command"):
+    def start(self, folder, command, helper="orchestrator", label="a test command"):
         """Start a wrapper. Return (wrapper, record) when the record is there."""
         before = len(self.records(folder))
-        wrapper = subprocess.Popen([sys.executable, str(SCRIPT), "start", str(folder), "--owner", owner, "--label",
+        wrapper = subprocess.Popen([sys.executable, str(SCRIPT), "start", str(folder), "--helper", helper, "--label",
                                     label, "--"] + command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.addCleanup(self.reap, wrapper)
         wait_for(lambda: len(self.records(folder)) > before or wrapper.poll() is not None)
@@ -106,7 +106,7 @@ class RunMixin:
     def write_record(self, folder, pid, start, token="ab" * 16, **changes):
         """A record in the form that `start` writes, with the changes of the test. Return its file name."""
         (folder / "resources").mkdir(exist_ok=True)
-        record = {"schema_version": 1, "id": token[:8], "owner": "orchestrator", "label": "a hand-made record",
+        record = {"schema_version": 1, "id": token[:8], "helper": "orchestrator", "label": "a hand-made record",
                   "command": ["x"], "pid": pid, "start": start, "token": token,
                   "started_at": "2026-12-23T10:00:00Z", "run": str(folder), "host": platform.node()}
         record.update(changes)
@@ -115,9 +115,19 @@ class RunMixin:
 
     @contextlib.contextmanager
     def no_signal(self):
-        with mock.patch.object(resources.os, "killpg") as killpg, mock.patch.object(resources.os, "kill") as kill:
+        real = os.killpg
+        sent = []
+
+        def killpg(pid, signum):
+            """Signal 0 asks if the group has a process and delivers nothing. Any other one is a failure."""
+            if signum == 0:
+                return real(pid, 0)
+            sent.append((pid, signum))
+
+        with mock.patch.object(resources.os, "killpg", side_effect=killpg), \
+                mock.patch.object(resources.os, "kill") as kill:
             yield
-        killpg.assert_not_called()
+        self.assertEqual(sent, [])
         kill.assert_not_called()
 
     def helper(self, folder, moment, hours_ago=0):
@@ -134,7 +144,8 @@ class StartTest(RunMixin, unittest.TestCase):
         wrapper, _record = self.start(folder, [sys.executable, "-c", "import sys; sys.exit(3)"], label="exits  with 3")
         self.assertEqual(wrapper.wait(timeout=15), 3)
         record = self.records(folder)[0]
-        self.assertEqual((record["owner"], record["label"], record["exit_status"]), ("orchestrator", "exits with 3", 3))
+        self.assertEqual((record["helper"], record["label"], record["exit_status"]),
+                         ("orchestrator", "exits with 3", 3))
         self.assertRegex(record["token"], r"^[0-9a-f]{32}$")
         self.assertEqual(record["id"], record["token"][:8])
         self.assertEqual(record["command"][1:], ["-c", "import sys; sys.exit(3)"])
@@ -162,23 +173,70 @@ class StartTest(RunMixin, unittest.TestCase):
         self.assertIn("exited (ended by signal %d)" % signal.SIGTERM, run("status", folder).stdout)
         self.assertFalse(self.alive(record["pid"]))
 
+    def test_sigint_and_sighup_go_on_to_the_command(self):
+        folder = self.new_run()
+        code = ("import signal, time; signal.signal(signal.SIGINT, signal.SIG_DFL); print('ready', flush=True); "
+                "time.sleep(120)")
+        for signum in (signal.SIGINT, signal.SIGHUP):
+            with self.subTest(signal=signum):
+                wrapper, _record = self.start(folder, [sys.executable, "-c", code])
+                self.assertEqual(wrapper.stdout.readline(), "ready\n")
+                wrapper.send_signal(signum)  # the wrapper is a child of this test
+                self.assertEqual(wrapper.wait(timeout=15), 128 + signum)
+                self.assertIn(-signum, [record.get("exit_status") for record in self.records(folder)])
+
+    def test_the_output_says_if_the_command_was_recorded(self):
+        folder = self.new_run()
+        wrapper, _record = self.start(folder, [sys.executable, "-c", "import sys; sys.exit(2)"])
+        _out, err = wrapper.communicate(timeout=15)
+        record = self.records(folder)[0]
+        self.assertEqual((wrapper.returncode, err), (2, "recorded: %s pid %d\n" % (record["id"], record["pid"])))
+        out = run("start", folder, "--helper", "orchestrator", "--label", "x", "--", "/no/such/command")
+        self.assertEqual(out.returncode, 2)
+        self.assertRegex(out.stderr, "^error: ")
+        self.assertNotIn("recorded:", out.stderr)
+
+    def test_start_is_refused_when_the_system_cannot_be_read(self):
+        folder = self.new_run()
+        for name in ("read_start", "carriers"):
+            with self.subTest(unreadable=name), mock.patch.object(resources, name, return_value=None):
+                code, _out, err = call("start", folder, "--helper", "orchestrator", "--label", "x", "--",
+                                       sys.executable, "-c", "open(%r, 'w').close()" % str(folder / "ran"))
+                self.assertEqual(code, 2)
+                self.assertIn("Nothing was started", err)
+        self.assertFalse((folder / "ran").exists())
+        self.assertFalse((folder / "resources").exists())
+
+    def test_a_crash_is_exit_2(self):
+        with mock.patch.object(resources, "carriers", side_effect=RuntimeError("a fault")):
+            code, _out, err = call("close", self.new_run(), "--wait", "0")
+        self.assertEqual(code, 2)
+        self.assertIn("error: unexpected failure in close", err)
+
+    def test_the_usage_line_shows_the_command(self):
+        self.assertIn("--label TEXT -- COMMAND [ARG ...]", run("start", "--help").stdout)
+
     def test_wrong_use_starts_nothing(self):
         folder = self.new_run()
         marker = folder / "ran"
         command = ["--", sys.executable, "-c", "open(%r, 'w').close()" % str(marker)]
-        for args in (["start", folder, "--owner", "orchestrator", "--label", "no command"],
-                     ["start", folder, "--owner", "Bad Owner", "--label", "x"] + command,
-                     ["start", folder, "--owner", "alpha-builder", "--label", "no state file"] + command,
-                     ["start", folder, "--owner", "orchestrator", "--label", 'a "quote"'] + command,
-                     ["start", folder, "--owner", "orchestrator", "--label", " "] + command,
-                     ["start", folder, "--owner", "orchestrator", "--label", "a \x1b[2K line"] + command,
-                     ["start", folder / "none", "--owner", "orchestrator", "--label", "x"] + command,
-                     ["start", folder, "--owner", "orchestrator", "--label", "x", "--", "/no/such/command"],
+        (folder / "state").mkdir()
+        (folder / "state" / "Bad Helper.json").write_text("{}", encoding="utf-8")  # the form is wrong, not the file
+        for args in (["start", folder, "--helper", "orchestrator", "--label", "no command"],
+                     ["start", folder, "--helper", "Bad Helper", "--label", "x"] + command,
+                     ["start", folder, "--helper", "alpha-builder", "--label", "no state file"] + command,
+                     ["start", folder, "--helper", "orchestrator", "--label", 'a "quote"'] + command,
+                     ["start", folder, "--helper", "orchestrator", "--label", " "] + command,
+                     ["start", folder, "--helper", "orchestrator", "--label", "a \x1b[2K line"] + command,
+                     ["start", folder, "--helper", "orchestrator", "--label", "x" * 201] + command,
+                     ["start", folder / "none", "--helper", "orchestrator", "--label", "x"] + command,
+                     ["start", folder, "--helper", "orchestrator", "--label", "x", "--", "/no/such/command"],
                      ["status", folder] + command,
                      ["close", folder, "--wait", "-1"],
                      ["close", folder, "--wait", "301"],
                      ["close", folder, "--wait", "soon"],
                      ["close", folder / "none"],
+                     ["close", folder, "--session", "no lock"],
                      ["status"],
                      []):
             with self.subTest(args=[str(a) for a in args][:6]):
@@ -200,7 +258,7 @@ class StartTest(RunMixin, unittest.TestCase):
             self.addCleanup(signal.signal, signum, signal.getsignal(signum))
         with mock.patch.object(resources, "write_json", side_effect=refuse):
             began = time.monotonic()
-            code, _out, err = call("start", folder, "--owner", "orchestrator", "--label", "x", "--", *SLEEP)
+            code, _out, err = call("start", folder, "--helper", "orchestrator", "--label", "x", "--", *SLEEP)
         self.assertLess(time.monotonic() - began, 60)  # the command did not end by itself
         self.assertEqual(code, 2)
         self.assertIn("The command gets SIGTERM", err)
@@ -221,7 +279,7 @@ class StartTest(RunMixin, unittest.TestCase):
         for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):  # `start` sets handlers in this process
             self.addCleanup(signal.signal, signum, signal.getsignal(signum))
         with mock.patch.object(resources, "write_json", side_effect=refuse_the_end):
-            code, _out, err = call("start", folder, "--owner", "orchestrator", "--label", "x", "--",
+            code, _out, err = call("start", folder, "--helper", "orchestrator", "--label", "x", "--",
                                    sys.executable, "-c", "import sys; sys.exit(5)")
         self.assertEqual(code, 5)
         self.assertIn("cannot write the end of the command", err)
@@ -234,12 +292,10 @@ class StatusTest(RunMixin, unittest.TestCase):
         folder = self.new_run()
         _wrapper, record = self.start(folder, SLEEP)
         before = {path.name: path.read_bytes() for path in folder.rglob("*") if path.is_file()}
-        with mock.patch.object(resources.os, "killpg") as killpg, mock.patch.object(resources.os, "kill") as kill:
+        with self.no_signal():
             code, out, _err = call("status", folder)
         self.assertEqual(code, 0)
         self.assertIn('process: %s orchestrator "a test command" pid %d live\n' % (record["id"], record["pid"]), out)
-        killpg.assert_not_called()
-        kill.assert_not_called()
         self.assertEqual(before, {path.name: path.read_bytes() for path in folder.rglob("*") if path.is_file()})
         self.assertTrue(self.alive(record["pid"]))
 
@@ -247,24 +303,24 @@ class StatusTest(RunMixin, unittest.TestCase):
         out = run("status", self.new_run())
         self.assertEqual((out.returncode, out.stdout), (0, "process: none (no records)\n"))
 
-    def test_a_helper_with_no_process_is_unknown_and_never_exited(self):
+    def test_a_helper_with_no_process_is_not_seen_and_never_exited(self):
         folder = self.new_run()
         self.helper(folder, "started", hours_ago=3)
         (folder / "state" / "beta-planner.json").write_text("{broken", encoding="utf-8")
         out = run("status", folder).stdout
-        self.assertIn("helper process: alpha-builder (started, 3 h 0 min ago): unknown (it has no live process "
-                      "record. A helper inside the harness has no process of its own)", out)
-        self.assertIn("helper process: beta-planner (state unreadable): unknown", out)
+        self.assertIn("helper process: alpha-builder (started, 3 h 0 min ago): not seen (no process record of it "
+                      "is live. A helper inside the harness has no process of its own)", out)
+        self.assertIn("helper process: beta-planner (state unreadable): not seen", out)
         self.helper(folder, "done")
         out = run("status", folder).stdout
-        self.assertIn("helper process: alpha-builder (done, 0 min ago): unknown", out)
+        self.assertIn("helper process: alpha-builder (done, 0 min ago): not seen", out)
         self.assertNotIn("exited", out)
 
     def test_an_unreadable_record_is_unknown(self):
         folder = self.new_run()
         cases = [{"pid": value} for value in ("12", 1, 0, -5, True, 12.0, 2 ** 31, None)]  # never process 0 or 1
         cases += [{"start": value} for value in ("", "yesterday", 5)]
-        cases += [{"id": "another1"}, {"token": "AB" * 16}, {"label": "a\nprocess: none"}, {"owner": "x\ny"},
+        cases += [{"id": "another1"}, {"token": "AB" * 16}, {"label": "a\nprocess: none"}, {"helper": "x\ny"},
                   {"run": None}, {"host": None}, {"started_at": "now"}, {"ended_at": True}, {"ended_at": "yes"}]
         self.write_record(folder, 12, OLD_START, token="ee" * 16)
         self.assertEqual(len(self.records(folder)), 1)  # with no change it is readable
@@ -275,7 +331,7 @@ class StatusTest(RunMixin, unittest.TestCase):
             token = fields.pop("token", "%02x" % index * 16)
             names.append(self.write_record(folder, fields.pop("pid"), fields.pop("start"), token=token, **fields))
         (folder / "resources" / "broken.json").write_text("{not json", encoding="utf-8")
-        with mock.patch.object(resources.os, "killpg") as killpg, mock.patch.object(resources.os, "kill") as kill:
+        with self.no_signal():
             code, out, _err = call("status", folder)
             closed, _out, err = call("close", folder, "--wait", "0")
         self.assertEqual(code, 0)
@@ -284,14 +340,34 @@ class StatusTest(RunMixin, unittest.TestCase):
             self.assertIn("process: resources/%s unreadable record: unknown" % name, out)
         self.assertEqual(closed, 1)
         self.assertIn("close-out not complete", err)
-        killpg.assert_not_called()
-        kill.assert_not_called()
 
     def test_an_unreadable_folder_is_not_the_same_as_no_records(self):
         folder = self.new_run()
         (folder / "resources").write_text("a file where the folder must be", encoding="utf-8")
-        self.assertIn("process: resources/ unreadable record: unknown", run("status", folder).stdout)
+        out = run("status", folder).stdout
+        self.assertIn("process: resources/ folder unreadable: unknown", out)
+        self.assertIn("Do not remove it", out)
         self.assertEqual(run("close", folder).returncode, 1)
+
+    def test_a_file_name_makes_no_line_of_its_own(self):
+        folder = self.new_run()
+        for name in ("resources", "state"):
+            (folder / name).mkdir()
+            (folder / name / "x\nprocess: none.json").write_text("{broken", encoding="utf-8")
+        out = run("status", folder).stdout
+        self.assertEqual(len(out.splitlines()), 2, out)
+        self.assertNotIn("\nprocess: none", "\n" + out)
+        self.assertIn("process: resources/'x\\nprocess: none.json' unreadable record", out)
+
+    def test_a_record_with_another_file_name_is_unreadable(self):
+        folder = self.new_run()
+        self.write_record(folder, 12, OLD_START, token="ab" * 16)
+        self.write_record(folder, 12, OLD_START, token="cd" * 16, id="abababab")  # the id is not the file name
+        token_of_another = json.loads((folder / "resources" / "abababab.json").read_text(encoding="utf-8"))
+        runstate.write_json(folder / "resources" / "12121212.json", dict(token_of_another, id="12121212"))
+        out = run("status", folder).stdout
+        for name in ("cdcdcdcd", "12121212"):  # the second one has the id of its file, and the token of another
+            self.assertIn("process: resources/%s.json unreadable record: unknown" % name, out)
 
     def test_an_ended_record_of_another_computer_or_with_no_start_time_is_exited(self):
         folder = self.new_run()
@@ -311,16 +387,12 @@ class StatusTest(RunMixin, unittest.TestCase):
     def test_an_unreadable_process_list_makes_each_open_record_unknown(self):
         folder = self.new_run()
         _wrapper, record = self.start(folder, SLEEP)
-        with mock.patch.object(resources, "carriers", return_value=None), \
-                mock.patch.object(resources.os, "killpg") as killpg, mock.patch.object(resources.os, "kill") as kill:
+        with self.no_signal(), mock.patch.object(resources, "carriers", return_value=None):
             code, out, _err = call("status", folder)
             closed, _out, _err = call("close", folder, "--wait", "0")
         self.assertEqual((code, closed), (0, 1))
-        self.assertIn("pid %d unknown (no proof that it is the process of the record: not signalled)" % record["pid"],
-                      out)
+        self.assertIn("pid %d unknown (the process list cannot be read: not signalled)" % record["pid"], out)
         self.assertIn("process: list unreadable: unknown", out)
-        killpg.assert_not_called()
-        kill.assert_not_called()
         self.assertTrue(self.alive(record["pid"]))
 
 
@@ -334,11 +406,9 @@ class CloseTest(RunMixin, unittest.TestCase):
         self.assertIn("pid %d exited (ended by signal %d)" % (record["pid"], signal.SIGTERM), out.stdout)
         self.assertEqual(wrapper.wait(timeout=15), 128 + signal.SIGTERM)
         self.assertFalse(self.alive(record["pid"]))
-        with mock.patch.object(resources.os, "killpg") as killpg, mock.patch.object(resources.os, "kill") as kill:
+        with self.no_signal():
             code, again, err = call("close", folder)
         self.assertEqual((code, again, err), (0, out.stdout, ""))
-        killpg.assert_not_called()
-        kill.assert_not_called()
 
     def test_close_stops_a_process_whose_wrapper_was_killed(self):
         folder = self.new_run()
@@ -363,16 +433,106 @@ class CloseTest(RunMixin, unittest.TestCase):
         self.assertIn("close-out not complete", out.stderr)
         self.assertTrue(self.alive(record["pid"]))
 
+    def test_close_waits_for_a_command_that_ends_by_itself_after_sigterm(self):
+        folder = self.new_run()
+        code = ("import signal, sys, time\n"
+                "def end(*_):\n    time.sleep(1)\n    sys.exit(0)\n"
+                "signal.signal(signal.SIGTERM, end)\nprint('ready', flush=True)\ntime.sleep(120)")
+        wrapper, record = self.start(folder, [sys.executable, "-c", code])
+        self.assertEqual(wrapper.stdout.readline(), "ready\n")
+        out = run("close", folder, "--wait", "10")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("pid %d exited (exit status 0)\n" % record["pid"], out.stdout)
+
+    def test_close_stops_the_child_processes_of_a_command(self):
+        folder = self.new_run()
+        code = ("import subprocess, sys, time; print(subprocess.Popen([sys.executable, '-c', 'import time; "
+                "time.sleep(60)']).pid, flush=True); time.sleep(120)")
+        wrapper, _record = self.start(folder, [sys.executable, "-c", code])
+        child = int(wrapper.stdout.readline())
+        self.assertTrue(self.alive(child))
+        out = run("close", folder)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertFalse(self.alive(child))
+
+    def test_a_process_that_stays_in_the_group_with_no_token_is_left(self):
+        folder = self.new_run()
+        keep = folder / "keep"
+        keep.write_text("", encoding="utf-8")
+        self.addCleanup(lambda: keep.unlink() if keep.exists() else None)  # the child then ends with no signal
+        child_code = ("import os, signal, sys, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+                      "print(os.getpid(), flush=True)\nend = time.time() + 60\n"
+                      "while os.path.exists(sys.argv[1]) and time.time() < end: time.sleep(0.05)")
+        code = ("import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', sys.argv[1], sys.argv[2]], "
+                "env={}); time.sleep(120)")
+        wrapper, record = self.start(folder, [sys.executable, "-c", code, child_code, str(keep)])
+        child = int(wrapper.stdout.readline())
+        out = run("close", folder, "--wait", "1")
+        self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
+        self.assertIn("pid %d exited (ended by signal %d). Its process group still has a process (SIGTERM sent, still "
+                      "live after 1 s). `ps -A -o pid=,pgid=,command=` shows the members of group %d"
+                      % (record["pid"], signal.SIGTERM, record["pid"]), out.stdout)
+        with self.no_signal():
+            code, again, _err = call("close", folder, "--wait", "0")
+        self.assertEqual(code, 1)
+        self.assertIn("Its process group still has a process (not signalled)", again)
+        self.assertTrue(self.alive(child))
+        keep.unlink()
+        wait_for(lambda: resources.read_start(child) is resources.GONE)
+        out = run("close", folder)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
+    def test_the_group_question_delivers_no_signal_and_a_refusal_is_a_process(self):
+        with mock.patch.object(resources.os, "killpg") as killpg:
+            self.assertTrue(resources.group_has_member(4242))
+            killpg.assert_called_once_with(4242, 0)
+            killpg.side_effect = PermissionError
+            self.assertTrue(resources.group_has_member(4242))
+            killpg.side_effect = ProcessLookupError
+            self.assertFalse(resources.group_has_member(4242))
+
+    def test_a_process_that_leads_no_group_gets_no_signal(self):
+        folder = self.new_run()
+        _wrapper, record = self.start(folder, SLEEP)
+        with self.no_signal(), mock.patch.object(resources.os, "getpgid", return_value=record["pid"] + 1):
+            self.assertFalse(resources.send_signal(folder, record))
+        self.assertTrue(self.alive(record["pid"]))
+
+    def test_close_stops_the_process_of_a_helper_that_is_done(self):
+        folder = self.new_run()
+        self.helper(folder, "done")
+        _wrapper, record = self.start(folder, SLEEP, helper="alpha-builder")
+        out = run("close", folder)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertFalse(self.alive(record["pid"]))
+
+    def test_close_with_a_session_needs_its_lock(self):
+        folder = self.new_run()
+        _wrapper, record = self.start(folder, SLEEP)
+        lock = folder / "LOCK"
+        for text in (None, "{broken"):
+            if text:
+                lock.write_text(text, encoding="utf-8")
+            with self.subTest(lock=text), self.no_signal():
+                self.assertEqual(call("close", folder, "--session", "mine")[0], 2)
+        lock.unlink()
+        self.assertEqual(runstate.main(["acquire", str(folder), "--session", "session-other"]), 0)
+        with self.no_signal():
+            code, out, err = call("close", folder, "--session", "mine")
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("Nothing was stopped", err)
+        self.assertTrue(self.alive(record["pid"]))
+        self.assertEqual(run("close", folder, "--session", "session-other").returncode, 0)
+        self.assertFalse(self.alive(record["pid"]))
+
     def test_a_reused_process_id_is_exited_and_gets_no_signal(self):
         folder = self.new_run()
         child = self.own_child()  # it stands for a process that got the process id of an old record
         self.write_record(folder, child.pid, OLD_START)
-        with mock.patch.object(resources.os, "killpg") as killpg, mock.patch.object(resources.os, "kill") as kill:
+        with self.no_signal():
             code, out, _err = call("close", folder, "--wait", "0")
         self.assertEqual(code, 0)
         self.assertIn("pid %d exited (exit status not recorded)" % child.pid, out)
-        killpg.assert_not_called()
-        kill.assert_not_called()
         self.assertIsNone(child.poll())
 
     def test_a_record_of_another_computer_is_unknown_and_not_exited(self):
@@ -386,7 +546,7 @@ class CloseTest(RunMixin, unittest.TestCase):
             code, out, _err = call("close", folder, "--wait", "0")
         self.assertEqual(code, 1)
         for pid in (child.pid, gone.pid):
-            self.assertIn("pid %d unknown (no proof" % pid, out)
+            self.assertIn("pid %d unknown (the record names another computer: not signalled)\n" % pid, out)
 
     def test_a_record_with_no_start_time_is_unknown_and_gets_no_signal(self):
         folder = self.new_run()
@@ -396,9 +556,10 @@ class CloseTest(RunMixin, unittest.TestCase):
         with self.no_signal():
             code, out, _err = call("close", folder, "--wait", "0")
         self.assertEqual(code, 1)
-        self.assertIn("pid %d unknown (no proof" % child.pid, out)
+        self.assertIn("pid %d unknown (the record has no start time: not signalled). Next step: `ps -o ppid=,command= "
+                      "-p %d` shows its parent" % (child.pid, child.pid), out)
         with mock.patch.object(resources, "carriers", return_value=None):  # the end in the record is a claim only
-            self.assertIn("pid %d unknown (no proof" % child.pid, call("status", folder)[1])
+            self.assertIn("pid %d unknown (the record has no start time" % child.pid, call("status", folder)[1])
 
     def test_a_start_time_that_cannot_be_read_is_unknown_and_not_exited(self):
         folder = self.new_run()
@@ -406,7 +567,7 @@ class CloseTest(RunMixin, unittest.TestCase):
         with self.no_signal(), mock.patch.object(resources, "read_start", return_value=None):
             code, out, _err = call("close", folder, "--wait", "0")
         self.assertEqual(code, 1)
-        self.assertIn("pid %d unknown (no proof" % record["pid"], out)
+        self.assertIn("pid %d unknown (the start time cannot be read: not signalled)" % record["pid"], out)
 
     def test_a_copied_record_does_not_stop_the_process_of_the_first_run(self):
         first, second = self.new_run(), self.new_run()
@@ -416,7 +577,7 @@ class CloseTest(RunMixin, unittest.TestCase):
             code, out, _err = call("close", second, "--wait", "0")
             self.assertFalse(resources.send_signal(second, record))
         self.assertEqual(code, 1)
-        self.assertIn("pid %d unknown (no proof" % record["pid"], out)
+        self.assertIn("pid %d unknown (the record names another run folder: not signalled)\n" % record["pid"], out)
         self.assertTrue(self.alive(record["pid"]))
 
     def test_an_end_in_the_record_does_not_hide_a_live_process(self):
@@ -442,8 +603,9 @@ class CloseTest(RunMixin, unittest.TestCase):
         self.write_record(folder, child.pid, resources.read_start(child.pid))
         out = run("close", folder, "--wait", "0")
         self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
-        self.assertIn("pid %d unknown (no proof that it is the process of the record: not signalled)" % child.pid,
-                      out.stdout)
+        self.assertIn("pid %d unknown (the token is not in its environment: not signalled). Next step: `ps -o "
+                      "ppid=,command= -p %d` shows its parent. If the parent is the `resources.py start` command of "
+                      "this run, SIGTERM to the parent stops this process" % (child.pid, child.pid), out.stdout)
         self.assertIsNone(child.poll())
         self.assertFalse(resources.send_signal(folder, self.records(folder)[0]))
         self.assertIsNone(child.poll())
@@ -480,7 +642,7 @@ class CloseTest(RunMixin, unittest.TestCase):
     def test_a_live_helper_with_an_old_state_file_keeps_its_process(self):
         folder = self.new_run()
         self.helper(folder, "started", hours_ago=3)
-        wrapper, record = self.start(folder, SLEEP, owner="alpha-builder")
+        wrapper, record = self.start(folder, SLEEP, helper="alpha-builder")
         status = run("status", folder).stdout
         self.assertIn("helper process: alpha-builder (started, 3 h 0 min ago): 1 live process record (this does "
                       "not prove that the helper still works)", status)
@@ -500,7 +662,7 @@ class CloseTest(RunMixin, unittest.TestCase):
     def test_a_helper_with_an_unreadable_state_keeps_its_process(self):
         folder = self.new_run()
         self.helper(folder, "done")
-        _wrapper, record = self.start(folder, SLEEP, owner="alpha-builder")
+        _wrapper, record = self.start(folder, SLEEP, helper="alpha-builder")
         (folder / "state" / "alpha-builder.json").write_text("{broken", encoding="utf-8")
         out = run("close", folder, "--wait", "0")
         self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
@@ -510,7 +672,7 @@ class CloseTest(RunMixin, unittest.TestCase):
     def test_a_helper_with_no_state_file_keeps_its_process(self):
         folder = self.new_run()
         self.helper(folder, "done")
-        _wrapper, record = self.start(folder, SLEEP, owner="alpha-builder")
+        _wrapper, record = self.start(folder, SLEEP, helper="alpha-builder")
         (folder / "state" / "alpha-builder.json").unlink()
         out = run("close", folder, "--wait", "0")
         self.assertEqual(out.returncode, 1, out.stdout + out.stderr)
@@ -622,11 +784,12 @@ class RuleTest(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             with self.subTest(script=path.name):
                 if path.name == "resources.py":
-                    self.assertEqual(text.count("os.killpg("), 2)  # the wrapper to its own child, and send_signal
-                    self.assertEqual(text.count("os.kill("), 1)  # send_signal
+                    self.assertEqual(text.count("os.killpg("), 3)  # the wrapper to its own child, send_signal,
+                    self.assertEqual(text.count("os.killpg(pid, 0)"), 1)  # and the question that delivers nothing
+                    self.assertNotIn("os.kill(", text)
                     self.assertNotIn("SIGKILL", text)
                     self.assertNotIn(".terminate(", text)
-                    self.assertNotIn(".kill(", text.replace("os.kill(", ""))
+                    self.assertNotIn(".kill(", text)
                 else:
                     for word in ("os.kill", "SIGKILL", "SIGTERM", ".terminate(", ".send_signal("):
                         self.assertNotIn(word, text)

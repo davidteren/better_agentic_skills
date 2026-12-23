@@ -1,7 +1,7 @@
 # Orchestrated runs: the files in detail
 
 This file describes each file in a run folder and in the orchestration root: what it holds, who writes it, and when.
-It was first written from one real run in November 2026. It describes plugin version 0.5.1. For the overview see [README.md](README.md). For the steps in each turn see [TURNS.md](TURNS.md).
+It was first written from one real run in November 2026, with plugin version 0.5.1. Later versions update the parts that they change. For the overview see [README.md](README.md). For the steps in each turn see [TURNS.md](TURNS.md).
 
 In this file, "you" is the person who owns the run: you prepare it, start it and merge its pull requests.
 
@@ -236,7 +236,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - `reports/<group>-triage.md`: the builder's triage file: open threads, what is fixed, what is next. Written at the end of review round 1, updated each round. A builder that continues the work starts from it.
 - `reports/RETRO.md`: in the form of `tools/RETRO.md`: what worked, what cost the most (from `runs_cost.py`), the hand-backs the orchestrator wrote, what to change next time. Its lessons also go to [LEARNINGS.md](LEARNINGS.md).
 - `reports/RETRO.md` also counts the findings of the project's own reviewer for each pull request. It takes them from the "Project reviewer" lines in each builder's report.
-- `reports/RETRO.md` also names each write from the account of the run, on the pull requests of the run, that `github-writes.jsonl` does not hold.
+- `reports/RETRO.md` also names each comment, reply, label and review request from the account of the run, on the pull requests of the run, that `github-writes.jsonl` does not hold.
 
 ## `returns/`
 

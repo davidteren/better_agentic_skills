@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -54,8 +55,9 @@ class Base(unittest.TestCase):
         (run / "WORKLIST.md").write_text("", encoding="utf-8")
         return run
 
-    def run_script(self, *args, stdin=None):
-        return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, input=stdin)
+    def run_script(self, *args, stdin=None, env=None):
+        return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, input=stdin,
+                              env={**os.environ, **(env or {})})
 
     def log(self, run, *extra, kind="reply", target=URL):
         return self.run_script("log", "--run", str(run), "--helper", "A-builder", "--kind", kind,
@@ -108,6 +110,25 @@ class CheckCommitTest(Base):
         git(other, "push", "origin", "feature")
         result = self.check(remote_only, "feature")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_git_variables_of_another_repository_are_ignored(self):
+        elsewhere = self.repo.parent / "elsewhere"
+        git(self.repo.parent, "init", str(elsewhere))
+        result = self.run_script("check-commit", "--repo", str(self.repo), "--commit", self.pushed, "--branch", "feature",
+                                 env={"GIT_DIR": str(elsewhere / ".git"), "GIT_COMMON_DIR": str(elsewhere / ".git")})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_a_shallow_clone_is_an_error_and_not_a_refusal(self):
+        commit(self.repo, "three")
+        git(self.repo, "push", "origin", "feature")
+        shallow = self.repo.parent / "shallow"
+        git(self.repo.parent, "clone", "--depth", "1", "--branch", "feature", self.origin.as_uri(), str(shallow))
+        result = self.check(self.pushed, "feature", repo=shallow)
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("the clone is shallow", result.stderr)
+        command = result.stderr.split("deepen it with: git ")[1].split()
+        git(shallow, *command)
+        self.assertEqual(self.check(self.pushed, "feature", repo=shallow).returncode, 0)
 
     def test_the_check_creates_no_local_tag(self):
         other = clone(self.origin, self.repo.parent / "other")
@@ -309,6 +330,7 @@ class RuleTextTest(unittest.TestCase):
             self.assertIn(words, main)
         self.assertIn("Match each line of the list to at most one line of `github-writes.jsonl`", main)
         self.assertIn("When a name repeats, match by time", main)
+        self.assertIn("the kind `label` for a `labeled` event, or the kind `review-request` for a `review_requested` event", main)
         self.assertIn("Each line of the list that is left is a write that the log does not hold.", main)
 
     def test_the_retro_form_names_the_log(self):

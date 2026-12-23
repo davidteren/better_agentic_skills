@@ -28,6 +28,7 @@ not a commit id, it is not one commit of this repository, the commit is not on
 the branch, or the remote has no such branch), or unlogged printed one
 "unlogged:" line for each URL that the log does not hold. Exit 2: the command
 did not do its work (bad arguments (for log, also a bad commit id), git failed,
+the clone is shallow and does not show that the commit is on the branch,
 the log cannot be read or written). Post no reply that names the commit on
 exit 1 or exit 2 of check-commit.
 
@@ -48,6 +49,9 @@ import check_checkout
 LOG_NAME = "github-writes.jsonl"
 KINDS = ("comment", "reply", "label", "review-request", "pull-request", "issue", "edit", "merge")
 SHA = re.compile(r"[0-9a-fA-F]{7,40}")
+# Git sets these for a hook. Each one would make "git -C DIR" read another repository than DIR.
+OTHER_REPO = ("GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+              "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE")
 
 
 def fail(message):
@@ -64,11 +68,15 @@ class GitDidNotRun(Exception):
     pass
 
 
+def git_env():
+    return {name: value for name, value in check_checkout.base_env().items() if name not in OTHER_REPO}
+
+
 def run_git(repo, args, env=None):
     try:
         return subprocess.run(
             ["git", "-C", str(repo), *args],
-            capture_output=True, text=True, env=env or check_checkout.base_env(), timeout=check_checkout.DEFAULT_TIMEOUT,
+            capture_output=True, text=True, env=env or git_env(), timeout=check_checkout.DEFAULT_TIMEOUT,
         )
     except FileNotFoundError:
         raise GitDidNotRun("git is not on PATH")
@@ -81,6 +89,15 @@ def first_line(result):
     return lines[0][:200] if lines else "exit %d" % result.returncode
 
 
+def refuse_or_shallow(repo, commit, branch, message):
+    # A shallow clone does not hold the old commits, so "not found" and "no ancestor" prove nothing there.
+    if run_git(repo, ["rev-parse", "--is-shallow-repository"]).stdout.strip() == "true":
+        return fail("the clone is shallow, so the check cannot tell if %s is on origin/%s. "
+                    "Push the commit if it is not pushed. The owner of the clone can deepen it with: "
+                    "git fetch --unshallow origin %s" % (commit, branch, branch))
+    return refuse(message)
+
+
 def check_commit(repo, commit, branch):
     if not SHA.fullmatch(commit):
         return refuse("%s is not a commit id (7 to 40 hex characters)" % commit)
@@ -89,7 +106,7 @@ def check_commit(repo, commit, branch):
     # check-ref-format also refuses a pattern such as "*", which ls-remote would match against every branch.
     if run_git(repo, ["check-ref-format", ref]).returncode != 0:
         return fail("not a branch name: %s" % branch)
-    env = check_checkout.ssh_env(repo, check_checkout.base_env(), check_checkout.DEFAULT_TIMEOUT)
+    env = check_checkout.ssh_env(repo, git_env(), check_checkout.DEFAULT_TIMEOUT)
     if isinstance(env, str):
         return fail("git %s" % env)
     remote = run_git(repo, ["ls-remote", "--exit-code", "--heads", "origin", ref], env)
@@ -106,13 +123,14 @@ def check_commit(repo, commit, branch):
     full = found.stdout.strip()
     # Without the second test, git takes a branch or a tag with the name SHA before the commit SHA.
     if found.returncode != 0 or not full.startswith(commit.lower()):
-        return refuse("%s is not one commit of this repository. Give the full commit id." % commit)
+        return refuse_or_shallow(repo, commit, branch, "%s is not one commit of this repository. Give the full commit id." % commit)
     inside = run_git(repo, ["merge-base", "--is-ancestor", full, tracking])
     if inside.returncode == 0:
         print("on remote: %s origin/%s" % (full, branch))
         return 0
     if inside.returncode == 1:
-        return refuse("%s is not on origin/%s (it is not pushed there, or --branch is wrong)" % (full, branch))
+        return refuse_or_shallow(
+            repo, full, branch, "%s is not on origin/%s (it is not pushed there, or --branch is wrong)" % (full, branch))
     return fail("git merge-base failed: %s" % first_line(inside))
 
 

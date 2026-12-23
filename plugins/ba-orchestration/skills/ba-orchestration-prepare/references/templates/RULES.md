@@ -148,7 +148,7 @@ A GitHub write is a comment, a reply on a review thread, a label, a review reque
    - For a label or a review request, log one line for each label and each reviewer, and add `--note "<name>"` with its name. Do this also when the command that opens the pull request or the issue sets the label or the reviewer.
    - A comment that starts a hosted reviewer has the kind `review-request`. Its target is the URL of the comment.
    - If the command exits 2, the line was not written. Read the message, correct the argument and run the command one more time. If it fails again, write the error in `open_questions` of your hand-back record and continue. The orchestrator writes the error in `STATE.md`.
-3. The file `github-writes.jsonl` in the run folder holds one line for each write. Never edit or delete a line of it. The retro compares it with the activity on each pull request of the run.
+3. The file `github-writes.jsonl` in the run folder holds one line for each write. Never edit or delete a line of it. The retro compares it with the comments, the replies, the labels and the review requests on each pull request of the run.
 
 ## Local services
 

@@ -687,6 +687,15 @@ class CloseTest(RunMixin, unittest.TestCase):
         with mock.patch.object(resources, "carriers", return_value=None):  # the end in the record is a claim only
             self.assertIn("pid %d unknown (the record has no start time" % child.pid, call("status", folder)[1])
 
+    def test_an_end_in_the_record_does_not_hide_a_process_that_cannot_be_read(self):
+        folder = self.new_run()
+        child = self.own_child()
+        self.write_record(folder, child.pid, OLD_START, token="cd" * 16, ended_at="2026-12-23T11:00:00Z")
+        with self.no_signal(), mock.patch.object(resources, "read_start", return_value=None):
+            code, out, _err = call("close", folder, "--wait", "0")
+        self.assertEqual(code, 1)
+        self.assertIn("pid %d unknown (the start time cannot be read: not signalled)" % child.pid, out)
+
     def test_a_start_time_that_cannot_be_read_is_unknown_and_not_exited(self):
         folder = self.new_run()
         _wrapper, record = self.start(folder, SLEEP)

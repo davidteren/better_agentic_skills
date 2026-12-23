@@ -272,8 +272,8 @@ def record_state(run, record, carrying):
     start = read_start(pid)
     word, why = "unknown", None
     if start is not GONE and (start is None or record["start"] is None):
-        if record.get("ended_at") and carrying is not None and pid not in with_token:
-            word = "exited"  # the `start` command saw the end, and nothing here says otherwise
+        if start is not None and record.get("ended_at") and carrying is not None and pid not in with_token:
+            word = "exited"  # the `start` command saw the end, and the process with this id can be read
         else:
             why = NO_START if start is None else NO_START_IN_RECORD
     elif start == record["start"]:

@@ -16,6 +16,7 @@ The first plugin is `ba-orchestration`. It runs a batch of work (a release, a se
 | `ba-orchestration-status` | Shows every run: healthy, problem, or needs you. |
 | `ba-orchestration-gate` | Runs the review lenses on one head commit, in their fixed order, and writes one report and the gate record. With the default lenses, `/cubic-loop` commits its fixes, and the record names the new head. |
 | `ba-orchestration-learn` | Collects the lessons of a run, groups the findings that repeat, and proposes a lasting change for each. It posts nothing without your yes in that session. |
+| `ba-orchestration-land` | Lands the pull requests of a run in order. It checks each one, and merges it with a merge commit only on your typed yes in that session. |
 
 ## Why
 
@@ -103,7 +104,7 @@ A run never merges into your main branch and never pushes to it. It never force-
 | Path | What is in it |
 |---|---|
 | `.claude-plugin/marketplace.json` | The marketplace and its list of plugins |
-| `plugins/ba-orchestration/skills/` | The six orchestration skills (setup, prepare, run, status, gate, learn) and their templates |
+| `plugins/ba-orchestration/skills/` | The orchestration skills and their templates |
 | `plugins/ba-orchestration/docs/` | How runs work, the files of a run folder, the turns, the learnings and the open improvements |
 | `plugins/ba-orchestration/scripts/` | Standard-library scripts a run uses. See the list below. |
 | `plugins/ba-orchestration/schema/` | The hand-back schemas for planners, builders and verifiers |

@@ -26,7 +26,7 @@ LENS = r"`/(?:ce-code-review|fit-review|cubic-loop)"
 ORDER = re.compile(r"\b(?:then|before|after) %s|%s`,? (?:then|before|after)\b" % (LENS, LENS))
 
 # The skills of other plugins that this plugin may name: its "Requires" lists.
-REQUIRED = {"ce-code-review", "ce-compound", "fit-plan-assist", "fit-validate-plan", "fit-review", "cubic-loop"}
+REQUIRED = {"ce-code-review", "ce-babysit-pr", "ce-compound", "fit-plan-assist", "fit-validate-plan", "fit-review", "cubic-loop"}
 # Named only to say "do not run it".
 FORBIDDEN = {"fit-audit", "fit-from-pr-learnings"}
 # Commands of Claude Code itself.

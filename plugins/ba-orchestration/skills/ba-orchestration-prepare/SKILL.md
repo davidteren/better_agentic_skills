@@ -204,8 +204,8 @@ line. Do not use context retrieval or read the working files.
      60,000 for a verifier, unless the project's rules give other values. The whole run gets
      (planners x 200,000 + builders x 250,000) x 1.5. The row "The reviews of one group" gets 250,000
      context tokens, unless the project's rules give another value: it is a measure, not a stop.
-     Do not copy `RETRO.md`: it is the one template that the run
-     skill copies, because the orchestrator fills it at the end of the run.
+     Do not copy `RETRO.md` or `HANDOFF.md`: they are the two templates that the run
+     skill copies, because the orchestrator fills them during the run.
    - Fixed rules to keep: the run never stops to ask; it takes the planner's recommendation and writes it under
      "Decisions for David"; a helper writes details to a file and returns a few lines; each helper writes a
      hand-back record and the orchestrator makes the `runs.jsonl` line from it; each plan and report records its

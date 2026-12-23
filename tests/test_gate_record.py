@@ -379,6 +379,14 @@ class FailureTest(Base):
         self.assert_error(self.write_all(), "cannot read the gate record")
 
     def test_a_record_that_cannot_be_written_is_an_error(self):
+        self.records.mkdir(parents=True)
+        self.addCleanup(self.records.chmod, 0o700)
+        self.records.chmod(0o500)
+        if os.access(str(self.records), os.W_OK):
+            self.skipTest("this user can write to the folder anyway")
+        self.assert_error(self.write_all(), "cannot write")
+
+    def test_a_records_folder_that_is_a_file_is_an_error(self):
         (self.root / "file").write_text("", encoding="utf-8")
         self.assert_error(self.write_all(place=("--dir", str(self.root / "file" / "gates"))), "cannot read the gate record")
         self.assert_error(self.check(place=("--dir", str(self.root / "file"))), "cannot read the gate record")
@@ -482,7 +490,7 @@ class PullRequestBaseTest(Base):
 
     def assert_refused(self, result):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("starts at another base than", result.stdout)
+        self.assertIn("does not start at ", result.stdout)
 
     def assert_passes(self, result):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -525,7 +533,7 @@ class PullRequestBaseTest(Base):
         self.write(*every, base="main")
         self.assert_passes(self.check("--base", "main"))
 
-    def test_an_entry_with_no_start_is_refused_only_with_a_base(self):
+    def test_an_entry_with_no_start_or_an_unknown_start_does_not_pass_with_a_base(self):
         self.write("--ran", "fit-review=" + CLEAN, "--skipped", "ce-code-review=why", "--skipped", "cubic-loop=why",
                    base="lower")
         path = self.records / (self.upper + ".json")
@@ -535,6 +543,11 @@ class PullRequestBaseTest(Base):
         path.write_text(json.dumps(record), encoding="utf-8")
         self.assert_passes(self.check())
         self.assert_refused(self.check("--base", "lower"))
+        record["lenses"]["fit-review"]["merge_base"] = "a" * 40
+        path.write_text(json.dumps(record), encoding="utf-8")
+        result = self.check("--base", "lower")
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("cannot compare", result.stderr)
 
     def test_a_base_that_is_no_commit_or_has_no_common_commit_is_an_error(self):
         result = self.write_all(base="no-such-branch")

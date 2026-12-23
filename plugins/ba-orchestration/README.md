@@ -106,7 +106,7 @@ The fix is item 5 of [issue #5](https://github.com/davidteren/better_agentic_ski
 | Script | `scripts/check_checkout.py` | Reports a checkout that is behind the main branch, has unpushed commits on the main branch, is on another branch, or is dirty. It fetches and does not update the checkout. Prepare stops on a finding. A run warns, and tells planners to read the remote base branch. |
 | Script | `scripts/worktree_cleanup.py` | Removes a builder worktree after its pull request is merged, only when the worktree is clean (no changed, untracked or ignored file) and its commits are in the base. `check` gives the reason a worktree is kept. `stale` lists merged and detached worktrees and removes nothing. |
 | Script | `scripts/github_writes.py` | `check-commit` tells if a commit is on a branch of `origin`, so that a reply names only a pushed commit. `log` adds one line for each GitHub write to `github-writes.jsonl` in the run folder. `unlogged` prints each URL that the log does not hold. |
-| Script | `scripts/gate_record.py` | `write` adds the review lenses and the open findings to the gate record of a head commit. `check` passes only when a record names the commit, each lens ran or is skipped with a reason, one lens or more ran, the reviews start at the base of the pull request (`--base`), and no P0 or P1 finding is open. The records are outside the repository. |
+| Script | `scripts/gate_record.py` | `write` adds the review lenses and the open findings to the gate record of a head commit. `check` passes only when a record names the commit, each lens ran or is skipped with a reason, one lens or more ran, the reviews start at the base of the pull request or at an earlier commit of it (`--base`), and no P0 or P1 finding is open. The records are outside the repository. |
 | Script | `scripts/runstate.py` | The run lock (`acquire`, `heartbeat`, `release`), the planning claim for all runs (`plan-claim`, `plan-release`), the helper state files (`helper`), the usage-limit stop (`limit`) and a read-only `status`. |
 | Script | `scripts/handback.py` | Checks a helper's hand-back record (`check`). Writes the `runs.jsonl` line (`record`, `record-missing`). Checks that a plan is complete (`plan-ready`). |
 | Script | `scripts/plan_coverage.py` | The file check of the verify step. It compares the files of a pull request with the plan's "Units and files" table. |
@@ -195,6 +195,11 @@ case "$command" in
   *"gh pr create"*) ;;
   *) exit 0 ;;
 esac
+case "$command " in
+  *" -B"*|*--base*--base*) echo "Name the base one time, with --base" >&2; exit 2 ;;
+  *"--base ${BASE#origin/} "*) ;;
+  *) echo "Name the base in the command: --base ${BASE#origin/}" >&2; exit 2 ;;
+esac
 if ! out=$(python3 "$GATE_RECORD" check --repo "${CLAUDE_PROJECT_DIR:-$PWD}" --base "$BASE" 2>&1); then
   echo "$out" >&2
   exit 2
@@ -211,7 +216,7 @@ Then name it in `.claude/settings.local.json` of the project, so that the hook r
 - **The example is for work outside an orchestrated run.** It checks the head of the project folder and the records folder outside a run. In a run, the branch is in a worktree and the records are in the run folder, so the example refuses each pull request. There, the record check in the rules of the run applies.
 - The example looks for the words in the whole command. So it also refuses a command that only names `gh pr create`, for example in a file that it writes. It does not see a pull request that another tool, a script or a variable opens.
 - The check reads the head of the folder in `CLAUDE_PROJECT_DIR`. When the branch is in a worktree, give the path of the worktree to `--repo`.
-- `BASE` must be the base of the pull request. The check refuses a pull request into an older base than the reviews had.
+- `BASE` must be the base of the pull request. The example refuses a command that does not hold `--base <that branch>` exactly one time in this form, because the pull request could then go into another base than the one that the check looks at. The check refuses a pull request into an older base than the reviews had.
 - Nobody has run this example in a real session yet.
 
 ## Not yet verified

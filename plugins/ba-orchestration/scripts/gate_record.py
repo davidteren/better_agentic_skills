@@ -40,8 +40,8 @@ keeps the merge_base of that entry.
 check passes when a record names the commit (--commit, or HEAD of --repo), the record
 holds every lens as ran or as skipped with a reason, one lens or more ran, and no P0 and
 no P1 finding is open. It writes nothing. With --base, it also refuses when the review of a
-lens starts at another base: the merge_base of each entry that ran must be the merge base of
---base and the commit, or an ancestor of it. Give --base when a pull request opens: a pull
+lens starts neither at that base nor at an earlier commit of it: the merge_base of each entry
+that ran must be the merge base of --base and the commit, or an ancestor of it. Give --base when a pull request opens: a pull
 request into an older base shows commits that no lens looked at. When no record names the commit, it also prints
 "last-recorded: SHA" for the nearest earlier commit that has a record of the branch that
 --repo has checked out, if there is one.
@@ -103,6 +103,13 @@ def merge_base(repo, base, commit):
     if result.returncode != 0:
         raise Problem("%s and %s have no common commit" % (base, commit))
     return result.stdout.strip()
+
+
+def is_ancestor(repo, earlier, later):
+    result = git(repo, "merge-base", "--is-ancestor", earlier, later)
+    if result.returncode not in (0, 1):
+        raise Problem("cannot compare %s with %s: %s" % (earlier, later, github_writes.first_line(result)))
+    return result.returncode == 0
 
 
 def records_folder(repo, run, folder):
@@ -197,7 +204,7 @@ def write(args):
         earlier = read_record(folder / (since + ".json"))
         if earlier is None:
             return refuse("no gate record names the --since commit %s" % since)
-        if git(repo, "merge-base", "--is-ancestor", since, head).returncode != 0:
+        if not is_ancestor(repo, since, head):
             return refuse("the --since commit %s is not an earlier commit of %s" % (since, head))
         if earlier.get("branch") != branch:
             return refuse("the --since record %s is of the branch %s, not of the branch %s"
@@ -274,7 +281,7 @@ def complete(entry):
 
 def reaches(repo, seen, start):
     """True when a review that starts at the commit seen holds every commit after start."""
-    return bool(HEX.fullmatch(str(seen))) and git(repo, "merge-base", "--is-ancestor", seen, start).returncode == 0
+    return bool(HEX.fullmatch(str(seen))) and is_ancestor(repo, seen, start)
 
 
 def check(args):
@@ -302,7 +309,7 @@ def check(args):
         elif entry["result"] == "ran" and not complete(entry):
             reasons.append("the entry of the lens %s does not hold its commit and its findings" % name)
         elif entry["result"] == "ran" and start and not reaches(repo, entry.get("merge_base"), start):
-            reasons.append("the review of the lens %s starts at another base than %s. Run the gate again with mode:full"
+            reasons.append("the review of the lens %s does not start at %s or at an earlier commit of it. Run the gate again with mode:full"
                            % (name, args.base))
     if not any(isinstance(lenses.get(name), dict) and lenses[name].get("result") == "ran" for name in LENSES):
         reasons.append("no lens ran")
@@ -346,7 +353,7 @@ def build_parser():
     writer.add_argument("--effort", required=True, choices=EFFORTS)
     writer.add_argument("--report", required=True, help="the path of the gate report")
     checker.add_argument("--commit", help="the commit to check (default: HEAD of --repo)")
-    checker.add_argument("--base", help="the base of the pull request: refuse a review that starts at another base")
+    checker.add_argument("--base", help="the base of the pull request: refuse a review that starts neither there nor at an earlier commit of it")
     return parser
 
 

@@ -102,15 +102,14 @@ class GateWiringTest(unittest.TestCase):
         rule = re.search(r"^5\. .*?(?=^6\. )", rules, re.M | re.S).group(0)
         calls = [dict(part.split(":", 1) for part in re.split(r" (?=[a-z]+:)", call))
                  for call in re.findall(r"`/ba-orchestration-gate ([^`]*)`", rule)]
-        self.assertEqual([(call["mode"], call["lenses"], "report" in call) for call in calls],
-                         [("full", "judging", True), ("full", "cubic-loop", False),
-                          ("new-commits", "cubic-loop", False), ("full", "all", True)])
         run = "<orchestration folder>/<project>/<run folder>"
-        for call in calls:
-            with self.subTest(call=call):
-                self.assertIn("worktree", call)
-                self.assertEqual((call["base"], call["plan"], call["run"]),
-                                 ("<base branch>", "<the group's plan file>", run))
+        every = {"worktree": "<worktree>", "base": "<base branch>", "plan": "<the group's plan file>", "run": run}
+        report = run + "/reports/<group>-gate.md"
+        self.assertEqual(calls, [
+            dict(every, worktree="<the builder's worktree>", mode="full", lenses="judging", report=report),
+            dict(every, mode="full", lenses="cubic-loop"),
+            dict(every, mode="new-commits", lenses="cubic-loop"),
+            dict(every, mode="full", lenses="all", report=report)])
         self.assertIn("Add `skip:<lens>=<reason>` to each call for a lens that", rule)
 
     def test_the_other_files_point_to_the_calls_of_rule_5(self):
@@ -131,12 +130,16 @@ class GateWiringTest(unittest.TestCase):
             record.write_text("import sys\nprint('refused: made up')\nsys.exit(1)\n", encoding="utf-8")
             script = re.sub(r'GATE_RECORD=.*', 'GATE_RECORD="%s"' % record, script)
             words = "gh pr " + "create"
-            for tool_input, code in (({"command": words + " --fill"}, 2), ({"command": "git status"}, 0),
-                                     ({"command": "git status", "description": "Before " + words}, 0)):
+            for tool_input, code, line in (
+                    ({"command": words + " --base main --fill"}, 2, "made up"), ({"command": "git status"}, 0, ""),
+                    ({"command": words + " --base dev"}, 2, "Name the base"),
+                    ({"command": words + " --base main -B dev"}, 2, "one time"),
+                    ({"command": "git status", "description": "Before " + words}, 0, "")):
                 with self.subTest(tool_input=tool_input):
                     result = subprocess.run(["sh", "-c", script], input=json.dumps({"tool_input": tool_input}),
                                             capture_output=True, text=True)
                     self.assertEqual(result.returncode, code, result.stderr)
+                    self.assertIn(line, result.stderr)
 
     def test_the_orchestrator_skips_only_a_waived_judging_review(self):
         for path in ORCHESTRATORS:

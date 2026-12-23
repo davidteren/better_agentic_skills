@@ -61,17 +61,19 @@ When a config file cannot be read, the items are not known: the gate stops (step
 
 1. **The head.** Go to the worktree. `git status --porcelain` must print nothing. If it prints a line, stop and
    say so: a review of work that is not committed names no commit. Read the head: `git rev-parse HEAD`.
-   Then get the base: `git fetch origin "+refs/heads/<branch>:refs/remotes/origin/<branch>"`, with the branch name of
-   `base:` without `origin/`. `<base>` is `origin/<branch>`. When the repository has no `origin`, `<base>` is the
-   local branch. When the fetch fails, stop and say so.
+   Then get the base. `<branch>` is the branch name of `base:` without `origin/`.
+   - `git remote` lists `origin`: run `git fetch origin "+refs/heads/<branch>:refs/remotes/origin/<branch>"`. `<base>`
+     is `origin/<branch>`. When the fetch fails, stop and say so.
+   - No `origin`: do not fetch. `<base>` is the local branch `<branch>`. Stop when `base:` is not given.
 2. **The record so far.** Run `python3 "<scripts>/gate_record.py" check --repo "<worktree>" <place> --base "<base>"`.
    - Exit 2: stop, and give the `error:` line.
    - The line `folder: <path>` is the records folder.
    - A line `last-recorded: <commit>` names the nearest earlier commit that has a record of this branch. A
      record of another branch does not count. Call it `<since>`. Its record is `<records folder>/<since>.json`,
      and the `report` field of that record is the last report. Then run the check again with `--commit <since>`.
-   - A line "the review of the lens <lens> starts at another base", in one of the two checks: the base changed after
-     that review, or the entry does not say where the review started.
+   - A line "the review of the lens <lens> does not start at <base>", in one of the two checks: the base changed after
+     that review, or the entry does not say where the review started. A squash merge or a rebase merge of the lower
+     branch of a stack also gives this line.
    - No line says "no gate record names the commit": the head has a record already.
 3. **The range.**
    - `mode:full`: each lens of `lenses:` reviews the whole branch against the base.
@@ -85,7 +87,7 @@ When a config file cannot be read, the items are not known: the gate stops (step
      - The commits that the lens must review add a code file, change more than about 50 lines of code, or change a
        public contract (a skill name, a file format, a schema field). Reason: "The new commits are too large for a review of
        new commits only."
-     - A lens of `lenses:` has a line "starts at another base" in step 2. Reason: "The base of the branch changed after
+     - A lens of `lenses:` has a line "does not start at" in step 2. Reason: "The base of the branch changed after
        the last review."
    - In these three cases, give the reason in the report and in the reply. With `lenses:all` or `lenses:judging`, add:
      "So the lenses reviewed the whole branch." With `lenses:cubic-loop`, never say that this is a full gate. Add:
@@ -105,8 +107,8 @@ When a config file cannot be read, the items are not known: the gate stops (step
    head (in a run: a lens that `DECISIONS.md` waives), never for a lens that the other session runs. Any other
    lens outside `lenses:` gets no entry from this call.
 5. **Run the lenses, in this order.** First run the project's author self-check, if the project's rules name one.
-   With `lenses:judging`, do not run it: the builder ran it before its first return. It is not a lens of the record.
-   Write its result in the report.
+   With `run:` and `lenses:judging`, do not run it: the builder ran it before its first return. It is not a lens of the
+   record. Write its result in the report.
    1. `/ce-code-review` on the range. Review only, no fix.
    2. `/fit-review mode:agent` on the range, with `plan:<path>` when a plan is given. In `mode:new-commits`, also
       pass `prior:<path to the last report>`: the `/fit-review` report that the last gate report names.
@@ -174,8 +176,8 @@ python3 "<scripts>/gate_record.py" check --repo "<worktree>" <place> --base "<ba
 ```
 
 - Exit 0: a record names the commit, it holds each lens as ran or as skipped with a reason, one lens or more ran,
-  each review starts at `<base>`, and no P0 or P1 finding is open. `<base>` is the base of the pull request, also when
-  it changed after the review.
+  each review starts at the base or at an earlier commit of it, and no P0 or P1 finding is open. `<base>` is the base
+  of the pull request, also when it changed after the review.
 - Exit 1: refused. Each `refused:` line gives one reason. Open no pull request.
 - Exit 2: the check did not do its work. Open no pull request.
 

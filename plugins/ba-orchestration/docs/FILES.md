@@ -41,6 +41,7 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 | `reports/SUMMARY.md`, `reports/RETRO.md` | The orchestrator, in the last phase. A helper may draft the text, but it does not write the files. | You, the next run |
 | `runs.jsonl` | The orchestrator, one line per helper hand-back, made by `handback.py` from the helper's record. | The retro, the cost report |
 | `runs.jsonl.lock` | `handback.py` and `transcript_cost.py`. It is empty. | The operating system lock |
+| `github-writes.jsonl` | Each helper and the orchestrator, one line for each GitHub write, with `github_writes.py log`. | The retro |
 | `returns/<group>-<role>.json` | That helper, when it ends. | The orchestrator |
 | `tools/` | The run skill, at each start. | Every helper |
 | `QUEUE.md` (root) | Any session that prepares, starts or ends a run. | You, the status skill |
@@ -137,7 +138,7 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 - Work in your own worktree. Make one commit per issue. Run the local gate before every push.
 - Run the review gate once per head: the project's author self-check if it has one, then `/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>`, then `/cubic-loop`. Pass `prior:<last report>` on fix rounds. Never use default interactive mode. The two judging reviews run on the strongest model at `high`. A builder that runs as a subagent pushes the branch and returns. It does not open the pull request. The orchestrator runs `/ce-code-review` and `/fit-review` and sends the findings back. The builder applies them and runs `/cubic-loop` in its own worktree. Then the orchestrator opens the pull request.
 - Write the pull request body: What/Why/How, "Decisions for David", and the "Planned by" and "Built by" lines.
-- Wait for CI and the bots. Reply on every thread with the agent name in bold. Fix a finding in the pull request by default. Defer only an older defect in a file the pull request does not change, a large fix (more than about 50 code lines), a limit the plan left open or a parked choice. Each of the first three gets a tracking item that names the pull request and the commit. A parked choice goes in `parked_choices`.
+- Wait for CI and the bots. Reply on every thread with the agent name in bold. Before a reply that names a commit, run `github_writes.py check-commit` before you post it. The reply names the commit only when the check exits 0. Log each GitHub write with `github_writes.py log`. Fix a finding in the pull request by default. Defer only an older defect in a file the pull request does not change, a large fix (more than about 50 code lines), a limit the plan left open or a parked choice. Each of the first three gets a tracking item that names the pull request and the commit. A parked choice goes in `parked_choices`.
 - Write a report, the triage file at the end of review round 1, and the hand-back record.
 - Do at most 3 fix rounds after the pull request opens. Stop when two rounds in a row make no progress.
 - No mid-build `/fit-review`, no per-group `/fit-audit`, and no `/fit-from-pr-learnings` in the run.
@@ -235,6 +236,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - `reports/<group>-triage.md`: the builder's triage file: open threads, what is fixed, what is next. Written at the end of review round 1, updated each round. A builder that continues the work starts from it.
 - `reports/RETRO.md`: in the form of `tools/RETRO.md`: what worked, what cost the most (from `runs_cost.py`), the hand-backs the orchestrator wrote, what to change next time. Its lessons also go to [LEARNINGS.md](LEARNINGS.md).
 - `reports/RETRO.md` also counts the findings of the project's own reviewer for each pull request. It takes them from the "Project reviewer" lines in each builder's report.
+- `reports/RETRO.md` also names each write from the account of the run, on the pull requests of the run, that `github-writes.jsonl` does not hold.
 
 ## `returns/`
 
@@ -250,7 +252,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 
 The run skill copies the plugin's `scripts/` and `schema/` folders into `tools/` at each start, also on a resume. It also copies the retro form to `tools/RETRO.md`. Helpers read plain files, and a worktree or a side session cannot see the plugin folder.
 
-The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `transcript_cost.py`, `ba_config.py`, `plan_coverage.py` (the file check of the verify step), `check_deps.py`, `check_checkout.py` (the checkout preflight) and `worktree_cleanup.py` (removes a builder worktree only when it is clean and its commits are in the base). The copy replaces older files, so a resumed run uses the installed version.
+The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `transcript_cost.py`, `ba_config.py`, `plan_coverage.py` (the file check of the verify step), `check_deps.py`, `check_checkout.py` (the checkout preflight), `worktree_cleanup.py` (removes a builder worktree only when it is clean and its commits are in the base) and `github_writes.py` (the commit check before a reply, and the log of GitHub writes). The copy replaces older files, so a resumed run uses the installed version.
 
 ## `runs.jsonl`
 
@@ -312,6 +314,23 @@ python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py
 - Give it a project folder or a whole orchestration folder (also a copy in another repository) to print every run below it. With no folder it reads the orchestration folder from the config files (default `~/Projects/orchestration`).
 - A group counts as merged only when its `WORKLIST.md` status is `merged`. In main-branch mode the run never sets it, because you merge after the run. Set it by hand after you merge, then run the report again.
 - Exit 1: no `runs.jsonl` was found. Exit 2: a folder that does not exist, or a file that cannot be read.
+
+## `github-writes.jsonl`
+
+One JSON object per line, one line for each GitHub write of the run: a comment, a reply on a review thread, a label, a review request, a pull request, an issue, an edit or a merge. A push is not a GitHub write. `github_writes.py log` adds the line after the write. Nobody edits or deletes a line.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `at` | text | When the line was written, in UTC, for example `2026-12-23T10:15:00Z`. |
+| `helper` | text | Who made the write: `<group>-<role>`, or `orchestrator`. |
+| `kind` | text | `comment`, `reply`, `label`, `review-request`, `pull-request`, `issue`, `edit` or `merge`. |
+| `target` | text | The `https://` URL of the thing that was written. For a label, a review request, an edit or a merge: the URL of the pull request or the issue. For a comment that starts a hosted reviewer: the URL of the comment. |
+| `commit` | text | Only when given: the commit that a reply names. |
+| `note` | text | Only when given: a label name, a reviewer name or a few words. |
+
+- `github_writes.py check-commit --repo <worktree> --commit <commit> --branch <branch>` runs before a comment or a reply that names a commit. It fetches that one branch from `origin`. Exit 0: the commit is on that branch of `origin`. Exit 1: refused, with a line that starts with `refused:`. Exit 2: the check did not run. On exit 1 or exit 2, nobody posts a reply that names the commit. No hook runs the check: it is a rule in `RULES.md`.
+- `github_writes.py unlogged --run <run folder>` reads URLs on standard input and prints each one that is not a `target` in the file. Exit 0: the file holds them all. Exit 1: at least one is not there. The orchestrator uses it for the retro, with the comments and replies that the account of the run made on each pull request.
+- A run that was prepared before version 0.8.17 has no "GitHub writes" section in its `RULES.md`, so it writes no such file.
 
 ## `QUEUE.md` (orchestration root)
 

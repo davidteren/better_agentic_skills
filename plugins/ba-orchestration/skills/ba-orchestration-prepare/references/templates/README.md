@@ -20,6 +20,7 @@ This folder is outside every repository, so any session can write to it. Always 
 | `plans/`, `reports/` | Plans, group reports, `SUMMARY.md`, `RETRO.md`. |
 | `briefs/` | One brief per helper: objective, output, tools and sources, limits, stop rule. |
 | `runs.jsonl` | One line per helper hand-back: model, effort, pull request, findings, outcome and cost. Made by the orchestrator. |
+| `github-writes.jsonl` | One line per GitHub write of the run (comment, reply, label, review request, pull request, issue, edit, merge). Written with `tools/scripts/github_writes.py log`. |
 | `returns/` | One hand-back record per helper, checked by a script. |
 | `tools/` | The scripts and schemas this run uses. Copied by the run skill. |
 | `LOCK` | The session that runs this run now. |

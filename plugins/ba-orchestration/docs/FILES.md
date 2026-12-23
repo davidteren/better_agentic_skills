@@ -66,7 +66,7 @@ The program of the run. Its sections:
   - In main-branch mode, at most two builders at the same time, and only for a safe pair: two groups that share no file.
   - In integration-branch mode, one builder at a time.
   - Every running builder counts, also one on a fix round and one that was resumed.
-  - A plan whose check says "Revise first" is checked again after the revision. A group is built only when it is `plan-go` and its last check does not say "Revise first".
+  - A plan whose check says "Revise first" is checked again after the revision. A group is built only when it is `plan-go` and its last check does not say "Revise first". If it still says so after two re-checks from the orchestrator, the group gets `plan-no-go`.
 - **When a helper hands back:** read the record, and run any review the builder left for the orchestrator. Record the line with `handback.py record` (or `record-missing`). Only then change `WORKLIST.md`. Then check the budget with `runs_cost.py`.
 - **Verify step:** before a group counts as done, a verifier with a fresh context checks its pull request against the plan. At most two verifier runs and one fix round for a group.
 - **After the run:** what you read and decide.
@@ -128,7 +128,7 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 - Read first, and reproduce each defect.
 - Run `/fit-plan-assist` once before writing the plan.
 - Write the plan in the repository's form. Recommend one option per choice, and list the limits left open.
-- Validate with `/fit-validate-plan mode:agent` (after a second opinion if the run uses one). After "Revise first", fix the plan and run it once more.
+- Validate with `/fit-validate-plan mode:agent` (after a second opinion if the run uses one). After "Revise first", fix the plan and run it once more. If it still says so, return: the orchestrator decides, and its re-checks have their own limit of two.
 - End with a "## Verdict" section (`go`, `go without #N`, `no-go`).
 - Write the hand-back record. Change no code.
 

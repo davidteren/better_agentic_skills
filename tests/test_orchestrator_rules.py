@@ -25,6 +25,7 @@ class OrchestratorRulesTest(unittest.TestCase):
                 self.assertIn("A helper may draft the text", close)
                 self.assertIn("It writes neither file", close)
                 self.assertIn("add no `runs.jsonl` line", close)
+                self.assertIn("If the run cap is passed, start no helper", close)
                 self.assertIn('add one line to `STATE.md` that starts with "summary:"', close)
         run = section(RUN, "The run\n")
         self.assertIn("a helper may draft the text", run)
@@ -40,7 +41,8 @@ class OrchestratorRulesTest(unittest.TestCase):
                 self.assertIn("Count every running builder before you start or resume one: first builds, "
                               "fix rounds, resumed builders", build)
                 self.assertIn(hold, build)
-        self.assertIn("its group keeps the turn: start no builder for another group",
+        self.assertIn("its group keeps the turn: start no builder for another group until this group is `merged`, "
+                      "`blocked`, `blocked: review-loop` or final.",
                       section(INTEGRATION, "Phase 2: build"))
 
     def test_a_revised_plan_is_checked_again(self):
@@ -51,9 +53,10 @@ class OrchestratorRulesTest(unittest.TestCase):
                               "Build a group only when its status is `plan-go` and its last plan check does not "
                               'say "Revise first".', plan)
                 self.assertIn('"plan re-check <n>: <group>"', plan)
-                self.assertIn("after two re-checks, set `plan-no-go`", plan)
-                self.assertIn('If it says "Revise first", set the group back to `planning`',
-                              section(path, "Phase 2: build"))
+                self.assertIn("after two re-checks that you sent, set `plan-no-go`", plan)
+                build = section(path, "Phase 2: build")
+                self.assertIn('If it says "Revise first", or if it is missing, set the group back to `planning`', build)
+                self.assertIn('remove the "waits for" note and set its status from its plan', build)
                 self.assertIn('a plan check that says "Revise first": the group keeps `planning`',
                               section(path, "How helpers run"))
         self.assertIn('the verdict is `no-go` or the plan check does not say "Revise first"', section(RUN, "Every start, in order"))

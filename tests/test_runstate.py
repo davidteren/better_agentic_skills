@@ -562,5 +562,29 @@ class PlanClaimTest(RunMixin, unittest.TestCase):
         self.assertEqual(run("plan-claim", one).returncode, 2)
 
 
+class PlanClaimDocsTest(unittest.TestCase):
+    def claim_rule(self, name):
+        text = (T / name).read_text(encoding="utf-8")
+        start = text.index("- Then take the planning claim")
+        end = text.index("- Do the work that needs no planner.", start)
+        return " ".join(text[start:end].split())
+
+    def test_the_claim_rule_is_the_same_in_both_run_files(self):
+        rule = self.claim_rule("ORCHESTRATOR.main-branch.md")
+        self.assertEqual(rule, self.claim_rule("ORCHESTRATOR.integration-branch.md"))
+        for text in ('runstate.py" plan-claim "<orchestration folder>/<project>/<run folder>" --session "<session>"',
+                     "Exit 0", "Exit 1", "Exit 2", "runstate.py plan-release", "`runstate.py release` also removes",
+                     "before each `SendMessage` that resumes a planner"):
+            self.assertIn(text, rule)
+
+    def test_the_docs_name_the_claim(self):
+        files = (P / "docs" / "FILES.md").read_text(encoding="utf-8")
+        for text in ("## `PLAN-CLAIM` (orchestration root)", "PLAN-CLAIM.mutex", "plan-claim", "plan-release",
+                     "plan claim:", "| `PLAN-CLAIM` (root) |"):
+            self.assertIn(text, files)
+        status = (P / "skills" / "ba-orchestration-status" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("plan claim:", status)
+
+
 if __name__ == "__main__":
     unittest.main()

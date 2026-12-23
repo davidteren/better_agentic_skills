@@ -45,6 +45,6 @@ The start command checks the lock by itself. So the steps below are only for a r
 
 ## Start a new session
 
-If "Run state" says complete, start no session. Else open a new Claude Code session in `<project folder>`, on <orchestrator model> at effort <effort>, and paste the last line of this file as the first message. A terminal session cannot change its model, and the review gate needs the strongest model at `high`. So from a terminal, start on that model: `claude --model <alias of the strongest model> --effort high "/ba-orchestration-run <orchestration folder>/<project>/<run folder>"`.
+If "Run state" says complete, start no session. If it says running and the time above is at most 120 minutes ago, start no session: the old session still holds the run, and the start is refused ("Take over the run", step 3). Else open a new Claude Code session in `<project folder>`, on <orchestrator model> at effort <effort>, and paste the last line of this file as the first message. A terminal session cannot change its model, and the review gate needs the strongest model at `high`. So from a terminal, start on that model: `claude --model <alias of the strongest model> --effort high "/ba-orchestration-run <orchestration folder>/<project>/<run folder>"`.
 
 /ba-orchestration-run <orchestration folder>/<project>/<run folder>

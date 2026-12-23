@@ -140,9 +140,10 @@ class PlanCoverageTest(unittest.TestCase):
     def test_run_folder_subfolders_and_names_are_run_files(self):
         changed = ["reports/A.md", "plans/A-plan.md", "returns/A-builder.json", "state/A-builder.json",
                    "briefs/A-builder.md", "RULES.md", "notes/DECISIONS.md", "SUMMARY.md", "RETRO.md",
+                   "HANDOFF.md",
                    "docs/plans/A-plan.md", "docs/reports/x.md", "reports"]
         result = pc.coverage(units_of(), changed)
-        self.assertEqual(result["run_files"], changed[:9])
+        self.assertEqual(result["run_files"], changed[:10])
         self.assertEqual(result["out_of_scope"], ["docs/plans/A-plan.md", "docs/reports/x.md", "reports"])
         planned = pc.coverage([("U1", ["reports/"])], ["reports/A.md"])
         self.assertEqual((planned["run_files"], planned["out_of_scope"]), ([], []))

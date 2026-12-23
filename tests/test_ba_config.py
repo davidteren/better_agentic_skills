@@ -133,7 +133,7 @@ class ParseTest(unittest.TestCase):
             for bad in ("handoff: yes\n", 'handoff: "true"\n', "handoff: ~/x\n"):
                 with self.assertRaises(ba_config.ConfigError) as caught:
                     ba_config.parse(bad, "f.yml", keys)
-                self.assertIn("takes true or false", str(caught.exception))
+                self.assertIn("takes true or false with no quotes", str(caught.exception))
 
 
 class FileTest(ConfigTestCase):

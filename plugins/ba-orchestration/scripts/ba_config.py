@@ -134,7 +134,7 @@ def _value(text, key, path, number):
         raise ConfigError(path, number, "the key '%s' has no value" % key)
     if key in RULE_SWITCHES or key == HANDOFF_KEY:
         if quoted or value not in ("true", "false"):
-            raise ConfigError(path, number, "'%s' takes true or false, not '%s'" % (key, value))
+            raise ConfigError(path, number, "'%s' takes true or false with no quotes, not '%s'" % (key, value))
         return value == "true"
     if not quoted and value in ("true", "false"):
         raise ConfigError(path, number, "'%s' takes a folder path, not %s" % (key, value))

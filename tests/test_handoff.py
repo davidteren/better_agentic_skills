@@ -36,6 +36,10 @@ class FormTest(unittest.TestCase):
         self.assertEqual(form[-1], "/ba-orchestration-run <orchestration folder>/<project>/<run folder>")
         self.assertIn("Write complete only when a new start of the run has nothing to do", flat(FORM))
 
+    def test_no_new_session_while_the_old_one_runs(self):
+        self.assertIn("If it says running and the time above is at most %d minutes ago, start no session"
+                      % (runstate.STALE_SECONDS // 60), flat(FORM))
+
     def test_the_sections_and_their_order(self):
         text = FORM.read_text(encoding="utf-8")
         places = [text.index("\n## %s\n" % name) for name in (
@@ -65,7 +69,7 @@ class RulesTest(unittest.TestCase):
                        "release the lock.",
                        'then the `handoff` setting ("The handoff").',
                        SHOW, "`handoff: false`: write no `HANDOFF.md`", "Not current:", "Delete nothing.",
-                       "it does not stop the run", "do not write `HANDOFF.md`",
+                       "it does not stop the run", "Then write `HANDOFF.md` one time", "do not write `HANDOFF.md`",
                        "write `HANDOFF.md` between the two"):
             self.assertIn(phrase, text)
 
@@ -77,9 +81,12 @@ class RulesTest(unittest.TestCase):
             rules.append(found[0])
             for phrase in ("Then write `HANDOFF.md` one last time", '"Run state" says complete only when'):
                 self.assertIn(phrase, flat(path), path.name)
+            self.assertIn("a new start of the run has nothing to do, now or later: no group ends as `parked` or "
+                          "`waiting`", flat(path), path.name)
+        self.assertIn("the run did not take the merge-refused exit", flat(TEMPLATES / "ORCHESTRATOR.integration-branch.md"))
         self.assertEqual(rules[0], rules[1])
         for phrase in ("tools/HANDOFF.md", "first the three handoff lines, last the start prompt", SHOW,
-                       "then the release of the lock", "you do not hold the lock", "With `false`, write no"):
+                       "then the release of the lock", "you do not hold the lock", "one time at each start", "With `false`, write no"):
             self.assertIn(phrase, rules[0])
 
 

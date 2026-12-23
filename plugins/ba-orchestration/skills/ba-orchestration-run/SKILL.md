@@ -280,7 +280,8 @@ older version, whose `ORCHESTRATOR.md` does not name the file.
    - Any other result (exit 1 means that a config file is not valid; also an output with no `handoff:` line):
      add one line to `STATE.md` with the message, say in the chat that the setting could not be read, and
      write the file. A read that fails does not turn the handoff off, and it does not stop the run.
-2. When. Write `HANDOFF.md` again, in full, at each moment in "Keep the state fresh" and before each stop: a
+2. When. Write `HANDOFF.md` one time at each start (step 6 of "Every start, in order"), so it does not keep the
+   name of the old session. Write it again, in full, at each moment in "Keep the state fresh" and before each stop: a
    usage limit, a hand-over to a new orchestrator session, the end of the run.
 3. The form. `tools/HANDOFF.md` is the form. Fill each part in angle brackets. Keep the order of its sections.
    The first lines are the three handoff lines. The last line is the start prompt with the full path of the run
@@ -354,5 +355,5 @@ this order:
      write no state files. Use `WORKLIST.md` for every group.
    - Start no helper in this step. Use these readings in step 7.
 6. Read `ORCHESTRATOR.md` in full, then the last stop block of `STATE.md`, `WORKLIST.md`, `RULES.md` and
-   `DECISIONS.md`.
+   `DECISIONS.md`. Then write `HANDOFF.md` one time, unless the `handoff` setting is `false` ("The handoff").
 7. Run the file's phases. When a group's pull request has merged, run the worktree commands in `ORCHESTRATOR.md` ("When a pull request has merged"): `git -C "<project folder>" fetch origin`, then `python3 "<run folder>/tools/scripts/worktree_cleanup.py" remove --repo "<project folder>" --branch "<group branch>" --base "origin/<base branch>"`, with the base that `ORCHESTRATOR.md` names (`origin/<integration branch>` in an integration run). It removes a worktree only when that worktree is clean (no changed, untracked or ignored file) and its commits are already in the base. It never uses `--force`. On a resume, this is how pull requests that David merged after the run stopped get their worktrees removed.

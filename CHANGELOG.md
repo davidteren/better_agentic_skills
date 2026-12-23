@@ -2,6 +2,18 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.23 (23 Dec 2026)
+
+A run now records each process that it starts, and its close-out stops only those (part of issue #59).
+
+- New script `resources.py`. `start` runs a command, such as a local server, and writes a record to `resources/<id>.json` in the run folder: the process id, the start time of the process, a random token that the command carries in its environment and, at the end, the exit status. `status` says for each record if the process is live, exited or unknown. `close` sends SIGTERM to each live process of the run, waits 30 seconds at most, and names what is left. It can run again.
+- No proof, no signal: `close` signals a process only when the process id, the start time and the token all fit the record, and the record was written for this run folder. A process id that another process took is "exited". A process that cannot be proved is "unknown" and gets no signal. On macOS that includes each server that sets its own process title, because the system then hides its environment. The script never sends SIGKILL, and it leaves the process of a helper whose state is not `done` or `stopped`.
+- A helper that runs inside the harness has no process of its own. Its line says "unknown", never "exited".
+- The run skill and both `ORCHESTRATOR.md` templates run `resources.py close` before the summary and before the release of the lock, and write "Processes left" in the summary. The release of the lock no longer reads as proof that the processes ended. A start reads `resources.py status`, so it does not start a second server for a service that still runs.
+- The rules template starts a local server through `resources.py start`. The command must stay in the foreground and have no shell syntax. A server whose command returns at once (a daemon start, a container) is started without the script, and its stop command goes under "Servers started".
+- A run that was prepared before this version keeps its own `ORCHESTRATOR.md` and `RULES.md`, so it records no process. The run skill still runs `resources.py close` at the end of a session, and it then finds no record.
+- Not in this version: the controls for memory pressure, the repeat-run check, and a stop of a process that ignores SIGTERM. Issue #59 stays open for them.
+
 ## 0.8.22 (23 Dec 2026)
 
 A run's pull requests land in order (issue #55).

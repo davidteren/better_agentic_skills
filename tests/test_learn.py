@@ -84,7 +84,14 @@ class LearnCase(unittest.TestCase):
         folder = (run or self.run_folder) / "learn"
         folder.mkdir(exist_ok=True)
         (folder / ("pr-%d.json" % number)).write_text(json.dumps(
-            {"number": number, "repo": repo, "comments": {"nodes": []}, "reviewThreads": {"nodes": []}}), encoding="utf-8")
+            {"number": number, "repo": repo, "comments": {"totalCount": 0, "nodes": []},
+             "reviewThreads": {"totalCount": 0, "nodes": []}}), encoding="utf-8")
+
+    def clean_records(self, run=None):
+        """Give the run records with no fault. The fixture holds a broken line."""
+        run = run or self.run_folder
+        (run / "runs.jsonl").write_text('{"group": "B", "pr": null}\n', encoding="utf-8")
+        (run / "returns").mkdir(exist_ok=True)
 
     def draft(self, text, run=None):
         path = Path(self.temp.name) / "draft.md"
@@ -423,12 +430,12 @@ class LeakCheckTest(LearnCase):
                 self.assertEqual((code, out[:6]), (0, "clean:"), out)
 
     def test_a_check_with_no_saved_pull_request_says_what_it_does_not_know(self):
-        self.assertIn("note: pull request 8 of the records is not saved.", self.draft("# A title\n\nText.\n")[1])
+        self.assertIn("pull request 8 of the records or the worklist is not saved.", self.draft("# A title\n\nText.\n")[1])
         self.save_pull_request(8)
+        self.clean_records()
         self.assertNotIn("note:", self.draft("# A title\n\nText.\n")[1])
-        for name in ("runs.jsonl", "learn/pr-7.json", "learn/pr-8.json"):
-            (self.run_folder / name).unlink()
-        shutil.rmtree(self.run_folder / "returns")
+        for path in [*(self.run_folder / "learn").glob("pr-*.json"), *(self.run_folder / "returns").glob("*.json")]:
+            path.unlink()
         code, out, _ = self.draft("# A title\n\nText.\n")
         self.assertEqual(code, 0)
         self.assertIn("note: no pull request of the project is saved", out)
@@ -514,6 +521,7 @@ class PostTest(LearnCase):
         self.drafts = self.run_folder / "learn" / "drafts"
         self.drafts.mkdir()
         self.save_pull_request(8)
+        self.clean_records()
         (self.drafts / "brief-too-vague.md").write_text(
             "# Name the base branch in a brief\n\n## What\n\nA brief did not name the base branch.\n", encoding="utf-8")
         self.gh = mock.patch.object(learn, "run_gh", return_value=(
@@ -562,13 +570,70 @@ class PostTest(LearnCase):
         self.gh.assert_not_called()
         self.assertFalse((self.run_folder / "learn" / "posted.jsonl").exists())
 
-    def test_a_pull_request_of_the_records_that_is_not_saved_stops_the_post(self):
-        (self.run_folder / "learn" / "pr-8.json").unlink()
-        self.refused_post("pull request 8 of the records is not saved")
+    def test_a_pull_request_that_is_not_saved_stops_the_post(self):
+        reason = "pull request 9 of the records or the worklist is not saved"
+        for name, text in (("runs.jsonl", '{"pr": 9}\n'), ("returns/B-builder.json", '{"pr": 9}'),
+                           ("WORKLIST.md", "| 1 | B | verified #9 (2026-02-01 10:00) |\n")):
+            with self.subTest(name=name):
+                path = self.run_folder / name
+                old = path.read_text(encoding="utf-8") if path.is_file() else None
+                path.write_text(text, encoding="utf-8")
+                self.refused_post(reason)
+                path.unlink() if old is None else path.write_text(old, encoding="utf-8")
+        self.assertEqual(call("post", "--run", self.run_folder, "--key", "brief-too-vague")[0], 0)
+
+    def test_records_that_are_not_there_stop_the_post(self):
+        (self.run_folder / "runs.jsonl").unlink()
+        self.refused_post("runs.jsonl is not there")
+        self.clean_records()
+        shutil.rmtree(self.run_folder / "returns")
+        self.refused_post("the folder returns is not there")
+
+    def test_a_record_that_can_hide_a_pull_request_stops_the_post(self):
+        lines, record = self.run_folder / "runs.jsonl", self.run_folder / "returns" / "B-builder.json"
+        for text in (b"{", b"5", b"null", b"\xff"):
+            with self.subTest(text=text):
+                lines.write_bytes(b'{"pr": null}\n' + text + b"\n")
+                self.refused_post("runs.jsonl cannot be read" if text == b"\xff"
+                                  else "line 2 of runs.jsonl is not a JSON object")
+        self.clean_records()
+        for text in (b"{", b"\xff"):
+            with self.subTest(text=text):
+                record.write_bytes(text)
+                self.refused_post("returns/B-builder.json cannot be read")
+        for text in ('{"pr": "9"}', '{"pr": 0}', '{"pr": -9}', '{"pr": true}', '{"pr": 9.0}', '{"pr": [9]}',
+                     '{"pr": ""}', "{}"):
+            with self.subTest(text=text):
+                record.write_text(text, encoding="utf-8")
+                self.refused_post("returns/B-builder.json has no pull request number")
+                record.unlink()
+                lines.write_text(text + "\n", encoding="utf-8")
+                self.refused_post("line 1 of runs.jsonl has no pull request number")
+                self.clean_records()
+        record.write_text("[]", encoding="utf-8")
+        self.refused_post("returns/B-builder.json has no pull request number")
+
+    def test_a_cut_pull_request_stops_the_post(self):
+        path = self.run_folder / "learn" / "pr-7.json"
+        good = path.read_text(encoding="utf-8")
+        for part, change in (
+                ("reviewThreads", lambda data: data["reviewThreads"]),
+                ("comments", lambda data: data["comments"]),
+                ("comments of a thread", lambda data: data["reviewThreads"]["nodes"][-1]["comments"])):
+            for total in (900, None, "2"):
+                with self.subTest(part=part, total=total):
+                    data = json.loads(good)
+                    change(data)["totalCount"] = total
+                    path.write_text(json.dumps(data), encoding="utf-8")
+                    self.refused_post("learn/pr-7.json holds only a part of the %s." % part)
+        data = json.loads(good)
+        data["commits"]["totalCount"] = 900  # a commit holds no name that the check reads
+        path.write_text(json.dumps(data), encoding="utf-8")
+        self.assertEqual(call("post", "--run", self.run_folder, "--key", "brief-too-vague")[0], 0)
 
     def test_no_saved_pull_request_of_the_project_stops_the_post(self):
-        (self.run_folder / "runs.jsonl").unlink()
-        shutil.rmtree(self.run_folder / "returns")
+        for path in (self.run_folder / "returns").glob("*.json"):
+            path.unlink()
         for number in (7, 8):
             self.save_pull_request(number, repo=learn.PLUGIN_REPO)
         self.refused_post("no pull request of the project is saved")
@@ -705,7 +770,7 @@ class FetchTest(LearnCase):
         with mock.patch.object(learn, "run_gh", side_effect=[self.answer(7), self.answer(8)]):
             code, _, err = call("fetch", "--run", self.run_folder, "--repo", "acme/myapp")
         self.assertEqual(code, 0)
-        self.assertIn("skipped: a record names the pull request '12', which is not a number", err)
+        self.assertIn('skipped: returns/B-builder.json has no pull request number and no null in "pr"', err)
 
     def test_a_repository_that_is_not_owner_and_name_is_refused(self):
         code, _, err = call("fetch", "--run", self.run_folder, "--repo", "myapp")

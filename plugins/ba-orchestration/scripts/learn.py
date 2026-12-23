@@ -36,17 +36,21 @@ address, a token. It also finds a name that is split by Markdown, HTML or a line
 encoded. It changes nothing. A run of the plugin's own repository keeps its name, its numbers and
 its paths: the project folder has the name of the plugin, and at least one pull request is saved, and each one is of
 the repository of the plugin.
-The check knows only the names that it can read. It prints a "note:" line after "clean:" when a pull
-request that the records name is not saved, when a saved file cannot be read, or when no pull
-request of the project is saved: a login, a path or a repository is then not known. It does not know
-a name in look-alike letters of another alphabet, a customer or a class name. So the user reads
-each draft.
+The check knows only the names that it can read: the project folder, the run folder and the saved pull
+requests. It prints one "note:" line after "clean:" with each reason why this list is not complete:
+runs.jsonl or the folder returns is not there; a record, or a line of runs.jsonl, cannot be read or
+has no number and no null in "pr"; a pull request of the records or of WORKLIST.md is not saved; a
+saved file cannot be read; a saved file holds only a part of the threads or comments; no pull request
+of the project is saved. It does not know a name in look-alike letters of another alphabet, a
+customer or a class name. So the user reads each draft.
 
 post runs the same check on learn/drafts/<KEY>.md (":" in KEY becomes "-"; the first line is
 "# <title>"), and only then makes one issue in the repository of the plugin, or one comment on the
-issue N (the comment starts with the title). It refuses a key that is not a plugin lesson in learn/groups.json, and a key that
-learn/posted.jsonl holds. It also refuses each draft in the cases of the "note:" line of check: run
-fetch first. There is no option to post all the same. It logs the write in github-writes.jsonl.
+issue N (the comment starts with the title). It refuses a key that is not a plugin lesson in
+learn/groups.json, and a key that learn/posted.jsonl holds. It also refuses each draft while check has a reason for its
+"note:" line. Run fetch first. If the reason stays (fetch reads only the first 100
+threads, 100 comments and 50 comments of each thread), the user can post by hand.
+There is no option to post all the same. It logs the write in github-writes.jsonl.
 Run post only when the user of the session typed the yes for that key in that session.
 
 Exit 0: done, or the draft is clean. Exit 1: refused, with one "refused:" or "unsorted:" line for
@@ -94,6 +98,9 @@ QUERY = """query($owner: String!, $name: String!, $number: Int!) {
   } }
 }"""
 
+NOT_COMPLETE = ("So the leak check can miss a name of the project, and post refuses the draft. Run fetch first. "
+                "If the reason stays, the user can post by hand.")
+LISTED = re.compile(r"\b(?:pr-open|verified|needs-fix|merged) #(\d+)")  # the states of WORKLIST.md
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 URL = re.compile(r"(?<![a-z0-9])[a-z][a-z0-9+.-]*://[^\s<>()\[\]\"'`]+", re.I)
 # A web address with no scheme. A path that starts with a file name, such as "a.py/b", is refused too.
@@ -142,20 +149,27 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def parse_lines(path):
+    """Return ([(line number, JSON object)], one problem for each broken line) of a .jsonl file."""
+    found, problems = [], []
+    for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
+        try:
+            entry = json.loads(line) if line.strip() else None
+        except ValueError:
+            entry = line
+        if isinstance(entry, dict):
+            found.append((number, entry))
+        elif line.strip():
+            problems.append("line %d of %s is not a JSON object" % (number, path.name))
+    return found, problems
+
+
 def read_lines(path):
     """Return the JSON objects of a .jsonl file. A broken line is left out, with one "skipped:" line."""
-    found = []
-    if path.is_file():
-        for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
-            try:
-                entry = json.loads(line) if line.strip() else None
-            except ValueError:
-                entry = line
-            if isinstance(entry, dict):
-                found.append(entry)
-            elif entry is not None:
-                print("skipped: line %d of %s is not a JSON object" % (number, path.name), file=sys.stderr)
-    return found
+    found, problems = parse_lines(path) if path.is_file() else ([], [])
+    for problem in problems:
+        print("skipped: " + problem, file=sys.stderr)
+    return [entry for _, entry in found]
 
 
 def short(text):
@@ -190,26 +204,54 @@ def login(node):
 # fetch
 
 def record_numbers(run):
-    records = read_lines(run / "runs.jsonl")
+    """Return (the pull request numbers of the records, one problem for each place that can hide a number)."""
+    records, problems = [], []
+    if (run / "runs.jsonl").is_file():
+        try:
+            lines, problems = parse_lines(run / "runs.jsonl")
+            records = [("line %d of runs.jsonl" % number, entry) for number, entry in lines]
+        except (OSError, ValueError):
+            problems = ["runs.jsonl cannot be read"]
+    else:
+        problems = ["runs.jsonl is not there"]
+    if not (run / "returns").is_dir():
+        problems.append("the folder returns is not there")
     for path in sorted((run / "returns").glob("*.json")):
         try:
-            records.append(read_json(path))
-        except ValueError:
-            print("skipped: %s is not JSON" % path.name, file=sys.stderr)
+            records.append(("returns/" + path.name, read_json(path)))
+        except (OSError, ValueError):
+            problems.append("returns/%s cannot be read" % path.name)
     numbers = set()
-    for record in records:
-        number = record.get("pr") if isinstance(record, dict) else None
+    for place, record in records:
+        number = record.get("pr", "") if isinstance(record, dict) else ""
         if type(number) is int and number > 0:
             numbers.add(number)
         elif number is not None:
-            print("skipped: a record names the pull request %r, which is not a number" % (number,), file=sys.stderr)
-    return sorted(numbers)
+            problems.append('%s has no pull request number and no null in "pr"' % place)
+    return sorted(numbers), problems
+
+
+def cut_parts(data):
+    """Return the parts of a saved pull request that hold names and that are not complete, or do not say so."""
+    parts = [(name, data) for name in ("reviewThreads", "comments")]
+    parts += [("comments of a thread", thread) for thread in nodes(data, "reviewThreads")]
+    cut = []
+    for name, holder in parts:
+        key = "comments" if name == "comments of a thread" else name
+        total = (holder.get(key) or {}).get("totalCount")
+        if type(total) is not int or total > len(nodes(holder, key)):
+            cut.append(name)
+    return list(dict.fromkeys(cut))
 
 
 def fetch(run, repo, numbers):
     if not REPO.fullmatch(repo):
         return fail("--repo is not OWNER/NAME: %s" % repo)
-    numbers = sorted(set(numbers)) or record_numbers(run)
+    if not numbers:
+        numbers, problems = record_numbers(run)
+        for problem in problems:
+            print("skipped: " + problem, file=sys.stderr)
+    numbers = sorted(set(numbers))
     if not numbers:
         print("fetched: 0 (the records of the run name no pull request)")
         return 0
@@ -233,13 +275,9 @@ def fetch(run, repo, numbers):
             continue
         data["repo"] = repo
         (run / "learn" / ("pr-%d.json" % number)).write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
-        threads = data.get("reviewThreads") or {}
         print("fetched: pull request %d: %d threads" % (number, len(nodes(data, "reviewThreads"))))
-        cut = [part for part in ("reviewThreads", "comments", "commits")
-               if (data.get(part) or {}).get("totalCount", 0) > len(nodes(data, part))]
-        cut += ["comments of a thread" for thread in threads.get("nodes") or []
-                if (thread.get("comments") or {}).get("totalCount", 0) > len(nodes(thread, "comments"))][:1]
-        for part in cut:
+        commits = data.get("commits") or {}
+        for part in cut_parts(data) + (["commits"] if commits.get("totalCount", 0) > len(nodes(data, "commits")) else []):
             print("cut: pull request %d has more %s than one query reads; the rest is not in the file" % (number, part))
     return 2 if failed else 0
 
@@ -507,7 +545,7 @@ def known_names(run):
 
 
 def saved_files(run):
-    """Return (path, data) for each learn/pr-<N>.json. The data is None when a name can be missing from the file."""
+    """Return (path, data) for each learn/pr-<N>.json. The data is None when the file cannot be read."""
     found = []
     for path in sorted((run / "learn").glob("pr-*.json")):
         try:
@@ -521,13 +559,19 @@ def saved_files(run):
 
 
 def unknown_names(run):
-    """Return one reason for each place where the leak check misses the names of the project."""
+    """Return each reason why the list of names of the leak check is not complete. With one reason, post refuses."""
     saved = saved_files(run)
     names = known_names(run)
-    reasons = ["learn/%s cannot be read" % path.name for path, data in saved if data is None]
+    numbers, reasons = record_numbers(run)
+    for path, data in saved:
+        if data is None:
+            reasons.append("learn/%s cannot be read" % path.name)
+        else:
+            reasons += ["learn/%s holds only a part of the %s" % (path.name, part) for part in cut_parts(data)]
     files = {path.name for path, _ in saved}
-    reasons += ["pull request %d of the records is not saved" % number
-                for number in record_numbers(run) if "pr-%d.json" % number not in files]
+    listed = {int(number) for number in LISTED.findall((run / "WORKLIST.md").read_text(encoding="utf-8"))}
+    reasons += ["pull request %d of the records or the worklist is not saved" % number
+                for number in sorted(listed.union(numbers)) if "pr-%d.json" % number not in files]
     if not reasons and names is not None and not names["the repository of the project"]:
         reasons.append("no pull request of the project is saved")
     return reasons
@@ -596,8 +640,7 @@ def check(run, path):
     print("clean: %s" % path)
     reasons = unknown_names(run)
     if reasons:
-        print("note: %s. So the check does not know each login, file path and repository, and post refuses the draft. "
-              "Run fetch first." % "; ".join(reasons))
+        print("note: %s. %s" % ("; ".join(reasons), NOT_COMPLETE))
     return 0
 
 
@@ -626,7 +669,7 @@ def post(run, key, issue):
     problems = leak_problems(run, text)
     reasons = unknown_names(run)
     if reasons:  # a post cannot be taken back, so a check that misses names is not enough
-        problems.append("%s. So the leak check does not know each name of the project. Run fetch first." % "; ".join(reasons))
+        problems.append("%s. %s" % ("; ".join(reasons), NOT_COMPLETE))
     for line in problems:
         refuse(line)
     if problems:

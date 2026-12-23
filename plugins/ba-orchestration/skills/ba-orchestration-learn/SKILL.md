@@ -117,8 +117,9 @@ with an older version), `<scripts>` is `${CLAUDE_PLUGIN_ROOT}/scripts`.
    and one line that says how many times the finding was seen. Then run
    `python3 "<scripts>/learn.py" check --run "<run>" "<run>/learn/drafts/<key>.md"`. On a `refused:` line, remove
    that text from the draft and check again. A draft that does not pass is not shown as ready. Keep a `note:` line
-   of the check for steps 8 and 10. It says that a pull request is not saved or cannot be read, so the check does not
-   know each name of the project. `learn.py post` refuses each draft until step 1 saved that pull request.
+   of the check for steps 8 and 10. It gives each reason why the check can miss a name of the project: a record or a
+   saved pull request that is not there, cannot be read or is cut. `learn.py post` refuses each draft while there is a
+   reason.
    In a later call, keep a draft that is there when the row of its key did not change, and check it again.
 7. **Name the docs that a lesson makes wrong.** For each row, look for a sentence in the docs, the templates, the
    skills or the agent files of the plugin (or in the rule files of the project) that the lesson shows to be wrong
@@ -135,7 +136,9 @@ with an older version), `<scripts>` is `${CLAUDE_PLUGIN_ROOT}/scripts`.
 10. **Post an accepted plugin lesson, on the user's yes (rule 1).** Take one key at a time. Show the full text of its
     draft, the target (the public repository of the plugin), and "a new issue" or "a comment on issue <number>" (when
     the user names an open issue of the plugin for it). If the check printed a `note:` line, do step 1 again and do
-    not ask: the post is refused. Then ask: "Post <key>? A post cannot be taken back." Only a yes to that question
+    not ask: the post is refused. If the line stays (step 1 reads only the first part of a large pull request, and it
+    does not repair a record), tell the user the reason and that the user can post the draft by hand, and leave this
+    key. With no `note:` line, go on. Then ask: "Post <key>? A post cannot be taken back." Only a yes to that question
     runs
     `python3 "<scripts>/learn.py" post --run "<run>" --key "<key>"`,
     with `--comment-on <number>` for a comment. A comment starts with the title of the draft in bold. After a
@@ -143,8 +146,7 @@ with an older version), `<scripts>` is `${CLAUDE_PLUGIN_ROOT}/scripts`.
     `posted:` line means that the post is there: report the `error:` line, which says what was not recorded, and do
     not post that key again. Exit 2 with "gh failed" means that the post can be there: tell the user to look at the
     issues of the plugin before a second try. If the post is there, set the state of the row to `posted` with its
-    address, and do not post that key again. With another `error:` line or a `refused:` line, nothing was
-    posted.
+    address, and do not post that key again. With another `error:` line or a `refused:` line, nothing was posted.
 
 ## In an orchestrated run
 

@@ -132,7 +132,7 @@ line. Do not use context retrieval or read the working files.
      If you cannot read the CI config or one version, note that with the reason. Do not guess a version.
    - **Review rules and reviewer.** Find the review rule files of the project: for example `REVIEW.md`,
      `CODING_STANDARDS.md`, `.github/copilot-instructions.md`, a rules folder of a coding tool, or a file that
-     `AGENTS.md` names for reviews. Find the project's own reviewer: a review agent or a review skill in the
+     `AGENTS.md` or `CLAUDE.md` names for reviews. Find the project's own reviewer: a review agent or a review skill in the
      repository, or a hosted reviewer that a comment or a label on the pull request starts (the CI config shows
      it). Mark a hosted reviewer "free" only when the project's rules say that a review costs no money and no
      paid quota, or when the user says so now. If the rules do not say it, ask the user one time. With no yes,
@@ -183,8 +183,8 @@ line. Do not use context retrieval or read the working files.
      write "(the project's own reviewer)" after that step. For a hosted reviewer that is marked
      "do not start", add an open question to `DECISIONS.md`: the default "do not start", and that the owner
      can change the mark on its line in `RULES.md` to "free" before the run starts. For a reviewer that a label
-     starts, add that the owner also adds that existing label to "Labels for this run" in `RULES.md` and to each
-     builder brief. The run never starts a paid bot.
+     starts, add that with the change to "free" the owner also adds that existing label to "Labels for this run" in `RULES.md` and to each
+     builder brief. Until then, leave that label out of both. The run never starts a paid bot.
    - Replace every `<orchestration folder>` with the orchestration folder, as a full path. `ba_config.py` refuses
      a folder with a space, a tab, a quote, a backslash, `$` or a backtick (also the default one), so the commands
      work without quotes. If the path holds one anyway, stop and tell the user.

@@ -31,6 +31,8 @@ class LocalServicesTest(unittest.TestCase):
                      "If the line has no setting, do not start the server: do as rule 2 says.",
                      "Use it only when it is the version CI uses.",
                      "Install nothing, and pull no image.",
+                     "use the project's own setting, never the setting on that line.",
+                     'If no local server answers, write "none" as the local version, and name the tests',
                      '"Local gate version: <service>: local <version or not known>, CI <version>"',
                      'under "Servers started": the command, the port and the command that stops it',
                      '"Servers started: none"',

@@ -55,6 +55,8 @@ class ProjectReviewerTest(unittest.TestCase):
                      'Fill "Project review rules and reviewer" in `RULES.md` from step 1',
                      "with the review steps of builder rule 5",
                      'write "(the project\'s own reviewer)" after that step',
+                     '`AGENTS.md` or `CLAUDE.md` names for reviews',
+                     'Until then, leave that label out of both.',
                      'also adds that existing label to "Labels for this run" in `RULES.md` and to each builder brief',
                      "The run never starts a paid bot."):
             self.assertIn(text, steps, text)

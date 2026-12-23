@@ -1,0 +1,8 @@
+{
+ "schema_version": 1,
+ "group": "A",
+ "role": "builder",
+ "pr": 7,
+ "outcome": "ready",
+ "partial": false
+}

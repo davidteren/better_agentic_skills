@@ -1,0 +1,4 @@
+{"id": "aaaaaaaaaaa1", "pr": 3, "run": "2026-01-10-first", "scope": "", "source": "thread", "text": "The new export has no test.", "theme": ""}
+{"id": "aaaaaaaaaaa2", "pr": 3, "run": "2026-01-10-first", "scope": "", "source": "thread", "text": "The brief did not name the base branch.", "theme": ""}
+{"id": "aaaaaaaaaaa3", "pr": 4, "run": "2026-01-10-first", "scope": "", "source": "thread", "text": "The error of the parser is dropped.", "theme": ""}
+{"id": "aaaaaaaaaaa4", "pr": 4, "run": "2026-01-10-first", "scope": "", "source": "comment", "text": "Review summary: 2 findings.", "theme": ""}

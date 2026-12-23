@@ -1,0 +1,129 @@
+{
+ "number": 7,
+ "url": "https://example.invalid/acme/myapp/pull/7",
+ "state": "MERGED",
+ "merged": true,
+ "mergedAt": "2026-02-01T12:00:00Z",
+ "baseRefName": "main",
+ "headRefName": "feat/export",
+ "headRefOid": "abc1234000000000000000000000000000000000",
+ "mergeCommit": {
+  "oid": "9990000000000000000000000000000000000abc"
+ },
+ "commits": {
+  "totalCount": 1,
+  "nodes": [
+   {
+    "commit": {
+     "oid": "abc1234000000000000000000000000000000000",
+     "messageHeadline": "Add the export",
+     "committedDate": "2026-02-01T08:00:00Z"
+    }
+   }
+  ]
+ },
+ "comments": {
+  "totalCount": 2,
+  "nodes": [
+   {
+    "author": {
+     "__typename": "Bot",
+     "login": "review-bot"
+    },
+    "body": "<!-- summary -->Review summary: 3 findings.",
+    "createdAt": "2026-02-01T09:00:00Z",
+    "url": "https://example.invalid/acme/myapp/pull/7#r1"
+   },
+   {
+    "author": {
+     "__typename": "User",
+     "login": "sam-dev"
+    },
+    "body": "Thank you. I merge this today.",
+    "createdAt": "2026-02-01T09:00:00Z",
+    "url": "https://example.invalid/acme/myapp/pull/7#r2"
+   }
+  ]
+ },
+ "reviewThreads": {
+  "totalCount": 3,
+  "nodes": [
+   {
+    "isResolved": true,
+    "isOutdated": false,
+    "path": "lib/billing.py",
+    "comments": {
+     "totalCount": 2,
+     "nodes": [
+      {
+       "author": {
+        "__typename": "Bot",
+        "login": "review-bot"
+       },
+       "body": "<!-- finding -->The new option has no test.",
+       "createdAt": "2026-02-01T09:00:00Z",
+       "url": "https://example.invalid/acme/myapp/pull/7#r3"
+      },
+      {
+       "author": {
+        "__typename": "User",
+        "login": "sam-dev"
+       },
+       "body": "**Claude:** Fixed in abc1234. The test is in the same commit.",
+       "createdAt": "2026-02-01T09:00:00Z",
+       "url": "https://example.invalid/acme/myapp/pull/7#r4"
+      }
+     ]
+    }
+   },
+   {
+    "isResolved": true,
+    "isOutdated": false,
+    "path": "lib/money.py",
+    "comments": {
+     "totalCount": 2,
+     "nodes": [
+      {
+       "author": {
+        "__typename": "Bot",
+        "login": "review-bot"
+       },
+       "body": "The error of the rounding is dropped.",
+       "createdAt": "2026-02-01T09:00:00Z",
+       "url": "https://example.invalid/acme/myapp/pull/7#r5"
+      },
+      {
+       "author": {
+        "__typename": "User",
+        "login": "sam-dev"
+       },
+       "body": "**Claude:** Fixed in def5678.",
+       "createdAt": "2026-02-01T09:00:00Z",
+       "url": "https://example.invalid/acme/myapp/pull/7#r6"
+      }
+     ]
+    }
+   },
+   {
+    "isResolved": false,
+    "isOutdated": false,
+    "path": "README.md",
+    "comments": {
+     "totalCount": 1,
+     "nodes": [
+      {
+       "author": {
+        "__typename": "User",
+        "login": "sam-dev"
+       },
+       "body": "The brief did not say which branch to use.",
+       "createdAt": "2026-02-01T09:00:00Z",
+       "url": "https://example.invalid/acme/myapp/pull/7#r7"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "repo": "acme/myapp"
+}

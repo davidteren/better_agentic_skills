@@ -1,0 +1,33 @@
+{
+ "schema_version": 1,
+ "group": "A",
+ "role": "verifier",
+ "pr": 7,
+ "head": "abc1234000000000000000000000000000000000",
+ "result": "gaps",
+ "units": [
+  {
+   "unit": "U1",
+   "status": "done",
+   "evidence": "lib/billing.py holds the new option."
+  },
+  {
+   "unit": "U2",
+   "status": "partly",
+   "evidence": "The test of the export is not there."
+  }
+ ],
+ "out_of_scope": [
+  "lib/extra.py: not in the plan"
+ ],
+ "hard_stops": [],
+ "unchecked_claims": [
+  "The export is faster.",
+  "The suite passes on the old version."
+ ],
+ "open_questions": [],
+ "outcome": "gaps",
+ "partial": false,
+ "written_by": "helper",
+ "ended_at": "2026-02-01T10:00:00Z"
+}

@@ -615,6 +615,11 @@ class PlanClaimDocsTest(unittest.TestCase):
                      "before each `SendMessage` that resumes a planner"):
             self.assertIn(text, rule)
 
+    def test_the_merge_order_planner_also_waits_for_the_claim(self):
+        text = (T / "ORCHESTRATOR.integration-branch.md").read_text(encoding="utf-8")
+        item = next(line for line in text.splitlines() if "one planner for the merge order" in line)
+        self.assertIn("The checks of item 3, with the planning claim, come first for this planner too.", item)
+
     def test_the_docs_name_the_claim(self):
         files = (P / "docs" / "FILES.md").read_text(encoding="utf-8")
         for text in ("## `PLAN-CLAIM` (orchestration root)", "PLAN-CLAIM.mutex", "plan-claim", "plan-release",

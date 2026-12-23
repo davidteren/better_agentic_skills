@@ -49,7 +49,7 @@ Skip this phase if `origin/<integration branch>` exists.
 
 ## Phase 1: plan
 
-1. If open pull requests must move to the branch, start with one planner for the merge order: the order, the files where they conflict, and what each rebase must keep. Reorder the worklist to match.
+1. If open pull requests must move to the branch, start with one planner for the merge order: the order, the files where they conflict, and what each rebase must keep. The checks of item 3, with the planning claim, come first for this planner too. Reorder the worklist to match.
 2. Start one planner for each other group whose "Plan" column names a model, also for a group with the status `waiting`. Every planner runs on **the strongest model, effort `high`**.
 3. Run at most two planners at the same time. A planner changes no code.
    - Plan the risky groups first: the groups whose "Plan fallback" cell in `WORKLIST.md` says `wait`. Then plan the other groups in build order. If the usage limit stops the run, the plans that only the strongest model can write are done.

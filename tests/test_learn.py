@@ -884,6 +884,22 @@ class PostTest(LearnCase):
         lines = [json.loads(line) for line in posted.read_text(encoding="utf-8").splitlines()]
         self.assertEqual([(line["key"], line["url"][-3:]) for line in lines], [("other", "d/1"), ("brief-too-vague", "900")])
 
+    def test_a_line_that_is_added_during_the_post_stays(self):
+        posted = self.run_folder / "learn" / "posted.jsonl"
+        for answer in ((0, "https://github.com/davidteren/better_agentic_skills/issues/900\n", ""), (127, "", "")):
+            with self.subTest(answer=answer):
+                def add_a_line(args, text):
+                    with posted.open("a", encoding="utf-8") as handle:
+                        handle.write('{"key": "other", "url": "unknown"}\n')
+                    return answer
+
+                posted.write_text("", encoding="utf-8")
+                self.gh.side_effect = add_a_line
+                call("post", "--run", self.run_folder, "--key", "brief-too-vague")
+                keys = learn.posted_keys(self.run_folder)[0]
+                self.assertEqual(keys.pop("other"), "unknown")
+                self.assertEqual(list(keys.values()), [answer[1].strip()] if answer[1] else [])
+
     def test_a_post_with_no_address_is_recorded(self):
         self.gh.return_value = (0, "done\n", "")
         code, _, err = call("post", "--run", self.run_folder, "--key", "brief-too-vague")

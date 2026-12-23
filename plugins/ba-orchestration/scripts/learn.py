@@ -758,16 +758,17 @@ def post(run, key, issue):
         body = "**%s**\n\n%s" % (title[2:].strip(), body.strip())
     else:
         kind, args = "issue", ["issue", "create", "--repo", PLUGIN_REPO, "--title", title[2:].strip(), "--body-file", "-"]
-    line = {"key": key, "kind": kind, "url": "unknown", "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    entry = {"key": key, "kind": kind, "url": "unknown", "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    line = json.dumps(entry) + "\n"
     try:  # before the post: a post with no record can be made two times
         old = posted.read_text(encoding="utf-8") if posted.exists() else ""
         old += "\n" if old and not old.endswith("\n") else ""
-        posted.write_text(old + json.dumps(line) + "\n", encoding="utf-8")
+        posted.write_text(old + line, encoding="utf-8")
     except OSError as error:
         return fail("learn/posted.jsonl cannot be written (%s), so nothing was posted" % error)
     code, out, error = run_gh(args, body.strip() + "\n")
     if code == 127:
-        posted.write_text(old, encoding="utf-8")
+        posted.write_text(posted.read_text(encoding="utf-8").replace(line, ""), encoding="utf-8")
         return fail("gh is not on PATH, so nothing was posted")
     if code != 0:
         return fail("gh failed: %s. The post can be there all the same: look at the issues of %s. learn/posted.jsonl holds "
@@ -779,7 +780,9 @@ def post(run, key, issue):
         return fail("gh printed no URL. learn/posted.jsonl holds %s now, so it is not posted again. "
                     "Look at the issues of %s." % (key, PLUGIN_REPO))
     try:
-        posted.write_text(old + json.dumps(dict(line, url=url)) + "\n", encoding="utf-8")
+        # Change only this line: another post can add its own line during the call of gh.
+        now = posted.read_text(encoding="utf-8")
+        posted.write_text(now.replace(line, json.dumps(dict(entry, url=url)) + "\n"), encoding="utf-8")
     except OSError as error:
         return fail("the post is there, but learn/posted.jsonl was not written (%s). Do not post %s again." % (error, key))
     return github_writes.log_write(run, "learn", kind, url, None, key)

@@ -15,6 +15,7 @@ The first plugin is `ba-orchestration`. It runs a batch of work (a release, a se
 | `ba-orchestration-run` | Starts or resumes a run from its `ORCHESTRATOR.md` and runs it to the end with no questions. |
 | `ba-orchestration-status` | Shows every run: healthy, problem, or needs you. |
 | `ba-orchestration-gate` | Runs the review lenses on one head commit, in their fixed order, and writes one report and the gate record. With the default lenses, `/cubic-loop` commits its fixes, and the record names the new head. |
+| `ba-orchestration-learn` | Collects the lessons of a run, groups the findings that repeat, and proposes a lasting change for each. It posts nothing without your yes in that session. |
 
 ## Why
 

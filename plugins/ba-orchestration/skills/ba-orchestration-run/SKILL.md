@@ -301,9 +301,9 @@ this order:
      with no push in that time, is gone. If it runs, wait for it. If it is gone, start one helper with a copy of
      its brief ("Briefs" in `ORCHESTRATOR.md`), and add to the copy: "Continue from `<moment>`. Read
      `state/<group>-<role>.json`, the triage file and the report first." For a planner's line, first run
-     `handback.py plan-ready` on its plan. If it exits 0 and the plan check does not say "Revise first" (phase 1 in
-     `ORCHESTRATOR.md`), the plan is finished (step 4 of "If the usage limit stops a helper" there): take its
-     verdict, record the hand-back and pass each "(parked)" row as `--parked-choice`, then do "Parked groups", and
+     `handback.py plan-ready` on its plan. If it exits 0, and the verdict is `no-go` or the plan check does not say
+     "Revise first" (phase 1 in `ORCHESTRATOR.md`), the plan is finished (step 4 of "If the usage limit stops a
+     helper" there): take its verdict, record the hand-back and pass each "(parked)" row as `--parked-choice`, then do "Parked groups", and
      start no planner. A parked group is not set to `plan-go`. A planner's line whose group row says `plan-go`
      starts no planner.
    - A `needs-fix #N` row, or a `pr-open #N` row whose builder is done: "Verify step" in `ORCHESTRATOR.md` says

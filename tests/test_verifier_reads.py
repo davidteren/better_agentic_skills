@@ -168,6 +168,7 @@ class BudgetTextTest(unittest.TestCase):
         self.assertIn("changed lines", retro)
         self.assertIn("at the `head` of that line", retro)
         self.assertIn('"not recorded" if `context_tokens` is null', retro)
+        self.assertIn('"not recorded", without the command, if `head` is null', retro)
         self.assertIn('The "One verifier" cap in the Budget table still holds', retro)
         self.assertIn("Top-level reviews:", retro)
 

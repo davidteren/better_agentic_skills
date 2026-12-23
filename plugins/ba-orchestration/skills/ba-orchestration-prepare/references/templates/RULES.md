@@ -117,6 +117,15 @@ A verifier's record:
 3. You cannot read your own token count. So the end of round 1 is the fixed moment.
 4. Update the file at the end of each later round. A builder that continues your work starts from this file.
 
+## Local services
+
+<One line for each service that CI runs: the service, the version CI uses and the local version. When the two differ, add the exact command that starts a matching local server, its port, the setting that points the local gate at that port, and the command that stops it. Or add "no matching server is installed". If CI runs no service, write "CI runs no service." If the CI config was not read, write "CI services: not known, <why>". If one version was not read, write "version not known" in its place.>
+
+1. Each local gate of the run uses the matching local server when a line names one. This holds for a builder, and for the orchestrator when it runs a local gate itself. Start the server only with the command on that line, on the port on that line. If the port already answers, read the version of the server on it with a command that only reads. Use it only when it is the version CI uses. If it is another version, or you cannot read its version, do not stop it and do not take another port: do as rule 2 says.
+2. Install nothing, and pull no image. If the command fails, the port holds another server, or the line says "no matching server is installed", run the local gate against the local version. Write "Local gate version: <service>: local <version>, CI <version>" in `reports/<group>.md` and in `open_questions` of your hand-back record. CI is then the only check on the version CI uses.
+3. Before the local gate starts, write each server that you started in `reports/<group>.md`, under "Servers started": the command, the port and the command that stops it. If you started none, write "Servers started: none". Leave a server running, because a later group uses it. The summary gives the owner the command that stops it.
+4. The orchestrator has no report file and no hand-back record of its own. It adds its lines of rules 2 and 3 to `STATE.md`, each one starting with "summary:", and copies them into `reports/SUMMARY.md` when it writes that file.
+
 <project rules: anything this project needs that is not above>
 
 ## What cannot be undone

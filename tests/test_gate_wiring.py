@@ -83,6 +83,31 @@ class GateWiringTest(unittest.TestCase):
             self.assertIn(long_form + "/tools/scripts/gate_record.py", flat(path), path.name)
             self.assertNotIn("run:<run folder>", flat(path), path.name)
 
+    def test_the_record_check_looks_at_the_pushed_commit(self):
+        for path in [RULES] + ORCHESTRATORS:
+            with self.subTest(path=path.name):
+                self.assertRegex(flat(path), r'fetch origin "<group branch>"` and (?:then )?the record check: '
+                                             r'`[^`]*gate_record\.py" check [^`]*--commit "origin/<group branch>"`')
+
+    def test_every_gate_call_of_a_builder_names_the_base(self):
+        calls = {RULES: 3, TEMPLATES / "BRIEF.md": 3, PLUGIN / "agents" / "ba-builder.md": 3, RUN: 1,
+                 ORCHESTRATORS[0]: 2, ORCHESTRATORS[1]: 2}
+        for path, count in calls.items():
+            with self.subTest(path=path.name):
+                text = flat(path)
+                self.assertGreaterEqual(text.count("`base:<base branch>`"), count)
+                # A call with a mode or a lens list says the base just before it.
+                for found in re.finditer(r"(?:run|runs) (?:it|the gate|`/ba-orchestration-gate`)(?: there| in its own "
+                                         r"worktree)? with `(\w[\w-]*):", text):
+                    self.assertEqual(found.group(1), "base", found.group(0))
+
+    def test_the_orchestrator_skips_only_a_waived_judging_review(self):
+        for path in ORCHESTRATORS:
+            with self.subTest(path=path.name):
+                self.assertIn("Add `skip:<lens>=<reason>` for a judging review that `DECISIONS.md` waives. Add no "
+                              "`skip:` for `cubic-loop`", flat(path))
+        self.assertIn("Give `skip:` only for a lens that nobody runs for this head", flat(GATE))
+
     def test_a_run_of_an_older_version_keeps_its_own_rules(self):
         for path in (RUN, PLUGIN / "agents" / "ba-builder.md"):
             self.assertIn("prepared with an older version", flat(path), path.name)

@@ -6,7 +6,7 @@ Website: [davidteren.github.io/better_agentic_skills](https://davidteren.github.
 
 ## What
 
-The first plugin is `ba-orchestration`. It runs a batch of work (a release, a set of issues, a stage) with one orchestrator session. The orchestrator starts planner helpers on the strongest model and builder helpers on a cheaper one. The orchestrator runs `/ce-code-review` and `/fit-review` on the strongest model, each builder then runs `/cubic-loop` in its own worktree, and the orchestrator opens the pull requests. The skill `ba-orchestration-gate` runs these reviews and writes a gate record for each head commit. In a run that this version prepares, no pull request opens without that record. You review and merge them.
+The first plugin is `ba-orchestration`. It runs a batch of work (a release, a set of issues, a stage) with one orchestrator session. The orchestrator starts planner helpers on the strongest model and builder helpers on a cheaper one. The orchestrator runs `/ce-code-review` and `/fit-review` on the strongest model, each builder then runs `/cubic-loop` in its own worktree, and the orchestrator opens the pull requests. The skill `ba-orchestration-gate` runs these reviews and writes a gate record for each head commit. In a run that this version prepares, the rules tell the orchestrator to open no pull request until the check of that record passes. No hook enforces this rule. You review and merge them.
 
 | Skill | What it does |
 |---|---|
@@ -14,7 +14,7 @@ The first plugin is `ba-orchestration`. It runs a batch of work (a release, a se
 | `ba-orchestration-prepare` | Groups the work, sets the order, picks a model and effort for each group, and writes the run folder. |
 | `ba-orchestration-run` | Starts or resumes a run from its `ORCHESTRATOR.md` and runs it to the end with no questions. |
 | `ba-orchestration-status` | Shows every run: healthy, problem, or needs you. |
-| `ba-orchestration-gate` | Runs the review lenses on one head commit, in their fixed order, and writes one report and the gate record. |
+| `ba-orchestration-gate` | Runs the review lenses on one head commit, in their fixed order, and writes one report and the gate record. With the default lenses, `/cubic-loop` commits its fixes, and the record names the new head. |
 
 ## Why
 
@@ -123,7 +123,7 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - `worktree_cleanup.py`: removes a builder worktree only when it is clean and all its commits are in the base, and lists stale ones. A squash-merged worktree is kept.
 - `github_writes.py`: checks that a commit is on the remote branch before a reply names it, and logs each GitHub write of a run to `github-writes.jsonl`.
 - `ba_config.py`: reads the user and project config files, prints the orchestration folder, and writes the config templates.
-- `gate_record.py`: writes the gate record of a head commit, and checks that a record names the commit with no P0 or P1 finding open.
+- `gate_record.py`: writes the gate record of a head commit, and checks that a record names the commit, each lens ran or is skipped with a reason, one lens or more ran, and no P0 or P1 finding is open.
 
 [The plugin README](plugins/ba-orchestration/README.md#what-is-in-the-plugin) says more about each one.
 

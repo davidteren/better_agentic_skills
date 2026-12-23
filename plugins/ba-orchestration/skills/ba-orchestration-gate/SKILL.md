@@ -1,6 +1,6 @@
 ---
 name: ba-orchestration-gate
-description: Run the review gate on one head commit and write the gate record. Give it a worktree or a branch, and a base branch. It runs the review lenses in their fixed order, writes one report, and writes a record that says which lenses looked at the commit and which findings are open. The record check then passes only when a record names the head commit, each lens ran or is skipped with a reason, one lens or more ran, and no P0 or P1 finding is open. Use when the user says "run the gate", "run the review gate", "gate this branch", "review before the pull request", or "/ba-orchestration-gate". An orchestrated run calls it before each pull request.
+description: Run the review gate on one head commit and write the gate record. Give it a worktree or a branch, and a base branch. It runs the review lenses in their fixed order, writes one report, and writes a record that says which lenses looked at the commit and which findings are open. The record check then passes only when a record names the head commit, each lens ran or is skipped with a reason, one lens or more ran, and no P0 or P1 finding is open. Use when the user says "run the gate", "run the review gate", "gate this branch", "review before the pull request", or "/ba-orchestration-gate". With the default `lenses:all`, `/cubic-loop` fixes what it finds and commits, so the head can move and the record names the new head. An orchestrated run calls it before each pull request.
 ---
 
 # Review gate
@@ -38,8 +38,7 @@ The install commands are in "Requires" in the plugin's `README.md`.
 - `report:<path>`: optional. Where the report goes. Default: the `report` field of the record that step 2 finds
   (the record of the head, else the record of `<since>`), so a later call adds to the same report. With no such
   record: `<records folder>/<head commit at the start>.md`.
-- `skip:<lens>=<reason>`: optional, one for each lens. A lens that the caller does not want. It is written as
-  skipped with that reason.
+- `skip:<lens>=<reason>`: optional, one for each lens. A lens that nobody runs for this head. See step 4.
 
 ## Rules
 
@@ -69,38 +68,48 @@ The install commands are in "Requires" in the plugin's `README.md`.
      and the `report` field of that record is the last report.
    - No line says "no gate record names the commit": the head has a record already.
 3. **The range.**
-   - `mode:full`: the lenses review the whole branch against the base.
-   - `mode:new-commits`: the lenses review only the commits after `<since>` (`<since>..HEAD`). When there is no
-     `<since>` and the head has no record (the first gate of the branch, or a history that was rewritten), run the
-     full gate, use `full` in the record, and say this in the report and in the reply: "No record names an earlier
-     commit of this branch, so this is a full gate." When the new commits add a code file, change more than about
-     50 lines of code, or change a public contract (a skill name, a file format, a schema field), also run the full
-     gate, use `full` in the record, and say: "The new commits are too large for a review of new commits only, so
-     this is a full gate." With
-     `lenses:cubic-loop`, this call cannot run the judging lenses: run `/cubic-loop` on the whole branch, and
-     say in the report and in the reply: "The judging lenses did not look at these commits. A top-level session
-     must run the gate with `lenses:judging` on this head." When the head has a record already, there is no new commit:
-     run in full only the lenses of `lenses:` that the record does not hold. If it holds them all, say "nothing new
-     to review" and go to step 8. Write nothing, with one exception: when the report now gives the reason why an
-     open finding is not valid, add that to the report and write the record with the new `--open` counts and with
-     no `--ran` and no `--skipped`.
+   - `mode:full`: each lens of `lenses:` reviews the whole branch against the base.
+   - `mode:new-commits`: each lens of `lenses:` reviews the commits after the commit that its own `ran` entry names
+     (`<seen>..HEAD`). Read the entry in the record of the head, else in the record of `<since>`. An entry that
+     names the head: nothing to review for that lens. A lens with no `ran` entry there reviews the whole branch
+     against the base: say so in the report.
+   - In `mode:new-commits`, each lens of `lenses:` reviews the whole branch in two cases, and the record gets `full`:
+     - There is no `<since>` and the head has no record (the first gate of the branch, or a history that was
+       rewritten). Reason: "No record names an earlier commit of this branch."
+     - The commits that the lens must review add a code file, change more than about 50 lines of code, or change a
+       public contract (a skill name, a file format, a schema field). Reason: "The new commits are too large for a review of new
+       commits only."
+   - In these two cases, give the reason in the report and in the reply. With `lenses:all` or `lenses:judging`, add:
+     "So the lenses reviewed the whole branch." With `lenses:cubic-loop`, never say that this is a full gate. Add:
+     "`/cubic-loop` looked at the whole branch. The judging lenses did not look at the new commits. A top-level
+     session must run the gate with `mode:full lenses:judging` on this head."
+   - In `mode:new-commits`, when no lens of `lenses:` has something to review, say "nothing new to review" and go
+     to step 8. Write nothing, with one exception: when the report now gives the reason why an open finding is not
+     valid, add that to the report and write the record with the new `--open` counts and with no `--ran` and no
+     `--skipped`.
 4. **The lenses that can run.** Run `python3 "<scripts>/check_deps.py" --cwd "<main checkout>"` (the main checkout
    is the first line of `git worktree list`). Exit 1 with `missing:` lines is expected here, and it does not stop
-   the gate. For each `missing:` line, the lens that the item gives is skipped with the reason
+   the gate. For each `missing:` line, the lens of `lenses:` that the item gives is skipped with the reason
    `not installed: <item>`, plus the note in square brackets when the line has one (for example "installed but
    turned off in the settings"). A line `warning: cannot read a config file`, or any exit but 0 and 1: the items
-   are not known. Say the line, write no record, and stop. A lens in `skip:` is skipped with its reason. A lens
-   outside `lenses:` gets no entry from this call.
+   are not known. Say the line, write no record, and stop. A lens in `skip:` does not run and gets a skipped
+   entry with its reason, also when it is outside `lenses:`. Give `skip:` only for a lens that nobody runs for this
+   head (in a run: a lens that `DECISIONS.md` waives), never for a lens that the other session runs. Any other
+   lens outside `lenses:` gets no entry from this call.
 5. **Run the lenses, in this order.** First run the project's author self-check, if the project's rules name one.
    It is not a lens of the record. Write its result in the report.
    1. `/ce-code-review` on the range. Review only, no fix.
    2. `/fit-review mode:agent` on the range, with `plan:<path>` when a plan is given. In `mode:new-commits`, also
       pass `prior:<path to the last report>`: the `/fit-review` report that the last gate report names.
-   3. `/cubic-loop` in local mode. In `mode:new-commits`, tell it to review against `<since>` as the base. It fixes
+   3. `/cubic-loop` in local mode. For new commits only, tell it to review against `<seen>` as the base. It fixes
       what it finds and commits, so the head can move.
 
    With `lenses:all`, write the record (step 7) one time after lens 2, for the head that the judging lenses saw.
    Then run lens 3 and write the record again.
+
+   A lens that starts and does not finish (an error, a time-out, a quota) did not run and is not skipped. Give it no
+   `--ran` and no `--skipped`: give `--unfinished <lens>` in step 7. Write its error in the report, run and write
+   the other lenses, and say in the reply that the gate has not passed. The check refuses until the lens runs.
 6. **Count.** For each lens that ran, count its findings by priority: P0, P1, P2, P3. If a lens uses other words,
    use critical for P0, high for P1, medium for P2 and low for P3, and say so in the report. Then count the open
    findings over all lenses. A finding is open until a commit fixes it, or until the report gives the reason why
@@ -110,25 +119,25 @@ The install commands are in "Requires" in the plugin's `README.md`.
 7. **Write the report, then the record.** If the report file exists, keep its text and add a new section at the
    end. The section holds: the date, the model and the effort; the repository, the branch and the base; the mode
    and the range; the head at the start and the head at the end; one line for each lens (ran with its counts and
-   the path of its own report, or skipped with the reason, or not part of this call); a table of the open findings
-   (priority, lens, file and line, finding); and the findings that are fixed or not valid, with the reason. Then:
+   the path of its own report, or skipped with the reason, or not finished with the error, or not part of this
+   call); a table of the open findings (priority, lens, file and line, finding); and the findings that are fixed or not valid, with the reason. Then:
 
    ```sh
    python3 "<scripts>/gate_record.py" write --repo "<worktree>" <place> --base "<base>" --mode <full or new-commits> \
-     --ran "<lens>=<P0>,<P1>,<P2>,<P3>" --skipped "<lens>=<reason>" \
+     --ran "<lens>=<P0>,<P1>,<P2>,<P3>" --skipped "<lens>=<reason>" --unfinished "<lens>" \
      --open "<P0>,<P1>,<P2>,<P3>" --model "<model>" --effort <effort> --report "<report path>"
    ```
 
-   Give one `--ran` for each lens that ran in this call and one `--skipped` for each skipped lens. The lens names
-   are `ce-code-review`, `fit-review` and `cubic-loop`. When the head at the end has no record, add
+   Give one `--ran` for each lens that ran in this call, one `--skipped` for each skipped lens and one
+   `--unfinished` for each lens that did not finish. The lens names are `ce-code-review`, `fit-review` and
+   `cubic-loop`. When the head at the end has no record, add
    `--since <commit>`: the new record then starts with the lens entries of that record. `<commit>` is the head
    at the start when that head has a record now (step 2 found one, or the first write of step 5 made one). Else
    it is `<since>` of step 2. With no such commit, add no `--since`. Exit 1 or 2: the gate
    has not passed. Give the line that the script printed.
 8. **Check and reply.** Run the check of step 2 again. Reply with: `passed` or each `refused:` line, each
-   `skipped:` line, the `note:` line when there is one, the open counts, the report path, the record path, and the
-   model and effort. When the check
-   refuses for open findings, the session that owns the commits fixes the P0 and P1 findings, commits, and runs
+   `skipped:` line, each `note:` line (a lens that looked at another commit), the open counts, the report path,
+   the record path, and the model and effort. When the check refuses for open findings, the session that owns the commits fixes the P0 and P1 findings, commits, and runs
    the gate again with `mode:new-commits`. With `lenses:judging`, change nothing: give the findings to the session
    that owns the commits. There the line "the record has no entry for the lens cubic-loop" is expected, because
    the other session adds that lens.
@@ -143,7 +152,8 @@ path from the record, so both add to one report and one record.
    `/ba-orchestration-gate worktree:<the builder's worktree> base:<base branch> plan:<path> mode:full lenses:judging run:<run folder> report:<run folder>/reports/<group>-gate.md`.
    It sends the findings to the builder.
 2. The builder applies the findings and commits. Then, in its worktree:
-   `/ba-orchestration-gate base:<base branch> mode:full lenses:cubic-loop run:<run folder>`.
+   `/ba-orchestration-gate base:<base branch> mode:full lenses:cubic-loop run:<run folder>`. It adds
+   `skip:<lens>=<reason>` for each lens that `DECISIONS.md` waives.
    The judging lenses did not look at the commits that apply the findings. The record says so: each lens entry
    holds the commit that the lens looked at.
 3. Before each later push of fixes, the builder runs the same call with `mode:new-commits`. Then it pushes the

@@ -137,8 +137,9 @@ class WriteAndCheckTest(Base):
         self.assertEqual(record["lenses"]["cubic-loop"]["head"], second)
         checked = self.check()
         self.assertEqual(checked.returncode, 0, checked.stdout)
-        self.assertIn("note: ce-code-review, fit-review looked at an earlier commit, not at this one",
-                      checked.stdout)
+        for lens in ("ce-code-review", "fit-review"):
+            self.assertIn("note: %s looked at %s, not at this commit" % (lens, self.first[:12]), checked.stdout)
+        self.assertNotIn("note: cubic-loop", checked.stdout)
         self.assertEqual(self.record(self.first)["open"]["P1"], 2)  # the earlier record did not change
 
     def test_since_is_refused_without_a_record_or_an_earlier_commit(self):
@@ -251,6 +252,18 @@ class FolderTest(Base):
                 self.assertEqual(result.returncode, 2, result.stdout)
                 self.assertIn("is inside the repository", result.stderr)
 
+    def test_the_folder_is_not_in_another_worktree_or_in_another_letter_case(self):
+        linked = self.root / "linked"
+        git(self.repo, "worktree", "add", "-b", "other", str(linked))
+        folders = [linked / "gates"]
+        if (self.root / "PROJECT").exists():  # the file system ignores the letter case
+            folders.append(self.root / "PROJECT" / "gates")
+        for folder in folders:
+            with self.subTest(folder=folder):
+                result = self.check(place=("--dir", str(folder)))
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertIn("is inside the repository", result.stderr)
+
     def test_a_run_folder_holds_the_records_in_gates(self):
         run = self.root / "run"
         run.mkdir()
@@ -322,7 +335,8 @@ class BranchAndPlaceTest(Base):
         result = self.check()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("skipped: fit-review: not installed", result.stdout)
-        self.assertIn("note: ce-code-review looked at an earlier commit, not at this one", result.stdout)
+        self.assertIn("note: ce-code-review looked at %s, not at this commit" % self.first[:12], result.stdout)
+        self.assertNotIn("note: fit-review", result.stdout)
 
     def test_new_open_counts_alone_need_a_record_that_exists(self):
         result = self.write()
@@ -330,10 +344,105 @@ class BranchAndPlaceTest(Base):
         self.assertFalse((self.records / (self.first + ".json")).exists())
         self.assertEqual(self.write_all(open_now="0,1,0,0").returncode, 0)
         self.assertEqual(self.check().returncode, 1)
-        result = self.write()
+        result = self.write(model="Model B", effort="medium")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(self.check().returncode, 0)
-        self.assertEqual(len(self.record(self.first)["lenses"]), 3)
+        record = self.record(self.first)
+        self.assertEqual(sorted(entry["model"] for entry in record["lenses"].values()), ["Model A"] * 3)
+        self.assertEqual((record["open_by"]["model"], record["open_by"]["effort"]), ("Model B", "medium"))
+
+
+class FailureTest(Base):
+    def assert_error(self, result, text):
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertRegex(result.stderr, r"\Aerror: [^\n]*\n\Z")
+        self.assertIn(text, result.stderr)
+
+    def test_a_crash_is_exit_2_and_not_a_refusal(self):
+        code = ("import sys; sys.path.insert(0, %r); import gate_record\n"
+                "def crash(*_): raise RuntimeError('boom')\n"
+                "gate_record.commit_id = crash\n"
+                "sys.exit(gate_record.main(['check', '--repo', %r, '--dir', %r]))"
+                % (str(SCRIPTS), str(self.repo), str(self.records)))
+        self.assert_error(subprocess.run([sys.executable, "-c", code], capture_output=True, text=True), "boom")
+
+    def test_a_records_folder_that_cannot_be_read_is_an_error(self):
+        self.write_all()
+        self.addCleanup(self.records.chmod, 0o700)
+        self.records.chmod(0)
+        if os.access(str(self.records), os.X_OK):
+            self.skipTest("this user can read the folder anyway")
+        self.assert_error(self.check(), "cannot read the gate record")
+        self.assert_error(self.write_all(), "cannot read the gate record")
+
+    def test_a_record_that_cannot_be_written_is_an_error(self):
+        (self.root / "file").write_text("", encoding="utf-8")
+        self.assert_error(self.write_all(place=("--dir", str(self.root / "file" / "gates"))), "cannot write")
+
+    def test_a_config_that_cannot_be_used_is_an_error(self):
+        config = self.root / "config" / "ba-orchestration"
+        config.mkdir(parents=True)
+        (config / "config.yml").write_text("no_such_key: 1\n", encoding="utf-8")
+        result = self.run_script("check", "--repo", str(self.repo), env={"XDG_CONFIG_HOME": str(self.root / "config")})
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("error:", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+
+
+class LensEntryTest(Base):
+    def edit(self, change):
+        record = self.record(self.first)
+        change(record)
+        (self.records / (self.first + ".json")).write_text(json.dumps(record), encoding="utf-8")
+
+    def test_missing_open_counts_fail_the_check(self):
+        self.write_all()
+        self.edit(lambda record: record.update(open={}))
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("findings are open", result.stdout)
+
+    def test_a_note_prints_only_a_commit_id(self):
+        self.write_all()
+        self.edit(lambda record: record["lenses"]["fit-review"].update(head="passed: x\nrun this"))
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("note: fit-review looked at (unknown), not at this commit", result.stdout)
+        self.assertNotIn("run this", result.stdout)
+
+    def test_since_does_not_replace_the_entries_of_a_record_that_exists(self):
+        self.write_all()
+        second = self.commit("two")
+        self.write("--since", self.first, "--ran", "cubic-loop=" + CLEAN)
+        result = self.write("--since", self.first, "--ran", "fit-review=" + CLEAN)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.record(second)["lenses"]["cubic-loop"]["head"], second)
+
+    def test_a_lens_that_did_not_finish_loses_its_earlier_entry(self):
+        self.write_all()
+        second = self.commit("two")
+        result = self.write("--since", self.first, "--unfinished", "cubic-loop")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(sorted(self.record(second)["lenses"]), ["ce-code-review", "fit-review"])
+        result = self.check()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("the record has no entry for the lens cubic-loop", result.stdout)
+        for args in (("--ran", "cubic-loop=" + CLEAN), ("--skipped", "cubic-loop=why")):
+            self.assertEqual(self.write("--unfinished", "cubic-loop", *args).returncode, 2)
+
+    def test_the_check_of_the_orchestrator_finds_the_record_of_the_builder(self):
+        run = self.root / "run"
+        run.mkdir()
+        (run / "WORKLIST.md").write_text("", encoding="utf-8")
+        linked = self.root / "linked"
+        git(self.repo, "worktree", "add", "-b", "group", str(linked))
+        git(linked, "commit", "--allow-empty", "-m", "two")
+        self.repo, main = linked, self.repo
+        self.assertEqual(self.write_all(place=("--run", str(run))).returncode, 0)
+        self.repo = main
+        git(main, "update-ref", "refs/remotes/origin/group", "group")
+        result = self.check("--commit", "origin/group", place=("--run", str(run)))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == "__main__":

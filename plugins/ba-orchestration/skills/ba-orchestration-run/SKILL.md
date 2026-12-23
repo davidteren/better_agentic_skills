@@ -28,12 +28,11 @@ runs after the orchestrator's findings". Its helper state for this return is `br
 not record that line yet. Run only the reviews that carry the subagent reason. A review that "Skipped review
 lenses" in `DECISIONS.md` waives keeps its skip and is not run. Load `mcp__ccd_session_mgmt__set_session_model`
 and `mcp__ccd_session_mgmt__set_session_effort` with ToolSearch, switch this session to the strongest model at
-`high`, and run those reviews on the builder's pushed head with `/ba-orchestration-gate` (`lenses:judging`,
-`run:<run folder>`). That skill holds the lenses and their order, and it writes the gate record.
-Do not run `/cubic-loop` yourself: it edits and
-commits, and the builder owns every commit. Send the findings back. The builder applies them in its worktree,
-runs the gate there with `lenses:cubic-loop`, and returns. The commits that apply the findings are reviewed by
-`/cubic-loop` only. Then run the record check, `gate_record.py check`, as "When a helper hands back" in
+`high`, and run those reviews on the builder's pushed head with `/ba-orchestration-gate` (`base:<base branch>`,
+`lenses:judging`, `run:<run folder>`). That skill holds the lenses and their order, and it writes the gate record.
+Do not run `/cubic-loop` yourself: it edits and commits, and the builder owns every commit. Send the findings
+back. The builder applies them in its worktree, runs the gate there with `base:<base branch>` and
+`lenses:cubic-loop`, and returns. The commits that apply the findings are reviewed by `/cubic-loop` only. Then run the record check, `gate_record.py check`, as "When a helper hands back" in
 `ORCHESTRATOR.md` says. No pull request opens until that check exits 0. If `RULES.md` in the run folder does not
 name `/ba-orchestration-gate`, the run was prepared with an older version: follow its own rules, and run no
 record check.

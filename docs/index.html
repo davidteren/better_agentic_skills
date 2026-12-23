@@ -608,7 +608,7 @@ allow_merge_main: true</code></pre></div>
         </div>
         <div>
           <dt>Two reviews run at the top level</dt>
-          <dd><p><code>/ce-code-review</code> and <code>/fit-review</code> start their own reviewer agents, and a helper cannot start agents. So the orchestrator runs these two itself, on the builder's last commit. The gate skill (<code>/ba-orchestration-gate</code>) runs the reviews and writes a record for each head commit. In a run that this version prepares, no pull request opens without that record.</p></dd>
+          <dd><p><code>/ce-code-review</code> and <code>/fit-review</code> start their own reviewer agents, and a helper cannot start agents. So the orchestrator runs these two itself, on the builder's last commit. The gate skill (<code>/ba-orchestration-gate</code>) runs the reviews and writes a record for each head commit. In a run that this version prepares, the rules tell the orchestrator to open no pull request until the check of that record passes. No hook enforces this rule.</p></dd>
         </div>
         <div>
           <dt>Tested most in the desktop app</dt>

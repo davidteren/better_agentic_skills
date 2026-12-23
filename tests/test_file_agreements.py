@@ -33,7 +33,7 @@ class FileAgreementsTest(unittest.TestCase):
             self.assertTrue("open the pull request" in text or "opens the pull request" in text, path.name)
 
     def test_the_orchestrator_never_runs_cubic_loop(self):
-        allowed = ("Do not run `/cubic-loop` yourself", "run `/cubic-loop` there")
+        allowed = ("Do not run `/cubic-loop` yourself",)
         for path in (TEMPLATES / "ORCHESTRATOR.main-branch.md", TEMPLATES / "ORCHESTRATOR.integration-branch.md", RUN):
             text = flat(path)
             hits = []

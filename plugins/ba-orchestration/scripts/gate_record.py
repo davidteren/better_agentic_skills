@@ -12,13 +12,15 @@ The skill ba-orchestration-gate writes it. The folder is never inside the reposi
 
   gate_record.py write --repo DIR [--run DIR | --dir DIR] [--head SHA] [--since SHA]
                        --base REF --mode full|new-commits
-                       [--ran LENS=P0,P1,P2,P3 ...] [--skipped LENS=REASON ...]
+                       [--ran LENS=P0,P1,P2,P3 ...] [--skipped LENS=REASON ...] [--unfinished LENS ...]
                        --open P0,P1,P2,P3 --model NAME --effort LEVEL --report PATH
   gate_record.py check --repo DIR [--run DIR | --dir DIR] [--commit SHA]
 
 write adds lenses to the record of the head commit (--head, or HEAD of --repo). A lens
 is ce-code-review, fit-review or cubic-loop. --ran gives the number of findings that the
-lens reported, by priority. --skipped gives the reason why the lens did not run. --open
+lens reported, by priority. --skipped gives the reason why the lens did not run.
+--unfinished names a lens that started and did not finish: it gets no entry, and
+the entry that it had goes away, so check refuses until the lens runs. --open
 gives the findings that are open on the head now, over all lenses, by priority. When the
 head has a record already, the given lenses replace the entries with the same name, the
 other entries stay, and --open, --base, --mode and --report replace the old values. Two
@@ -28,20 +30,21 @@ record. Each lens entry keeps the commit that the lens looked at, and the model 
 effort of the session that ran it. --since must be an ancestor of the head, and
 its record must name the same branch. It is not used when the head has a record already.
 When the head has a record, write with no --ran and no --skipped keeps every lens entry and
-writes the new open counts.
+writes the new open counts. "open_by" in the record says which session gave the open counts:
+its model, its effort, the head and the time.
 
 check passes when a record names the commit (--commit, or HEAD of --repo), the record
 holds every lens as ran or as skipped with a reason, one lens or more ran, and no P0 and
 no P1 finding is open. It writes nothing. When no record names the commit, it also prints
 "last-recorded: SHA" for the nearest earlier commit that has a record of the branch that
 --repo has checked out, if there is one.
-It prints "folder: PATH" first. On a pass it prints a "note:" line when a lens looked at
-an earlier commit than the one checked, and one "skipped: LENS: REASON" line for each
-skipped lens.
+It prints "folder: PATH" first. On a pass it prints one "note:" line for each lens that
+looked at another commit than the one checked, with that commit, and one
+"skipped: LENS: REASON" line for each skipped lens.
 
 Exit 0: the record was written, or the check passed. Exit 1: refused, with one
 "refused:" line for each reason. Exit 2: the command did not do its work (bad arguments,
-git failed, the folder is inside the repository, a record cannot be read or written).
+git failed, the folder is inside the repository, a record cannot be read or written, a crash).
 Open no pull request on exit 1 or exit 2 of check.
 
 Python 3.9 or later, standard library only.
@@ -66,6 +69,7 @@ BLOCKING = ("P0", "P1")
 MODES = ("full", "new-commits")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 COUNTS = re.compile(r"\d+,\d+,\d+,\d+")
+HEX = re.compile(r"[0-9a-f]{7,64}")
 WALK = 500  # how many earlier commits check reads to find the last recorded one
 
 
@@ -105,16 +109,23 @@ def records_folder(repo, run, folder):
         except ba_config.ConfigError as error:
             raise Problem(str(error))
     folder = folder.expanduser().resolve()
-    # A linked worktree can be outside the main checkout, so test both.
-    for inside in [Path(top.stdout.strip()).resolve()] + ([root] if root else []):
-        if folder == inside or inside in folder.parents:
+    # A linked worktree can be outside the main checkout, so test each checkout. samefile, because a path
+    # in another letter case can be the same folder.
+    trees = [Path(line[len("worktree "):]) for line in git(repo, "worktree", "list", "--porcelain").stdout.splitlines()
+             if line.startswith("worktree ")]
+    above = [one for one in [folder] + list(folder.parents) if one.exists()]
+    for inside in [Path(top.stdout.strip())] + ([root] if root else []) + trees:
+        if inside.exists() and any(one.samefile(inside) for one in above):
             raise Problem("the record folder %s is inside the repository. A gate record never goes there" % folder)
     return folder
 
 
 def read_record(path):
+    """Return the record, or None when there is no such file. Raise Problem when it cannot be read."""
     try:
         record = json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, NotADirectoryError):
+        return None
     except (OSError, ValueError) as error:
         raise Problem("cannot read the gate record %s: %s" % (path, error))
     if not isinstance(record, dict) or not isinstance(record.get("lenses"), dict) \
@@ -145,31 +156,31 @@ def write(args):
     repo = args.repo
     ran = {name: counts(text, "--ran") for name, text in lens_pairs(args.ran, "--ran").items()}
     skipped = lens_pairs(args.skipped, "--skipped")
-    both = sorted(set(ran) & set(skipped))
-    if both:
-        raise Problem("%s is in --ran and in --skipped" % ", ".join(both))
+    names = list(ran) + list(skipped) + sorted(set(args.unfinished))
+    twice = sorted({name for name in names if names.count(name) > 1})
+    if twice:
+        raise Problem("%s is in two of --ran, --skipped and --unfinished" % ", ".join(twice))
     if not args.model.strip() or not args.report.strip() or not args.base.strip():
         raise Problem("--model, --report and --base must not be empty")
     folder = records_folder(repo, args.run, args.dir)
     head = commit_id(repo, args.head or "HEAD")
     path = folder / (head + ".json")
-    if not ran and not skipped and not path.is_file():
+    record = read_record(path)
+    if not ran and not skipped and not args.unfinished and record is None:
         raise Problem("give one --ran or --skipped or more. Only a record that exists takes new --open counts alone")
     branch = current_branch(repo)
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     since = None
-    if path.is_file():
-        record = read_record(path)
+    if record is not None:
         since = record.get("since")
         lenses = record["lenses"]
     elif args.since:
         since = commit_id(repo, args.since)
-        old = folder / (since + ".json")
-        if not old.is_file():
+        earlier = read_record(folder / (since + ".json"))
+        if earlier is None:
             return refuse("no gate record names the --since commit %s" % since)
         if git(repo, "merge-base", "--is-ancestor", since, head).returncode != 0:
             return refuse("the --since commit %s is not an earlier commit of %s" % (since, head))
-        earlier = read_record(old)
         if earlier.get("branch") != branch:
             return refuse("the --since record %s is of the branch %s, not of the branch %s"
                           % (since, earlier.get("branch") or "(none)", branch or "(none)"))
@@ -181,6 +192,8 @@ def write(args):
         lenses[name] = dict(by, result="ran", findings=found)
     for name, reason in skipped.items():
         lenses[name] = dict(by, result="skipped", reason=reason)
+    for name in args.unfinished:
+        lenses.pop(name, None)
     root = ba_config.project_root(repo)
     record = {
         "schema_version": 1,
@@ -192,6 +205,7 @@ def write(args):
         "since": since,
         "lenses": lenses,
         "open": counts(args.open, "--open"),
+        "open_by": by,
         "report": args.report.strip(),
         "time": now,
     }
@@ -220,7 +234,7 @@ def last_recorded(repo, folder, commit):
         path = folder / (line + ".json")
         try:
             # A record of another branch does not count: in a stack, the base branch has its own records.
-            if path.is_file() and read_record(path).get("branch") == branch:
+            if (read_record(path) or {}).get("branch") == branch:
                 return line
         except Problem:
             continue
@@ -233,13 +247,13 @@ def check(args):
     commit = commit_id(repo, args.commit or "HEAD")
     path = folder / (commit + ".json")
     print("folder: %s" % folder)
-    if not path.is_file():
+    record = read_record(path)
+    if record is None:
         code = refuse("no gate record names the commit %s in %s" % (commit, folder))
         earlier = last_recorded(repo, folder, commit)
         if earlier:
             print("last-recorded: %s" % earlier)
         return code
-    record = read_record(path)
     reasons = []
     lenses = record["lenses"]
     for name in sorted(LENSES):
@@ -261,9 +275,9 @@ def check(args):
     for name in sorted(LENSES):
         if lenses[name]["result"] == "skipped":
             print("skipped: %s: %s" % (name, lenses[name]["reason"]))
-    earlier = sorted(name for name in LENSES if lenses[name]["result"] == "ran" and lenses[name].get("head") != commit)
-    if earlier:
-        print("note: %s looked at an earlier commit, not at this one" % ", ".join(earlier))
+        elif lenses[name].get("head") != commit:
+            seen = str(lenses[name].get("head"))
+            print("note: %s looked at %s, not at this commit" % (name, seen[:12] if HEX.fullmatch(seen) else "(unknown)"))
     return 0
 
 
@@ -283,6 +297,8 @@ def build_parser():
     writer.add_argument("--mode", required=True, choices=MODES)
     writer.add_argument("--ran", action="append", default=[], metavar="LENS=P0,P1,P2,P3")
     writer.add_argument("--skipped", action="append", default=[], metavar="LENS=REASON")
+    writer.add_argument("--unfinished", action="append", default=[], choices=sorted(LENSES),
+                        help="a lens that started and did not finish: it gets no entry")
     writer.add_argument("--open", required=True, metavar="P0,P1,P2,P3")
     writer.add_argument("--model", required=True)
     writer.add_argument("--effort", required=True, choices=EFFORTS)
@@ -293,13 +309,15 @@ def build_parser():
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
-    for name in ("repo", "run", "dir"):
-        if getattr(args, name) is not None:
-            setattr(args, name, getattr(args, name).expanduser())
     try:
+        for name in ("repo", "run", "dir"):
+            if getattr(args, name) is not None:
+                setattr(args, name, getattr(args, name).expanduser())
         return write(args) if args.command == "write" else check(args)
     except Problem as error:
         return fail(str(error))
+    except Exception as error:  # a crash must never exit 1, which means refused
+        return fail("unexpected failure in gate_record.py: %r" % error)
 
 
 if __name__ == "__main__":

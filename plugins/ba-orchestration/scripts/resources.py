@@ -296,6 +296,8 @@ def send_signal(run, record):
     This is the one place where a signal leaves the script for a process that is not its own child.
     It reads the proof again, just before the signal: no proof, no signal. `start` makes each process the
     leader of a group of its own, so a process that leads no group gets no signal.
+    A gap of an instant stays between the last read and the signal. No call closes it on macOS. It needs the
+    whole group to end and its id to be given out again in that instant.
     """
     pid = record["pid"]
     if record_state(run, record, carriers())[0] != "live":

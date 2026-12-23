@@ -13,6 +13,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from datetime import timedelta
@@ -195,6 +196,18 @@ class StartTest(RunMixin, unittest.TestCase):
         self.assertEqual(out.returncode, 2)
         self.assertRegex(out.stderr, "^error: ")
         self.assertNotIn("recorded:", out.stderr)
+
+    def test_a_closed_standard_error_does_not_stop_the_command(self):
+        folder = self.new_run()
+        read_end, write_end = os.pipe()
+        os.close(read_end)
+        self.addCleanup(os.close, write_end)
+        wrapper = subprocess.Popen([sys.executable, str(SCRIPT), "start", str(folder), "--helper", "orchestrator",
+                                    "--label", "x", "--", sys.executable, "-c", "import sys; sys.exit(3)"],
+                                   stderr=write_end)
+        self.addCleanup(self.reap, wrapper)
+        wrapper.wait(timeout=15)
+        self.assertEqual(self.records(folder)[0]["exit_status"], 3)
 
     def test_start_is_refused_when_the_system_cannot_be_read(self):
         folder = self.new_run()
@@ -481,6 +494,38 @@ class CloseTest(RunMixin, unittest.TestCase):
         wait_for(lambda: resources.read_start(child) is resources.GONE)
         out = run("close", folder)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
+    def test_close_waits_for_a_group_member_with_no_token(self):
+        folder = self.new_run()
+        child_code = ("import signal, sys, time\n"
+                      "def end(*_):\n    time.sleep(1)\n    sys.exit(0)\n"
+                      "signal.signal(signal.SIGTERM, end)\nprint('ready', flush=True)\ntime.sleep(60)")
+        code = ("import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', sys.argv[1]], env={}); "
+                "time.sleep(120)")
+        wrapper, record = self.start(folder, [sys.executable, "-c", code, child_code])
+        self.assertEqual(wrapper.stdout.readline(), "ready\n")
+        out = run("close", folder, "--wait", "10")
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        self.assertIn("pid %d exited (ended by signal %d)\n" % (record["pid"], signal.SIGTERM), out.stdout)
+
+    def test_close_waits_for_the_exit_status(self):
+        folder = self.new_run()
+        token = "cd" * 16
+        child = self.own_child({resources.ENV_NAME: token})
+        start = resources.read_start(child.pid)
+        self.write_record(folder, child.pid, start, token)
+
+        def write_the_end():
+            code = child.wait()
+            time.sleep(0.6)
+            self.write_record(folder, child.pid, start, token, ended_at="2026-12-23T11:00:00Z", exit_status=code)
+
+        writer = threading.Thread(target=write_the_end, daemon=True)
+        writer.start()
+        code, out, err = call("close", folder)
+        writer.join(15)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("exited (ended by signal %d)" % signal.SIGTERM, out)
 
     def test_the_group_question_delivers_no_signal_and_a_refusal_is_a_process(self):
         with mock.patch.object(resources.os, "killpg") as killpg:

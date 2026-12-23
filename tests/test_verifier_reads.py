@@ -153,6 +153,18 @@ class VerifierReadsTest(unittest.TestCase):
                       rule(section(self.rules, "Rules for a builder"), 11))
 
 
+class FolderNamesTest(unittest.TestCase):
+    def test_folder_names_need_no_quotes(self):
+        prepare = PLUGIN / "skills" / "ba-orchestration-prepare"
+        skill = " ".join(read(prepare / "SKILL.md").split())
+        self.assertIn("The folder names `<project>` and `<YYYY-MM-DD>-<run-name>` hold only letters, digits, `.`, `_` "
+                      "and `-`, so the commands work without quotes. In both names, replace each other character with `-`", skill)
+        readme = read(prepare / "references" / "orchestration-README.md")
+        self.assertIn("hold only letters, digits, `.`, `_` and `-`", readme)
+        for text in (skill, readme):
+            self.assertNotIn("run name is free text", text)
+
+
 class BudgetTextTest(unittest.TestCase):
     def test_review_row_in_the_worklist(self):
         budget = section(read(TEMPLATES / "WORKLIST.md"), "Budget")

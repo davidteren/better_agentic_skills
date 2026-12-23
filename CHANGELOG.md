@@ -12,6 +12,7 @@ The turn limits of the planner and the builder now come from measured runs, and 
 - The verifier agent no longer loads the `CLAUDE.md` files (`omitClaudeMd: true`) (issue #48).
 - The verifier's cap stays at 60,000 context tokens until one run is measured. The retro no longer holds the 25% share. It records the verifier's context tokens and the changed lines of each pull request (issue #48).
 - The "Budget" table has a new row, "The reviews of one group" (250,000 context tokens). It is a measure, not a stop (issue #48).
+- The prepare skill gives the project folder and the run folder names with only letters, digits, `.`, `_` and `-`, so a space in a name does not break a command of the run (issue #48).
 
 ## 0.8.14 (23 Dec 2026)
 

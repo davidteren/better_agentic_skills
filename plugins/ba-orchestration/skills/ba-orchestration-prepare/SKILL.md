@@ -156,7 +156,10 @@ line. Do not use context retrieval or read the working files.
 7. **Write the run folder** `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` with `README.md`,
    `WORKLIST.md`, `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `returns/` and `briefs/`. The date is
    today.
-   The run name is free text: a version, a goal or a stage.
+   The run name comes from a version, a goal or a stage. The folder names `<project>` and `<YYYY-MM-DD>-<run-name>`
+   hold only letters, digits, `.`, `_` and `-`, so the commands work without quotes. In both names, replace
+   each other character with `-` (example: `Billing cleanup` becomes `Billing-cleanup`). Do not ask the user for
+   this.
    - Fill the templates in `references/templates/`: `README.md`, `WORKLIST.md`, `RULES.md`, `DECISIONS.md`, and
      `ORCHESTRATOR.main-branch.md` or `ORCHESTRATOR.integration-branch.md` (save it as `ORCHESTRATOR.md`). In
      integration-branch mode, add `RULES.integration-branch-additions.md` to `RULES.md`, and add the branch setup

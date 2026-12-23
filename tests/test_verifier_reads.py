@@ -3,6 +3,7 @@
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -54,7 +55,7 @@ class VerifierReadsTest(unittest.TestCase):
         self.assertNotIn("and the builder's report `reports/<group>.md`", rule_1)
 
     def test_rule_1_lists_only_real_headings(self):
-        command = re.search(r"``awk '([^']+)' <the plan>``", rule(self.verifier, 1))
+        command = re.search(r"``awk '([^']+)' \"<the plan>\"``", rule(self.verifier, 1))
         self.assertIsNotNone(command)
         plan = "\n".join([
             "# Plan", "## Unit U1",
@@ -64,6 +65,27 @@ class VerifierReadsTest(unittest.TestCase):
             "````markdown", "```", "## In a long fence", "```", "````",
             "## Unit U2", ""])
         self.assertEqual(awk(command.group(1), plan), ["1: # Plan", "2: ## Unit U1", "20: ## Unit U2"])
+
+    def test_the_commands_accept_a_path_with_a_space(self):
+        rule_1 = rule(self.verifier, 1)
+        commands = [
+            re.search(r"``(awk '[^']+' \S*<the plan>\S*?)``", rule_1).group(1),
+            re.search(r"`(sed -n .*?<the plan>\S*?)`", rule_1).group(1)
+            .replace("<first line>", "1").replace("<last line>", "1"),
+            re.search(r"`(awk '[^']+' .*?RULES\.md\S*?)`", self.brief).group(1),
+            re.search(r"`(grep -n -F .*?<group>\.md\S*?)`", rule(self.verifier, 5)).group(1)
+            .replace("<file path>", "a.py"),
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "a run" / "file.md"
+            path.parent.mkdir()
+            path.write_text("## Hard stops a.py\n", encoding="utf-8")
+            for command in commands:
+                with self.subTest(command=command):
+                    filled = re.sub(r"<the plan>|<orchestration folder>.*?\.md", lambda _: str(path), command)
+                    result = subprocess.run(["sh", "-c", filled], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(b"## Hard stops a.py", result.stdout)
 
     def test_the_first_line_of_the_rules_agrees_with_rule_1(self):
         self.assertIn("Every planner and builder reads this file first. A verifier reads only the part that the "
@@ -105,6 +127,7 @@ class VerifierReadsTest(unittest.TestCase):
         for heading, start in zip(headings, PRINTED):
             with self.subTest(heading=start):
                 self.assertTrue(heading.startswith(start))
+                self.assertIn(section(self.rules, start).strip(), "\n".join(lines))
 
     def test_the_brief_and_the_agent_file_agree_with_the_rules(self):
         self.assertIn('Read only its "Units and files" table and the section of each unit (verifier rule 1;',
@@ -143,6 +166,9 @@ class BudgetTextTest(unittest.TestCase):
         retro = read(TEMPLATES / "RETRO.md")
         self.assertNotIn("25%", retro)
         self.assertIn("changed lines", retro)
+        self.assertIn("at the `head` of that line", retro)
+        self.assertIn('"not recorded" if `context_tokens` is null', retro)
+        self.assertIn('The "One verifier" cap in the Budget table still holds', retro)
         self.assertIn("Top-level reviews:", retro)
 
     def test_prepare_skill_fills_the_review_row(self):

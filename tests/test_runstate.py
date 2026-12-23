@@ -396,6 +396,16 @@ class PlanClaimTest(RunMixin, unittest.TestCase):
             worker.join()
         self.assertEqual(sorted(results), [0, 1])
 
+    def test_two_processes_claim_at_the_same_time(self):
+        orch, one, two = self.two_runs()
+        started = [(run_folder, subprocess.Popen(
+            [sys.executable, str(SCRIPT), "plan-claim", str(run_folder), "--session", session],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+            for run_folder, session in ((one, "session-1"), (two, "session-2"))]
+        codes = {process.wait(): run_folder for run_folder, process in started}
+        self.assertEqual(sorted(codes), [0, 1])
+        self.assertEqual(self.claim(orch)["run"], str(codes[0]))
+
     def test_the_create_is_one_step_also_without_the_mutex(self):
         orch, one, two = self.two_runs()
         path = orch / "PLAN-CLAIM"
@@ -601,7 +611,7 @@ class PlanClaimDocsTest(unittest.TestCase):
         rule = self.claim_rule("ORCHESTRATOR.main-branch.md")
         self.assertEqual(rule, self.claim_rule("ORCHESTRATOR.integration-branch.md"))
         for text in ('runstate.py" plan-claim "<orchestration folder>/<project>/<run folder>" --session "<session>"',
-                     "Exit 0", "Exit 1", "Exit 2", "runstate.py plan-release", "`runstate.py release` also removes",
+                     "Exit 0", "add the line it prints to `STATE.md` first", "Exit 1", "Exit 2", "runstate.py plan-release", "`runstate.py release` also removes",
                      "before each `SendMessage` that resumes a planner"):
             self.assertIn(text, rule)
 

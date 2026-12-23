@@ -7,7 +7,7 @@ Changes to the `ba-orchestration` plugin, newest first. The version is the one i
 Two runs can no longer start planners at the same moment (issue #57).
 
 - `runstate.py plan-claim` takes one planning claim for all runs in one step. The claim is the file `PLAN-CLAIM` at the top of the orchestration folder. `plan-release` removes it. Both `ORCHESTRATOR.md` templates call `plan-claim` before each planner start or resume.
-- A claim is stale when its run's planners gave no sign of life for 120 minutes. The next `plan-claim` takes it over. When it cannot note that in `STATE.md`, it still exits 0 and prints the line to add by hand. `runstate.py release` also removes the claim of its run, so a run that stops for a usage limit frees it.
+- A claim is stale when its run's planners gave no sign of life for 120 minutes. The next `plan-claim` takes it over. When it cannot note that in `STATE.md`, it still exits 0 and prints the line to add by hand. `runstate.py release` also removes the claim of its run, so a run that stops for a usage limit frees it. A claim file that cannot be read stays until the next `plan-claim`, from any run, replaces it.
 - `runstate.py status` prints a `plan claim:` line while a claim exists.
 - A run prepared before this version takes no claim. For that reason the read of the other runs' `WORKLIST.md` stays in the rule.
 

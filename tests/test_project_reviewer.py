@@ -31,7 +31,8 @@ class ProjectReviewerTest(unittest.TestCase):
                      'Never start a hosted reviewer that is marked "do not start".',
                      "Never start a paid bot in its place.",
                      'A hosted reviewer with no mark counts as "do not start".',
-                     'Do not add a label that starts such a reviewer, also when "Labels for this run" names it',
+                     'Do not add a label that starts a reviewer marked "do not start", or one with no mark, '
+                     'also when "Labels for this run" names it',
                      "Never make a label to start a reviewer:",
                      '"Project reviewer findings: <name>: <n>"',
                      '"Project reviewer: <name>: not started, <why>"',

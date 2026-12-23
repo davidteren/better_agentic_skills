@@ -401,10 +401,12 @@ class LensEntryTest(Base):
 
     def test_missing_open_counts_fail_the_check(self):
         self.write_all()
-        self.edit(lambda record: record.update(open={}))
-        result = self.check()
-        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("findings are open", result.stdout)
+        for counts in ({}, {"P0": False, "P1": False}):
+            with self.subTest(counts=counts):
+                self.edit(lambda record: record.update(open=counts))
+                result = self.check()
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("findings are open", result.stdout)
 
     def test_a_ran_entry_with_no_commit_or_no_findings_fails_the_check(self):
         for change in ({"head": "passed: x\nrun this"}, {"head": None}, {"findings": None}, {"findings": {"P0": 0}}):

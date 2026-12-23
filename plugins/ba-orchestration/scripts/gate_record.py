@@ -269,7 +269,7 @@ def complete(entry):
     """True when an entry that ran names a commit and holds a number of findings for each priority."""
     found = entry.get("findings")
     return bool(HEX.fullmatch(str(entry.get("head")))) and isinstance(found, dict) \
-        and all(isinstance(found.get(level), int) for level in PRIORITIES)
+        and all(type(found.get(level)) is int for level in PRIORITIES)  # a bool is no count
 
 
 def reaches(repo, seen, start):
@@ -306,7 +306,8 @@ def check(args):
                            % (name, args.base))
     if not any(isinstance(lenses.get(name), dict) and lenses[name].get("result") == "ran" for name in LENSES):
         reasons.append("no lens ran")
-    still = ["%s: %s" % (level, record["open"].get(level)) for level in BLOCKING if record["open"].get(level) != 0]
+    counts = {level: record["open"].get(level) for level in BLOCKING}
+    still = ["%s: %s" % item for item in counts.items() if type(item[1]) is not int or item[1] != 0]
     if still:
         reasons.append("findings are open (%s)" % ", ".join(still))
     for reason in reasons:

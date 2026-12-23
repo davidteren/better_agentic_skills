@@ -104,7 +104,7 @@ class CollectTest(LearnCase):
         code, out, _ = call("collect", "--run", self.run_folder)
         self.assertEqual(code, 0)
         self.assertIn("collected: 12 items (comment 2, reply 1, retro 3, thread 3, verifier 3)", out)
-        self.assertIn("to sort: 8 items have no theme yet", out)
+        self.assertIn("to sort: 8 items with no theme yet", out)
         self.assertIn("known themes: brief-too-vague, missing-test, silent-error", out)
         by_text = {item["text"]: item for item in self.items()}
         self.assertEqual(by_text["Give each planner the stack base in its brief."]["scope"], "plugin")
@@ -123,6 +123,17 @@ class CollectTest(LearnCase):
                                   "run:unchecked-claim", "run:unit-not-done"])
         reply = next(item for item in self.items() if item["source"] == "reply")
         self.assertIn("def5678", reply["text"])
+
+    def test_a_file_that_the_pull_request_names_is_no_item_and_a_hard_stop_is_one(self):
+        path = self.run_folder / "returns" / "A-verifier.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        record["hard_stops"] = ["A push to the main branch."]
+        path.write_text(json.dumps(record), encoding="utf-8")
+        call("collect", "--run", self.run_folder)
+        texts = {item["text"]: item["theme"] for item in self.items() if item["source"] == "verifier"}
+        self.assertEqual(texts.get("lib/extra.py: not in the plan"), "run:file-outside-plan")
+        self.assertIn("A push to the main branch.", texts)
+        self.assertFalse([text for text in texts if "export_test" in text])
 
     def test_a_cut_commit_list_gives_no_reply_item(self):
         path = self.run_folder / "learn" / "pr-7.json"
@@ -254,7 +265,7 @@ class GroupTest(LearnCase):
         path.write_text(json.dumps(themes), encoding="utf-8")
         code, out, _ = call("group", "--run", self.run_folder)
         self.assertEqual(code, 0)
-        self.assertIn("note: learn/themes.json names 1 ids that are not items now", out)
+        self.assertIn("note: learn/themes.json names 1 id with no item now, not counted", out)
 
     def test_group_before_collect_is_a_tool_fault(self):
         (self.run_folder / "learn" / "items.jsonl").unlink(missing_ok=True)
@@ -276,7 +287,7 @@ class GroupTest(LearnCase):
 
     def test_a_saved_pull_request_that_is_no_object_is_named(self):
         (self.run_folder / "learn" / "pr-9.json").write_text("[]", encoding="utf-8")
-        self.assertIn("skipped: learn/pr-9.json is not a saved pull request",
+        self.assertIn("skipped: learn/pr-9.json cannot be read, so it gave no item",
                       call("collect", "--run", self.run_folder)[2])
 
     def test_a_theme_with_both_scopes_stays_in_the_project(self):
@@ -286,12 +297,20 @@ class GroupTest(LearnCase):
         self.assertEqual(themes["brief-too-vague"]["scope"], "project")
         self.assertIn("note: brief-too-vague holds both scopes, so it stays in the project", out)
 
-    def test_the_tag_of_a_retro_line_wins_over_the_sort(self):
+    def test_a_sort_that_is_not_the_tag_of_the_retro_line_stays_in_the_project(self):
         self.grouped()
         self.retheme("Give each planner", "brief-too-vague", "project")
         themes, out = self.regrouped()
-        self.assertEqual(themes["brief-too-vague"]["scope"], "plugin")
-        self.assertNotIn("holds both scopes", out)
+        self.assertEqual(themes["brief-too-vague"]["scope"], "project")
+        self.assertRegex(out, "note: [0-9a-f]{12} has the scope plugin, and learn/themes.json says project, so it counts")
+
+    def test_a_project_tag_is_not_turned_into_a_plugin_lesson(self):
+        path = self.run_folder / "reports" / "RETRO.md"
+        path.write_text("# Retro\n\n## What to change next run\n\n1. project: Order the imports.\n", encoding="utf-8")
+        call("collect", "--run", self.run_folder)
+        self.sort(leave_out=("Order the imports.",))
+        self.retheme("Order the imports.", "import-order", "plugin")
+        self.assertEqual(self.regrouped()[0]["import-order"]["scope"], "project")
 
     def test_an_earlier_state_is_read_from_the_last_cell(self):
         (self.project / "2026-01-10-first" / "learn" / "proposals.md").write_text(
@@ -304,6 +323,53 @@ class GroupTest(LearnCase):
         self.assertFalse(themes["silent-error"]["propose"])
         self.assertTrue(themes["brief-too-vague"]["propose"])
         self.assertIn("note: brief-too-vague has the state 'maybe' in 2026-01-10-first/learn/proposals.md; it counts as open", out)
+
+    def earlier_table(self, state, run="2026-01-10-first"):
+        (self.project / run / "learn" / "proposals.md").write_text(
+            "| Key | State |\n|---|---|\n| `brief-too-vague` | %s |\n" % state, encoding="utf-8")
+
+    def test_the_first_word_of_a_state_decides(self):
+        for state, propose in (
+                ("posted: https://example.invalid/1", False), ("posted, https://example.invalid/1", False),
+                ("`posted` https://example.invalid/1", False), ("posted.", False), ("accepted.", False),
+                ("**accepted** (in part)", False), ("rejected: one case", False), ("open.", True), ("`open`", True)):
+            with self.subTest(state=state):
+                self.earlier_table(state)
+                themes, out = self.grouped()
+                self.assertEqual(themes["brief-too-vague"]["propose"], propose)
+                self.assertNotIn("it counts as open", out)
+
+    def test_the_newer_of_two_earlier_states_counts(self):
+        shutil.copytree(self.project / "2026-01-10-first", self.project / "2026-01-20-next")
+        self.earlier_table("rejected")
+        self.earlier_table("open", "2026-01-20-next")
+        self.assertTrue(self.grouped()[0]["brief-too-vague"]["propose"])
+
+    def test_a_post_of_an_earlier_run_wins_over_its_table(self):
+        self.earlier_table("open")
+        posted = self.project / "2026-01-10-first" / "learn" / "posted.jsonl"
+        posted.write_text('{"key": "brief-too-vague", "url": "https://example.invalid/1"}\n{broken\n', encoding="utf-8")
+        themes, out = self.grouped()
+        self.assertFalse(themes["brief-too-vague"]["propose"])
+        self.assertEqual(themes["brief-too-vague"]["earlier_state"], "posted https://example.invalid/1")
+        self.assertIn("(earlier run 2026-01-10-first), so post refuses each draft", out)
+
+    def test_a_theme_that_was_a_project_theme_in_an_earlier_run_stays_in_the_project(self):
+        self.grouped()
+        self.retheme("The new option has no test.", "missing-test", "plugin")
+        themes, out = self.regrouped()
+        self.assertEqual(themes["missing-test"]["scope"], "project")
+        self.assertIn("note: missing-test holds both scopes, so it stays in the project", out)
+
+    def test_a_new_collect_and_a_refused_group_leave_no_old_groups(self):
+        groups = self.run_folder / "learn" / "groups.json"
+        self.grouped()
+        call("collect", "--run", self.run_folder)
+        self.assertFalse(groups.exists())
+        self.grouped()
+        self.sort(leave_out=("The new option has no test.",))
+        self.assertEqual(call("group", "--run", self.run_folder)[0], 1)
+        self.assertFalse(groups.exists())
 
     def test_an_earlier_run_with_a_broken_sort_is_named(self):
         (self.project / "2026-01-10-first" / "learn" / "themes.json").write_text("[]", encoding="utf-8")
@@ -320,6 +386,11 @@ class GroupTest(LearnCase):
 
 
 class LeakCheckTest(LearnCase):
+    def setUp(self):
+        super().setUp()
+        self.save_pull_request(8)
+        self.clean_records()
+
     def test_a_draft_in_general_words_is_clean(self):
         code, out, _ = self.draft("# Name the base branch in a brief\n\n## What\n\nA brief did not name the base branch. "
                                   "See https://github.com/davidteren/better_agentic_skills/issues/54 and "
@@ -429,16 +500,46 @@ class LeakCheckTest(LearnCase):
                 code, out, _ = self.draft("# A title\n\n" + text + "\n")
                 self.assertEqual((code, out[:6]), (0, "clean:"), out)
 
-    def test_a_check_with_no_saved_pull_request_says_what_it_does_not_know(self):
-        self.assertIn("pull request 8 of the records or the worklist is not saved.", self.draft("# A title\n\nText.\n")[1])
-        self.save_pull_request(8)
-        self.clean_records()
-        self.assertNotIn("note:", self.draft("# A title\n\nText.\n")[1])
+    def test_a_check_that_cannot_know_each_name_refuses(self):
+        text = "# A title\n\nText.\n"
+        self.assertEqual(self.draft(text)[0], 0)
         for path in [*(self.run_folder / "learn").glob("pr-*.json"), *(self.run_folder / "returns").glob("*.json")]:
             path.unlink()
-        code, out, _ = self.draft("# A title\n\nText.\n")
-        self.assertEqual(code, 0)
-        self.assertIn("note: no pull request of the project is saved", out)
+        code, out, _ = self.draft(text)
+        self.assertEqual(code, 1)
+        self.assertIn("refused: no pull request of the project is saved", out)
+        self.assertNotIn("clean:", out)
+
+    def test_a_path_that_only_a_record_names_is_refused(self):
+        for record, leak in (({"files": ["src/ledger_sync.py"]}, "src/ledger_sync.py"),
+                             ({"files": ["src/ledger_sync.py"]}, "ledger_sync.py"),
+                             ({"out_of_scope": [{"file": "src/tax_table.py", "noted": True}]}, "tax_table.py"),
+                             ({"out_of_scope": ["src/old_form.py: not in the plan"]}, "old_form.py")):
+            with self.subTest(record=record, leak=leak):
+                (self.run_folder / "returns" / "B-builder.json").write_text(
+                    json.dumps(dict(record, pr=None)), encoding="utf-8")
+                code, out, _ = self.draft("# A title\n\nIt is in %s here.\n" % leak)
+                self.assertEqual(code, 1)
+                self.assertIn("refused: line 3: a file path of the project: " + leak, out)
+
+    def test_each_person_of_a_saved_pull_request_is_known(self):
+        author = {"author": {"__typename": "User", "login": "kim-roe"}}
+        path = self.run_folder / "learn" / "pr-8.json"
+        empty = json.loads(path.read_text(encoding="utf-8"))
+        thread = {"path": "a.py", "comments": {"totalCount": 1, "nodes": [author]}}
+        for change in (author, {"comments": {"totalCount": 1, "nodes": [author]}}, {"reviews": {"nodes": [author]}},
+                       {"reviewThreads": {"totalCount": 1, "nodes": [thread]}}):
+            with self.subTest(change=change):
+                path.write_text(json.dumps(dict(empty, **change)), encoding="utf-8")
+                self.assertIn("the login of a person: kim-roe", self.draft("# A title\n\nkim-roe said so.\n")[1])
+
+    def test_an_address_inside_a_plugin_link_is_refused(self):
+        plugin = "https://github.com/davidteren/better_agentic_skills"
+        for inner in ("x://myapp/sam-dev/lib/billing.py", "https://customer.example/x"):
+            with self.subTest(inner=inner):
+                code, out, _ = self.draft("# A title\n\nSee %s/issues/new?body=%s\n" % (plugin, inner))
+                self.assertEqual(code, 1)
+                self.assertIn("a URL outside", out)
 
     def edit_path(self, path):
         """Give each review thread of the saved pull request this path."""
@@ -459,6 +560,7 @@ class LeakCheckTest(LearnCase):
         own.mkdir(parents=True)
         (own / "WORKLIST.md").write_text("# Worklist\n", encoding="utf-8")
         self.save_pull_request(84, own, learn.PLUGIN_REPO)
+        self.clean_records(own)
         text = "# A title\n\nSee #54 and plugins/ba-orchestration/scripts/learn.py in better_agentic_skills.\n"
         self.assertEqual(self.draft(text, own)[0], 0)
         code, out, _ = self.draft(text + "\nIt is in /Users/someone/x.\n", own)
@@ -475,6 +577,7 @@ class LeakCheckTest(LearnCase):
         for expected in ("a number of an issue", "a commit id", "the name of the project"):
             self.assertIn(expected, out)
         self.save_pull_request(84, own, learn.PLUGIN_REPO)
+        self.clean_records(own)
         self.assertEqual(self.draft(text, own)[0], 0)
         (own / "learn" / "pr-85.json").write_text("{", encoding="utf-8")
         self.assertEqual(self.draft(text, own)[0], 1)
@@ -543,6 +646,7 @@ class PostTest(LearnCase):
     def test_post_can_comment_on_an_issue(self):
         self.assertEqual(call("post", "--run", self.run_folder, "--key", "brief-too-vague", "--comment-on", "54")[0], 0)
         self.assertEqual(self.gh.call_args[0][0][:3], ["issue", "comment", "54"])
+        self.assertIn('"kind": "comment"', (self.run_folder / "learn" / "posted.jsonl").read_text(encoding="utf-8"))
         self.assertTrue(self.gh.call_args[0][1].startswith("**Name the base branch in a brief**\n\n## What"))
 
     def test_a_second_post_of_one_key_is_refused(self):
@@ -566,7 +670,8 @@ class PostTest(LearnCase):
         self.assertEqual(code, 1)
         self.assertEqual(out.count("refused:"), 1)
         self.assertIn("refused: " + reason, out)
-        self.assertIn("Run fetch first.", out)
+        self.assertRegex(out, "Run fetch first( with( --pr [0-9]+)+)?, and check again")
+        self.assertEqual(call("check", "--run", self.run_folder, self.drafts / "brief-too-vague.md")[1], out)
         self.gh.assert_not_called()
         self.assertFalse((self.run_folder / "learn" / "posted.jsonl").exists())
 
@@ -687,17 +792,25 @@ class PostTest(LearnCase):
         code, _, err = call("post", "--run", self.run_folder, "--key", "brief-too-vague")
         self.assertEqual(code, 2)
         self.assertIn("gh failed: no sign-in. The post can be there all the same", err)
-        self.assertEqual((self.run_folder / "learn" / "posted.jsonl").read_text(encoding="utf-8"), "")
+        # The post can be there, so the key stays and a second post is refused.
+        code, out, _ = call("post", "--run", self.run_folder, "--key", "brief-too-vague")
+        self.assertEqual(code, 1)
+        self.assertIn("brief-too-vague can be posted already", out)
+        self.assertEqual(self.gh.call_count, 1)
 
     def test_a_timeout_says_that_the_post_can_be_there_and_a_missing_gh_says_that_it_is_not(self):
         self.gh.return_value = (124, "", "gh timed out")
         code, _, err = call("post", "--run", self.run_folder, "--key", "brief-too-vague")
         self.assertEqual(code, 2)
-        self.assertIn("look at the issues of davidteren/better_agentic_skills before you post brief-too-vague again", err)
+        self.assertIn("look at the issues of davidteren/better_agentic_skills", err)
+        posted = self.run_folder / "learn" / "posted.jsonl"
+        self.assertEqual(json.loads(posted.read_text(encoding="utf-8"))["url"], "unknown")
+        posted.unlink()
         self.gh.return_value = (127, "", "gh is not on PATH")
         code, _, err = call("post", "--run", self.run_folder, "--key", "brief-too-vague")
         self.assertEqual(code, 2)
         self.assertIn("so nothing was posted", err)
+        self.assertEqual(posted.read_text(encoding="utf-8"), "")
 
     def test_a_log_of_posts_that_cannot_be_written_stops_the_post(self):
         (self.run_folder / "learn" / "posted.jsonl").mkdir()
@@ -726,6 +839,41 @@ class PostTest(LearnCase):
         self.assertIn("posted: issue https://github.com/davidteren/better_agentic_skills/issues/900", out)
         self.assertIn("the post is there, but learn/posted.jsonl was not written", err)
         self.assertIn("Do not post brief-too-vague again.", err)
+
+    def test_the_key_is_recorded_before_the_post(self):
+        posted = self.run_folder / "learn" / "posted.jsonl"
+        posted.write_text('{"key": "other", "url": "https://example.invalid/1"}', encoding="utf-8")  # no line end
+        seen = []
+
+        def look(args, text):
+            seen.append(posted.read_text(encoding="utf-8"))
+            return 0, "https://github.com/davidteren/better_agentic_skills/issues/900\n", ""
+
+        self.gh.side_effect = look
+        self.assertEqual(call("post", "--run", self.run_folder, "--key", "brief-too-vague")[0], 0)
+        self.assertEqual(json.loads(seen[0].splitlines()[1])["url"], "unknown")
+        lines = [json.loads(line) for line in posted.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([(line["key"], line["url"][-3:]) for line in lines], [("other", "d/1"), ("brief-too-vague", "900")])
+
+    def test_a_post_with_no_address_is_recorded(self):
+        self.gh.return_value = (0, "done\n", "")
+        code, _, err = call("post", "--run", self.run_folder, "--key", "brief-too-vague")
+        self.assertEqual(code, 2)
+        self.assertIn("gh printed no URL", err)
+        self.assertEqual(call("post", "--run", self.run_folder, "--key", "brief-too-vague")[0], 1)
+        self.assertEqual(self.gh.call_count, 1)
+
+    def test_a_key_that_another_run_posted_is_refused(self):
+        posted = self.project / "2026-01-10-first" / "learn" / "posted.jsonl"
+        posted.write_text('{"key": "brief-too-vague", "url": "https://example.invalid/1"}\n', encoding="utf-8")
+        code, out, _ = call("post", "--run", self.run_folder, "--key", "brief-too-vague")
+        self.assertEqual(code, 1)
+        self.assertIn("is posted: https://example.invalid/1 (run 2026-01-10-first)", out)
+        posted.write_text("{broken\n", encoding="utf-8")
+        code, _, err = call("post", "--run", self.run_folder, "--key", "brief-too-vague")
+        self.assertEqual(code, 2)
+        self.assertIn("learn/posted.jsonl holds a broken line", err)
+        self.gh.assert_not_called()
 
     def test_a_broken_line_in_the_log_of_posts_stops_the_post(self):
         (self.run_folder / "learn" / "posted.jsonl").write_text("{broken\n", encoding="utf-8")
@@ -778,6 +926,33 @@ class FetchTest(LearnCase):
         self.assertIn("gh failed for pull request 9: no sign-in", err)
         self.assertFalse((self.run_folder / "learn" / "pr-9.json").exists())
         self.assertIn("fetched: pull request 10: 0 threads", out)
+
+    def test_a_failed_fetch_of_a_saved_pull_request_stops_the_check_until_a_good_fetch(self):
+        self.clean_records()
+        self.save_pull_request(8)
+        text, fetch = "# A title\n\nText.\n", ("fetch", "--run", self.run_folder, "--repo", "acme/myapp", "--pr", "8")
+        self.assertEqual(self.draft(text)[0], 0)
+        no_pull = (0, json.dumps({"data": {"repository": {"pullRequest": None}}}), "")
+        for bad in ((1, "", "no sign-in"), no_pull):
+            with self.subTest(bad=bad), mock.patch.object(learn, "run_gh", side_effect=[bad, self.answer(8)]):
+                self.assertEqual(call(*fetch)[0], 2)
+                code, out, _ = self.draft(text)
+                self.assertEqual(code, 1)
+                self.assertIn("refused: the last fetch of learn/pr-8.json failed", out)
+                self.assertIn("Run fetch first with --pr 7 --pr 8, and check again", out)
+                self.assertEqual(call(*fetch)[0], 0)
+                self.assertEqual(self.draft(text)[0], 0)
+
+    def test_the_query_asks_for_what_the_check_reads(self):
+        for field in ("author { __typename login }", "isResolved path", "reviews(last: 100)"):
+            self.assertIn(field, learn.QUERY)
+        self.assertEqual(learn.QUERY.count("__typename login"), 4)
+
+    def test_fetch_names_a_cut_commit_list(self):
+        code, text, error = self.answer(8)
+        with mock.patch.object(learn, "run_gh", return_value=(code, text.replace('"commits": {"totalCount": 0', '"commits": {"totalCount": 300'), error)):
+            out = call("fetch", "--run", self.run_folder, "--repo", "acme/myapp", "--pr", "8")[1]
+        self.assertIn("cut: pull request 8 has more commits", out)
 
     def test_a_number_that_is_not_a_pull_request_is_a_tool_fault(self):
         answer = (0, json.dumps({"data": {"repository": {"pullRequest": None}}}), "")

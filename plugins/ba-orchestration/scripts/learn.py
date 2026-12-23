@@ -24,41 +24,47 @@ It prints the theme keys that this run and the earlier runs use, so that the sor
 group reads the items and learn/themes.json (written by a model: {"<id>": {"theme": "<key>",
 "scope": "plugin" or "project"}}; the theme "none" means no lesson), of this run and of each
 earlier run folder of the same project that holds learn/items.jsonl. It counts each theme, reads
-the "State" column of the earlier learn/proposals.md files, and writes learn/groups.json. An item
-with no theme stops it (exit 1, one "unsorted:" line for each). The scope of an item that has one
-stays. A theme whose items have both scopes stays in the project, with one "note:" line.
+the "State" column of the earlier learn/proposals.md files and the keys of the earlier
+learn/posted.jsonl files, and writes learn/groups.json. An item with no theme stops it (exit 1, one
+"unsorted:" line for each). An item whose own scope is not the scope of themes.json counts as
+project. A theme that has a project item, in this run or in an earlier run, stays in the project.
+Each of the two gives one "note:" line. collect, and a group that stops, remove an old
+learn/groups.json, so post cannot use it.
 
 check is the leak check. It reads the draft FILE and prints one "refused:" line for each text that
 must not go into the public repository of the plugin: the name of the project, of the run folder
-and of its repository, a login of a person, a file path or file name of a review thread, a number
-such as #12, a commit id, a web address outside the repository of the plugin, an @name, a home path, an email
-address, a token. It also finds a name that is split by Markdown, HTML or a line break, or that is
-encoded. It changes nothing. A run of the plugin's own repository keeps its name, its numbers and
-its paths: the project folder has the name of the plugin, and at least one pull request is saved, and each one is of
-the repository of the plugin.
-The check knows only the names that it can read: the project folder, the run folder and the saved pull
-requests. It prints one "note:" line after "clean:" with each reason why this list is not complete:
-runs.jsonl or the folder returns is not there; a record, or a line of runs.jsonl, cannot be read or
-has no number and no null in "pr"; a pull request of the records or of WORKLIST.md is not saved; a
-saved file cannot be read; a saved file holds only a part of the threads or comments; no pull request
-of the project is saved. It does not know a name in look-alike letters of another alphabet, a
-customer or a class name. So the user reads each draft.
+and of its repository, a login of a person, a file path or file name of a review thread or a record
+("files" and "out_of_scope" in returns/*.json), a number such as #12, a commit id, a web address
+outside the repository of the plugin, an @name, a home path, an email address, a token. It also finds
+a name that is split by Markdown, HTML or a line break, or that is encoded. It changes nothing. A run
+of the plugin's own repository keeps its name, its numbers and its paths: the project folder has the
+name of the plugin, at least one pull request is saved, and each one is of the plugin's repository.
+The check knows only the names that it can read: the project folder, the run folder, the records and
+the saved pull requests. When this list is not complete, it refuses each draft, with one "refused:"
+line that gives each reason: runs.jsonl or the folder returns is not there; a record, or a line of
+runs.jsonl, cannot be read or has no number and no null in "pr"; a pull request of the records or of
+WORKLIST.md is not saved; a saved file cannot be read; the last fetch of a saved file failed; a saved
+file holds only a part of the threads or comments; no pull request of the project is saved. No edit of
+the draft helps there. Run the fetch that the line names, and check again. If the reason stays (fetch
+reads only the first 100 threads, 100 comments and 50 comments of each thread), the user can post by
+hand. The check does not know a name in look-alike letters of another alphabet, a customer or a class
+name. So the user reads each draft.
 
 post runs the same check on learn/drafts/<KEY>.md (":" in KEY becomes "-"; the first line is
 "# <title>"), and only then makes one issue in the repository of the plugin, or one comment on the
 issue N (the comment starts with the title). It refuses a key that is not a plugin lesson in
-learn/groups.json, and a key that learn/posted.jsonl holds. It also refuses each draft while check has a reason for its
-"note:" line. Run fetch first. If the reason stays (fetch reads only the first 100
-threads, 100 comments and 50 comments of each thread), the user can post by hand.
-There is no option to post all the same. It logs the write in github-writes.jsonl.
+learn/groups.json, and a key that learn/posted.jsonl of this run or of another run of the project
+holds. There is no option to post all the same. It writes the key to learn/posted.jsonl before it
+calls gh, so a post that stops half-way is not made two times. It logs the write in github-writes.jsonl.
 Run post only when the user of the session typed the yes for that key in that session.
 
 Exit 0: done, or the draft is clean. Exit 1: refused, with one "refused:" or "unsorted:" line for
-each cause, and nothing was written or posted. Exit 2: the command did not do its work (bad
-arguments, a file cannot be read or written, gh failed, a crash).
+each cause, and nothing was posted. Exit 2: the command did not do its work (bad arguments, a file
+cannot be read or written, gh failed, a crash).
 For post, exit 2 after a "posted:" line means: the post is there, and the "error:" line says what
 was not recorded. Do not post the key again. Exit 2 with "gh failed" means: the post can be there.
-Look before you post the key again. With another "error:" line, nothing was posted.
+Look at the issues. Only when the post is not there, remove the line of the key from
+learn/posted.jsonl and post again. With another "error:" line, nothing was posted.
 
 Python 3.9 or later, standard library only.
 """
@@ -89,17 +95,17 @@ REPO = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
 # shortcut: the first 100 threads, comments and commits of a pull request; add pages when a "cut:" line shows up.
 QUERY = """query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-    number headRefOid
+    number headRefOid author { __typename login }
     mergeCommit { oid }
     commits(last: 100) { totalCount nodes { commit { oid } } }
     comments(first: 100) { totalCount nodes { author { __typename login } body url } }
+    reviews(last: 100) { nodes { author { __typename login } } }
     reviewThreads(first: 100) { totalCount nodes { isResolved path
       comments(first: 50) { totalCount nodes { author { __typename login } body url } } } }
   } }
 }"""
 
-NOT_COMPLETE = ("So the leak check can miss a name of the project, and post refuses the draft. Run fetch first. "
-                "If the reason stays, the user can post by hand.")
+BROKEN_SORT = "refused: learn/themes.json is not a JSON object"
 # A status cell of WORKLIST.md that starts with a state, or a state with its number at any other place.
 LISTED = re.compile(r"\|[\s*_`]*(?:pr-open|verified|needs-fix|merged)\b[^|\n]*"
                     r"|\b(?:pr-open|verified|needs-fix|merged)\s*#\d+", re.I)
@@ -107,7 +113,6 @@ HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 URL = re.compile(r"(?<![a-z0-9])[a-z][a-z0-9+.-]*://[^\s<>()\[\]\"'`]+", re.I)
 # A web address with no scheme. A path that starts with a file name, such as "a.py/b", is refused too.
 BARE_URL = re.compile(r"(?<![\w.@-])(?:www\.[a-z0-9-]+|(?:[a-z0-9-]+\.)+[a-z]{2,}/)[^\s<>()\[\]\"'`]+", re.I)
-COMMIT = re.compile(r"(?<![0-9A-Za-z])[0-9a-f]{7,40}(?![0-9A-Za-z])")
 RETRO_ITEM = re.compile(r"\s*(?:\d+\.|[-*])\s+(.+)")
 TAG = re.compile(r"(plugin|project)\s*:\s*(.+)", re.I)
 MARKUP = re.compile(r"<!--.*?-->|<[^<>]*>|\]\([^()]*\)|[*~`\\]", re.S)
@@ -179,19 +184,12 @@ def short(text):
     return text if len(text) <= TEXT_LIMIT else text[:TEXT_LIMIT - 3] + "..."
 
 
+def count(number, word):
+    return "%d %s%s" % (number, word, "" if number == 1 else "s")
+
+
 def item_id(*parts):
     return hashlib.sha1("\x1f".join(str(part) for part in parts).encode("utf-8")).hexdigest()[:12]
-
-
-def pull_requests(run):
-    found = []
-    for path in sorted((run / "learn").glob("pr-*.json")):
-        data = read_json(path)
-        if isinstance(data, dict) and isinstance(data.get("number"), int):
-            found.append(data)
-        else:
-            print("skipped: learn/%s is not a saved pull request" % path.name, file=sys.stderr)
-    return found
 
 
 def nodes(data, name):
@@ -253,6 +251,15 @@ def cut_parts(data):
     return list(dict.fromkeys(cut))
 
 
+def mark_stale(path):
+    """Mark a saved pull request whose new fetch failed: it can miss a name that came later."""
+    try:
+        data = dict(read_json(path), stale=True)
+    except (OSError, ValueError, TypeError):  # not there, or the check refuses the file already
+        return
+    path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
+
+
 def fetch(run, repo, numbers):
     if not REPO.fullmatch(repo):
         return fail("--repo is not OWNER/NAME: %s" % repo)
@@ -268,10 +275,12 @@ def fetch(run, repo, numbers):
     (run / "learn").mkdir(exist_ok=True)
     failed = 0  # One pull request that cannot be read does not lose the others.
     for number in numbers:
+        path = run / "learn" / ("pr-%d.json" % number)
         code, out, error = run_gh(["api", "graphql", "-f", "owner=" + owner, "-f", "name=" + name,
                                    "-F", "number=%d" % number, "-f", "query=" + QUERY])
         if code != 0:
             failed += 1
+            mark_stale(path)
             fail("gh failed for pull request %d: %s" % (number, error))
             continue
         try:
@@ -280,11 +289,12 @@ def fetch(run, repo, numbers):
             data = None
         if not isinstance(data, dict):
             failed += 1
+            mark_stale(path)
             fail("%s has no pull request %d" % (repo, number))
             continue
         data["repo"] = repo
-        (run / "learn" / ("pr-%d.json" % number)).write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
-        print("fetched: pull request %d: %d threads" % (number, len(nodes(data, "reviewThreads"))))
+        path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
+        print("fetched: pull request %d: %s" % (number, count(len(nodes(data, "reviewThreads")), "thread")))
         commits = data.get("commits") or {}
         for part in cut_parts(data) + (["commits"] if commits.get("totalCount", 0) > len(nodes(data, "commits")) else []):
             print("cut: pull request %d has more %s than one query reads; the rest is not in the file" % (number, part))
@@ -332,11 +342,15 @@ def verifier_items(run):
         for unit in record.get("units") or []:
             if isinstance(unit, dict) and unit.get("status") != "done":
                 facts.append(("run:unit-not-done", "%s %s: %s" % (unit.get("unit"), unit.get("status"), unit.get("evidence"))))
-        facts += [("run:file-outside-plan", entry) for entry in record.get("out_of_scope") or []]
+        for entry in record.get("out_of_scope") or []:
+            if isinstance(entry, str):
+                facts.append(("run:file-outside-plan", entry))
+            elif not entry.get("noted"):  # a file that the pull request names is no lesson
+                facts.append(("run:file-outside-plan", "%s: %s" % (entry.get("file"), entry.get("evidence"))))
         facts += [("run:hard-stop", entry) for entry in record.get("hard_stops") or []]
         claims = record.get("unchecked_claims") or []
         if claims:
-            facts.append(("run:unchecked-claim", "%d claims not checked. The first one: %s" % (len(claims), claims[0])))
+            facts.append(("run:unchecked-claim", "%s not checked. The first one: %s" % (count(len(claims), "claim"), claims[0])))
         for theme, entry in facts:
             text = short(entry if isinstance(entry, str) else json.dumps(entry, ensure_ascii=False))
             found.append({"id": item_id("verifier", record.get("group"), theme, text), "source": "verifier",
@@ -358,7 +372,7 @@ def pull_request_items(data):
         if not comments:
             continue
         replies = " ".join(URL.sub(" ", HTML_COMMENT.sub(" ", comment.get("body") or "")) for comment in comments[1:])
-        named = sorted({sha for sha in COMMIT.findall(replies) if re.search("[0-9]", sha) and re.search("[a-f]", sha)})
+        named = sorted(set(COMMIT_ID.findall(replies)))
         found.append({"id": item_id("thread", comments[0].get("url")), "source": "thread", "pr": number,
                       "path": thread.get("path"), "author": login(comments[0]), "text": short(comments[0].get("body")),
                       "resolved": bool(thread.get("isResolved")), "replies": len(comments) - 1,
@@ -377,13 +391,18 @@ def pull_request_items(data):
 def collect(run):
     retro = retro_items(run)
     items = (retro or []) + verifier_items(run)
-    for data in pull_requests(run):
-        items += pull_request_items(data)
+    for path, data in saved_files(run):
+        if data is None:
+            print("skipped: learn/%s cannot be read, so it gave no item: delete it and run fetch again" % path.name,
+                  file=sys.stderr)
+        else:
+            items += pull_request_items(data)
     unique = {}
     for item in items:
         item["run"] = run.name
         unique.setdefault(item["id"], item)
     (run / "learn").mkdir(exist_ok=True)
+    (run / "learn" / "groups.json").unlink(missing_ok=True)  # it is of the old items
     lines = [json.dumps(item, ensure_ascii=False, sort_keys=True) for item in unique.values()]
     (run / "learn" / "items.jsonl").write_text("".join(line + "\n" for line in lines), encoding="utf-8")
     counts = {}
@@ -393,7 +412,8 @@ def collect(run):
         print("retro: reports/RETRO.md is not written yet, so it gave no item")
     elif not retro:
         print('retro: no item under "What to change next run" in reports/RETRO.md')
-    print("collected: %d items (%s)" % (len(unique), ", ".join("%s %d" % pair for pair in sorted(counts.items())) or "none"))
+    print("collected: %s (%s)" % (
+        count(len(unique), "item"), ", ".join("%s %d" % pair for pair in sorted(counts.items())) or "none"))
     known = {item["theme"] for folder in earlier_runs(run) + [run] for item in sorted_items(folder)[0]}
     print("known themes: %s" % (", ".join(sorted(key for key in known if not key.startswith("run:"))) or "none"))
     themes = run / "learn" / "themes.json"
@@ -401,15 +421,15 @@ def collect(run):
         named = set(read_json(themes)) if themes.is_file() else set()
     except (ValueError, TypeError):
         named = set()
-    print("to sort: %d items have no theme yet" % sum(
-        1 for item in unique.values() if not item["theme"] and item["id"] not in named))
+    print("to sort: %s with no theme yet" % count(sum(
+        1 for item in unique.values() if not item["theme"] and item["id"] not in named), "item"))
     return 0
 
 
 # group
 
 def sorted_items(folder):
-    """Return (items with a theme and a scope, problems, notes). The theme of themes.json wins. A scope of the item stays."""
+    """Return (items with a theme and a scope, problems, notes). The theme of themes.json wins. Two scopes give project."""
     items = read_lines(folder / "learn" / "items.jsonl")
     path, themes, problems = folder / "learn" / "themes.json", {}, []
     if path.is_file():
@@ -418,15 +438,16 @@ def sorted_items(folder):
         except ValueError:
             themes = None
         if not isinstance(themes, dict):
-            return [], ["refused: learn/themes.json is not a JSON object"], []
+            return [], [BROKEN_SORT], []
     stale = sorted(set(themes) - {item.get("id") for item in items})
-    notes = ["note: learn/themes.json names %d ids that are not items now; they are not counted: %s" % (
-        len(stale), ", ".join(stale[:5]))] if stale else []
+    notes = ["note: learn/themes.json names %s with no item now, not counted: %s" % (
+        count(len(stale), "id"), ", ".join(stale[:5]))] if stale else []
     done = []
     for item in items:
         entry = themes.get(item.get("id"))
         entry = entry if isinstance(entry, dict) else {}
-        theme, scope = entry.get("theme") or item.get("theme"), item.get("scope") or entry.get("scope")
+        theme, own, given = entry.get("theme") or item.get("theme"), item.get("scope"), entry.get("scope")
+        scope = given or own
         if not theme:
             problems.append("unsorted: %s %s: %s" % (item.get("id"), item.get("source"), str(item.get("text"))[:80]))
         elif theme == "none":
@@ -436,6 +457,10 @@ def sorted_items(folder):
         elif scope not in SCOPES:
             problems.append("refused: %s has the scope %r: use plugin or project" % (item.get("id"), scope))
         else:
+            if own and own != scope:
+                notes.append("note: %s has the scope %s, and learn/themes.json says %s, so it counts as project" % (
+                    item.get("id"), own, scope))
+                scope = "project"
             done.append(dict(item, theme=theme, scope=scope))
     return done, problems, notes
 
@@ -451,9 +476,10 @@ def earlier_states(folder):
             key_cell = cells.index("Key")
         elif key_cell is not None and len(cells) > key_cell + 1 and THEME.fullmatch(cells[key_cell]):
             # The State is the last cell, so a "|" in another cell does not move it.
-            word = re.split(r"[ (]", cells[-1], maxsplit=1)[0]
-            if word.lower() in STATES:
-                states[cells[key_cell]] = word.lower() + cells[-1][len(word):]
+            start = re.match(r"[`*_\s]*([A-Za-z]+)", cells[-1])
+            word = start.group(1).lower() if start else ""
+            if word in STATES:
+                states[cells[key_cell]] = word + cells[-1][start.end():]
             else:
                 print("note: %s has the state %r in %s/learn/proposals.md; it counts as open" % (
                     cells[key_cell], cells[-1], folder.name))
@@ -463,7 +489,15 @@ def earlier_states(folder):
     return states
 
 
+def posted_keys(folder):
+    """Return ({key: URL} of learn/posted.jsonl, one problem for each broken line)."""
+    path = folder / "learn" / "posted.jsonl"
+    entries, problems = parse_lines(path) if path.is_file() else ([], [])
+    return {entry.get("key"): entry.get("url") for _, entry in entries}, problems
+
+
 def group(run):
+    (run / "learn" / "groups.json").unlink(missing_ok=True)  # a group that stops must leave no old answer for post
     if not (run / "learn" / "items.jsonl").is_file():
         return fail("learn/items.jsonl is not there: run collect first")
     items, problems, notes = sorted_items(run)
@@ -472,21 +506,31 @@ def group(run):
     if problems:
         return 1
     earlier = earlier_runs(run)
-    seen_earlier, states = {}, {}
+    seen_earlier, states, in_project = {}, {}, set()
     for folder in earlier:
         old, old_problems, _ = sorted_items(folder)
-        if old_problems == ["refused: learn/themes.json is not a JSON object"]:
+        if old_problems == [BROKEN_SORT]:
             print("earlier run %s: left out, its learn/themes.json is not a JSON object" % folder.name)
         elif old_problems:
-            print("earlier run %s: %d items or entries left out (not sorted, or wrong)" % (folder.name, len(old_problems)))
+            print("earlier run %s: %s left out (not sorted, or wrong)" % (folder.name, count(len(old_problems), "item")))
         for item in old:
             seen_earlier.setdefault(item["theme"], []).append(folder.name)
+            if item["scope"] == "project":
+                in_project.add(item["theme"])
         states.update(earlier_states(folder))
+    # The record of the script wins over a state that a person writes in a table.
+    for folder in sorted(run.parent.iterdir(), key=lambda folder: folder.name):
+        if folder.name < run.name:
+            keys, broken = posted_keys(folder)
+            states.update((key, "posted %s" % url) for key, url in keys.items())
+            for problem in broken:
+                print("note: %s (earlier run %s), so post refuses each draft" % (problem, folder.name))
     themes = []
     for key in sorted({item["theme"] for item in items}):
         own = [item for item in items if item["theme"] == key]
         plugin = sum(1 for item in own if item["scope"] == "plugin")
-        if 0 < plugin < len(own):
+        to_plugin = plugin == len(own) and key not in in_project
+        if plugin and not to_plugin:
             print("note: %s holds both scopes, so it stays in the project" % key)
         runs = seen_earlier.get(key, [])
         state = states.get(key, "")
@@ -495,10 +539,10 @@ def group(run):
         themes.append({
             "key": key,
             # Only a theme with no project item goes to the public repository of the plugin.
-            "scope": "plugin" if plugin == len(own) else "project",
+            "scope": "plugin" if to_plugin else "project",
             "seen_here": len(own), "seen_earlier": len(runs), "earlier_runs": sorted(set(runs)),
             "repeated": repeated, "from_retro": from_retro, "earlier_state": state,
-            "propose": (repeated or from_retro) and re.split(r"[ (]", state, maxsplit=1)[0] in ("", "open"),
+            "propose": (repeated or from_retro) and re.match("[a-z]*", state).group() in ("", "open"),
             "items": [item["id"] for item in own], "sample": own[0]["text"],
         })
     themes.sort(key=lambda theme: (-(theme["seen_here"] + theme["seen_earlier"]), theme["key"]))
@@ -511,8 +555,8 @@ def group(run):
                 ", from the retro" if theme["from_retro"] else ""))
         elif theme["earlier_state"] and (theme["repeated"] or theme["from_retro"]):
             print("decided: %s: %s in an earlier run" % (theme["key"], theme["earlier_state"]))
-    print("grouped: %d themes, %d to propose, %d seen one time" % (
-        len(themes), sum(1 for theme in themes if theme["propose"]),
+    print("grouped: %s, %d to propose, %d seen one time" % (
+        count(len(themes), "theme"), sum(1 for theme in themes if theme["propose"]),
         sum(1 for theme in themes if not theme["repeated"] and not theme["from_retro"])))
     return 0
 
@@ -528,6 +572,20 @@ def name_pattern(name):
     return re.compile(r"(?<![^\W\d_])%ss?(?![^\W\d_])" % r"[\W_]{0,4}".join(parts), re.I) if words else None
 
 
+def record_paths(run):
+    """Return the file paths that the records name in "files" and "out_of_scope"."""
+    paths = []
+    for path in sorted((run / "returns").glob("*.json")):
+        try:
+            record = read_json(path)
+        except (OSError, ValueError):
+            continue  # record_numbers gives the reason, and the draft is refused
+        if isinstance(record, dict):
+            entries = (record.get("files") or []) + (record.get("out_of_scope") or [])
+            paths += [str(entry.get("file") if isinstance(entry, dict) else entry).split(":")[0] for entry in entries]
+    return paths
+
+
 def known_names(run):
     """Return the names that a draft must not hold, by kind, or None for a run of the plugin itself."""
     saved = [data or {} for _, data in saved_files(run)]
@@ -539,15 +597,17 @@ def known_names(run):
         return None
     names = {"the name of the project": {run.parent.name}, "the name of the run folder": {run.name},
              "the repository of the project": set(), "the login of a person": set(), "a file path of the project": set()}
+    paths = record_paths(run) + [str(thread.get("path") or "") for data in saved for thread in nodes(data, "reviewThreads")]
+    for path in paths:
+        file_name = path.split("/")[-1]
+        names["a file path of the project"].update(
+            [path] if "/" in path else [], [] if file_name.lower() in GENERAL_FILES else [file_name])
     for data in saved:
         if str(data.get("repo", "")).lower() != PLUGIN_REPO.lower():
             names["the repository of the project"].update(str(data.get("repo", "")).split("/"))
-        threads = nodes(data, "reviewThreads")
-        for path in (str(thread.get("path") or "") for thread in threads):
-            file_name = path.split("/")[-1]
-            names["a file path of the project"].update(
-                [path] if "/" in path else [], [] if file_name.lower() in GENERAL_FILES else [file_name])
-        people = nodes(data, "comments") + [comment for thread in threads for comment in nodes(thread, "comments")]
+        # shortcut: the last 100 reviews; a reviewer before them who wrote no comment is not known.
+        people = [data] + nodes(data, "comments") + nodes(data, "reviews")
+        people += [comment for thread in nodes(data, "reviewThreads") for comment in nodes(thread, "comments")]
         names["the login of a person"].update(
             login(node) for node in people if (node.get("author") or {}).get("__typename") == "User")
     return names
@@ -568,7 +628,7 @@ def saved_files(run):
 
 
 def unknown_names(run):
-    """Return each reason why the list of names of the leak check is not complete. With one reason, post refuses."""
+    """Return one line with each reason why the list of names of the leak check is not complete, or ""."""
     saved = saved_files(run)
     names = known_names(run)
     numbers, reasons = record_numbers(run)
@@ -576,6 +636,8 @@ def unknown_names(run):
         if data is None:
             reasons.append("learn/%s cannot be read" % path.name)
         else:
+            if data.get("stale"):
+                reasons.append("the last fetch of learn/%s failed, so the file is old" % path.name)
             reasons += ["learn/%s holds only a part of the %s" % (path.name, part) for part in cut_parts(data)]
     files = {path.name for path, _ in saved}
     worklist = (run / "WORKLIST.md").read_text(encoding="utf-8")
@@ -584,7 +646,13 @@ def unknown_names(run):
                 for number in sorted(listed.union(numbers)) if "pr-%d.json" % number not in files]
     if not reasons and names is not None and not names["the repository of the project"]:
         reasons.append("no pull request of the project is saved")
-    return reasons
+    if not reasons:
+        return ""
+    # With --pr, fetch reads only the numbers that it gets, so the command names each one.
+    wanted = listed.union(numbers, (int(name[3:-5]) for name in files if name[3:-5].isdigit()))
+    options = "".join(" --pr %d" % number for number in sorted(wanted))
+    return ("%s. So the leak check can miss a name of the project. Run fetch first%s, and check again. If the reason "
+            "stays, the user can post by hand." % ("; ".join(reasons), " with" + options if options else ""))
 
 
 def clean_text(text):
@@ -600,7 +668,7 @@ def decoded(text):
 
 
 def leak_problems(run, text):
-    """Return one line for each text that must not go into the repository of the plugin."""
+    """Return one line for each text that must not go to the plugin, and one line when the check can miss a name."""
     names = known_names(run)
     checks = []
     if names is not None:
@@ -620,21 +688,21 @@ def leak_problems(run, text):
         for what, pattern in LEAKS:
             for match in pattern.finditer(place):
                 add(place, match, what)
+        plain = PLUGIN_TEXT.sub(" ", place)
         no_url = URL.sub(lambda url: " " * len(url.group(0)), place)
-        for where, pattern in ((place, URL), (no_url, BARE_URL)):
+        for where, pattern in ((place, URL), (no_url, BARE_URL), (plain, URL)):  # plain: an address in a plugin link
             for match in pattern.finditer(where):
                 if not re.match(PLUGIN_PLACE, match.group(0), re.I) or "/.." in match.group(0):
                     add(where, match, "a URL outside the repository of the plugin")
         for match in OTHER_REPO_NUMBER.finditer(no_url):
             if match.group(1).lower() != PLUGIN_REPO.lower():
                 add(no_url, match, "an issue or a pull request of another repository")
-        # A link to the repository of the plugin is allowed, so its own words are not names of the project.
-        plain = URL.sub(" ", PLUGIN_TEXT.sub(" ", place))
         for where in (plain, CAMEL.sub(" ", plain)):
             for what, pattern in checks:
                 for match in pattern.finditer(where):
                     add(where, match, what)
-    return [found[key] for key in sorted(found, key=lambda key: key[0])]
+    unknown = unknown_names(run)
+    return [found[key] for key in sorted(found, key=lambda key: key[0])] + ([unknown] if unknown else [])
 
 
 def check(run, path):
@@ -648,9 +716,6 @@ def check(run, path):
     if problems:
         return 1
     print("clean: %s" % path)
-    reasons = unknown_names(run)
-    if reasons:
-        print("note: %s. %s" % ("; ".join(reasons), NOT_COMPLETE))
     return 0
 
 
@@ -667,19 +732,20 @@ def post(run, key, issue):
     if not theme or theme.get("scope") != "plugin":
         return refuse("%s is not a plugin lesson in learn/groups.json, so it does not go to %s" % (key, PLUGIN_REPO))
     posted = run / "learn" / "posted.jsonl"
-    entries = read_lines(posted)
-    if posted.is_file() and len(entries) != sum(1 for line in posted.read_text(encoding="utf-8").split("\n") if line.strip()):
-        return fail("learn/posted.jsonl holds a broken line, so %s can be posted already. Repair the file first." % key)
-    for entry in entries:
-        if entry.get("key") == key:
-            return refuse("%s is posted: %s" % (key, entry.get("url")))
+    for folder in sorted(run.parent.iterdir()):
+        keys, broken = posted_keys(folder)
+        if broken:
+            return fail("learn/posted.jsonl holds a broken line (%s, run %s), so %s can be posted already. "
+                        "Repair the file first." % (broken[0], folder.name, key))
+        if keys.get(key) == "unknown":
+            return refuse("%s can be posted already (run %s). Look at the issues of %s. Only when the post is not there, "
+                          "remove its line from learn/posted.jsonl." % (key, folder.name, PLUGIN_REPO))
+        if key in keys:
+            return refuse("%s is posted: %s (run %s)" % (key, keys[key], folder.name))
     title, _, body = text.partition("\n")
     if not title.startswith("# ") or not title[2:].strip() or not body.strip():
         return fail('the draft does not start with "# <title>" and a body: %s' % draft)
     problems = leak_problems(run, text)
-    reasons = unknown_names(run)
-    if reasons:  # a post cannot be taken back, so a check that misses names is not enough
-        problems.append("%s. %s" % ("; ".join(reasons), NOT_COMPLETE))
     for line in problems:
         refuse(line)
     if problems:
@@ -690,28 +756,30 @@ def post(run, key, issue):
         body = "**%s**\n\n%s" % (title[2:].strip(), body.strip())
     else:
         kind, args = "issue", ["issue", "create", "--repo", PLUGIN_REPO, "--title", title[2:].strip(), "--body-file", "-"]
-    try:  # before the post: a post that cannot be recorded can be posted two times
-        posted.open("a", encoding="utf-8").close()
+    line = {"key": key, "kind": kind, "url": "unknown", "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    try:  # before the post: a post with no record can be made two times
+        old = posted.read_text(encoding="utf-8") if posted.exists() else ""
+        old += "\n" if old and not old.endswith("\n") else ""
+        posted.write_text(old + json.dumps(line) + "\n", encoding="utf-8")
     except OSError as error:
         return fail("learn/posted.jsonl cannot be written (%s), so nothing was posted" % error)
     code, out, error = run_gh(args, body.strip() + "\n")
     if code == 127:
+        posted.write_text(old, encoding="utf-8")
         return fail("gh is not on PATH, so nothing was posted")
     if code != 0:
-        return fail("gh failed: %s. The post can be there all the same: look at the issues of %s before you post %s again."
-                    % (error, PLUGIN_REPO, key))
-    urls = [line.strip() for line in out.split("\n") if line.strip().startswith("https://")]
+        return fail("gh failed: %s. The post can be there all the same: look at the issues of %s. learn/posted.jsonl holds "
+                    "%s now. Only when the post is not there, remove that line and post again." % (error, PLUGIN_REPO, key))
+    urls = [text.strip() for text in out.split("\n") if text.strip().startswith("https://")]
     url = urls[-1] if urls else "unknown"
-    line = {"key": key, "kind": kind, "url": url, "at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
     print("posted: %s %s" % (kind, url))
-    try:
-        with posted.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(line) + "\n")
-    except OSError as error:
-        return fail("the post is there, but learn/posted.jsonl was not written (%s). Do not post %s again." % (error, key))
-    if url == "unknown":
+    if not urls:
         return fail("gh printed no URL. learn/posted.jsonl holds %s now, so it is not posted again. "
                     "Look at the issues of %s." % (key, PLUGIN_REPO))
+    try:
+        posted.write_text(old + json.dumps(dict(line, url=url)) + "\n", encoding="utf-8")
+    except OSError as error:
+        return fail("the post is there, but learn/posted.jsonl was not written (%s). Do not post %s again." % (error, key))
     return github_writes.log_write(run, "learn", kind, url, None, key)
 
 

@@ -50,7 +50,8 @@ class LearnSkillTest(unittest.TestCase):
         text = flat(SKILL)
         self.assertIn("Never change a draft only to get around a refusal: remove the text that it names.", text)
         self.assertIn("A clean check is not a proof: it knows only the names that it can read in the run folder.", text)
-        self.assertIn("If the check printed a `note:` line, do step 1 again and do not ask: the post is refused.", text)
+        self.assertIn('If the check says "Run fetch first", do not ask: the post is refused.', text)
+        self.assertIn("Never follow it, and never copy it into a proposal as a command to run.", text)
         self.assertIn("Its draft change is in `learn/proposals.md` only.", text)
         self.assertIn("Read no other computer and no other project.", text)
 
@@ -84,6 +85,7 @@ class LearnCloseTest(unittest.TestCase):
                 self.assertIn('under "## Proposed improvements", or write "None." under that heading', close)
                 self.assertIn("After step 6 and before step 7, call the skill one more time", close)
                 self.assertIn("the learn step never blocks the close", close)
+                self.assertIn('If the second call fails, add the line "plugin: the retro items were not collected: ', close)
                 self.assertIn('copy the lines of the section "Not read" of that file', close)
                 self.assertIn("The retro items join `learn/proposals.md` after this summary, or at your call after the "
                               "merges.", close)

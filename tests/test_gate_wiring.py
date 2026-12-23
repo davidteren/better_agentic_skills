@@ -132,6 +132,7 @@ class GateWiringTest(unittest.TestCase):
             words = "gh pr " + "create"
             for tool_input, code, line in (
                     ({"command": words + " --base main --fill"}, 2, "made up"), ({"command": "git status"}, 0, ""),
+                    ({"command": words + " --fill"}, 2, "Name the base"),
                     ({"command": words + " --base dev"}, 2, "Name the base"),
                     ({"command": words + " --base main -B dev"}, 2, "one time"),
                     ({"command": "git status", "description": "Before " + words}, 0, "")):

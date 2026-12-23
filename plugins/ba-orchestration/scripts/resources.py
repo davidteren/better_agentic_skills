@@ -395,13 +395,14 @@ def _report(run, now, notes=None):
 
 def close(run, wait, now):
     """Stop the live processes of the run. Return (lines, exit code)."""
-    moments = {name[:-len(".json")]: state for name, state in helper_states(run)}
     carrying = carriers()
     notes, targets = {}, []
     for _name, record in read_records(run):
         if record is None or record_state(run, record, carrying)[0] != "live":
             continue
         helper = record["helper"]
+        # Read here and not once at the top: a helper can resume while the records before this one are read.
+        moments = {name[:-len(".json")]: state for name, state in helper_states(run)}
         state = moments.get(helper)
         if record["token"] == os.environ.get(ENV_NAME):
             notes[record["id"]] = "not signalled: this command runs inside it"

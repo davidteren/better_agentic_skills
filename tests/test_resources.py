@@ -551,6 +551,23 @@ class CloseTest(RunMixin, unittest.TestCase):
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
         self.assertFalse(self.alive(record["pid"]))
 
+    def test_close_leaves_the_process_of_a_helper_that_resumed_in_the_meantime(self):
+        folder = self.new_run()
+        self.helper(folder, "done")
+        self.start(folder, SLEEP, helper="alpha-builder")
+        real = resources.carriers
+
+        def resume():
+            """The first reading of the process list: the helper starts to work again just after it."""
+            found = real()
+            self.helper(folder, "started")
+            return found
+
+        with self.no_signal(), mock.patch.object(resources, "carriers", side_effect=resume):
+            code, out, _ = call("close", folder, "--wait", 0)
+        self.assertEqual(code, 1)
+        self.assertIn("its helper has not said done or stopped (state: started)", out)
+
     def test_close_with_a_session_needs_its_lock(self):
         folder = self.new_run()
         _wrapper, record = self.start(folder, SLEEP)

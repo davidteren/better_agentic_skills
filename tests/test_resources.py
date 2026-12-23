@@ -618,7 +618,8 @@ class CloseTest(RunMixin, unittest.TestCase):
         real = resources.carriers
 
         def carriers():
-            self.assertTrue(self.mutex_is_free(folder))  # the slow reading never keeps another session waiting
+            """The first reading, before each signal: the other session does not have to wait."""
+            self.assertTrue(self.mutex_is_free(folder))
             self.take_over(folder)
             return real()
 
@@ -627,6 +628,24 @@ class CloseTest(RunMixin, unittest.TestCase):
         self.assertEqual((code, out), (2, ""))
         self.assertIn("you do not hold the lock any more (held by session session-other)", err)
         self.assertIn("SIGTERM went to: no process.", err)
+
+    def test_close_sends_no_signal_when_the_process_changes_while_it_waits_for_the_mutex(self):
+        folder = self.new_run()
+        self.start(folder, SLEEP)
+        self.assertEqual(runstate.main(["acquire", str(folder), "--session", "session-mine"]), 0)
+        real_mutex, real_start, waited = resources._mutex, resources.read_start, []
+
+        @contextlib.contextmanager
+        def mutex(run_folder):
+            """After the wait, the process id belongs to a process with another start time."""
+            with real_mutex(run_folder):
+                waited.append(run_folder)
+                yield
+
+        with self.no_signal(), mock.patch.object(resources, "_mutex", mutex), \
+                mock.patch.object(resources, "read_start", lambda pid: OLD_START if waited else real_start(pid)):
+            code, _out, _err = call("close", folder, "--session", "session-mine", "--wait", 0)
+        self.assertEqual((code, len(waited)), (1, 1))  # the token is still seen, so the record counts as left
 
     def test_close_sends_no_more_signals_when_the_lock_is_taken_over_between_two(self):
         folder = self.new_run()

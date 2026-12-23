@@ -301,21 +301,23 @@ def send_signal(run, record, session=None):
     """Send SIGTERM to the process group of a record. Return None when it was sent, else the reason why not.
 
     This is the one place where a signal leaves the script for a process that is not its own child.
-    It reads the proof again, just before the signal: no proof, no signal. `start` makes each process the
-    leader of a group of its own, so a process that leads no group gets no signal. Then it reads the state of
-    the helper and, with a session, the LOCK. It holds the mutex of the LOCK over that and the signal, so no
-    other session can take the run over in between. The slow `ps` is outside the mutex.
+    With a session it takes the mutex of the LOCK first and holds it to the end, so no other session can take the
+    run over before the signal, and no wait stands between the proof and the signal. Others wait for the mutex
+    as long as two calls of `ps` take (about 50 ms; a `ps` that hangs is stopped after 20 s).
+    It reads the proof again here: no proof, no signal. The start time comes after the slow process list, then the
+    state of the helper, then the group: `start` makes each process the leader of a group of its own, so a
+    process that leads no group gets no signal.
     A gap of an instant stays between the last read and the signal. No call closes it on macOS. It needs the
     whole group to end and its id to be given out again in that instant.
     """
     pid, helper = record["pid"], record["helper"]
     no_proof = "not signalled: the proof or the permission was gone at the second check"
-    if record_state(run, record, carriers())[0] != "live":
-        return no_proof
     with _mutex(run) if session is not None else contextlib.nullcontext():
         lost = held_lock(run, session)[1] if session is not None else None
         if lost:
             raise LockLostError(lost)
+        if record_state(run, record, carriers())[0] != "live":
+            return no_proof
         moments = {name[:-len(".json")]: state for name, state in helper_states(run)}
         state = moments.get(helper)
         if helper != ORCHESTRATOR and (state is None or state["moment"] not in ENDED_MOMENTS):

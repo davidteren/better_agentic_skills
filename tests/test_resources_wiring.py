@@ -14,7 +14,8 @@ RUN_FILES = (T / "ORCHESTRATOR.main-branch.md", T / "ORCHESTRATOR.integration-br
 
 BACKGROUND = ("The script stays until the command ends, so run the whole `resources.py start` line as a background "
               "command of your harness (`run_in_background`), not with `&`, which can lose the output and the exit "
-              "status. Its lines `recorded:` and `error:` go to standard error.")
+              "status. Its lines `recorded:` and `error:` go to standard error. `recorded:` says only that the "
+              "record exists, not that the server is ready.")
 
 
 def section(path, heading):
@@ -79,6 +80,7 @@ class WiringTest(unittest.TestCase):
                 self.assertIn("if the message says that you do not hold the lock, do not write the summary", close)
                 helpers = section(path, "How helpers run")
                 self.assertIn(BACKGROUND, helpers)
+                self.assertIn('wait for its port as rule 3 of "Local services" in `RULES.md` says', helpers)
                 self.assertIn("resources.py start " + RUN + " --helper orchestrator --label", helpers)
                 self.assertIn("Never stop a process that the run did not start", helpers)
 
@@ -88,6 +90,9 @@ class WiringTest(unittest.TestCase):
         self.assertIn("(the orchestrator uses `--helper orchestrator`)", rules)
         self.assertIn("a line that starts with `recorded:`", rules)
         self.assertIn(BACKGROUND, rules)
+        self.assertIn("Wait until the port answers, 60 seconds at most, before the local gate starts. Then check that "
+                      "the background command still runs", rules)
+        self.assertIn("If the background command ended, or the port does not answer in that time, do as rule 2", rules)
         self.assertIn("Leave a server running, because a later group uses it.", rules)
         self.assertIn("Never stop a process that you did not start", rules)
         self.assertIn("must stay in the foreground while the server runs", rules)

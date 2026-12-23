@@ -329,7 +329,7 @@ One JSON object per line, one line for each GitHub write of the run: a comment, 
 | `note` | text | Only when given: a label name, a reviewer name or a few words. |
 
 - `github_writes.py check-commit --repo <worktree> --commit <commit> --branch <branch>` runs before a comment or a reply that names a commit. It fetches that one branch from `origin`. Exit 0: the commit is on that branch of `origin`. Exit 1: refused, with a line that starts with `refused:`. Exit 2: the check did not run. On exit 1 or exit 2, nobody posts a reply that names the commit. No hook runs the check: it is a rule in `RULES.md`.
-- `github_writes.py unlogged --run <run folder>` reads URLs on standard input and prints each one that is not a `target` in the file. Exit 0: the file holds them all. Exit 1: at least one is not there. The orchestrator uses it for the retro, with the comments and replies that the account of the run made on each pull request.
+- `github_writes.py unlogged --run <run folder>` reads URLs on standard input and prints each one that is not a `target` in the file. Exit 0: the file holds them all. Exit 1: at least one is not there. A broken line of the file is left out, and a `skipped:` line on standard error names it. The orchestrator uses it for the retro, with the comments and replies that the account of the run made on each pull request.
 - A run that was prepared before version 0.8.17 has no "GitHub writes" section in its `RULES.md`, so it writes no such file.
 
 ## `QUEUE.md` (orchestration root)

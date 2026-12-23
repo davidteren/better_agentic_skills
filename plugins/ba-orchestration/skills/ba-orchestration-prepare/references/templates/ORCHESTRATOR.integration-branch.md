@@ -197,6 +197,7 @@ Never pass `--force`. The run merges with a merge commit, so the branch commits 
 
    - Exit 0: the log holds each comment and each reply that the account made on the pull request. `all logged: 0` means that the account made none there. If you know of one, check `<account>` and `<number>`.
    - Exit 1 with `unlogged:` lines: each line is a comment or a reply from the account that the log does not hold.
+   - A `skipped:` line on standard error, with exit 0 or exit 1: that line of the log is broken, and the rest was compared. Write it in the retro too.
    - Another result (a `gh` command failed, or exit 2): the comparison did not run. Write "not compared" and the error in the retro.
 4. List the labels and the review requests that the account made on the same pull request:
 
@@ -204,7 +205,7 @@ Never pass `--force`. The run merges with a merge commit, so the branch commits 
    gh api --paginate "repos/<owner>/<repo>/issues/<number>/events" --jq '.[] | select(.actor.login == "<account>") | select(.event == "labeled" or .event == "review_requested") | "\(.event) \(.label.name // .requested_reviewer.login // .requested_team.name) \(.created_at)"'
    ```
 
-   Compare each line with the lines of `github-writes.jsonl` that have the kind `label` or `review-request`, the URL of that pull request as the target, and the same name as the note. A line of the list with no such line in the log is a write that the log does not hold. An empty list with exit 0 means that the account made no label and no review request on that pull request. If the command fails, write "not compared" and the error in the retro.
+   Match each line of the list to at most one line of `github-writes.jsonl`: one with the kind `label` or `review-request`, the URL of that pull request as the target, and the same name as the note. When a name repeats, match by time: the `at` time of a log line is soon after the time of its event. Each line of the list that is left is a write that the log does not hold. An empty list with exit 0 means that the account made no label and no review request on that pull request. If the command fails, write "not compared" and the error in the retro.
 5. Write the result in the "GitHub writes" section of `reports/RETRO.md`. Name each write that the log does not hold. Do not edit or delete it on GitHub: David decides.
 
 ## Phase 3: close

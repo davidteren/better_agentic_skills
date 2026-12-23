@@ -213,6 +213,20 @@ class LogTest(Base):
         self.assertEqual((result.returncode, result.stdout), (2, ""))
         self.assertIn("cannot write github-writes.jsonl", result.stderr)
 
+    def test_a_short_write_exits_2_and_the_next_entry_stays_whole(self):
+        run = self.run_folder()
+        script = load_script("github_writes")
+        real = script.os.write
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(script.os, "write", lambda handle, data: real(handle, data[:30])), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = script.main(["log", "--run", str(run), "--helper", "A-builder", "--kind", "reply", "--target", URL])
+        self.assertEqual((code, out.getvalue()), (2, ""))
+        self.assertIn("only 30 of", err.getvalue())
+        self.assertEqual(self.log(run).returncode, 0)
+        lines = (run / "github-writes.jsonl").read_text(encoding="utf-8").splitlines()
+        self.assertEqual((len(lines), json.loads(lines[1])["target"]), (2, URL))
+
 
 class UnloggedTest(Base):
     def unlogged(self, run, text):
@@ -236,14 +250,25 @@ class UnloggedTest(Base):
         result = self.unlogged(run, URL + "\n")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def test_a_broken_line_is_named_and_the_rest_is_compared(self):
+        run = self.run_folder()
+        broken = "https://github.com/example/project/pull/7#discussion_r3"
+        self.log(run)
+        with open(run / "github-writes.jsonl", "ab") as log:
+            log.write(b'{"kind": "reply"}\n{"target": "%s", "note": "\xc3' % broken.encode())
+        after = "https://github.com/example/project/pull/7#discussion_r4"
+        self.assertEqual(self.log(run, target=after).returncode, 0)
+        result = self.unlogged(run, "%s\n%s\n%s\n" % (URL, broken, after))
+        self.assertEqual((result.returncode, result.stdout.strip()), (1, "unlogged: %s" % broken))
+        self.assertEqual(result.stderr.splitlines(), ["skipped: line 2 of github-writes.jsonl is broken",
+                                                      "skipped: line 3 of github-writes.jsonl is broken"])
+
     def test_a_log_that_cannot_be_read_exits_2(self):
         run = self.run_folder()
-        (run / "github-writes.jsonl").write_text("not json\n", encoding="utf-8")
+        (run / "github-writes.jsonl").mkdir()
         result = self.unlogged(run, URL + "\n")
-        self.assertEqual(result.returncode, 2)
-        self.assertIn("line 1 of github-writes.jsonl is not JSON", result.stderr)
-        (run / "github-writes.jsonl").write_text('{"kind": "reply"}\n', encoding="utf-8")
-        self.assertEqual(self.unlogged(run, URL + "\n").returncode, 2)
+        self.assertEqual((result.returncode, result.stdout), (2, ""))
+        self.assertIn("cannot read github-writes.jsonl", result.stderr)
 
 
 TEMPLATES = ROOT / "plugins" / "ba-orchestration" / "skills" / "ba-orchestration-prepare" / "references" / "templates"
@@ -282,6 +307,9 @@ class RuleTextTest(unittest.TestCase):
         self.assertIn(self.TOOL + "unlogged " + self.RUN, main)
         for words in ("issues/<number>/comments", "pulls/<number>/comments", "issues/<number>/events"):
             self.assertIn(words, main)
+        self.assertIn("Match each line of the list to at most one line of `github-writes.jsonl`", main)
+        self.assertIn("When a name repeats, match by time", main)
+        self.assertIn("Each line of the list that is left is a write that the log does not hold.", main)
 
     def test_the_retro_form_names_the_log(self):
         self.assertIn("`github-writes.jsonl`", section(TEMPLATES / "RETRO.md", "GitHub writes"))

@@ -17,7 +17,9 @@ time (UTC), the helper, the kind and the target, and the commit and the note
 when they are given. URL is the https URL of the thing that was written.
 
 unlogged reads URLs from standard input, one on each line, and prints each one
-that is not the target of a line in the log. A missing log counts as empty.
+that is not the target of a line in the log. A missing log counts as empty. A
+broken line is left out, with one "skipped:" line on standard error, so its URL
+counts as not in the log.
 For log and unlogged, DIR must hold WORKLIST.md, as each run folder does.
 
 Exit 0: the commit is on the remote branch, the line was written, or every URL
@@ -136,11 +138,17 @@ def log_write(run, helper, kind, target, commit, note):
     data = (json.dumps(line, ensure_ascii=False) + "\n").encode("utf-8")
     try:
         # One write on an append-only handle: two helpers that log at the same moment do not mix their lines.
-        handle = os.open(str(run / LOG_NAME), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+        handle = os.open(str(run / LOG_NAME), os.O_RDWR | os.O_APPEND | os.O_CREAT, 0o644)
         try:
-            os.write(handle, data)
+            size = os.fstat(handle).st_size
+            if size and os.pread(handle, 1, size - 1) != b"\n":
+                # An earlier write was cut short. Start a new line, so that this entry stays whole.
+                data = b"\n" + data
+            written = os.write(handle, data)
         finally:
             os.close(handle)
+        if written != len(data):
+            return fail("cannot write %s: only %d of %d bytes were written" % (LOG_NAME, written, len(data)))
     except OSError as error:
         return fail("cannot write %s: %s" % (LOG_NAME, error))
     print("logged: %s %s" % (kind, target))
@@ -154,8 +162,9 @@ def logged_targets(run):
         return set()
     try:
         # Not splitlines(): a note can hold a character such as U+2028, which it also takes as a line end.
-        lines = path.read_text(encoding="utf-8").split("\n")
-    except (OSError, UnicodeDecodeError) as error:
+        # errors="replace": a line that was cut inside a character must not hide the other lines.
+        lines = path.read_text(encoding="utf-8", errors="replace").split("\n")
+    except OSError as error:
         return "cannot read %s: %s" % (LOG_NAME, error)
     targets = set()
     for number, line in enumerate(lines, 1):
@@ -164,10 +173,11 @@ def logged_targets(run):
         try:
             entry = json.loads(line)
         except ValueError:
-            return "line %d of %s is not JSON" % (number, LOG_NAME)
-        if not isinstance(entry, dict) or not isinstance(entry.get("target"), str):
-            return "line %d of %s has no target" % (number, LOG_NAME)
-        targets.add(entry["target"])
+            entry = None
+        if isinstance(entry, dict) and isinstance(entry.get("target"), str):
+            targets.add(entry["target"])
+        else:
+            print("skipped: line %d of %s is broken" % (number, LOG_NAME), file=sys.stderr)
     return targets
 
 

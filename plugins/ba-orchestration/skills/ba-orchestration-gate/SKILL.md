@@ -1,6 +1,6 @@
 ---
 name: ba-orchestration-gate
-description: Run the review gate on one head commit and write the gate record. Give it a worktree or a branch, and a base branch. It runs the review lenses in their fixed order, writes one report, and writes a record that says which lenses looked at the commit and which findings are open. The record check then passes only when a record names the head commit and no P0 or P1 finding is open. Use when the user says "run the gate", "run the review gate", "gate this branch", "review before the pull request", or "/ba-orchestration-gate". An orchestrated run calls it before each pull request.
+description: Run the review gate on one head commit and write the gate record. Give it a worktree or a branch, and a base branch. It runs the review lenses in their fixed order, writes one report, and writes a record that says which lenses looked at the commit and which findings are open. The record check then passes only when a record names the head commit, each lens ran or is skipped with a reason, one lens or more ran, and no P0 or P1 finding is open. Use when the user says "run the gate", "run the review gate", "gate this branch", "review before the pull request", or "/ba-orchestration-gate". An orchestrated run calls it before each pull request.
 ---
 
 # Review gate
@@ -89,8 +89,8 @@ The install commands are in "Requires" in the plugin's `README.md`.
    the gate. For each `missing:` line, the lens that the item gives is skipped with the reason
    `not installed: <item>`, plus the note in square brackets when the line has one (for example "installed but
    turned off in the settings"). A line `warning: cannot read a config file`, or any exit but 0 and 1: the items
-   are not known. Say the line, write no record, and stop. A lens in `skip:` is skipped with its reason. A lens outside `lenses:` gets no entry
-   from this call.
+   are not known. Say the line, write no record, and stop. A lens in `skip:` is skipped with its reason. A lens
+   outside `lenses:` gets no entry from this call.
 5. **Run the lenses, in this order.** First run the project's author self-check, if the project's rules name one.
    It is not a lens of the record. Write its result in the report.
    1. `/ce-code-review` on the range. Review only, no fix.

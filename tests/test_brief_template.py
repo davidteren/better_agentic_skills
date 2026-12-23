@@ -19,7 +19,7 @@ class BriefTemplateTest(unittest.TestCase):
 
     def test_brief_names_the_record_and_the_fit_calls(self):
         for text in ("returns/<group>-<role>.json", "handback.py check", "/fit-plan-assist",
-                     "/fit-validate-plan mode:agent", "/fit-review mode:agent", "plan:", "prior:"):
+                     "/fit-validate-plan mode:agent", "/ba-orchestration-gate", "plan:", "mode:new-commits"):
             self.assertIn(text, self.brief)
 
     def test_brief_asks_for_key_files(self):

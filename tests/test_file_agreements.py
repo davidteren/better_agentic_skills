@@ -32,13 +32,6 @@ class FileAgreementsTest(unittest.TestCase):
                 self.assertIn(needle, text, "%s missing %s" % (path.name, needle))
             self.assertTrue("open the pull request" in text or "opens the pull request" in text, path.name)
 
-    def test_the_gate_order_is_the_same_everywhere(self):
-        for path in (TEMPLATES / "RULES.md", PLUGIN / "agents" / "ba-builder.md", PLUGIN / "docs" / "FILES.md"):
-            text = flat(path)
-            start = text.index("the project's author self-check if it has one, then `/ce-code-review`")
-            fit = text.index("then `/fit-review mode:agent`", start)
-            self.assertLess(fit, text.index("then `/cubic-loop`", fit), path.name)
-
     def test_the_orchestrator_never_runs_cubic_loop(self):
         allowed = ("Do not run `/cubic-loop` yourself", "run `/cubic-loop` there")
         for path in (TEMPLATES / "ORCHESTRATOR.main-branch.md", TEMPLATES / "ORCHESTRATOR.integration-branch.md", RUN):

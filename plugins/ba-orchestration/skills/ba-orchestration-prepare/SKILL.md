@@ -212,13 +212,13 @@ line. Do not use context retrieval or read the working files.
      model; the last phase writes `reports/RETRO.md`; the hard stops in the `RULES.md` template (no merge into or push to the main branch, no tag or release, no force-push, no new label, no commit of the run folder); helpers start as the
      plugin's `ba-planner`, `ba-builder` and `ba-run-verifier` agents, with the model and effort from `WORKLIST.md` on the call. Keep the Expectation
      Fit calls in the `RULES.md` template: `/fit-plan-assist` once before the plan file; `/fit-validate-plan
-     mode:agent` after the plan (and after a second opinion if the run uses one); `/fit-review mode:agent` once
-     per head after `/ce-code-review` and before `/cubic-loop`, with `plan:<path>` and with `prior:<last report>`
-     on fix rounds; never default interactive mode for those skills; no mid-build `/fit-review`, no per-group
+     mode:agent` after the plan (and after a second opinion if the run uses one); the review gate as one call of
+     `/ba-orchestration-gate` once per head, with `plan:<path>` (that skill holds the lenses and their order);
+     never default interactive mode for those skills; no mid-build `/fit-review`, no per-group
      `/fit-audit`, and no `/fit-from-pr-learnings` in the run. A builder subagent does not open the pull request:
-     the orchestrator runs `/ce-code-review` and `/fit-review` on the strongest model at `high` and sends the
-     findings back, the builder applies them and runs `/cubic-loop` in its own worktree, and then the orchestrator
-     opens the pull request.
+     the orchestrator runs the two judging lenses of the gate on the strongest model at `high` and sends the
+     findings back, the builder applies them and runs the gate with `lenses:cubic-loop` in its own worktree, and
+     then the orchestrator runs the record check (`gate_record.py check`) and opens the pull request.
    - Run rule switches: if `ba_config.py show` printed a switch as `true (project)`, change only the clause of the
      matching line in "Hard stops" of `RULES.md` that names it, to say what this project allows (for example
      "Pushes to the main branch are allowed in this project"). Keep the clauses of switches that print `false`,

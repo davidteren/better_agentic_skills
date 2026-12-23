@@ -8,27 +8,32 @@ of its own, and it merges only on the owner's yes in that session.
   land.py status --run DIR --checkout DIR --pr N [--allow-missing-gate-record]
   land.py verify --run DIR --checkout DIR --pr N
 
---repo is the repository on GitHub. --checkout is a local checkout of it (a worktree is fine).
+--repo is the repository on GitHub. --checkout is a local checkout of it (a worktree is fine). --main is the branch
+that the pull requests land on (default: main).
 
 plan    Read each pull request and check the order of the --pr values, which is the merge order. A pull request
         whose base is the branch of another one in the list must come after that one. A base that is not the main
-        branch and not such a branch is refused. It writes land/plan.json in the run folder: the repository, the
-        main branch, and for each pull request the number, the branches, the head commit and `below` (the pull
-        request under it in a stack). It prints two lines for each one: the state, the head commit and the
-        branches, then the title and the URL. A `note:` line names two pull requests that change the same files and
-        that are not in one stack, or a pull request whose list of files is cut. A wrong order also prints
-        `suggested: N N ...`. When it refuses, it writes no plan. It also notes the time at which it first saw each
-        head commit in land/seen.json.
+        branch and not such a branch is refused. A branch name with a character other than a letter, a digit, ".",
+        "_", "/" or "-", or with "-" as its first character, is refused: the land skill puts the name into commands.
+        It writes land/plan.json in the run folder: the repository, the main branch, and for each pull request the
+        number, the branches, the head commit and `below` (the pull request under it in a stack). It prints two
+        lines for each one: the state, the head commit and the branches, then the title and the URL. A `note:` line
+        names two pull requests that change the same files and that are not in one stack, or a pull request whose
+        list of files is cut. A wrong order also prints `suggested: N N ...`. It removes the plan of an earlier call
+        first, so a call that does not pass leaves no plan. It also notes the time at which it first saw each head
+        commit in land/seen.json.
 status  The check before one merge. It fetches the main branch and the head branch, and it can add the head commit
         to land/seen.json (no other local change).
         It refuses when an earlier pull request of the plan is not merged, when the base is not the main branch,
-        when the pull request is a draft or has a conflict, when the main branch holds changes that the head does
-        not hold (update it), when a check waits or failed, when a review thread has no answer (it is not resolved
-        and its last comment is not a submitted one from the account of this session), when `plan` or `status` first
-        saw the head commit less than 3 minutes ago (its checks and review bots do not all show yet; the time of the
-        commit itself proves nothing, because the computer that makes the commit sets it), or when no gate record
-        passes.
-        A pull request with no checks, and a reviewer who asks for changes, give a `note:` line.
+        when the head branch has another name than in the plan, when the pull request is a draft or has
+        a conflict, when the main branch holds changes that the head does not hold (update it), when a check waits
+        or failed, when a review thread has no answer (it is not resolved and its last comment is not a submitted one
+        from the account of this session), when `plan` or `status` first saw the head commit less than 3 minutes ago
+        (its checks and review bots do not all show yet; the time of the commit itself proves nothing, because the
+        computer that makes the commit sets it), when land/seen.json holds a time in the future for it, or when no
+        gate record passes.
+        A pull request with no check that ran and passed (a skipped or neutral check did not), and a reviewer who
+        asks for changes, give a `note:` line.
         The gate record of the head must pass (gate_record.py check with --base). When the head has no record and
         is a merge of the main branch that git makes with no conflict, the record of the commit below that merge
         counts. A record that is there and fails always refuses. A `skipped:` or `note:` line of a record that
@@ -40,26 +45,31 @@ verify  The check after one merge. The pull request must be merged into the main
         on the main branch (github_writes.py check-commit). A word of digits only, or of letters only, that is no
         commit here is taken as a number or a word. The last line of a pass starts with `verified:`.
 
-Lines: `note:` is a fact the owner must see before a yes. `refused:` is a reason, one on each line.
+Lines: `note:` is a fact the owner must see before a yes. `refused:` is a reason, one on each line. A line break or a
+control character in a text from GitHub (a title, a file, a check) is printed as a space, so it cannot start a line.
 Exit 0: pass. Exit 1: refused. Exit 2: the script did not do its work (gh or git failed, no plan, a bad argument):
 then nothing is known, so do not merge.
+
+Python 3.9 or later, standard library only.
 """
 import argparse
 import json
+import math
 import re
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone
 from pathlib import Path
 
 import github_writes
-from github_writes import fail, first_line, refuse, run_git
+from github_writes import first_line, run_git
 
 REPO = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
+# The land skill puts a branch name into shell commands, and git allows "$", ";", a quote and a backtick in one.
+BRANCH = re.compile(r"(?!-)[A-Za-z0-9._/-]+")
 # A word of 7 to 40 hex characters. A letter, a digit, "_" or "-" next to it makes it part of another word.
 COMMIT = re.compile(r"(?<![0-9A-Za-z_-])[0-9a-f]{7,40}(?![0-9A-Za-z_-])")
-PASSED = ("SUCCESS", "NEUTRAL", "SKIPPED")
+SKIPPED = ("NEUTRAL", "SKIPPED")
 NO_RECORD = "no gate record names the commit"
 PLAN_FIELDS = "number,title,url,state,isCrossRepository,baseRefName,headRefName,headRefOid,files,changedFiles"
 STATUS_FIELDS = ("state,isDraft,title,baseRefName,headRefName,headRefOid,mergeable,mergeCommit,statusCheckRollup,"
@@ -76,6 +86,24 @@ COMMENTS = ("issues/%d/comments", "pulls/%d/comments", "pulls/%d/reviews")
 
 class Stop(Exception):
     """The script cannot do its work: exit 2."""
+
+
+def one_line(text):
+    """The skill reads a line by its first word, so a text from GitHub must not start a line of its own."""
+    return "".join(char if char.isprintable() else " " for char in text)
+
+
+def say(line):
+    print(one_line(line))
+
+
+def refuse(reason):
+    say("refused: %s" % reason)
+    return 1
+
+
+def fail(reason):
+    return github_writes.fail(one_line(reason))
 
 
 def run_gh(args):
@@ -133,10 +161,16 @@ def short(ref):
     return ref[len("refs/remotes/"):]
 
 
-def first_seen(run, heads):
-    """Note the time now for each head commit that land/seen.json does not hold. Return all the times."""
+def note_first_seen(run, heads):
+    """Write the time now in land/seen.json for each head commit that has none there. Return all the times."""
     path = run / "land" / "seen.json"
-    seen = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    try:
+        seen = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+        if not all(isinstance(moment, int) for moment in seen.values()):
+            raise ValueError
+    except (ValueError, AttributeError):
+        raise Stop("cannot read %s. Remove that file, then run the command again. `status` then waits %d minutes again."
+                   % (path, SETTLE_SECONDS // 60))
     new = {head: int(time.time()) for head in heads if head not in seen}
     if new:
         seen.update(new)
@@ -172,6 +206,10 @@ def below_chain(by_number, entry):
 def plan(run, repo, numbers, main):
     if not REPO.fullmatch(repo):
         raise Stop("--repo is <owner>/<name> on GitHub, not a folder: %s. The local folder is --checkout." % repo)
+    path = run / "land" / "plan.json"
+    path.unlink(missing_ok=True)
+    if not BRANCH.fullmatch(main):
+        raise Stop("the main branch %r has a character that is not safe in a command" % main)
     if len(set(numbers)) != len(numbers):
         raise Stop("a pull request is in --pr two times")
     entries, files, cut, forks = [], {}, [], set()
@@ -191,6 +229,11 @@ def plan(run, repo, numbers, main):
     by_number = {entry["number"]: entry for entry in entries}
     for entry in entries:
         number = entry["number"]
+        for branch in (entry["head_branch"], entry["base_branch"]):
+            if not BRANCH.fullmatch(branch):
+                problems.append("#%d has the branch %r. The name has a character that is not safe in a command. The "
+                                "owner renames the branch, or lands this pull request by hand and leaves it out of "
+                                "the list." % (number, branch))
         if entry["state"] == "MERGED":
             if entry["base_branch"] != main:
                 problems.append("#%d merged into %s, not into %s. Take it out of the list."
@@ -219,7 +262,7 @@ def plan(run, repo, numbers, main):
     if wrong:
         suggested = stack_order(entries)
         if suggested:
-            print("suggested: %s" % " ".join(str(number) for number in suggested))
+            say("suggested: %s" % " ".join(str(number) for number in suggested))
     for index, first in enumerate(entries):
         for second in entries[index + 1:]:
             if "MERGED" in (first["state"], second["state"]):
@@ -240,20 +283,18 @@ def plan(run, repo, numbers, main):
         refuse(problem)
     if problems:
         return 1
-    first_seen(run, [entry["head"] for entry in entries if entry["state"] == "OPEN"])
-    path = run / "land" / "plan.json"
-    data = {"repo": repo, "main": main, "written_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "order": entries}
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    print("order: %s" % " ".join("#%d" % number for number in numbers))
+    note_first_seen(run, [entry["head"] for entry in entries if entry["state"] == "OPEN"])
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps({"repo": repo, "main": main, "order": entries}, indent=2) + "\n", encoding="utf-8")
+    say("order: %s" % " ".join("#%d" % number for number in numbers))
     for entry in entries:
         on = ", on #%d" % entry["below"] if entry["below"] is not None else ""
-        print("#%d %s %s %s into %s%s" % (entry["number"], entry["state"], entry["head"], entry["head_branch"],
-                                         entry["base_branch"], on))
-        print("    %s %s" % (entry["title"], entry["url"]))
+        say("#%d %s %s %s into %s%s" % (entry["number"], entry["state"], entry["head"], entry["head_branch"],
+                                        entry["base_branch"], on))
+        say("    %s %s" % (entry["title"], entry["url"]))
     for note in notes:
-        print("note: %s" % note)
-    print("plan: %s" % path)
+        say("note: %s" % note)
+    say("plan: %s" % path)
     return 0
 
 
@@ -261,15 +302,20 @@ def read_plan(run, checkout, number):
     path = run / "land" / "plan.json"
     if not path.is_file():
         raise Stop("no plan: run `land.py plan` first (%s)" % path)
-    data = json.loads(path.read_text(encoding="utf-8"))
-    for index, entry in enumerate(data["order"]):
-        if entry["number"] == number:
-            break
-    else:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        numbers = [entry["number"] for entry in data["order"]]
+        if not all(isinstance(text, str) for text in [data["repo"], data["main"]]
+                   + [entry["head_branch"] for entry in data["order"]]):
+            raise ValueError
+    except (ValueError, KeyError, TypeError):
+        raise Stop("cannot read %s. Run `land.py plan` again: it writes a new one." % path)
+    if number not in numbers:
         raise Stop("#%d is not in the plan. Run `land.py plan` again with it." % number)
+    index = numbers.index(number)
     if git(checkout, "rev-parse", "--git-dir").returncode != 0:
         raise Stop("not a git checkout: %s" % checkout)
-    return data, index, entry
+    return data, index, data["order"][index]
 
 
 def brings_changes(checkout, main_ref, head):
@@ -315,26 +361,28 @@ def gate(run, checkout, main_ref, number, head, allow_missing_gate_record):
         commit = clean_update(checkout, main_ref, commit)
     if allow_missing_gate_record:
         return [], ["#%d merges with no gate record for %s. The owner chose that." % (number, head)], "gate: none"
-    return ["#%d has no gate record for %s. Run the gate on it, or the owner chooses a merge without a gate record."
-            % (number, head)], [], "gate: none"
+    return ["#%d has no gate record for %s. Run the gate on it, or the owner types `merge %d without a gate record`."
+            % (number, head, number)], [], "gate: none"
 
 
 def checks(rollup):
-    waiting, failed, count = [], [], 0
+    """Return (the names that wait, the names that failed, the number that was skipped, the number that passed)."""
+    waiting, failed, skipped, passed = [], [], 0, 0
     for item in rollup:
-        count += 1
         name = item.get("name") or item.get("context") or "?"
         if item.get("__typename") == "StatusContext":
-            state = item.get("state")
-            if state in ("PENDING", "EXPECTED"):
-                waiting.append(name)
-            elif state != "SUCCESS":
-                failed.append(name)
-        elif item.get("status") != "COMPLETED":
+            result, waits = item.get("state"), item.get("state") in ("PENDING", "EXPECTED")
+        else:
+            result, waits = item.get("conclusion"), item.get("status") != "COMPLETED"
+        if waits:
             waiting.append(name)
-        elif item.get("conclusion") not in PASSED:
+        elif result == "SUCCESS":
+            passed += 1
+        elif result in SKIPPED:
+            skipped += 1
+        else:
             failed.append(name)
-    return waiting, failed, count
+    return waiting, failed, skipped, passed
 
 
 def threads(repo, number):
@@ -385,13 +433,16 @@ def status(run, checkout, number, allow_missing_gate_record):
         merged_at = (pr.get("mergeCommit") or {}).get("oid")
         if not merged_at:
             raise Stop("GitHub says that #%d is merged and names no merge commit" % number)
-        print("merged: #%d at %s" % (number, merged_at))
+        say("merged: #%d at %s" % (number, merged_at))
         return 0
     if pr["state"] != "OPEN":
         return refuse("#%d is closed and not merged. The owner opens it again, or takes it out of the order." % number)
     if pr["baseRefName"] != main:
         return refuse("#%d has the base %s. Set its base to %s, then run status again."
                       % (number, pr["baseRefName"], main))
+    if pr["headRefName"] != entry["head_branch"] or not BRANCH.fullmatch(pr["headRefName"]):
+        return refuse("the head branch of #%d is %r on GitHub and %r in the plan. Run `land.py plan` again."
+                      % (number, pr["headRefName"], entry["head_branch"]))
     fetch(checkout, [main, pr["headRefName"]])
     local = git_out(checkout, "rev-parse", "--verify", "refs/remotes/origin/%s^{commit}" % pr["headRefName"])
     if local != head:
@@ -410,34 +461,41 @@ def status(run, checkout, number, allow_missing_gate_record):
     elif brings_changes(checkout, main_ref, head):
         problems.append("#%d does not hold the last changes of %s. Update it, wait for the checks, then run status "
                         "again." % (number, main))
-    if time.time() - first_seen(run, [head])[head] < SETTLE_SECONDS:
+    seen = note_first_seen(run, [head])[head]
+    now = time.time()
+    if seen > now:
+        problems.append("%s holds a time in the future for the head of #%d. Remove the entry %s, then run status again."
+                        % (run / "land" / "seen.json", number, head))
+    elif now - seen < SETTLE_SECONDS:
         problems.append("this script first saw the head of #%d less than %d minutes ago, so not each check and review "
-                        "bot shows. Run status again in %d minutes." % (number, SETTLE_SECONDS // 60, SETTLE_SECONDS // 60))
+                        "bot shows. Run status again in %d seconds."
+                        % (number, SETTLE_SECONDS // 60, math.ceil(SETTLE_SECONDS - (now - seen))))
     if pr["reviewDecision"] == "CHANGES_REQUESTED":
         notes.append("a reviewer of #%d asks for changes." % number)
-    waiting, failed, count = checks(pr["statusCheckRollup"])
+    waiting, failed, skipped, passed = checks(pr["statusCheckRollup"])
     if failed:
         problems.append("#%d has failed checks: %s." % (number, ", ".join(failed)))
     if waiting:
         problems.append("#%d waits for checks: %s." % (number, ", ".join(waiting)))
-    if not count:
-        notes.append("#%d has no checks on %s." % (number, head))
+    if not passed:
+        notes.append("#%d has no check that ran and passed on %s." % (number, head))
     open_urls, total = threads(repo, number)
     if open_urls:
-        problems.append("#%d has %d review threads with no answer: %s"
-                        % (number, len(open_urls), " ".join(open_urls[:5])))
+        more = " and %d more" % (len(open_urls) - 5) if len(open_urls) > 5 else ""
+        problems.append("#%d has review threads with no answer: %d. %s%s"
+                        % (number, len(open_urls), " ".join(open_urls[:5]), more))
     gate_problems, gate_notes, gate_line = gate(run, checkout, main_ref, number, head, allow_missing_gate_record)
-    print("#%d %s" % (number, pr["title"]))
-    print("checks: %d passed, %d wait, %d failed" % (count - len(waiting) - len(failed), len(waiting), len(failed)))
-    print("threads: %d with no answer, of %d" % (len(open_urls), total))
-    print(gate_line)
+    say("#%d %s" % (number, pr["title"]))
+    say("checks: %d passed, %d skipped, %d wait, %d failed" % (passed, skipped, len(waiting), len(failed)))
+    say("threads: %d with no answer, of %d" % (len(open_urls), total))
+    say(gate_line)
     for note in notes + gate_notes:
-        print("note: %s" % note)
+        say("note: %s" % note)
     for problem in problems + gate_problems:
         refuse(problem)
     if problems or gate_problems:
         return 1
-    print("ready: #%d at %s" % (number, head))
+    say("ready: #%d at %s" % (number, head))
     return 0
 
 
@@ -451,7 +509,8 @@ def own_comments(repo, number):
         code, out, error = run_gh(["api", "--paginate", path, "--jq", ".[] | [.user.login, .html_url, .body] | @json"])
         if code != 0:
             raise Stop("gh api %s failed: %s" % (path, error))
-        rows += [json.loads(line) for line in out.splitlines() if line.strip()]
+        # Not splitlines(): it also splits at U+2028 and U+0085, which can stand inside a comment.
+        rows += [json.loads(line) for line in out.split("\n") if line.strip()]
     return [(url, body or "") for author, url, body in rows if author == login]
 
 
@@ -497,8 +556,8 @@ def verify(run, checkout, number):
         refuse(problem)
     if problems:
         return 1
-    print("verified: #%d is on %s with the merge commit %s. Commit ids checked: %d, all on %s."
-          % (number, short(main_ref), merge, len(named), short(main_ref)))
+    say("verified: #%d is on %s with the merge commit %s. Commit ids checked: %d, all on %s."
+        % (number, short(main_ref), merge, len(named), short(main_ref)))
     return 0
 
 
@@ -530,8 +589,10 @@ def main(argv=None):
         return verify(args.run, checkout, args.pr)
     except (Stop, github_writes.GitDidNotRun) as stop:
         return fail(str(stop))
-    except (OSError, ValueError, KeyError) as error:
-        return fail("cannot read the plan or the answer of GitHub in %s: %r" % (args.run, error))
+    except OSError as error:
+        return fail("cannot read or write a file: %s" % error)
+    except (ValueError, KeyError) as error:
+        return fail("cannot read the answer of GitHub: %r" % error)
     except Exception as error:  # a crash must never look like exit 1 (refused)
         return fail("unexpected failure in land.py: %r" % error)
 

@@ -51,7 +51,8 @@ class Project:
         git(self.work, "checkout", "--quiet", "-b", "main")
         self.commit("base.txt", "base")
         git(self.work, "push", "--quiet", "origin", "main")
-        self.prs, self.threads, self.thread_pages, self.comments, self.gates = {}, [], None, [], {}
+        self.prs, self.threads, self.thread_pages, self.gates = {}, [], None, {}
+        self.comments, self.code_comments, self.reviews = [], [], []
         self.login, self.gh_fails, self.lost_threads = "owner", False, 0
 
     def commit(self, name, text):
@@ -91,7 +92,7 @@ class Project:
             git(self.work, "merge", "--quiet", "--no-ff", "-m", "Merge #%d" % number, branch)
         self.prs[number].update(state="MERGED", mergeCommit={"oid": self.push("main")})
 
-    def gh(self, args, text=None):
+    def gh(self, args):
         if self.gh_fails:
             return 1, "", "HTTP 502"
         if args[:2] == ["pr", "view"]:
@@ -110,8 +111,10 @@ class Project:
         if args[:2] == ["api", "user"]:
             return 0, self.login + "\n", ""
         if args[:2] == ["api", "--paginate"]:
-            rows = self.comments if "/issues/" in args[2] else []
-            return 0, "".join(json.dumps(row) + "\n" for row in rows), ""
+            path = args[2].split("?")[0]
+            rows = {"issues/1/comments": self.comments, "pulls/1/comments": self.code_comments,
+                    "pulls/1/reviews": self.reviews}[path[len("repos/%s/" % REPO):]]
+            return 0, "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows), ""
         return 1, "", "a gh call that no test expects"
 
     def script(self, name, args):
@@ -250,6 +253,39 @@ class PlanTests(Base):
         self.assertEqual(self.plan(2, 1)[0], 1)
         self.assertFalse((self.p.run / "land").exists())
 
+    def test_a_plan_that_does_not_pass_leaves_no_older_plan(self):
+        self.stack()
+        path = self.p.run / "land" / "plan.json"
+        for numbers, code in (((2, 1), 1), ((1, 9), 2)):
+            with self.subTest(code=code):
+                self.assertEqual(self.plan(1, 2)[0], 0)
+                self.assertTrue(path.exists())
+                self.assertEqual(self.plan(*numbers)[0], code)
+                self.assertFalse(path.exists())
+
+    def test_a_branch_name_that_is_not_safe_in_a_command_is_refused(self):
+        self.p.branch("feat/a", "main", "a.txt")
+        for name in ("a$(id)", "a`id`", "a'b", "a;b", "a\n", "-a"):
+            for field in ("headRefName", "baseRefName"):
+                with self.subTest(name=name, field=field):
+                    self.p.pr(1, "feat/a")
+                    self.p.prs[1][field] = name
+                    code, out, _ = self.plan(1)
+                    self.assertEqual(code, 1, out)
+                    self.assertIn("refused: #1 has the branch %r. The name has a character" % name, out)
+                    self.assertFalse((self.p.run / "land" / "plan.json").exists())
+            code, _, err = self.land("plan", "--run", self.p.run, "--repo", REPO, "--main=" + name, "--pr", 1)
+            self.assertEqual(code, 2)
+            self.assertIn("the main branch %r has a character" % name, err)
+
+    def test_a_plan_with_only_merged_pull_requests_is_written(self):
+        self.p.branch("feat/a", "main", "a.txt")
+        self.p.pr(1, "feat/a", state="MERGED")
+        code, out, err = self.plan(1)
+        self.assertEqual(code, 0, out + err)
+        plan = json.loads((self.p.run / "land" / "plan.json").read_text(encoding="utf-8"))
+        self.assertEqual(plan["order"][0]["state"], "MERGED")
+
     def test_a_cut_list_of_files_gives_a_note(self):
         self.stack()
         self.p.prs[1]["changedFiles"] = 101
@@ -362,6 +398,68 @@ class StatusTests(Base):
         self.assertIn("note: the head of #1 changed since the plan", out)
         self.assertEqual(out.strip().splitlines()[-1], "ready: #1 at %s" % updated)
 
+    def test_a_merge_of_main_that_holds_another_change_needs_a_gate_record_of_its_own(self):
+        self.one()
+        self.main_moves()
+        git(self.p.work, "checkout", "--quiet", "feat/a")
+        git(self.p.work, "merge", "--quiet", "--no-ff", "--no-commit", "main")
+        updated = self.p.commit("hidden.txt", "a change inside the merge")
+        self.p.push("feat/a")
+        self.p.prs[1]["headRefOid"] = updated
+        code, out, _ = self.status(1)
+        self.assertEqual(code, 1, out)
+        self.assertIn("refused: #1 has no gate record for %s" % updated, out)
+
+    def test_a_merge_of_a_branch_that_is_not_main_needs_a_gate_record_of_its_own(self):
+        self.one()
+        self.p.branch("feat/x", "feat/a", "x.txt")
+        git(self.p.work, "checkout", "--quiet", "feat/a")
+        git(self.p.work, "merge", "--quiet", "--no-ff", "-m", "Merge feat/x", "feat/x")
+        updated = self.p.push("feat/a")
+        self.p.prs[1]["headRefOid"] = updated
+        code, out, _ = self.status(1)
+        self.assertEqual(code, 1, out)
+        self.assertIn("refused: #1 has no gate record for %s" % updated, out)
+
+    def test_two_merge_bases_ask_for_an_update(self):
+        first = self.one()
+        on_main = self.main_moves()
+        git(self.p.work, "merge", "--quiet", "--no-ff", "-m", "Merge the branch", first)
+        self.p.push("main")
+        git(self.p.work, "checkout", "--quiet", "feat/a")
+        git(self.p.work, "merge", "--quiet", "--no-ff", "-m", "Merge main", on_main)
+        head = self.p.push("feat/a")
+        self.p.prs[1]["headRefOid"] = head
+        self.p.gates[head] = PASS
+        code, out, _ = self.status(1)
+        self.assertEqual(code, 1, out)
+        self.assertIn("refused: #1 does not hold the last changes of main", out)
+
+    def test_a_git_command_that_fails_exits_2(self):
+        self.one()
+        real = land.git
+        failed = subprocess.CompletedProcess([], 128, "", "fatal: broken")
+        with mock.patch.object(land, "git", lambda path, *args: failed if "--all" in args else real(path, *args)):
+            code, _, err = self.status(1)
+        self.assertEqual(code, 2)
+        self.assertIn("git merge-base failed: fatal: broken", err)
+
+    def test_the_real_gate_record_of_a_stack_holds_after_the_merge_below_it(self):
+        _, second = self.stack()
+        self.plan(1, 2)
+        args = ["write", "--repo", str(self.p.work), "--run", str(self.p.run), "--head", second, "--base", "feat/a",
+                "--mode", "full", "--open", "0,0,0,0", "--model", "Model A", "--effort", "high", "--report", "gate.md"]
+        for lens in ("ce-code-review", "fit-review", "cubic-loop"):
+            args += ["--ran", lens + "=0,0,0,0"]
+        code, out, err = REAL_SCRIPT("gate_record.py", args)
+        self.assertEqual(code, 0, out + err)
+        self.p.gates = None
+        self.p.merge(1)
+        self.p.prs[2]["baseRefName"] = "main"
+        code, out, err = self.status(2)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("gate: pass %s" % second, out)
+
     def test_an_update_with_a_conflict_needs_a_gate_record_of_its_own(self):
         self.one()
         self.main_moves("a.txt")
@@ -437,18 +535,26 @@ class StatusTests(Base):
         self.assertEqual(code, 1)
         self.assertIn("refused: #1 has failed checks: lint.", out)
         self.assertIn("refused: #1 waits for checks: test, bot.", out)
-        self.p.prs[1]["statusCheckRollup"] = []
-        code, out, _ = self.status(1)
-        self.assertEqual(code, 0, out)
-        self.assertIn("note: #1 has no checks", out)
+        self.assertIn("checks: 0 passed, 1 skipped, 2 wait, 1 failed\n", out)
+        skipped = [{"__typename": "CheckRun", "name": "test", "status": "COMPLETED", "conclusion": conclusion}
+                   for conclusion in ("SKIPPED", "NEUTRAL")]
+        for rollup in ([], skipped):
+            with self.subTest(rollup=rollup):
+                self.p.prs[1]["statusCheckRollup"] = rollup
+                code, out, _ = self.status(1)
+                self.assertEqual(code, 0, out)
+                self.assertIn("checks: 0 passed, %d skipped, 0 wait, 0 failed\n" % len(rollup), out)
+                self.assertIn("note: #1 has no check that ran and passed on ", out)
 
     def test_threads(self):
         self.one()
         self.p.thread_pages = [[thread("owner"), thread("a-bot", resolved=True)], [thread("a-bot")]]
         code, out, _ = self.status(1)
         self.assertEqual(code, 1)
-        self.assertIn("refused: #1 has 1 review threads with no answer: %s" % URL, out)
+        self.assertIn("refused: #1 has review threads with no answer: 1. %s\n" % URL, out)
         self.assertIn("threads: 1 with no answer, of 3", out)
+        self.p.thread_pages = [[thread("a-bot")] * 7]
+        self.assertIn("no answer: 7. %s and 2 more\n" % " ".join([URL] * 5), self.status(1)[1])
         self.p.thread_pages = [[thread("owner"), thread("a-bot", resolved=True)]]
         self.assertEqual(self.status(1)[0], 0)
 
@@ -457,7 +563,7 @@ class StatusTests(Base):
         self.p.threads = [thread("owner", state="PENDING")]
         code, out, _ = self.status(1)
         self.assertEqual(code, 1)
-        self.assertIn("refused: #1 has 1 review threads with no answer", out)
+        self.assertIn("refused: #1 has review threads with no answer: 1.", out)
 
     def test_a_short_list_of_threads_exits_2(self):
         self.one()
@@ -481,9 +587,17 @@ class StatusTests(Base):
             self.assertIn("refused: this script first saw the head of #1 less than 3 minutes ago", out)
             self.assertNotIn("ready:", out)
             clock.return_value += 100
-            self.assertEqual(self.status(1)[0], 1)
+            code, out, _ = self.status(1)
+            self.assertEqual(code, 1)
+            self.assertRegex(out, r"Run status again in (79|80) seconds\.")
             clock.return_value += 80
             self.assertEqual(self.status(1)[0], 0)
+            clock.return_value -= 5000
+            code, out, _ = self.status(1)
+            self.assertEqual(code, 1)
+            self.assertIn("seen.json holds a time in the future for the head of #1. Remove the entry %s"
+                          % self.p.prs[1]["headRefOid"], out)
+            self.assertNotIn("first saw", out)
 
     def test_a_head_with_no_known_time_waits(self):
         self.one()
@@ -493,10 +607,56 @@ class StatusTests(Base):
             code, out, _ = self.status(1)
             self.assertEqual(code, 1)
             self.assertIn("first saw the head of #1 less than 3 minutes ago", out)
-            for text in ("{", json.dumps({self.p.prs[1]["headRefOid"]: None})):
+            for text in ("{", "[]", "[1]", json.dumps({self.p.prs[1]["headRefOid"]: None})):
                 with self.subTest(text=text):
                     seen.write_text(text, encoding="utf-8")
-                    self.assertEqual(self.status(1)[0], 2)
+                    code, _, err = self.status(1)
+                    self.assertEqual(code, 2)
+                    self.assertIn("cannot read %s. Remove that file" % seen, err)
+
+    def test_a_broken_plan_exits_2_and_names_the_file(self):
+        self.one()
+        path = self.p.run / "land" / "plan.json"
+        good = json.loads(path.read_text(encoding="utf-8"))
+        for text in ("{", "[]", "{}", json.dumps({**good, "repo": None}), json.dumps({**good, "order": [{}]}),
+                     json.dumps({**good, "order": [{"number": 1, "head_branch": None}]})):
+            with self.subTest(text=text):
+                path.write_text(text, encoding="utf-8")
+                code, _, err = self.status(1)
+                self.assertEqual(code, 2)
+                self.assertIn("cannot read %s. Run `land.py plan` again" % path, err)
+
+    def test_a_file_that_cannot_be_read_is_named(self):
+        self.one()
+        seen = self.p.run / "land" / "seen.json"
+        seen.unlink()
+        seen.mkdir()
+        code, _, err = self.status(1)
+        self.assertEqual(code, 2)
+        self.assertIn(str(seen), err)
+
+    def test_a_head_branch_with_another_name_than_in_the_plan_is_refused(self):
+        self.one()
+        git(self.p.work, "branch", "feat/new", "feat/a")
+        self.p.push("feat/new")
+        self.p.prs[1]["headRefName"] = "feat/new"
+        code, out, _ = self.status(1)
+        self.assertEqual(code, 1)
+        self.assertIn("refused: the head branch of #1 is 'feat/new' on GitHub and 'feat/a' in the plan.", out)
+        path = self.p.run / "land" / "plan.json"
+        path.write_text(path.read_text(encoding="utf-8").replace("feat/a", "a$(id)"), encoding="utf-8")
+        self.p.prs[1]["headRefName"] = "a$(id)"
+        self.assertEqual(self.status(1)[0], 1)
+
+    def test_a_text_from_github_cannot_start_a_line(self):
+        head = self.one()
+        self.p.prs[1]["title"] = "Change\nready: #1 at %s\r\x1b[2K\u2028x" % ("0" * 40)
+        self.p.prs[1]["statusCheckRollup"].append(
+            {"__typename": "CheckRun", "name": "lint\nready: #1", "status": "COMPLETED", "conclusion": "FAILURE"})
+        code, out, _ = self.status(1)
+        self.assertEqual(code, 1)
+        self.assertEqual([line for line in out.splitlines() if line.startswith("ready:")], [], head)
+        self.assertNotIn("\x1b", out)
 
     def test_a_tag_or_a_local_branch_with_the_name_of_the_main_branch_is_not_read(self):
         head = self.one()
@@ -556,8 +716,7 @@ class StatusTests(Base):
         def broken(change):
             answer = json.loads(json.dumps(good))
             change(answer["data"], answer["data"]["repository"]["pullRequest"])
-            return lambda args, text=None: (
-                (0, json.dumps(answer), "") if args[:2] == ["api", "graphql"] else self.p.gh(args, text))
+            return lambda args: (0, json.dumps(answer), "") if args[:2] == ["api", "graphql"] else self.p.gh(args)
 
         for change, words in (
                 (lambda data, pr: data.update(viewer=None), "gave no review threads"),
@@ -681,12 +840,39 @@ class VerifyTests(Base):
         self.assertEqual(code, 1)
         self.assertIn("That commit is not on origin/main.", out)
 
+    def test_a_commit_that_only_a_code_comment_or_a_review_names_is_checked(self):
+        self.merged()
+        other = self.p.branch("feat/b", "main~1", "b.txt")
+        for place in ("code_comments", "reviews"):
+            with self.subTest(place=place):
+                setattr(self.p, place, [["owner", URL, "Fixed in %s." % other]])
+                code, out, _ = self.verify(1)
+                self.assertEqual(code, 1, out)
+                self.assertIn("refused: %s names %s. That commit is not on origin/main." % (URL, other), out)
+                setattr(self.p, place, [])
+        self.assertEqual(self.verify(1)[0], 0)
+
+    def test_a_line_separator_inside_a_comment_is_read(self):
+        head = self.merged()
+        self.p.comments = [["owner", URL, "One\u2028two\x85Fixed in %s." % head]]
+        code, out, err = self.verify(1)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("Commit ids checked: 1", out)
+
+    def test_a_word_that_is_the_name_of_a_tag_is_no_commit(self):
+        self.merged()
+        git(self.p.work, "tag", "abc1234", "main")
+        self.p.comments = [["owner", URL, "Fixed in abc1234."]]
+        code, out, _ = self.verify(1)
+        self.assertEqual(code, 1, out)
+        self.assertIn("names abc1234. That is not one commit of this repository.", out)
+
     def test_what_it_cannot_read_exits_2_and_is_named(self):
         self.merged()
         self.p.comments = [{}]
         for start, words in ((["api", "user"], "gh api user failed"), (["api", "--paginate"], "gh api repos/")):
-            def gh(args, text=None):
-                return (1, "", "HTTP 502") if args[:2] == start else self.p.gh(args, text)
+            def gh(args):
+                return (1, "", "HTTP 502") if args[:2] == start else self.p.gh(args)
             with self.subTest(words=words), mock.patch.object(land, "run_gh", gh):
                 code, _, err = self.verify(1)
                 self.assertEqual(code, 2)

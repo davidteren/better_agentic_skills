@@ -43,7 +43,7 @@ A run calls review skills and tools from other plugins. These should be installe
 
 | Dependency | Kind | What the run uses | Install |
 |---|---|---|---|
-| [compound-engineering](https://github.com/EveryInc/compound-engineering-plugin) | plugin, required | `/ce-code-review`, and `/ce-compound` (optional: the learn skill records an accepted project lesson with it) | `claude plugin marketplace add EveryInc/compound-engineering-plugin`, then `claude plugin install compound-engineering@compound-engineering-plugin` |
+| [compound-engineering](https://github.com/EveryInc/compound-engineering-plugin) | plugin, required | `/ce-code-review`, `/ce-babysit-pr` (optional: the land skill waits for the checks and the review bots of a pull request with it), and `/ce-compound` (optional: the learn skill records an accepted project lesson with it) | `claude plugin marketplace add EveryInc/compound-engineering-plugin`, then `claude plugin install compound-engineering@compound-engineering-plugin` |
 | [expectation-fit](https://github.com/davidteren/expectation-fit) | plugin, required | `/fit-plan-assist`, `/fit-validate-plan`, `/fit-review` | `claude plugin marketplace add davidteren/expectation-fit`, then `claude plugin install expectation-fit@expectation-fit-marketplace` |
 | [cubic](https://cubic.dev) | command, required | `cubic review` against the base branch | `curl -fsSL https://cubic.dev/install \| bash`, then sign in with `cubic auth`. cubic is a paid service. |
 | cubic-loop | user skill, required | `/cubic-loop` in local mode | `cubic setup`, after the cubic command is installed and signed in. |

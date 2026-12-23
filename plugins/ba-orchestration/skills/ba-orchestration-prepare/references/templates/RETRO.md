@@ -52,4 +52,6 @@ Choices the run took: <n>. Kept: <n>. Changed: <n>. Not read: <n>. Parked choice
 
 ## What to change next run
 
-1. <one line per change>
+Start each line with `plugin:` (a change to the plugin or to how a run works) or `project:` (a change to the project that the run built). The learn skill (`/ba-orchestration-learn`) reads these lines.
+
+1. <plugin or project>: <one line per change>

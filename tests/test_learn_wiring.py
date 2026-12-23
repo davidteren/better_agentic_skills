@@ -74,5 +74,49 @@ class LearnSkillTest(unittest.TestCase):
                 self.assertIn("ba-orchestration-learn", path.read_text(encoding="utf-8"))
 
 
+class LearnCloseTest(unittest.TestCase):
+    def test_the_close_calls_the_skill_and_writes_the_section(self):
+        for path in ORCHESTRATORS:
+            close = flat(path).split("## Phase 3: close", 1)[1].split("## After the run", 1)[0]
+            with self.subTest(path=path.name):
+                self.assertIn("Before step 2, call `/ba-orchestration-learn` with "
+                              "`run:<orchestration folder>/<project>/<run folder>`.", close)
+                self.assertIn('under "## Proposed improvements", or write "None." under that heading', close)
+                self.assertIn("After step 6 and before step 7, call the skill one more time", close)
+                self.assertIn("the learn step never blocks the close", close)
+                self.assertIn('copy the lines of the section "Not read" of that file', close)
+                self.assertIn("The retro items join `learn/proposals.md` after this summary, or at your call after the "
+                              "merges.", close)
+
+    def test_the_owner_calls_the_skill_after_the_merges(self):
+        for path in ORCHESTRATORS:
+            after = flat(path).split("## After the run", 1)[1]
+            with self.subTest(path=path.name):
+                self.assertIn("After the merges, call `/ba-orchestration-learn`", after)
+                self.assertIn("only when you type the yes for it in that session", after)
+                self.assertIn("Say which proposals you accept and which you reject", after)
+
+    def test_no_run_file_tells_a_helper_to_post(self):
+        files = sorted(TEMPLATES.glob("*.md")) + sorted((PLUGIN / "agents").glob("*.md"))
+        files += [SKILLS / name / "SKILL.md" for name in ("ba-orchestration-run", "ba-orchestration-prepare")]
+        for path in files:
+            text = flat(path)
+            for match in re.finditer(r"learn\.py[`\"]? post", text):
+                with self.subTest(path=path.name):
+                    self.assertIn("Never run", text[max(0, match.start() - 12):match.start()])
+
+    def test_the_retro_form_tags_each_change(self):
+        text = flat(TEMPLATES / "RETRO.md").split("## What to change next run", 1)[1]
+        self.assertIn("Start each line with `plugin:`", text)
+        self.assertIn("or `project:`", text)
+        self.assertIn("1. <plugin or project>: <one line per change>", text)
+
+    def test_the_file_list_has_the_learn_folder(self):
+        text = (PLUGIN / "docs" / "FILES.md").read_text(encoding="utf-8")
+        self.assertIn("\n## `learn/`\n", text)
+        self.assertIn("| `learn/` |", text)
+        self.assertIn("`learn.py` (it collects the lessons of a run", text)
+
+
 if __name__ == "__main__":
     unittest.main()

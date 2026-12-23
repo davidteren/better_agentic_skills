@@ -37,7 +37,7 @@ The folder comes from `orchestration_folder` in the project file (`.ba-orchestra
 | `tools/` | The scripts and schemas this run uses. Copied by the run skill. |
 | `LOCK` | The session that runs this run now. |
 | `STATE.md` | A log of the run's state, and a stop block before a session stops. The next session resumes from it. |
-| `HANDOFF.md` | For a new session: where the run is, the steps left and the start prompt. The orchestrator keeps it current. |
+| `HANDOFF.md` | For a new session: where the run is, the steps left and the start prompt. The orchestrator keeps it current, unless the `handoff` setting is `false`. |
 | `state/` | One state file per helper, written by the helper. |
 
 ## Rules

@@ -24,7 +24,7 @@ This folder is outside every repository, so any session can write to it. Always 
 | `returns/` | One hand-back record per helper, checked by a script. |
 | `tools/` | The scripts and schemas this run uses. Copied by the run skill. |
 | `LOCK` | The session that runs this run now. |
-| `HANDOFF.md` | For a new session: where the run is, the steps left and the start prompt. The orchestrator keeps it current. |
+| `HANDOFF.md` | For a new session: where the run is, the steps left and the start prompt. The orchestrator keeps it current, unless the `handoff` setting is `false`. |
 | `state/` | One state file per helper, written by the helper. |
 
 ## Scope at a glance

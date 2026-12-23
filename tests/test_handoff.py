@@ -40,6 +40,14 @@ class FormTest(unittest.TestCase):
         self.assertIn("If it says running and the time above is at most %d minutes ago, start no session"
                       % (runstate.STALE_SECONDS // 60), flat(FORM))
 
+    def test_what_must_happen_first_comes_before_the_start(self):
+        text = FORM.read_text(encoding="utf-8")
+        marker = 'starts with "Before the next start:"'
+        self.assertIn('Start the line with "Before the next start:"',
+                      text.split("\n## What needs David\n")[1].split("\n## ")[0])
+        for section in ("Steps left", "Start a new session"):
+            self.assertIn(marker, text.split("\n## %s\n" % section)[1].split("\n## ")[0], section)
+
     def test_the_sections_and_their_order(self):
         text = FORM.read_text(encoding="utf-8")
         places = [text.index("\n## %s\n" % name) for name in (
@@ -60,6 +68,7 @@ class RulesTest(unittest.TestCase):
         self.assertIn('references/templates/HANDOFF.md" "<run folder>/tools/HANDOFF.md"',
                       RUN_SKILL.read_text(encoding="utf-8"))
         self.assertIn("Do not copy `RETRO.md` or `HANDOFF.md`", flat(PREPARE_SKILL))
+        self.assertNotIn("templates/HANDOFF.md", PREPARE_SKILL.read_text(encoding="utf-8"))
 
     def test_the_run_skill_says_when_and_in_which_order(self):
         text = flat(RUN_SKILL)
@@ -79,11 +88,13 @@ class RulesTest(unittest.TestCase):
             found = [line for line in lines(path) if line.startswith(RULE_START)]
             self.assertEqual(len(found), 1, path.name)
             rules.append(found[0])
-            for phrase in ("Then write `HANDOFF.md` one last time", '"Run state" says complete only when'):
+            for phrase in ("Then write `HANDOFF.md` one last time",
+                           '"Run state" says complete only when a new start of the run has nothing to do, now or later.',
+                           "when a group ends as `parked`, `waiting`, `blocked` or `blocked: review-loop`",
+                           'A group whose row says "final" does not count',
+                           'start each line that must come first with "Before the next start:"'):
                 self.assertIn(phrase, flat(path), path.name)
-            self.assertIn("a new start of the run has nothing to do, now or later: no group ends as `parked` or "
-                          "`waiting`", flat(path), path.name)
-        self.assertIn("the run did not take the merge-refused exit", flat(TEMPLATES / "ORCHESTRATOR.integration-branch.md"))
+        self.assertIn("when the run took the merge-refused exit", flat(TEMPLATES / "ORCHESTRATOR.integration-branch.md"))
         self.assertEqual(rules[0], rules[1])
         for phrase in ("tools/HANDOFF.md", "first the three handoff lines, last the start prompt", SHOW,
                        "then the release of the lock", "you do not hold the lock", "one time at each start", "With `false`, write no"):

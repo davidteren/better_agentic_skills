@@ -16,13 +16,13 @@ Written <UTC time> by the orchestrator session <session> (<model>, effort <effor
 
 ## Steps left
 
-These are the steps that this session saw as left. The orchestrator of a new session takes its steps from `WORKLIST.md` and `STATE.md` after it holds the lock, so its order can differ. Do not run them by hand: start the run with the last line of this file.
+These are the steps that this session saw as left. The orchestrator of a new session takes its steps from `WORKLIST.md` and `STATE.md` after it holds the lock, so its order can differ. Do not run them by hand. First do each line under "What needs David" that starts with "Before the next start:". Then start the run with the last line of this file.
 
 1. <step, with its exact command when the step is a command. Or "None: the run is complete.">
 
 ## What needs David
 
-- <a decision, a merge or a parked choice, and the file that holds it. Or "Nothing.">
+- <a decision, a merge, a parked choice, or a group that is waiting, blocked or final, and the file that holds it. Start the line with "Before the next start:" when a group, or the run, can continue only after it. Or "Nothing.">
 
 ## Hard stops
 
@@ -41,10 +41,10 @@ The start command checks the lock by itself. So the steps below are only for a r
 3. A lock that is `fresh`: its newest sign of life (a heartbeat or a helper state write) is at most 120 minutes old. A refused start says when the lock goes stale. Wait until then. Never delete `LOCK` from a session: only David deletes it, when he knows that the old session is closed.
 4. `lock: unreadable`: only David deletes `LOCK`.
 5. A line `limit:` that ends with `-> wait`: a usage limit stopped the run. The file `LIMIT` names the model and the reset time, not the account. So a session on another account also starts no helper on that model before that time.
-6. A line `plan claim:`: it says which run holds the planning claim. It does not stop the start: the orchestrator of the new session takes the claim by itself when it can, and it starts no planner while another run holds a fresh claim. Never edit `PLAN-CLAIM`.
+6. A line `plan claim:`: it says which run holds the planning claim. It does not stop the start: the orchestrator of the new session takes the claim by itself when it can, and it starts no planner while another run holds a fresh claim. Never edit `PLAN-CLAIM` from a session. If `plan-claim` exits 2 because it cannot replace the file (for example it is a folder), only David removes it.
 
 ## Start a new session
 
-If "Run state" says complete, start no session. If it says running and the time above is at most 120 minutes ago, start no session: the old session still holds the run, and the start is refused ("Take over the run", step 3). Else open a new Claude Code session in `<project folder>`, on <orchestrator model> at effort <effort>, and paste the last line of this file as the first message. A terminal session cannot change its model, and the review gate needs the strongest model at `high`. So from a terminal, start on that model: `claude --model <alias of the strongest model> --effort high "/ba-orchestration-run <orchestration folder>/<project>/<run folder>"`.
+If "Run state" says complete, start no session: what is still open is under "What needs David". If it says running and the time above is at most 120 minutes ago, start no session: the old session still holds the run, and the start is refused ("Take over the run", step 3). Else first do each line under "What needs David" that starts with "Before the next start:". A start without it does no harm, but the run then leaves that group as it is. Then open a new Claude Code session in `<project folder>`, on <orchestrator model> at effort <effort>, and paste the last line of this file as the first message. A terminal session cannot change its model, and the review gate needs the strongest model at `high`. So from a terminal, start on that model: `claude --model <alias of the strongest model> --effort high "/ba-orchestration-run <orchestration folder>/<project>/<run folder>"`.
 
 /ba-orchestration-run <orchestration folder>/<project>/<run folder>

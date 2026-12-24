@@ -53,6 +53,7 @@ class Project:
         git(self.work, "push", "--quiet", "origin", "main")
         self.prs, self.threads, self.thread_pages, self.gates = {}, [], None, {}
         self.comments, self.code_comments, self.reviews = [], [], []
+        self.github_main = None
         self.login, self.gh_fails, self.lost_threads = "owner", False, 0
         self.queue, self.merge_commit, self.deletes_branch = False, True, False
 
@@ -112,6 +113,10 @@ class Project:
             return 0, json.dumps({"data": data}), ""
         if args[:2] == ["api", "user"]:
             return 0, self.login + "\n", ""
+        if args[0] == "api" and args[1].startswith("repos/%s/git/ref/heads/" % REPO):
+            branch = args[1].split("/heads/", 1)[1]
+            commit = self.github_main or git(self.origin, "rev-parse", "refs/heads/" + branch)
+            return 0, json.dumps({"ref": "refs/heads/" + branch, "object": {"type": "commit", "sha": commit}}), ""
         if args[:2] == ["api", "--paginate"]:
             path = args[2].split("?")[0]
             rows = {"issues/1/comments": self.comments, "pulls/1/comments": self.code_comments,
@@ -667,6 +672,70 @@ class StatusTests(Base):
                 code, out, err = self.status(1)
                 self.assertEqual(code, 2, out)
                 self.assertIn("GitHub gave no number of comments for a review thread of #1", err)
+
+    def test_a_resolved_thread_with_no_reply_is_a_note(self):
+        self.one()
+        self.p.threads = [thread("owner"), thread("a-bot", resolved=True), thread("owner", resolved=True, count=1)]
+        code, out, _ = self.status(1)
+        self.assertEqual(code, 0, out)
+        note = ("note: #1 has resolved review threads that do not end with a reply of this account: 2. %s %s\n"
+                % (URL, URL))
+        self.assertIn(note, out)
+        self.assertLess(out.index(note), out.index("ready: #1 at "))
+        self.assertIn("threads: 0 with no answer, of 3", out)
+        self.p.threads = [thread("a-bot", resolved=True)] * 7
+        self.assertIn("account: 7. %s\n" % " ".join([URL] * 7), self.status(1)[1])
+        self.p.threads = [thread("owner", resolved=True)]
+        self.assertNotIn("note:", self.status(1)[1])
+
+    def test_a_main_branch_that_differs_on_github_exits_2(self):
+        self.one()
+        self.p.github_main = "0" * 40
+        code, out, err = self.status(1)
+        self.assertEqual(code, 2, out)
+        self.assertNotIn("ready:", out)
+        self.assertIn("origin/main is ", err)
+        self.assertIn(" here and %s on GitHub." % ("0" * 40), err)
+        self.assertFalse((self.p.run / "land" / "ready.json").exists())
+        self.p.github_main = None
+        self.assertEqual(self.status(1)[0], 0)
+
+        def no_commit(args):
+            return (0, "[]", "") if "git/ref" in args[1] else self.p.gh(args)
+
+        with mock.patch.object(land, "run_gh", no_commit):
+            code, _, err = self.status(1)
+        self.assertEqual(code, 2)
+        self.assertIn("GitHub gave no commit for the branch main of %s" % REPO, err)
+
+    def test_a_main_branch_that_is_not_the_one_of_the_plan_exits_2(self):
+        self.one()
+        code, out, err = self.status(1, "--main", "other")
+        self.assertEqual(code, 2, out)
+        self.assertEqual(out, "")
+        self.assertIn("--main is other and the plan has the main branch main.", err)
+        self.assertEqual(self.status(1, "--main", "main")[0], 0)
+        path = self.p.run / "land" / "plan.json"
+        plan = json.loads(path.read_text(encoding="utf-8"))
+        path.write_text(json.dumps({**plan, "main": "feat/a"}), encoding="utf-8")
+        code, _, err = self.status(1)
+        self.assertEqual(code, 2)
+        self.assertIn("--main is main and the plan has the main branch feat/a.", err)
+
+    def test_a_time_that_is_no_real_time_exits_2(self):
+        head = self.one()
+        seen = self.p.run / "land" / "seen.json"
+        with mock.patch.object(land, "SETTLE_SECONDS", 180):
+            for moment in (True, False, 0, -5, 1.5, "1"):
+                with self.subTest(moment=moment):
+                    seen.write_text(json.dumps({head: moment}), encoding="utf-8")
+                    code, out, err = self.status(1)
+                    self.assertEqual(code, 2, out)
+                    self.assertNotIn("ready:", out)
+                    self.assertIn("cannot read %s. Remove that file" % seen, err)
+            # The limit that stays: a whole number above 0 is taken as a time, so 1 ends the wait.
+            seen.write_text(json.dumps({head: 1}), encoding="utf-8")
+            self.assertEqual(self.status(1)[0], 0)
 
     def test_a_short_list_of_threads_exits_2(self):
         self.one()

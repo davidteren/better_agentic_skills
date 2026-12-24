@@ -77,7 +77,8 @@ class LandSkillTest(unittest.TestCase):
                       "review threads with no answer", "GitHub has not said yet", "does not pass", "is not next",
                       "Set its base", "is a draft", "is closed and not merged", "suggested:",
                       "has a merge queue", "does not allow a merge commit", "first saw the head",
-                      "holds a time in the future", "the head branch of"):
+                      "holds a time in the future", "the head branch of",
+                      "resolved review threads that do not end with a reply of this account"):
             with self.subTest(words=words):
                 self.assertIn(words, script)
                 self.assertIn(words, text)
@@ -98,7 +99,7 @@ class LandSkillTest(unittest.TestCase):
         text = flat(SKILL)
         for command in (
             "python3 '<scripts>/land.py' plan --run '<run>' --repo '<repo>' --main '<main>' --pr <N1> --pr <N2>",
-            "python3 '<scripts>/land.py' status --run '<run>' --checkout '<checkout>' --pr <N>",
+            "python3 '<scripts>/land.py' status --run '<run>' --checkout '<checkout>' --pr <N> --main '<main>'",
             "python3 '<scripts>/land.py' verify --run '<run>' --checkout '<checkout>' --pr <N>",
             "gh pr edit <N> --repo '<repo>' --base '<main>'",
             "gh pr update-branch <N> --repo '<repo>'",

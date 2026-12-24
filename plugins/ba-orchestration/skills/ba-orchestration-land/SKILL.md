@@ -145,7 +145,8 @@ merged, do only steps 9 and 10: `verify` changes nothing, and step 10 asks befor
    commit: run the gate call with the mode `new-commits` on it before step 6. Stop and report (step 12) when a check
    still fails after one fix attempt, when the same refusal of step 6 comes back after one fix attempt, or when a
    check still waits after 30 minutes.
-6. **Check.** Run `python3 '<scripts>/land.py' status --run '<run>' --checkout '<checkout>' --pr <N>`. It fetches
+6. **Check.** Run
+   `python3 '<scripts>/land.py' status --run '<run>' --checkout '<checkout>' --pr <N> --main '<main>'`. It fetches
    in the checkout and changes nothing on GitHub. Read the exit code and the last line:
    - Exit 0 and `merged: #<N> at <commit>`: it is merged already. Do not ask. Go to step 9. If this session ran
      the merge command for `<N>` and logged no merge, log it first (rule 10).
@@ -174,7 +175,11 @@ merged, do only steps 9 and 10: `verify` changes nothing, and step 10 asks befor
    - "is a draft", "is closed and not merged", "merged into <another branch>, not into <main>": stop and tell the
      owner. Never mark a pull request as ready, and never open one again.
 7. **Ask.** After a `ready:` line, show the owner: the number, the title and the URL, the full head commit of the
-   `ready:` line, and the lines `checks:`, `threads:`, `gate:` and each `note:` of that call. Then ask:
+   `ready:` line, and the lines `checks:`, `threads:`, `gate:` and each `note:` of that call. A note with "resolved
+   review threads that do not end with a reply of this account" names resolved threads whose last comment is not a
+   reply from this account (somebody else wrote it, or the thread has one comment only). Read each one. If one holds a
+   finding with no answer, answer it on that thread yourself (a fix or a reply, as step 5 says), then go back to
+   step 6. Then ask:
    "Merge #<N> at <commit> into <main> with a merge commit, and then remove the local worktree <worktree> and the
    local branch <head branch of N>? A merge cannot be taken back."
    When step 10 has nothing to remove, or when this session runs in that worktree, leave out the part about the

@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -10,6 +11,7 @@ import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from script_loader import ROOT, SCRIPTS, load_script  # noqa: E402
@@ -598,6 +600,92 @@ class PlanClaimTest(RunMixin, unittest.TestCase):
         self.assertEqual(run("plan-release", two, "--session", "session-2").returncode, 1)
         self.assertEqual(run("plan-release", one, "--session", "session-1").returncode, 0)
         self.assertEqual(run("plan-claim", one).returncode, 2)
+
+
+class HandoffStatusTest(RunMixin, unittest.TestCase):
+    def setUp(self):
+        # An empty config folder: the settings of this computer must not change the result.
+        self.config = self.temp()
+        patch = mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.config)})
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.folder = self.make_run()
+
+    def write(self, name, at, text="text\n"):
+        path = self.folder / name
+        path.write_text(text, encoding="utf-8")
+        os.utime(str(path), (at.timestamp(), at.timestamp()))
+
+    def lines(self, now=NOW):
+        return [line for line in runstate.status_lines(self.folder, now) if line.startswith("handoff:")]
+
+    def project(self, setting):
+        """A git project with a project config file, named by the run's ORCHESTRATOR.md."""
+        project = self.temp()
+        subprocess.run(["git", "init", "-q", str(project)], check=True)
+        (project / ".ba-orchestration.yml").write_text(setting, encoding="utf-8")
+        (self.folder / "ORCHESTRATOR.md").write_text(
+            "## Start command\n\nPaste this into a new Claude Code session in `%s`.\n" % project, encoding="utf-8")
+
+    def test_no_file(self):
+        self.assertEqual(self.lines(), ["handoff: none (no HANDOFF.md)"])
+
+    def test_the_age_of_a_current_file(self):
+        self.write("STATE.md", minutes(-13))
+        self.write("HANDOFF.md", minutes(-12))
+        self.assertEqual(self.lines(), ["handoff: HANDOFF.md written 12 min ago"])
+        self.write("STATE.md", minutes(-12))  # the same time is not older
+        self.assertEqual(self.lines(), ["handoff: HANDOFF.md written 12 min ago"])
+
+    def test_a_file_older_than_the_state_log_is_old(self):
+        self.write("HANDOFF.md", minutes(-12))
+        self.write("STATE.md", minutes(-11))
+        self.assertEqual(self.lines(), ["handoff: HANDOFF.md written 12 min ago -> old: STATE.md changed after it"])
+
+    def test_no_state_log_or_an_empty_one_marks_nothing(self):
+        self.write("HANDOFF.md", minutes(-12))
+        self.assertEqual(self.lines(), ["handoff: HANDOFF.md written 12 min ago"])
+        self.write("STATE.md", minutes(-1), text="")
+        self.assertEqual(self.lines(), ["handoff: HANDOFF.md written 12 min ago"])
+
+    def test_an_empty_or_unreadable_file(self):
+        self.write("HANDOFF.md", NOW, text="")
+        self.assertEqual(self.lines(), ["handoff: HANDOFF.md is empty"])
+        (self.folder / "HANDOFF.md").unlink()
+        (self.folder / "HANDOFF.md").mkdir()
+        self.assertEqual(self.lines(), ["handoff: unreadable (%s)" % (self.folder / "HANDOFF.md")])
+
+    def test_the_setting_false_prints_no_line(self):
+        self.project("handoff: false\n")
+        self.assertEqual(self.lines(), [])
+        self.write("HANDOFF.md", minutes(-12))
+        self.write("STATE.md", minutes(-11))
+        self.assertEqual(self.lines(), [])
+        self.project("handoff: true\n")
+        self.assertEqual(len(self.lines()), 1)
+
+    def test_the_user_setting_counts_with_no_project_folder(self):
+        (self.config / "ba-orchestration").mkdir()
+        (self.config / "ba-orchestration" / "config.yml").write_text("handoff: false\n", encoding="utf-8")
+        self.assertEqual(self.lines(), [])
+
+    def test_a_config_that_is_not_valid_does_not_turn_the_line_off(self):
+        self.project("handoff: maybe\n")
+        self.assertEqual(self.lines(), ["handoff: none (no HANDOFF.md)"])
+        self.assertEqual(run("status", self.folder).returncode, 0)
+
+    def test_the_stop_order_leaves_a_current_file(self):
+        """STATE.md, HANDOFF.md, then the release: the release adds nothing that makes the file old."""
+        orch = self.temp()
+        self.folder = orch / "myapp" / "2026-01-15-one"
+        self.folder.mkdir(parents=True)
+        (self.folder / "WORKLIST.md").write_text("")
+        self.assertEqual(runstate.acquire(self.folder, "session-1", NOW)[0], 0)
+        self.assertEqual(runstate.plan_claim(self.folder, "session-1", NOW)[0], 0)
+        self.write("STATE.md", minutes(1), text="# State\n\n- the stop block\n")
+        self.write("HANDOFF.md", minutes(2))
+        self.assertEqual(runstate.release(self.folder, "session-1")[0], 0)
+        self.assertEqual(self.lines(minutes(5)), ["handoff: HANDOFF.md written 3 min ago"])
 
 
 class PlanClaimDocsTest(unittest.TestCase):

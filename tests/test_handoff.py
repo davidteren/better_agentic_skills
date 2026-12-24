@@ -13,6 +13,7 @@ SKILLS = ROOT / "plugins" / "ba-orchestration" / "skills"
 TEMPLATES = SKILLS / "ba-orchestration-prepare" / "references" / "templates"
 FORM = TEMPLATES / "HANDOFF.md"
 RUN_SKILL = SKILLS / "ba-orchestration-run" / "SKILL.md"
+STATUS_SKILL = SKILLS / "ba-orchestration-status" / "SKILL.md"
 PREPARE_SKILL = SKILLS / "ba-orchestration-prepare" / "SKILL.md"
 RUN_FILES = [TEMPLATES / "ORCHESTRATOR.main-branch.md", TEMPLATES / "ORCHESTRATOR.integration-branch.md"]
 RULE_START = "- `HANDOFF.md` in the run folder lets a new session finish the run"
@@ -80,6 +81,17 @@ class RulesTest(unittest.TestCase):
                        SHOW, "`handoff: false`: write no `HANDOFF.md`", "Not current:", "Delete nothing.",
                        "it does not stop the run", "Then write `HANDOFF.md` one time", "do not write `HANDOFF.md`",
                        "write `HANDOFF.md` between the two"):
+            self.assertIn(phrase, text)
+
+    def test_no_state_line_after_the_last_handoff(self):
+        self.assertIn("Add no line to `STATE.md` after that: `runstate.py status` shows a `HANDOFF.md` that is older than "
+                      "`STATE.md` as old. If you must add one, write `HANDOFF.md` again.", flat(RUN_SKILL))
+
+    def test_the_status_skill_shows_the_handoff_file(self):
+        text = flat(STATUS_SKILL)
+        for phrase in ("Say its age, or that there is none.", "A line with `-> old` means",
+                       "With no `handoff:` line, the setting `handoff` is `false`: say nothing about the file.",
+                       "None of these lines makes a run unhealthy.", "3. The handoff file: its age"):
             self.assertIn(phrase, text)
 
     def test_both_run_files_hold_the_same_rule(self):

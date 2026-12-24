@@ -20,8 +20,8 @@ Commands:
   runstate.py limit <run-folder> --until TIME --model TEXT [--message TEXT]
       Record a usage-limit stop: the LIMIT file, one STATE.md line and the QUEUE.md row.
   runstate.py status <run-folder>
-      Print the lock, the planning claim while one exists, the usage limit while it holds, and one line per
-      helper. A read: it writes nothing.
+      Print the lock, the planning claim while one exists, the usage limit while it holds, the age of
+      HANDOFF.md, and one line per helper. A read: it writes nothing.
 
 A lock is fresh when its newest sign of life (the lock heartbeat or any
 helper state write) is at most 120 minutes old. Else it is stale, and a new
@@ -30,6 +30,10 @@ start may take it over.
 The planning claim is fresh when its newest sign of life (the claim heartbeat
 or a state write of a planner of its run) is at most 120 minutes old. Else it
 is stale, and plan-claim from another run takes it over.
+
+HANDOFF.md is old when STATE.md changed after it. The file times decide, because
+the lines of STATE.md have no fixed time format. With the setting `handoff: false`
+(ba_config.py), status prints no `handoff:` line.
 
 Exit codes: 0 done, or the answer is yes. 1 the answer is no (a refused lock,
 a lock you do not hold). 2 wrong use, or something is broken.
@@ -47,6 +51,8 @@ import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+import ba_config
 
 STALE_SECONDS = 120 * 60
 CLAIM = "PLAN-CLAIM"  # one file for every run, at the top of the orchestration folder
@@ -630,12 +636,53 @@ def claim_line(run, now):
                                                       "start no planner" if fresh else "plan-claim takes it over")
 
 
+def _handoff_on(run):
+    """The `handoff` setting for the project of this run. True when it cannot be read, as in the run skill."""
+    try:
+        text = (run / "ORCHESTRATOR.md").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        text = ""
+    project = re.search(r"^Paste this into a new Claude Code session in `([^`]+)`", text, re.MULTILINE)
+    # With no project folder, the user file and the default still count.
+    cwd = os.path.expanduser(project.group(1)) if project else run
+    try:
+        return ba_config.load(cwd)[ba_config.HANDOFF_KEY][0]
+    except (ba_config.ConfigError, OSError):
+        return True
+
+
+def handoff_lines(run, now):
+    run = Path(run)
+    if not _handoff_on(run):
+        return []
+    path = run / "HANDOFF.md"
+    try:
+        handoff = path.stat()
+        if not path.is_file():
+            return ["handoff: unreadable (%s)" % path]
+    except FileNotFoundError:
+        return ["handoff: none (no HANDOFF.md)"]
+    except OSError:
+        return ["handoff: unreadable (%s)" % path]
+    if not handoff.st_size:
+        return ["handoff: HANDOFF.md is empty"]
+    text = "handoff: HANDOFF.md written %s ago" % age_text(max(0, now.timestamp() - handoff.st_mtime))
+    try:
+        state = (run / "STATE.md").stat()
+    except OSError:
+        return [text]  # no state log, so nothing is newer
+    if state.st_size and handoff.st_mtime_ns < state.st_mtime_ns:
+        text += " -> old: STATE.md changed after it"
+    return [text]
+
+
 def status_lines(run, now):
     lines = [lock_line(run, now)]
     claim = claim_line(run, now)
     if claim:
         lines.append(claim)
     lines.extend(limit_lines(run, now))
+    lines.extend(handoff_lines(run, now))
     states = helper_states(run)
     for name, state in states:
         if state is None:

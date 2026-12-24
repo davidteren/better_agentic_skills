@@ -1,0 +1,33 @@
+plugins/ba-orchestration/scripts/ba_config.py
+  s_556a4db95b2d7b::t_ad1c1f0da3e93a 30,46-47,208-210,374-375,377-381,384,398,408-418,543,545-546
+plugins/ba-orchestration/scripts/check_deps.py
+  s_556a4db95b2d7b::t_ba41f52fb53a20 192-205,220-221,286-289,291
+plugins/ba-orchestration/scripts/handback.py
+  s_556a4db95b2d7b::t_5be84cbff2d092 228,242-244,745-747
+plugins/ba-orchestration/scripts/run_snapshot.py
+  s_556a4db95b2d7b::t_8dcc9482cf6f84 57-58,194-198,201,245-246,248,255-259
+tests/test_ba_config.py
+  s_556a4db95b2d7b::t_aa2423eee7a3f5 157,417-418,422,426-457
+tests/test_check_deps.py
+  s_556a4db95b2d7b::t_0c5acc7731e5fc 101,301-302,325-339,343-344,351,359-360,369,395
+tests/test_handback.py
+  s_556a4db95b2d7b::t_dc8e36e5999a5e 692-712
+tests/test_run_snapshot.py
+  s_556a4db95b2d7b::t_c052fa684ad723 213-226
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5aa6a7d9eb543d521061c823464eec56f0fc47c5",
+  "prompts": {},
+  "sessions": {
+    "s_556a4db95b2d7b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2a3593c6-9056-4675-8384-b58073884a99",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

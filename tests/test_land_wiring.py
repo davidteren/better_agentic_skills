@@ -104,7 +104,7 @@ class LandSkillTest(unittest.TestCase):
             "python3 '<scripts>/land.py' verify --run '<run>' --repo '<repo>' --checkout '<checkout>' --pr <N> --main '<main>'",
             "gh pr edit <N> --repo '<repo>' --base '<main>'",
             "gh pr update-branch <N> --repo '<repo>'",
-            "python3 '<scripts>/github_writes.py' log --run '<run>' --helper land --kind <kind>",
+            "python3 '<scripts>/github_writes.py' log --run '<run>' --helper land --kind '<kind>'",
             "python3 '<scripts>/worktree_cleanup.py' remove --repo '<checkout>'",
         ):
             with self.subTest(command=command):

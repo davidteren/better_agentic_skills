@@ -110,9 +110,9 @@ Both commands name the branch, because the branch of a stack can still follow th
 9. **Exit 2 means that nothing is known.** When `land.py` ends with exit 2, stop and report its `error:` line. Do
    not merge. Exit 1 is a refusal: each `refused:` line is one reason.
 10. **Log each change on GitHub.** After a base change, an update, a reply that you post yourself or a merge, add one
-    line with `python3 '<scripts>/github_writes.py' log --run '<run>' --helper land --kind <kind> --target '<URL>'`.
+    line with `python3 '<scripts>/github_writes.py' log --run '<run>' --helper land --kind '<kind>' --target '<URL>'`.
     The kind is `edit` for a base change and for an update, `reply` for a reply, and `merge` for a merge. The URL is
-    the one of the pull request, or of the reply. Add `--commit <commit>` for a merge (the merge commit, from the
+    the one of the pull request, or of the reply. Add `--commit '<commit>'` for a merge (the merge commit, from the
     `merged:` line of step 8) and for a reply that names a commit. A reply of `/ce-babysit-pr` gets no line. If the
     log command fails, show its error and go on: the change on GitHub stays.
 
@@ -142,7 +142,7 @@ merged, do only steps 9 and 10: `verify` changes nothing, and step 10 asks befor
    branch of `<N>`. If it offers to do the whole stack, say no. Without it, run the command of step 6 every few
    minutes, and answer each thread by hand: a fix reply names its commit only after the push. For each reply that
    you post yourself: start it with the name of the agent in bold, and log it (rule 10). Before it names a commit, run
-   `python3 '<scripts>/github_writes.py' check-commit --repo '<checkout>' --commit <commit> --branch '<head branch of N>'`
+   `python3 '<scripts>/github_writes.py' check-commit --repo '<checkout>' --commit '<commit>' --branch '<head branch of N>'`
    and post it only on exit 0. Step 9 checks the replies of `/ce-babysit-pr` after the merge. A fix is a new head
    commit: run the gate call with the mode `new-commits` on it before step 6. Stop and report (step 12) when a check
    still fails after one fix attempt, when the same refusal of step 6 comes back after one fix attempt, or when a

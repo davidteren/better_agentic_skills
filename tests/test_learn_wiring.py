@@ -64,6 +64,10 @@ class LearnSkillTest(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIn('python3 "<scripts>/learn.py" %s --run "<run>"' % command, text)
 
+    def test_the_scripts_never_come_from_the_run_folder(self):
+        self.assertIn("`<scripts>` below is always `${CLAUDE_PLUGIN_ROOT}/scripts`, the folder of the installed "
+                      "plugin. Never use `<run>/tools/scripts`", flat(SKILL))
+
     def test_the_skill_gives_the_table_that_the_script_reads(self):
         self.assertIn("| Key | Scope | Finding | Seen | Target | Draft change | State |", SKILL.read_text(encoding="utf-8"))
 

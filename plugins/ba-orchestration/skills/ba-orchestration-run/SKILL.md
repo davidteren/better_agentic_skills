@@ -201,8 +201,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/runstate.py" acquire "<run folder>" --ses
 ## The run tools
 
 The rule files of a run are plain files and cannot hold the plugin path. So copy the plugin's scripts and schemas into
-the run folder at each start, also on a resume. One exception: a helper gets the gate scripts from the gate skill that it
-loads.
+the run folder at each start, also on a resume. The exceptions: a helper gets the gate scripts from the gate skill
+that it loads, and the learn skill and the land skill use the scripts of the installed plugin.
 
 ```
 mkdir -p "<run folder>/tools"

@@ -18,7 +18,7 @@ Some names are fixed text that the scripts and skills look for: the heading "Dec
 | `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` | One run folder. |
 | `<orchestration folder>/<project>/gates/` | The gate records of the head commits that were reviewed outside a run, one `<commit>.json` for each. Written by `gate_record.py write`. |
 | `~/.config/ba-orchestration/config.yml` | The user config file (`$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is an absolute path). It names the orchestration folder, and it can hold `handoff`. Written by the setup skill. |
-| `<main checkout>/.ba-orchestration.yml` | The project config file, in `.gitignore`. It must be a plain file that git does not track: the scripts refuse a tracked file or a symbolic link. Its own orchestration folder, `handoff`, `review_lenses`, the stage skills (`stage_plan`, `stage_build`, `stage_verify`, `stage_open_pr`), and the run rule switches, which relax hard stops in the next run's `RULES.md`. Written by the setup skill. |
+| `<main checkout>/.ba-orchestration.yml` | The project config file, in `.gitignore`. It must be a plain file that git does not track: the scripts refuse a tracked file or a symbolic link. Its own orchestration folder, `handoff`, `review_lenses`, the stage skills (`stage_plan`, `stage_build`, `stage_verify`, `stage_open_pr`), the run rule switches, which relax hard stops in the next run's `RULES.md`, and `plan_dir`, the folder in the repository for a copy of each plan. Written by the setup skill. |
 | A copy in a record repository | Optional. A copy you make yourself, never in the project's own repository. This plugin makes no copy. |
 
 The orchestration folder is the path that `scripts/ba_config.py folder` prints: the project file's `orchestration_folder`, else the user file's, else `~/Projects/orchestration` (the default).
@@ -43,6 +43,7 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 | `resources/<id>.json` | `resources.py start`, for the process that it started. | `resources.py status` and `close`, the orchestrator |
 | `briefs/<group>-<role>.md` | The prepare skill. The orchestrator adds late facts before it sends it. | That helper |
 | `plans/<group>-plan.md` | One planner per group. | The builder and the verifier of that group |
+| `plans/<group>-plan-pointer.md` | The builder of that group, after the first push, when the project sets `plan_dir`. | You. No tool reads it. |
 | `reports/<group>.md` | The builder (or planner) of that group. | The orchestrator, the verifier, you |
 | `reports/<group>-verify.md` | The verifier of that group. | The orchestrator, you |
 | `reports/SUMMARY.md`, `reports/RETRO.md` | The orchestrator, in the last phase. A helper may draft the text, but it does not write the files. | You, the next run |
@@ -249,7 +250,8 @@ Only one run plans at a time. The planning claim keeps that rule when two runs s
 - It ends its file list with "Units and files", one table that the verify step reads.
 - Each unit has its own heading that holds its unit id. The verifier reads only that table and those sections.
 - A planner may leave side files here, for example a trial patch.
-- The run's rules do not ask the builder to copy the plan into the repository. If the project's own rules ask for plans in the repository (for example in `docs/plans/`), the builder copies it there.
+- With `plan_dir` in the project config file, the builder commits an unchanged copy of the plan to `<plan_dir>/<run folder>-<group>-plan.md` in the repository, as its first commit. The plan here stays the one that the gate and the verify step read. The file check compares the copy with it (`plan_coverage.py --plan-copy`).
+- `plans/<group>-plan-pointer.md`: one line with the path of that copy and its branch. The builder writes it after the first push. No tool reads it.
 
 ## `briefs/`
 
@@ -377,6 +379,7 @@ One JSON object per line, one line per helper hand-back. `handback.py record` or
 | `review_findings`, `fix_rounds` | integer or null | planner and builder only | Review findings, and fix rounds after the pull request opened. |
 | `result` | text | verifier only | `verified`, `needs-fix`, or `unknown` when the verifier stopped early. |
 | `units`, `out_of_scope` | list | verifier only | Each plan unit with `done`, `partly` or `not done` and a quoted line. Each changed file outside the plan, with `noted` and the quoted reason when the builder's report gives one. |
+| `plan_copy` | object | verifier only, optional | The copy of the plan in the repository: `path`, `state` (`same`, `differs`, `missing` or `not compared`), `noted` and the quoted reason. Left out when the run has no plan folder. |
 | `hard_stops`, `unchecked_claims` | list of text | verifier only | Broken hard stops, and claims of the report that the diff cannot show. |
 | `outcome` | text | helper | One short line on how the work ended. |
 | `partial` | true or false | helper | `true` when the helper stopped before its work was complete. |

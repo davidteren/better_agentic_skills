@@ -127,6 +127,17 @@ class PlanDirTest(unittest.TestCase):
             self.assertIn("(units not done, files outside the plan, the plan copy, hard stops)",
                           flat(TEMPLATES / ("ORCHESTRATOR.%s-branch.md" % name)))
 
+    def test_the_documents_name_the_setting(self):
+        readme = flat(PLUGIN / "README.md")
+        self.assertIn("The one exception is the copy of a group's plan, when the project sets `plan_dir`.", readme)
+        self.assertIn("It can also hold `plan_dir`", readme)
+        files = flat(PLUGIN / "docs" / "FILES.md")
+        for phrase in ("`plans/<group>-plan-pointer.md`", "--plan-copy", "| `plan_copy` | object |"):
+            self.assertIn(phrase, files)
+        changelog = flat(ROOT / "CHANGELOG.md")
+        for phrase in ("`plan_dir`", "`--plan-copy PATH`", "`plan_copy`"):
+            self.assertIn(phrase, changelog)
+
 
 if __name__ == "__main__":
     unittest.main()

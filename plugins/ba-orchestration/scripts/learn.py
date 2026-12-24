@@ -109,7 +109,8 @@ THEME = re.compile(r"(?:run:)?[a-z0-9]+(?:-[a-z0-9]+)*")
 REPO = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
 # A unit id of a plan, such as U2. Another text in "unit" of a verifier record can be a text of the project.
 UNIT_ID = re.compile(r"[A-Za-z]{0,3}[0-9]{1,4}[a-z]?")
-# shortcut: 50 pages of 100 for each list of a pull request and for the comments of one thread; a larger one stays "cut:".
+# shortcut: 50 pages for each list of a pull request and for the comments of one thread; a larger one stays "cut:".
+# Raise it when a real pull request gives that line (issue 122).
 PAGES = 50
 LISTS = ("reviewThreads", "comments", "reviews", "commits")  # each name is also the name of its cursor in QUERY
 QUERY = """query($owner: String!, $name: String!, $number: Int!,
@@ -435,7 +436,7 @@ def verifier_items(run):
                               "Unit %s is %s." % (name, "partly done" if unit.get("status") == "partly" else "not done")))
         # A file that the pull request names ("noted") is no lesson.
         outside = [entry for entry in record.get("out_of_scope") or [] if isinstance(entry, str) or not entry.get("noted")]
-        for theme, entries, word, rest in (("run:file-outside-plan", outside, "file", "changed that the plan does not name"),
+        for theme, entries, word, rest in (("run:file-outside-plan", outside, "file", "changed that neither the plan nor the report names"),
                                            ("run:hard-stop", record.get("hard_stops"), "hard stop", "broken"),
                                            ("run:unchecked-claim", record.get("unchecked_claims"), "claim", "not checked")):
             if entries:

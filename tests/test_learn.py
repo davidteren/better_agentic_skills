@@ -134,7 +134,7 @@ class CollectTest(LearnCase):
         call("collect", "--run", self.run_folder)
         texts = {item["text"]: item["theme"] for item in self.items() if item["source"] == "verifier"}
         self.assertEqual(texts, {"Unit U2 is partly done.": "run:unit-not-done",
-                                 "1 file changed that the plan does not name.": "run:file-outside-plan",
+                                 "1 file changed that neither the plan nor the report names.": "run:file-outside-plan",
                                  "1 hard stop broken.": "run:hard-stop",
                                  "2 claims not checked.": "run:unchecked-claim"})
 
@@ -159,7 +159,7 @@ class CollectTest(LearnCase):
             ("plugin", "Unit U2 is partly done."),
             ("plugin", "Unit in row 3 of the record is not done."),
             ("plugin", "Unit U10b is not done."),
-            ("plugin", "2 files changed that the plan does not name."),
+            ("plugin", "2 files changed that neither the plan nor the report names."),
             ("plugin", "2 hard stops broken."),
             ("plugin", "1 claim not checked.")])
         self.assertNotIn("secret", json.dumps(found))
@@ -183,7 +183,7 @@ class CollectTest(LearnCase):
         path.write_text(json.dumps(record), encoding="utf-8")
         call("collect", "--run", self.run_folder)
         texts = [item["text"] for item in self.items() if item["source"] == "verifier"]
-        self.assertEqual(texts, ["Unit U2 is not done.", "2 files changed that the plan does not name.",
+        self.assertEqual(texts, ["Unit U2 is not done.", "2 files changed that neither the plan nor the report names.",
                                  "2 claims not checked."])  # the first record that is read gives the sentence
         self.sort()
         self.assertFalse(self.regrouped()[0]["run:file-outside-plan"]["propose"])  # one pull request is one time

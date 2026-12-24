@@ -29,7 +29,7 @@ The project file wins over the user file, and the user file wins over the defaul
 
 Both files can hold `handoff` (`true` or `false`, default `true`). With `true`, the orchestrator keeps `HANDOFF.md` in the run folder current: where the run is, the steps left, and the line to paste into a new session. A new session, also on another account, can finish a run that stopped from that file and the run folder alone. After a usage limit, that session still starts no helper on the limited model before the reset time. It can continue the work that needs no limited model. Set `handoff: false` to turn it off: the orchestrator then writes no `HANDOFF.md`, and it marks one from an earlier session as not current. Read `WORKLIST.md` and the last stop block of `STATE.md` instead. A run reads the setting at each start.
 
-The files use a small part of YAML: one `key: value` per line, comments with `#`, `true` or `false`, and strings with or without quotes. No nesting and no lists. A wrong line stops the scripts with a message that names the file and the line. A folder path may not hold a space, a tab, a quote, a backslash, `$` or a backtick, because run commands use it without quotes. The templates explain each key: `skills/ba-orchestration-setup/references/config.user.yml` and `config.project.yml`.
+The files use a small part of YAML: one `key: value` per line, comments with `#`, `true` or `false`, and strings with or without quotes. No nesting and no lists. `review_lenses` takes names with commas on one line. A wrong line stops the scripts with a message that names the file and the line. A folder path may not hold a space, a tab, a quote, a backslash, `$` or a backtick, because run commands use it without quotes. The templates explain each key: `skills/ba-orchestration-setup/references/config.user.yml` and `config.project.yml`.
 
 To see the settings and where each comes from:
 
@@ -49,6 +49,8 @@ A run calls review skills and tools from other plugins. These should be installe
 | cubic-loop | user skill, required | `/cubic-loop` in local mode | `cubic setup`, after the cubic command is installed and signed in. |
 | Context retrieval: [Augment](https://www.augmentcode.com), or another MCP server that searches code by meaning | MCP server, optional | `codebase-retrieval`, to find code by meaning | For Augment: install its CLI (`auggie`) and sign in, as Augment's docs say. Then run `claude mcp add-json auggie --scope user '{"type":"stdio","command":"auggie","args":["--mcp"]}'`. Without a context retrieval tool, helpers use exact search (`grep`, `rg`). |
 
+The four required items serve the default lenses. With a `review_lenses` list of your own, only the items of the lenses in the list are required (see "Stage skills and review lenses").
+
 A run can go on without a required item, as "Run without a dependency" below says. It then records each missing review as skipped, with a reason. A run gives better results with every item installed.
 
 The check does not look for `git`, `gh` or `python3`. Check them yourself (see [Before you start](../../README.md#before-you-start)).
@@ -61,13 +63,14 @@ python3 ~/.claude/plugins/cache/better-agentic-skills/ba-orchestration/<version>
 
 - Run it from the project folder, or pass `--cwd <project folder>`. A plugin installed for one project counts only there.
 - With `CLAUDE_CONFIG_DIR` set, it reads that folder instead of `~/.claude`, and `$CLAUDE_CONFIG_DIR/.claude.json` instead of `~/.claude.json`.
-- Each item prints one line: `found:`, `missing:` (a required item) or `warning: missing:` (an optional item).
+- Each item prints one line: `found:`, `missing:` (a required item), `warning: missing:` (an optional item) or `not needed:` (no lens in use needs it).
+- `--run <run folder>` checks the lenses and stage skills of that run. Without it, the check reads the project file.
 - A missing item adds an `install:` line. A plugin that is turned off adds an `enable:` line with the `claude plugin enable` command. Install or enable it, then start a new session, so the session loads it.
 - The cubic-loop skill counts when it is in `~/.claude/skills/`, in the project's `.claude/skills/`, or in any enabled plugin.
 - The context retrieval check looks for an MCP server named `auggie`, `augment` or `auggie-mcp`, in `~/.claude.json` or the project's `.mcp.json`. With another server, the check prints a warning. You can ignore it.
 - Exit 0: every required item is found. A missing optional item gives a warning only.
 - Exit 1: a required item is missing or turned off, or a plugin settings file (`installed_plugins.json` or a `settings.json`) cannot be read. For a file that cannot be read, fix the file and run the check again. An MCP file (`~/.claude.json` or `.mcp.json`) that cannot be read does not change the exit code: it adds a note to the context retrieval line.
-- Exit 2: wrong use, or the script failed.
+- Exit 2: wrong use, a config file that is not valid (an `error:` line names it), or the script failed.
 - Other flags, used by the tests: `--claude-dir`, `--claude-json`, `--path`.
 
 ### Run without a dependency
@@ -80,7 +83,28 @@ A missing required item stops the run at the start. To run without it on purpose
 - cubic and cubic-loop: gives cubic-loop. Reason: no cubic account for this project.
 ```
 
-The run then tells each helper to record that review in `tools_skipped`, with your reason. The review names are `ce-code-review` (from compound-engineering), `fit-review` (from expectation-fit) and `cubic-loop` (from cubic and cubic-loop). The hand-back check refuses a finished builder record that names `ce-code-review`, `fit-review` or `cubic-loop` in neither `skills`, `tools_used` nor `tools_skipped` with a reason.
+The run then tells each helper to record that review in `tools_skipped`, with your reason. The review names are `ce-code-review` (from compound-engineering), `fit-review` (from expectation-fit) and `cubic-loop` (from cubic and cubic-loop). The hand-back check refuses a finished builder record that names `ce-code-review`, `fit-review` or `cubic-loop` (or the lenses of the run, see "Stage skills and review lenses") in neither `skills`, `tools_used` nor `tools_skipped` with a reason.
+
+### Stage skills and review lenses
+
+A project can name its own review lenses, and one skill for each stage of a run. Put the keys in the project file `.ba-orchestration.yml`. They are valid in that file only. With no key set, a run uses the default lenses and the built-in stages.
+
+```yaml
+review_lenses: gr-verify
+stage_plan: gr-spec
+stage_build: gr-build
+stage_verify: gr-verify
+stage_open_pr: gr-docs
+```
+
+- **`review_lenses`** holds bare skill names with commas on one line. The list replaces the default list (`ce-code-review`, `fit-review`, `cubic-loop`). It does not add to it.
+- `cubic-loop` is the builder's lens: the builder runs it, and it can commit fixes. Each other lens is a judging lens: the orchestrator runs it, and it only reports.
+- With no `fit-review` in the list, a planner makes no Expectation Fit call. It writes a "Second opinion" section in the plan instead.
+- **`stage_plan`, `stage_build`, `stage_verify` and `stage_open_pr`** name one skill each. That skill does the main work of its stage. The rules of the run still hold, and they win where the skill differs.
+- A `stage_open_pr` skill writes the body and opens the pull request. It must not commit, so a step that writes docs into the branch does not work at this stage yet.
+- A missing lens can be skipped with a reason ("Run without a dependency"). A missing stage skill cannot be skipped: install it, or take its line out.
+- The prepare skill copies the settings into `run-config.yml` in the run folder. A later change of the project file does not reach that run.
+- `ba_config.py show` prints the lenses and the stage skills of the project. `ba_config.py run-settings --run <run folder>` prints those of a run.
 
 ### Known limit: two review skills hang inside a helper
 
@@ -103,7 +127,7 @@ The fix is item 5 of [issue #5](https://github.com/davidteren/better_agentic_ski
 | Skill | `skills/ba-orchestration-gate/` | Runs the review gate on one head commit: the review lenses in their fixed order, one report, and the gate record. With the default lenses, `/cubic-loop` commits its fixes, and the record names the new head. It also works outside a run. |
 | Skill | `skills/ba-orchestration-learn/` | Collects the lessons of a run: the retro, the verifier records and the review threads of each pull request. It groups the findings that repeat and writes one proposal for each to `learn/proposals.md` in the run folder. It posts a plugin lesson only on your yes in that session. |
 | Skill | `skills/ba-orchestration-land/` | Lands the pull requests of a run, one at a time, lowest of a stack first. It waits for the checks and the review bots, answers each thread, sets the base, updates a branch only when the main branch brings a change, and checks the gate record. It merges with a merge commit, and only when the owner types the go-ahead for that pull request in that session. Then it checks each commit that a comment, a reply or a review of your own GitHub account names, and calls the learn skill after the last merge. It is for pull requests into the main branch: a run with an integration branch merges its groups by the rules in its own `ORCHESTRATOR.md`. |
-| Script | `scripts/ba_config.py` | Reads the config files. Prints the orchestration folder (`folder`) and every setting with its source (`show`). Writes the config templates and the folder (`write-user`, `write-project`, `init-folder`). |
+| Script | `scripts/ba_config.py` | Reads the config files. Holds the default list of review lenses. Prints the orchestration folder (`folder`), every setting with its source (`show`), and the lenses and stage skills of a run (`run-settings`). Writes the config templates and the folder (`write-user`, `write-project`, `init-folder`), and `run-config.yml` in a run folder (`write-run`). |
 | Script | `scripts/check_deps.py` | Checks the plugins and tools a run needs. The prepare and run skills call it at the start. |
 | Script | `scripts/check_checkout.py` | Reports a checkout that is behind the main branch, has unpushed commits on the main branch, is on another branch, or is dirty. It fetches and does not update the checkout. Prepare stops on a finding. A run warns, and tells planners to read the remote base branch. |
 | Script | `scripts/worktree_cleanup.py` | Removes a builder worktree after its pull request is merged, only when the worktree is clean (no changed, untracked or ignored file) and its commits are in the base. `check` gives the reason a worktree is kept. `stale` lists merged and detached worktrees and removes nothing. |
@@ -220,6 +244,7 @@ Then name it in `.claude/settings.local.json` of the project, so that the hook r
 - Exit code 2 of a `PreToolUse` hook refuses the tool call, and Claude gets the lines that the check printed.
 - **The example is for work outside an orchestrated run.** It checks the head of the project folder and the records folder outside a run. In a run, the branch is in a worktree and the records are in the run folder, so the example refuses each pull request. There, the record check in the rules of the run applies.
 - The example looks for the words in the whole command. So it also refuses a command that only names `gh pr create`, for example in a file that it writes. It does not see a pull request that another tool, a script or a variable opens.
+- The check reads `review_lenses` from the project file, and asks for an entry of each lens in it. Exit 2 of the check also means a config file that is not valid.
 - The check reads the head of the folder in `CLAUDE_PROJECT_DIR`. When the branch is in a worktree, give the path of the worktree to `--repo`.
 - `BASE` must be the base of the pull request. The example refuses a command that does not hold `--base <that branch>` exactly one time in this form, because the pull request could then go into another base than the one that the check looks at. The check refuses a pull request into an older base than the reviews had.
 - Nobody has run this example in a real session yet.

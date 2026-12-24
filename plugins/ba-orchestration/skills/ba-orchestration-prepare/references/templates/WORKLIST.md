@@ -32,9 +32,12 @@ Context tokens are the size of a helper's context at its last step, as the harne
 | One planner | <200,000 context tokens, or the project's value> | The orchestrator does not resume that planner. It starts a new one from the plan file, or takes the plan if `handback.py plan-ready` passes. Passes means the plan is complete, not that it is a go: a `no-go` verdict still sets `plan-no-go`. |
 | One builder | <250,000 context tokens, or the project's value> | The orchestrator does not resume that builder. A new builder continues from the triage file and the state file. |
 | One verifier | <60,000 context tokens, or the project's value> | A valid result stands, and the retro names the overrun. A verifier that ended with `unknown` is not started again for the same head commit. |
+| The reviews of one group | <250,000 context tokens, or the project's value> | The reviews stand, and the retro names the overrun. This row is a measure, not a stop. |
 | The whole run | <(planners x 200,000 + builders x 250,000) x 1.5> | The orchestrator starts no new helper. It lets the running helpers end, writes the state, and says so in the summary. |
 
 A helper cannot see its own count. A helper is stopped by the turn limit in its agent file, if the run uses agent files. The orchestrator checks this table after each hand-back: the helper's number is in its notice, and the run's sum is the `run total` line of `runs_cost.py`.
+
+The row "The reviews of one group" covers the agents that the top-level reviews of one group start: the reviewer agents of `/ce-code-review` and `/fit-review`. After the reviews of a group, the orchestrator adds the `subagent_tokens` of their notices, compares the sum with this row, and writes `reviews: N context tokens`, where N is the sum, in the entry of the group under "Notes for each group". The cap for the whole run does not count them.
 
 ## Notes for each group
 

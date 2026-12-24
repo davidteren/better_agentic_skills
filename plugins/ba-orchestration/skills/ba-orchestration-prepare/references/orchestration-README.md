@@ -13,7 +13,8 @@ Read `QUEUE.md` in this folder. It lists every run and brief, its status and its
 The folder comes from `orchestration_folder` in the project file (`.ba-orchestration.yml`), else in the user file (`~/.config/ba-orchestration/config.yml`, or under `$XDG_CONFIG_HOME` when it is an absolute path), else the default `~/Projects/orchestration`. The setup skill (`/ba-orchestration-setup`) writes these files.
 
 - The date is the day the run was prepared. Folders sort by date, so the last one is the newest.
-- The run name is free text: a version (`v1.11.0`), a goal (`ci-cost-and-gates`) or a stage name. A project needs no version numbers.
+- The run name comes from a version (`v1.11.0`), a goal (`ci-cost-and-gates`) or a stage. A project needs no version numbers.
+- The names of the project folder and the run folder hold only letters, digits, `.`, `_` and `-`. The prepare skill replaces each other character with `-`.
 - Two runs on one day sort by name. Add `-2` if the name repeats.
 
 - A project folder named `global/` can hold runs that change rules, skills or hooks for every project.

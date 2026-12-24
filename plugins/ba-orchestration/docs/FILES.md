@@ -111,7 +111,7 @@ Status values:
 
 - **Why each model:** one line per group on why it gets that model. Run-wide rules also go here, for example "Codex gives the second opinion on each plan".
 - **Steps for the setup group:** a numbered list a middle model can follow.
-- **Budget:** a cap in context tokens for one planner (200,000), one builder (250,000), one verifier (60,000) and the whole run. The default for the whole run is (planners x 200,000 + builders x 250,000) x 1.5. The table also says what the orchestrator does when a cap is passed.
+- **Budget:** a cap in context tokens for one planner (200,000), one builder (250,000), one verifier (60,000) and the whole run. The default for the whole run is (planners x 200,000 + builders x 250,000) x 1.5. The table also says what the orchestrator does when a cap is passed. A row "The reviews of one group" (250,000) measures the reviewer agents of the top-level reviews: it is a measure, not a stop.
 - **Notes for each group:** facts a planner needs that are not in the issues.
 - **Files that more than one group changes**, and the safe pairs that may build at the same time.
 - **Not in this run:** the items left out, and why.
@@ -144,7 +144,7 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 
 **Rules for a verifier:**
 
-- With a fresh context, read only the plan, the diff and the builder's report.
+- With a fresh context, read only the verifier's part of `RULES.md` (one command in the brief prints it), the plan's "Units and files" table and unit sections, the diff and the output of the file check. If a unit points to another section, read that section too. If the plan has no such table, or a unit has no heading, read the whole plan. Search the builder's report only for a file outside the plan.
 - Run the file check `plan_coverage.py`.
 - Give each plan unit `done`, `partly` or `not done`, with a quoted line of the diff.
 - List the files outside the plan and the broken hard stops. Change nothing.
@@ -208,6 +208,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - It starts with "Planned by: <model>, effort <effort>, <date>".
 - It holds the units in commit order, the files and functions, and the tests to write. It also holds "Decisions for David", "Limits left open", the second opinion (for example Codex), and the verdict.
 - It ends its file list with "Units and files", one table that the verify step reads.
+- Each unit has its own heading that holds its unit id. The verifier reads only that table and those sections.
 - A planner may leave side files here, for example a trial patch.
 - The run's rules do not ask the builder to copy the plan into the repository. If the project's own rules ask for plans in the repository (for example in `docs/plans/`), the builder copies it there.
 
@@ -223,7 +224,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 
 ## `reports/`
 
-- `reports/<group>.md`: the builder's details: commits, gate results, findings and fixes, a "Deferred" list (each deferred finding with its reason and its tracking item), deviations from the plan.
+- `reports/<group>.md`: the builder's details: commits, gate results, findings and fixes, a "Deferred" list (each deferred finding with its reason and its tracking item), deviations from the plan. A file outside the plan stands there with its full path and its reason on one line.
 - `reports/<group>.md` also holds "Servers started", a "Local gate version" line for each service whose local gate ran against another version than CI, and one "Project reviewer" line for each reviewer of the project.
 - `reports/<group>-verify.md`: the verifier's report. It holds the verifier's model, the head commit, the result, and one line per unit with the quoted line. It also holds the files outside the plan, the hard stops, and the claims it could not check. A second verify replaces it.
 - `reports/<group>-fit-validate-plan.md`: the plan validation report from `/fit-validate-plan mode:agent`.

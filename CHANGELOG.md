@@ -2,6 +2,18 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.15 (23 Dec 2026)
+
+The turn limits of the planner and the builder now come from measured runs, and a verifier reads less.
+
+- The planner's turn limit is 90, not 60. The builder's is 200, not 150. Two runs on 3 Dec 2026 gave the numbers: 3 of 11 planners reached 60 turns, and 3 builders reached 150 (issue #47).
+- A verifier reads only its part of `RULES.md` (one command in its brief prints it), the plan's "Units and files" table and unit sections, the diff and the output of the file check. It also reads a section that a unit points to, and it reads the whole plan if the table or a unit heading is missing. It searches the builder's report only for a file outside the plan, so `unchecked_claims` holds only claims on the report lines that it read (issue #48).
+- A planner gives each unit its own heading, and a builder writes the path and the reason of a file outside the plan on one line, so the verifier finds both. A unit names each other section of the plan that holds for it (issue #48).
+- The verifier agent no longer loads the `CLAUDE.md` files (`omitClaudeMd: true`) (issue #48).
+- The verifier's cap stays at 60,000 context tokens until one run is measured. The retro no longer holds the 25% share. It records the verifier's context tokens and the changed lines of each pull request (issue #48).
+- The "Budget" table has a new row, "The reviews of one group" (250,000 context tokens). It is a measure, not a stop (issue #48).
+- The prepare skill gives the project folder and the run folder names with only letters, digits, `.`, `_` and `-`, so a space in a name does not break a command of the run (issue #48).
+
 ## 0.8.14 (23 Dec 2026)
 
 A brief and the run rules now carry what a builder needs from the project: when to hand back, the labels, the services that CI uses and the review rules.

@@ -219,6 +219,15 @@ class RunSnapshotTest(unittest.TestCase):
         self.assertIn("The run is over its cap: 800000 of 675000 context tokens.", result["problems"])
         self.assertEqual(result["health"], "problem")
 
+    def test_budget_row_the_pane_does_not_know(self):
+        table = ("## Budget\n\n| Cap | Value | When it is passed |\n|---|---|---|\n"
+                 "| One verifier | 70,000 context tokens | A valid result stands. |\n%s"
+                 "| The whole run | 900,000 context tokens | No new helper. |\n")
+        row = "| The reviews of one group | 250,000 context tokens | A measure, not a stop. |\n"
+        self.assertEqual(run_snapshot.budget_caps(table % row, 2), run_snapshot.budget_caps(table % "", 2))
+        self.assertEqual(run_snapshot.budget_caps(table % row, 2),
+                         ({"planner": 200000, "builder": 250000, "verifier": 70000}, 900000))
+
     def test_silent_helper(self):
         folder = self.temp()
         run = self.make_run(folder)

@@ -3,7 +3,7 @@ name: ba-builder
 description: Builder for one group of an orchestrated run. It builds the group from its plan in its own worktree, pushes the branch and returns. The orchestrator runs the two judging reviews, the builder applies the findings and runs cubic-loop in its worktree, and the orchestrator opens the pull request. Started by ba-orchestration-run.
 model: opus
 effort: medium
-maxTurns: 150
+maxTurns: 200
 omitClaudeMd: false
 autoCompactWindow: 200000
 ---
@@ -21,4 +21,4 @@ You build one group of an orchestrated run.
 7. Never ask a question. Take the plan's recommendation. The one exception is a choice from "What cannot be undone" in `RULES.md`: do not take it, and write it in `parked_choices`, unless your brief holds David's answer to it. Then follow the answer, as far as the hard stops allow.
 8. On the first return, write helper state `branch-pushed`, not `done`. Return only: the branch, the head commit, `pr: none`, the items closed, the items dropped, and the open questions. After the pull request is open, the final return uses `done` and the pull request number. When the round cap stopped you (`RULES.md`, builder rule 8), also return `blocked: review-loop` and which of the two causes it was. A builder that runs as its own session returns the pull request number instead of `pr: none`.
 
-The `maxTurns` value is a starting guess. No run has measured it yet.
+The `maxTurns` value of 200 comes from two measured runs on 3 Dec 2026: 3 builders, of 25 builder records with the fix rounds, reached the old limit of 150 turns. It changes again when runs record the turns of each helper.

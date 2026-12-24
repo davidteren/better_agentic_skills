@@ -125,6 +125,16 @@ class ParseTest(unittest.TestCase):
             "allow_new_labels": "no new labels",
         })
 
+    def test_handoff_takes_true_or_false_in_both_files(self):
+        self.assertNotIn("handoff", ba_config.RULE_SWITCHES)
+        for keys in (ba_config.USER_KEYS, ba_config.PROJECT_KEYS):
+            self.assertEqual(ba_config.parse("handoff: false\n", "f.yml", keys), {"handoff": False})
+            self.assertEqual(ba_config.parse("handoff: true\n", "f.yml", keys), {"handoff": True})
+            for bad in ("handoff: yes\n", 'handoff: "true"\n', "handoff: ~/x\n"):
+                with self.assertRaises(ba_config.ConfigError) as caught:
+                    ba_config.parse(bad, "f.yml", keys)
+                self.assertIn("takes true or false with no quotes", str(caught.exception))
+
 
 class FileTest(ConfigTestCase):
     def test_not_utf8(self):
@@ -188,6 +198,7 @@ class LoadTest(ConfigTestCase):
         self.assertEqual(settings["orchestration_folder"], ("~/Projects/orchestration", "default"))
         for key in ba_config.RULE_SWITCHES:
             self.assertEqual(settings[key], (False, "default"))
+        self.assertEqual(settings["handoff"], (True, "default"))
         self.assertEqual(ba_config.resolve_folder(self.repo), self.home / "Projects" / "orchestration")
 
     def test_a_default_folder_with_a_space_is_refused(self):
@@ -207,6 +218,15 @@ class LoadTest(ConfigTestCase):
         self.assertEqual(settings["orchestration_folder"], ("/srv/orch", "project"))
         self.assertEqual(settings["allow_push_main"], (True, "project"))
         self.assertEqual(settings["allow_merge_main"], (False, "default"))
+
+    def test_handoff_project_wins_over_user_and_user_over_default(self):
+        self.user_file("handoff: false\n")
+        self.assertEqual(ba_config.load(self.repo)["handoff"], (False, "user"))
+        self.project_file("handoff: true\n")
+        self.assertEqual(ba_config.load(self.repo)["handoff"], (True, "project"))
+        self.user_file("handoff: true\n")
+        self.project_file("handoff: false\n")
+        self.assertEqual(ba_config.load(self.repo)["handoff"], (False, "project"))
 
     def test_a_tracked_project_file_is_refused(self):
         self.project_file("allow_push_main: true\n")
@@ -273,6 +293,8 @@ class CommandTest(ConfigTestCase):
         self.assertEqual(code, 0)
         self.assertIn("allow_push_main: true (project)", out)
         self.assertIn("orchestration_folder: ~/Projects/orchestration (default)", out)
+        self.assertIn("handoff: true (default)", out)
+        self.assertIn("next start of a run", out)
         self.assertIn("(none)", out)  # no user file
         self.assertIn("next run", out)
 
@@ -376,6 +398,11 @@ class CommandTest(ConfigTestCase):
         project = ba_config.parse((ba_config.SETUP_REFERENCES / "config.project.yml").read_text(encoding="utf-8"),
                                   "project", ba_config.PROJECT_KEYS)
         self.assertEqual(project, {key: False for key in ba_config.RULE_SWITCHES})
+        for name, keys in (("config.user.yml", ba_config.USER_KEYS), ("config.project.yml", ba_config.PROJECT_KEYS)):
+            text = (ba_config.SETUP_REFERENCES / name).read_text(encoding="utf-8")
+            self.assertIn("\n# handoff: false\n", text, name)
+            live = text.replace("<orchestration folder>", "~/x").replace("\n# handoff: false\n", "\nhandoff: false\n")
+            self.assertIs(ba_config.parse(live, name, keys)["handoff"], False)
 
     def test_init_folder(self):
         self.user_file("orchestration_folder: %s\n" % (self.base / "orch"))

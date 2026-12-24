@@ -21,7 +21,7 @@ its source: `project`, `user` or `default`.
   fixes that line and runs setup again.
 - **A file exists:** do not rewrite it. Say its path and its values. If the user wants a change, name the file
   and the line to edit, and let the user edit it (or edit it yourself when the user asks). A change to the run rule
-  switches applies to the next run you prepare.
+  switches applies to the next run you prepare. A change to `handoff` applies at the next start of a run.
 
 ## 2. Explain the orchestration folder
 
@@ -113,5 +113,7 @@ its `install:` or `enable:` line, and each `warning:` line. A missing item does 
 - Every git worktree of the repository reads the one project file in the main checkout.
 - A folder change leaves existing runs where they are. Do not move a prepared run: its files hold full paths to
   its own folder. Finish it in place, or prepare it again in the new folder.
+- Setup does not ask about `handoff` (default `true`, valid in both files). To turn `HANDOFF.md` off, put the line
+  `handoff: false` in a config file. The templates say more.
 - The file format and every key are in the templates: `references/config.user.yml` and
   `references/config.project.yml`.

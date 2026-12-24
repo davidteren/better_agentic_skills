@@ -196,10 +196,13 @@ start, also on a resume:
 mkdir -p "<run folder>/tools"
 cp -R "${CLAUDE_PLUGIN_ROOT}/scripts" "${CLAUDE_PLUGIN_ROOT}/schema" "<run folder>/tools/"
 cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/RETRO.md" "<run folder>/tools/RETRO.md"
+cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/HANDOFF.md" "<run folder>/tools/HANDOFF.md"
 ```
 
 - The copy replaces older files, so a resumed run uses the scripts of the installed plugin.
 - `tools/RETRO.md` is the form for `reports/RETRO.md`. It is a form that the orchestrator fills at the end, so
+  the prepare skill does not copy it.
+- `tools/HANDOFF.md` is the form for `HANDOFF.md` ("The handoff"). The orchestrator fills it during the run, so
   the prepare skill does not copy it.
 - Every rule in the run folder calls a script by its full path: `python3 <run folder>/tools/scripts/<name>.py`.
 - When a helper hands back, follow "When a helper hands back" in `ORCHESTRATOR.md`: check the record, then make
@@ -254,11 +257,43 @@ review threads are answered, a helper stops for a limit. Add the time to the row
 
 `STATE.md` is a log: the orchestrator adds one line at each state moment, and a full stop block before it stops for any reason.
 One line holds the time, what runs now, and what it waits for. At the same moments, write the heartbeat ("The
-lock").
+lock"). At the same moments, write `HANDOFF.md` again ("The handoff").
 
 The stop block holds: what was running and what it waited for, each open pull request (branch, head commit,
 checks, open threads), each worktree and if it has unsaved work, usage-limit facts, and what a resume must do
-first. Write `WORKLIST.md` first, then the stop block, then release the lock.
+first. Write `WORKLIST.md` first, then the stop block, then `HANDOFF.md` ("The handoff"), then release the lock.
+
+## The handoff
+
+`HANDOFF.md` in the run folder lets a new session finish the run from the files alone, also a session on another
+account that cannot read this chat. This section applies to every run, also to a run that was prepared with an
+older version, whose `ORCHESTRATOR.md` does not name the file.
+
+1. The setting. At each start, after the tools are copied, run
+   `python3 <run folder>/tools/scripts/ba_config.py show --cwd "<project folder>"` and read the line that starts
+   with `handoff:`. `<project folder>` is the project folder that `ORCHESTRATOR.md` names. Say that line in the
+   chat, so the reader sees if the file is on or off.
+   - `handoff: true`: write the file. This is the default.
+   - `handoff: false`: write no `HANDOFF.md`. If the run folder holds one from an earlier session, put this line
+     first in it, one time: "Not current: the `handoff` setting is off since <time>. Read `WORKLIST.md` and the
+     last stop block of `STATE.md`." Delete nothing.
+   - Any other result (exit 1 means that a config file is not valid; also an output with no `handoff:` line):
+     add one line to `STATE.md` with the message, say in the chat that the setting could not be read, and
+     write the file. A read that fails does not turn the handoff off, and it does not stop the run.
+2. When. Write `HANDOFF.md` one time at each start (step 6 of "Every start, in order"), so it does not keep the
+   name of the old session. Write it again, in full, at each moment in "Keep the state fresh" and before each stop: a
+   usage limit, a hand-over to a new orchestrator session, the end of the run.
+3. The form. `tools/HANDOFF.md` is the form. Fill each part in angle brackets. Keep the order of its sections.
+   The first lines are the three handoff lines. The last line is the start prompt with the full path of the run
+   folder. Keep the file short: one row for each group, one line for each step.
+4. The source. Take each fact from `WORKLIST.md`, `STATE.md`, `DECISIONS.md` and `RULES.md`. Write those files
+   first, so `HANDOFF.md` never holds a newer fact than they do. Give each step left its exact command. Take the
+   orchestrator model, the effort and the project folder from "Start command" in `ORCHESTRATOR.md`.
+5. The order at every stop: `WORKLIST.md`, the stop block, `HANDOFF.md`, then the release of the lock. Where a
+   step in this file or in `ORCHESTRATOR.md` says to write the stop block and release the lock, write
+   `HANDOFF.md` between the two, also when the step does not name the file.
+6. If a heartbeat says that you do not hold the lock, do not write `HANDOFF.md`. The session that holds the lock
+   writes it.
 
 ## Ending the session
 
@@ -284,7 +319,7 @@ this order:
 1. The checks ("Checks before the run"), including the checkout warning. A stale checkout does not stop the run.
 2. The lock ("The lock").
 3. The queue row: set this run's row in `<orchestration folder>/QUEUE.md` to `running`. Add the row if it is missing.
-4. The tools ("The run tools").
+4. The tools ("The run tools"), then the `handoff` setting ("The handoff").
 5. The state: `python3 <run folder>/tools/scripts/runstate.py status <run folder>`.
    - A `limit:` line that ends with `-> wait`: the usage limit still holds for the model it names. Start no helper on
      that model. Do steps 3 to 6 of "If the usage limit stops a helper" in `ORCHESTRATOR.md`. No `limit:` line means
@@ -320,5 +355,5 @@ this order:
      write no state files. Use `WORKLIST.md` for every group.
    - Start no helper in this step. Use these readings in step 7.
 6. Read `ORCHESTRATOR.md` in full, then the last stop block of `STATE.md`, `WORKLIST.md`, `RULES.md` and
-   `DECISIONS.md`.
+   `DECISIONS.md`. Then write `HANDOFF.md` one time, unless the `handoff` setting is `false` ("The handoff").
 7. Run the file's phases. When a group's pull request has merged, run the worktree commands in `ORCHESTRATOR.md` ("When a pull request has merged"): `git -C "<project folder>" fetch origin`, then `python3 "<run folder>/tools/scripts/worktree_cleanup.py" remove --repo "<project folder>" --branch "<group branch>" --base "origin/<base branch>"`, with the base that `ORCHESTRATOR.md` names (`origin/<integration branch>` in an integration run). It removes a worktree only when that worktree is clean (no changed, untracked or ignored file) and its commits are already in the base. It never uses `--force`. On a resume, this is how pull requests that David merged after the run stopped get their worktrees removed.

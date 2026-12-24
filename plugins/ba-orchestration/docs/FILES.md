@@ -16,8 +16,8 @@ Some names are fixed text that the scripts and skills look for: the heading "Dec
 | `<orchestration folder>/PLAN-CLAIM` | The planning claim: the one run that may start planners now. Written by `runstate.py plan-claim`. It exists while a run holds the claim. A file that cannot be read holds for no run, and the next `plan-claim` replaces it. |
 | `<orchestration folder>/PLAN-CLAIM.mutex` | An empty file for the operating system lock on `PLAN-CLAIM`. It stays. |
 | `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` | One run folder. |
-| `~/.config/ba-orchestration/config.yml` | The user config file (`$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is an absolute path). It names the orchestration folder. Written by the setup skill. |
-| `<main checkout>/.ba-orchestration.yml` | The project config file, in `.gitignore`. Its own orchestration folder and the run rule switches, which relax hard stops in the next run's `RULES.md`. Written by the setup skill. |
+| `~/.config/ba-orchestration/config.yml` | The user config file (`$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is an absolute path). It names the orchestration folder, and it can hold `handoff`. Written by the setup skill. |
+| `<main checkout>/.ba-orchestration.yml` | The project config file, in `.gitignore`. It must be a plain file that git does not track: the scripts refuse a tracked file or a symbolic link. Its own orchestration folder, `handoff`, and the run rule switches, which relax hard stops in the next run's `RULES.md`. Written by the setup skill. |
 | A copy in a record repository | Optional. A copy you make yourself, never in the project's own repository. This plugin makes no copy. |
 
 The orchestration folder is the path that `scripts/ba_config.py folder` prints: the project file's `orchestration_folder`, else the user file's, else `~/Projects/orchestration` (the default).
@@ -32,6 +32,7 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 | `RULES.md` | The prepare skill. The orchestrator may change a rule when a plan decision needs it, and records that in `DECISIONS.md`. | Every planner, builder and verifier |
 | `DECISIONS.md` | The prepare skill (open and made decisions, skipped review lenses); the orchestrator ("Taken by the run"); a helper ("Facts", when needed). | You, before the branch goes to the main branch |
 | `STATE.md` | The orchestrator: one line at each state moment, and a stop block before it stops. `runstate.py` adds a line when a lock or the planning claim is taken over, and when an unreadable claim is replaced. | The next orchestrator session |
+| `HANDOFF.md` | The orchestrator: the whole file again at each state moment and before each stop, unless the setting `handoff` is `false`. | You, or the person who takes over the run. The start command does not read it. |
 | `LOCK` | `runstate.py`, for the orchestrator. | A second start, the status skill |
 | `LOCK.mutex` | `runstate.py`. It is empty. | The operating system lock |
 | `PLAN-CLAIM` (root) | `runstate.py`, for the orchestrator that plans. | The orchestrator of every run, the status skill |
@@ -108,7 +109,7 @@ Status values:
 | `needs-fix #N` | The verifier found a unit that is not done, a file outside the plan with no reason, or a broken hard stop. | The builder fixes it once, then a second verify. With "final" in the row: you read the verify report, then merge it as it is or have it fixed. |
 | `merged` | Merged into the run's base branch. | Nothing. |
 | `waiting` | It waits for a condition (named in the row). | Check the condition before each group. |
-| `blocked` | A helper failed twice. | You read the cause in the summary. |
+| `blocked` | A helper failed twice. | You read the cause in the summary. To continue the group, fix the cause and set it back to `building`, or to `todo` when it has no plan. |
 | `blocked: review-loop` | Round 3 ended with a thread still open, or two rounds in a row closed none of the open threads. | You read the open threads in the summary. Answer them, or set the group back to `building` for one more round. |
 | `skipped` | Left out on purpose. | Nothing. |
 
@@ -193,6 +194,17 @@ The stop block holds:
 
 The next orchestrator reads `runstate.py status` first, then the last stop block, then `WORKLIST.md`.
 
+## `HANDOFF.md`
+
+`HANDOFF.md` lets a new session finish the run from the run folder alone, also a session on another account that cannot read the old chat.
+
+- The orchestrator writes it one time at each start, and again in full at each state moment and before each stop. The last one says "complete" only when a new start of the run has nothing to do. A run with a parked, waiting or blocked group, a row in "Parked" with no answer, or a refused merge, says "stopped". "What needs David" then says what must happen before the next start. A run whose only open groups are "final" says "complete", because a new start does nothing for them; "What needs David" names them. It writes it after `WORKLIST.md` and the stop block, and before it releases the lock.
+- The form is `tools/HANDOFF.md`. First the three handoff lines: what this is, what we finished, what you do next. Then the state and the pull request of each group, the steps left with their exact commands, what needs you, the hard stops, and how to take over the run. The last line is the start prompt with the full path of the run folder.
+- `WORKLIST.md` and `STATE.md` are the source. If they say something else, they are right and `HANDOFF.md` is old.
+- The setting `handoff` (default `true`) turns it off. It is valid in the user config file and in the project config file, and the project file wins. The run skill reads it at each start with `ba_config.py show`. With `false`, the orchestrator writes no `HANDOFF.md`, and it marks a file that an earlier session left as not current. If the read fails, it writes the file.
+- No script writes this file, and no script checks its content or its age. It is a rule that the orchestrator follows. The file check `plan_coverage.py` only reports one that a pull request holds.
+- After a usage limit, the file `LIMIT` names the model and the reset time, not the account. So a session on another account also waits for that time before it starts a helper on the limited model.
+
 ## `LOCK` and `state/`
 
 - `LOCK` names the orchestrator session that holds the run: `session`, `started_at`, `heartbeat_at` (UTC times). `runstate.py acquire` writes it; `release` removes it.
@@ -203,7 +215,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - `release` exits 1 when `LOCK` cannot be read or names another session. The file then stays as it is.
 - `state/<group>-<role>.json` is written only by that helper, through `runstate.py helper`, at six moments: `started`, `branch-pushed`, `pr-opened`, `ci-ended`, `done`, `stopped`. Fields: `group`, `role`, `moment`, `at`, `pr`, `branch`, `note`, and a `history` of every moment.
 - `runstate.py status` prints one line per helper. `-> skip`: the helper is done; a restart does not start it again for the same work. `-> continue`: it has not finished; a restart checks the worklist row and whether the helper still runs.
-- Hand-over: the old orchestrator writes `WORKLIST.md` and the stop block, releases the lock, and only then starts the new session.
+- Hand-over: the old orchestrator writes `WORKLIST.md`, the stop block and `HANDOFF.md` (unless `handoff` is `false`), releases the lock, and only then starts the new session.
 
 `LIMIT` is written by `runstate.py limit` when the usage limit stops a helper. It holds one entry for each model. An entry holds the model, the reset time (`until`, UTC), the limit message and the time it was written. While a limit holds, `runstate.py status` prints a `limit:` line for that model that ends with `-> wait`. After the reset time it prints no `limit:` line for that model, and the entry stays as a record. A new limit on the same model replaces that entry only, so a limit on the fallback model does not hide the limit on the first model. To end one model's wait early, remove only that model's entry from the file. Deleting the file ends the wait for every model and loses the record.
 
@@ -270,7 +282,7 @@ Only one run plans at a time. The planning claim keeps that rule when two runs s
 
 ## `tools/`
 
-The run skill copies the plugin's `scripts/` and `schema/` folders into `tools/` at each start, also on a resume. It also copies the retro form to `tools/RETRO.md`. Helpers read plain files, and a worktree or a side session cannot see the plugin folder.
+The run skill copies the plugin's `scripts/` and `schema/` folders into `tools/` at each start, also on a resume. It also copies the retro form to `tools/RETRO.md` and the handoff form to `tools/HANDOFF.md`. Helpers read plain files, and a worktree or a side session cannot see the plugin folder.
 
 The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `transcript_cost.py`, `ba_config.py`, `plan_coverage.py` (the file check of the verify step), `check_deps.py`, `check_checkout.py` (the checkout preflight), `worktree_cleanup.py` (removes a builder worktree only when it is clean and its commits are in the base) and `github_writes.py` (the commit check before a reply, and the log of GitHub writes). The copy replaces older files, so a resumed run uses the installed version.
 

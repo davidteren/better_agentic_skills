@@ -110,7 +110,8 @@ line of `git worktree list`). Each `lens:` line names one lens. The lines are in
      has no record, run no lens and do steps 6 and 7 with `--since` and with no `--ran`, so the head gets its record.
 4. **The lenses that can run.** Run `python3 "<scripts>/check_deps.py" --cwd "<main checkout>"` (the main checkout
    is the first line of `git worktree list`). With `run:`, add `--run "<run folder>"` to the command. A `not needed:`
-   line is not a problem. A `missing:` line of a stage skill names no lens and skips no lens. Exit 1 with
+   line is not a problem. A `missing:` line that gives only a stage skill names no lens and skips no lens. When
+   the line also gives "the review lens", it names that lens. Exit 1 with
    `missing:` lines is expected here, and it does not stop the gate. For each `missing:` line, the lens of `lenses:` that the item gives is skipped with the reason
    `not installed: <item>`, plus the note in square brackets when the line has one (for example "installed but
    turned off in the settings"). A line `warning: cannot read a config file`, or any exit but 0 and 1: the items

@@ -25,14 +25,14 @@ plan    Read each pull request and check the order of the --pr values, which is 
 status  The check before one merge. It fetches the main branch and the head branch, and it can add the head commit
         to land/seen.json (no other local change).
         It refuses when an earlier pull request of the plan is not merged, when the base is not the main branch,
-        when the head branch has another name than in the plan, when the pull request is a draft or has
-        a conflict, when the main branch holds changes that the head does not hold (update it), when a check waits
-        or failed, when a review thread has no answer (it is not resolved and its last comment is not a submitted one
-        from the account of this session), when `plan` or `status` first saw the head commit less than 3 minutes ago
-        (its checks and review bots do not all show yet; the time of the commit itself proves nothing, because the
-        computer that makes the commit sets it), when land/seen.json holds a time in the future for it, when no
-        gate record passes, when the main branch has a merge queue (the queue chooses the merge method and the
-        moment), or when the repository does not allow a merge commit.
+        when the head branch has another name than in the plan, when the pull request is a draft or has a conflict,
+        when the main branch holds changes that the head does not hold (update it), when a check waits or failed,
+        when a review thread has no answer (it is not resolved, and it has one comment only or its last comment is
+        not a submitted one from the account of this session), when `plan` or `status` first saw the head commit
+        less than 3 minutes ago (its checks and review bots do not all show yet; the time of the commit itself
+        proves nothing, because the computer that makes the commit sets it), when land/seen.json holds a time in the
+        future for it, when no gate record passes, when the main branch has a merge queue (the queue chooses the
+        merge method and the moment), or when the repository does not allow a merge commit.
         A pull request with no check that ran and passed (a skipped or neutral check did not), a reviewer who asks
         for changes, and a repository that deletes a head branch after its merge give a `note:` line.
         The gate record of the head must pass (gate_record.py check with --base). When the head has no record and
@@ -84,7 +84,7 @@ THREADS = """query($owner: String!, $name: String!, $number: Int!, $after: Strin
   viewer { login }
   repository(owner: $owner, name: $name) { mergeCommitAllowed deleteBranchOnMerge pullRequest(number: $number) {
     isMergeQueueEnabled reviewThreads(first: 100, after: $after) { totalCount pageInfo { hasNextPage endCursor }
-      nodes { isResolved comments(last: 1) { nodes { url state author { login } } } } } } } }"""
+      nodes { isResolved comments(last: 1) { totalCount nodes { url state author { login } } } } } } } }"""
 COMMENTS = ("issues/%d/comments", "pulls/%d/comments", "pulls/%d/reviews")
 
 
@@ -432,9 +432,15 @@ def threads(repo, number):
             raise Stop("GitHub did not give each merge setting of the repository for #%d: %s" % (number, settings))
         for thread in node["nodes"]:
             total += 1
-            last = ((thread.get("comments") or {}).get("nodes") or [{}])[-1]
-            # A reply in a review that is not submitted (PENDING) is seen by nobody else.
-            answered = (last.get("author") or {}).get("login") == login and last.get("state") == "SUBMITTED"
+            comments = thread.get("comments") or {}
+            count = comments.get("totalCount")
+            if type(count) is not int:
+                raise Stop("GitHub gave no number of comments for a review thread of #%d" % number)
+            last = (comments.get("nodes") or [{}])[-1]
+            # A reply in a review that is not submitted (PENDING) is seen by nobody else. A thread with one comment
+            # has no reply: when that comment is from this account, the account opened the thread.
+            answered = (count > 1 and (last.get("author") or {}).get("login") == login
+                        and last.get("state") == "SUBMITTED")
             if not thread.get("isResolved") and not answered:
                 open_urls.append(last.get("url") or "a thread with no URL")
         page = node.get("pageInfo") or {}

@@ -128,8 +128,9 @@ class Project:
         return code, "folder: gates\n%s\n" % line, "error: the gate broke\n" if code == 2 else ""
 
 
-def thread(author, resolved=False, state="SUBMITTED"):
-    return {"isResolved": resolved, "comments": {"nodes": [{"url": URL, "state": state, "author": {"login": author}}]}}
+def thread(author, resolved=False, state="SUBMITTED", count=2):
+    return {"isResolved": resolved, "comments": {"totalCount": count, "nodes": [
+        {"url": URL, "state": state, "author": {"login": author}}]}}
 
 
 class Base(unittest.TestCase):
@@ -647,6 +648,25 @@ class StatusTests(Base):
         code, out, _ = self.status(1)
         self.assertEqual(code, 1)
         self.assertIn("refused: #1 has review threads with no answer: 1.", out)
+
+    def test_a_thread_with_one_comment_of_this_account_is_open(self):
+        self.one()
+        self.p.threads = [thread("owner", count=1)]
+        code, out, _ = self.status(1)
+        self.assertEqual(code, 1)
+        self.assertIn("refused: #1 has review threads with no answer: 1. %s\n" % URL, out)
+        self.assertNotIn("ready:", out)
+        self.p.threads = [thread("owner", count=2)]
+        self.assertEqual(self.status(1)[0], 0)
+
+    def test_a_thread_with_no_number_of_comments_exits_2(self):
+        self.one()
+        for count in (None, True, "2"):
+            with self.subTest(count=count):
+                self.p.threads = [thread("owner", count=count)]
+                code, out, err = self.status(1)
+                self.assertEqual(code, 2, out)
+                self.assertIn("GitHub gave no number of comments for a review thread of #1", err)
 
     def test_a_short_list_of_threads_exits_2(self):
         self.one()

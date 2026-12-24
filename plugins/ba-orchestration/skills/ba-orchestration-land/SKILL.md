@@ -156,7 +156,8 @@ merged, do only steps 9 and 10: `verify` changes nothing, and step 10 asks befor
      If the update fails, stop and show the error of `gh`. A conflict is the usual cause.
    - "conflicts with": stop and tell the owner. Someone merges `<main>` into the branch in its worktree, solves the
      conflict, pushes, and runs the gate call with the mode `new-commits` on the new head commit.
-   - "waits for checks", "has failed checks", "review threads with no answer": go back to step 5.
+   - "waits for checks", "has failed checks", "review threads with no answer": go back to step 5. A thread
+     with one comment has no answer, also when this account wrote that comment. Reply on it.
    - "GitHub has not said yet": wait one minute.
    - "first saw the head": wait the time that the line names. The script counts three minutes from the first time
      that `plan` or `status` saw this head commit, because its checks and review bots do not all show at once.

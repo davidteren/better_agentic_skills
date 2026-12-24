@@ -4,7 +4,12 @@
 A run uses review skills and tools from other plugins. Without them a helper skips
 a review lens and nobody is told. This script names each one as found or missing.
 
-  check_deps.py [--claude-dir DIR] [--claude-json FILE] [--cwd DIR] [--path PATH]
+  check_deps.py [--run DIR] [--claude-dir DIR] [--claude-json FILE] [--cwd DIR] [--path PATH]
+
+It checks what the review lenses and the stage skills in use need. With --run they come from
+run-config.yml in that run folder. Without --run they come from the config files of
+ba_config.py for the project in --cwd. A "not needed:" line names an item whose lens is not
+in review_lenses. It is not checked.
 
 It reads, and writes nothing:
 
@@ -17,13 +22,17 @@ It reads, and writes nothing:
 - <claude-json> ("mcpServers", and "projects"/<cwd>/"mcpServers") and <cwd>/.mcp.json:
   the MCP servers.
 - PATH: the cubic command.
+- <run>/run-config.yml with --run, else the ba-orchestration user file and project file: the
+  review lenses and the stage skills.
 
 Defaults: --claude-dir ~/.claude, --claude-json ~/.claude.json (both inside $CLAUDE_CONFIG_DIR
 when it is set),
 --cwd the current folder, --path $PATH.
 
 Exit codes: 0 every required item is found (an optional item may be missing).
-1 a required item is missing or turned off, or a config file cannot be read. 2 wrong use, or the script failed.
+1 a required item is missing or turned off, or a Claude settings file cannot be read.
+2 wrong use, the script failed, or a ba-orchestration config file is not valid (the "error:" line
+names the file).
 
 Python 3.9 or later, standard library only.
 """
@@ -35,14 +44,17 @@ import shutil
 import sys
 from pathlib import Path
 
+import ba_config
+
 REQUIRED = "required"
 OPTIONAL = "optional"
 
-# Each item: name, kind, what it gives the run, how to install it, and how to find it.
+# Each item: name, kind, the lens that needs it, what it gives the run, how to install it, and how to find it.
 DEPENDENCIES = [
     {
         "name": "compound-engineering",
         "level": REQUIRED,
+        "lens": "ce-code-review",
         "gives": "/ce-code-review",
         "install": "claude plugin marketplace add EveryInc/compound-engineering-plugin && "
                    "claude plugin install compound-engineering@compound-engineering-plugin",
@@ -52,6 +64,7 @@ DEPENDENCIES = [
     {
         "name": "expectation-fit",
         "level": REQUIRED,
+        "lens": ba_config.FIT_LENS,
         "gives": "/fit-plan-assist, /fit-validate-plan, /fit-review",
         "install": "claude plugin marketplace add davidteren/expectation-fit && "
                    "claude plugin install expectation-fit@expectation-fit-marketplace",
@@ -61,6 +74,7 @@ DEPENDENCIES = [
     {
         "name": "cubic",
         "level": REQUIRED,
+        "lens": ba_config.BUILDER_LENS,
         "gives": "the cubic command for `cubic review`",
         "install": "curl -fsSL https://cubic.dev/install | bash",
         "command": "cubic",
@@ -68,6 +82,7 @@ DEPENDENCIES = [
     {
         "name": "cubic-loop",
         "level": REQUIRED,
+        "lens": ba_config.BUILDER_LENS,
         "gives": "/cubic-loop",
         "install": "cubic setup (needs the cubic command first)",
         "skill": "cubic-loop",
@@ -75,6 +90,7 @@ DEPENDENCIES = [
     {
         "name": "Augment context retrieval",
         "level": OPTIONAL,
+        "lens": None,
         "gives": "codebase-retrieval (semantic code search). Without it, use exact search (grep, rg)",
         "install": "claude mcp add-json auggie --scope user "
                    "'{\"type\":\"stdio\",\"command\":\"auggie\",\"args\":[\"--mcp\"]}'",
@@ -173,12 +189,32 @@ def has_skill(skill, claude_dir, cwd, plugin_paths):
     return any((place / skill / "SKILL.md").is_file() for place in places)
 
 
-def check(claude_dir, claude_json, cwd, path):
-    """Return (list of (dependency, found, note, fix), warnings)."""
+def skill_entries(settings, settings_path):
+    """Return one entry for each skill that the settings name and DEPENDENCIES does not cover.
+
+    That is each lens that is not a default lens, and each stage skill. A skill with two uses gives one entry.
+    """
+    uses = {name: ["the review lens `/%s`" % name] for name in settings[ba_config.LENSES_KEY]
+            if name not in ba_config.DEFAULT_REVIEW_LENSES}
+    stage_skills = set()
+    for key in ba_config.STAGE_KEYS:
+        if settings[key]:
+            stage_skills.add(settings[key])
+            uses.setdefault(settings[key], []).append("the stage skill of %s" % key)
+    return [{"name": name, "level": REQUIRED, "gives": " and ".join(gives), "skill": name,
+             "stage": name in stage_skills,
+             "install": "the plugin or the skill that gives /%s, or take %s out of %s" % (name, name, settings_path)}
+            for name, gives in uses.items()]
+
+
+def check(claude_dir, claude_json, cwd, path, settings, settings_path):
+    """Return (list of (dependency, found, note, fix), warnings, the dependencies that no lens needs)."""
     plugins = installed_plugins(claude_dir, cwd)
     servers, mcp_error = mcp_servers(claude_json, cwd)
+    lenses = settings[ba_config.LENSES_KEY]
+    not_needed = [dep for dep in DEPENDENCIES if dep["lens"] and dep["lens"] not in lenses]
     results = []
-    for dep in DEPENDENCIES:
+    for dep in [dep for dep in DEPENDENCIES if dep not in not_needed] + skill_entries(settings, settings_path):
         note, fix = "", dep["install"]
         if "plugin" in dep:
             name = dep["plugin"]
@@ -208,13 +244,13 @@ def check(claude_dir, claude_json, cwd, path):
                 note = mcp_error
         results.append((dep, found, note, fix))
     return results, ["cannot read a config file, so the check may be wrong: %s" % text
-                     for text in plugins["errors"]]
+                     for text in plugins["errors"]], not_needed
 
 
-def report(results, warnings=()):
+def report(results, warnings=(), not_needed=(), settings_path=""):
     """Return (exit code, text)."""
     lines = ["warning: %s" % text for text in warnings]
-    missing_required = []
+    missing_required, missing_stage = [], []
     for dep, found, note, fix in results:
         label = "%s (%s, gives %s)" % (dep["name"], dep["level"], dep["gives"])
         if found:
@@ -225,10 +261,16 @@ def report(results, warnings=()):
         lines.append("  %s: %s" % ("enable" if fix.startswith("claude plugin enable") else "install", fix))
         if dep["level"] == REQUIRED:
             missing_required.append(dep["name"])
+            if dep.get("stage"):
+                missing_stage.append(dep["name"])
+    lines += ["not needed: %s (its lens %s is not in review_lenses)" % (dep["name"], dep["lens"])
+              for dep in not_needed]
     if missing_required:
+        stage = " A stage skill cannot be skipped: install %s, or take its line out of %s." \
+                % (", ".join(missing_stage), settings_path) if missing_stage else ""
         lines.append("Not ready: missing %s. Install or enable each one, start a new session, and run the check "
                      "again. To go on without one, the owner lists it under \"Skipped review lenses\" in the "
-                     "run's DECISIONS.md, with a reason." % ", ".join(missing_required))
+                     "run's DECISIONS.md, with a reason.%s" % (", ".join(missing_required), stage))
         return 1, "\n".join(lines)
     if warnings:
         lines.append("Not ready: a config file cannot be read, so a plugin that is turned off may look found. "
@@ -248,7 +290,16 @@ def build_parser():
     parser.add_argument("--claude-json", default=claude_json)
     parser.add_argument("--cwd", default=os.getcwd(), help="the project folder (default: the current folder)")
     parser.add_argument("--path", default=os.environ.get("PATH", ""))
+    parser.add_argument("--run", help="a run folder: take the review lenses and the stage skills from its "
+                                      "run-config.yml, not from the project")
     return parser
+
+
+def read_settings(run, cwd):
+    """Return (the lenses and the stage skills, the file that sets them as text)."""
+    if run is not None:
+        return ba_config.settings_of_run(run), str(ba_config.run_config_path(run))
+    return ba_config.settings_of_project(cwd), str(ba_config.project_path(cwd) or ba_config.PROJECT_FILE)
 
 
 def main(argv=None):
@@ -257,9 +308,15 @@ def main(argv=None):
     except SystemExit as error:
         return 0 if error.code == 0 else 2
     try:
-        results, warnings = check(Path(args.claude_dir).expanduser(), Path(args.claude_json).expanduser(),
-                                  Path(args.cwd).expanduser().resolve(), args.path)
-        code, text = report(results, warnings)
+        cwd = Path(args.cwd).expanduser().resolve()
+        settings, settings_path = read_settings(args.run, cwd)
+        results, warnings, not_needed = check(Path(args.claude_dir).expanduser(),
+                                              Path(args.claude_json).expanduser(),
+                                              cwd, args.path, settings, settings_path)
+        code, text = report(results, warnings, not_needed, settings_path)
+    except ba_config.ConfigError as error:
+        print("error: %s" % error, file=sys.stderr)
+        return 2
     except Exception as error:  # a crash must never look like exit 1 ("missing")
         print("error: unexpected failure in check_deps.py: %r" % error, file=sys.stderr)
         return 2

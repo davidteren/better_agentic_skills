@@ -38,7 +38,7 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 | `plans/<group>-plan.md` | One planner per group. | The builder and the verifier of that group |
 | `reports/<group>.md` | The builder (or planner) of that group. | The orchestrator, the verifier, you |
 | `reports/<group>-verify.md` | The verifier of that group. | The orchestrator, you |
-| `reports/SUMMARY.md`, `reports/RETRO.md` | The orchestrator, in the last phase. | You, the next run |
+| `reports/SUMMARY.md`, `reports/RETRO.md` | The orchestrator, in the last phase. A helper may draft the text, but it does not write the files. | You, the next run |
 | `runs.jsonl` | The orchestrator, one line per helper hand-back, made by `handback.py` from the helper's record. | The retro, the cost report |
 | `runs.jsonl.lock` | `handback.py` and `transcript_cost.py`. It is empty. | The operating system lock |
 | `returns/<group>-<role>.json` | That helper, when it ends. | The orchestrator |
@@ -65,6 +65,8 @@ The program of the run. Its sections:
   - A usage-limit stop: `runstate.py limit` writes the state, a finished plan stands, and the run ends its turn until the reset.
   - In main-branch mode, at most two builders at the same time, and only for a safe pair: two groups that share no file.
   - In integration-branch mode, one builder at a time.
+  - Every running builder counts, also one on a fix round and one that was resumed.
+  - A plan whose check says "Revise first" is checked again after the revision. A group is built only when it is `plan-go` and its last check does not say "Revise first". If the report still says so, or is still missing, after two re-checks from the orchestrator, the group gets `plan-no-go`.
 - **When a helper hands back:** read the record, and run any review the builder left for the orchestrator. Record the line with `handback.py record` (or `record-missing`). Only then change `WORKLIST.md`. Then check the budget with `runs_cost.py`.
 - **Verify step:** before a group counts as done, a verifier with a fresh context checks its pull request against the plan. At most two verifier runs and one fix round for a group.
 - **After the run:** what you read and decide.
@@ -126,7 +128,7 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 - Read first, and reproduce each defect.
 - Run `/fit-plan-assist` once before writing the plan.
 - Write the plan in the repository's form. Recommend one option per choice, and list the limits left open.
-- Validate with `/fit-validate-plan mode:agent` (after a second opinion if the run uses one).
+- Validate with `/fit-validate-plan mode:agent` (after a second opinion if the run uses one). After "Revise first", fix the plan and run it once more. If it still says so, return: the orchestrator decides, and its re-checks have their own limit of two.
 - End with a "## Verdict" section (`go`, `go without #N`, `no-go`).
 - Write the hand-back record. Change no code.
 

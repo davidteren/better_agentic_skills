@@ -21,8 +21,17 @@ defaults. With no file, the folder is ~/Projects/orchestration and every hard st
 of a run keeps HANDOFF.md in the run folder current, so a new session can finish the run from
 the files alone. The run skill reads it at each start of a run.
 
+Five keys are valid in the project file only. `review_lenses` names the review skills that
+the gate of a run must run (default: ce-code-review, fit-review, cubic-loop). `stage_plan`,
+`stage_build`, `stage_verify` and `stage_open_pr` each name one skill for the main work of
+that stage (default: the built-in steps). The prepare skill freezes the five values of a run
+into run-config.yml in the run folder (write-run). The scripts of the run read that file, so
+a later change of the project file does not change a run. A run folder with no run-config.yml
+uses the defaults.
+
 The files use a small part of YAML: one `key: value` per line, comments with `#`,
 `true` or `false`, and strings with or without quotes. No nesting and no lists.
+`review_lenses` takes names with commas on one line.
 
   ba_config.py folder [--cwd DIR]          print the orchestration folder
   ba_config.py show [--cwd DIR]            print each setting, its value and its source
@@ -32,16 +41,23 @@ The files use a small part of YAML: one `key: value` per line, comments with `#`
                                            add it to the project's .gitignore
   ba_config.py init-folder [--cwd DIR]     create the orchestration folder with README.md
                                            and QUEUE.md (never overwrites)
+  ba_config.py write-run [--cwd DIR] --run DIR
+                                           write run-config.yml in the run folder from the
+                                           project's settings (never overwrites)
+  ba_config.py run-settings (--run DIR | --cwd DIR)
+                                           print the review lenses and the stage skills of a
+                                           run, or of a project outside a run
 
-Exit codes: 0 done (write-project also exits 0 when it keeps an existing file and says so).
-1 a config file or a --folder or --allow value is not valid, a file to write exists already,
-or a write failed. 2 wrong use of the command line.
+Exit codes: 0 done (write-project and write-run also exit 0 when they keep an existing file and
+say so). 1 a config file or a --folder or --allow value is not valid, --run is not a run folder,
+a file to write exists already, or a write failed. 2 wrong use of the command line.
 
 Python 3.9 or later, standard library only.
 """
 
 import argparse
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -65,8 +81,27 @@ RULE_SWITCHES = {
 FOLDER_KEY = "orchestration_folder"
 # Not a run rule switch: it is valid in both files, it defaults to true, and the run reads it at each start.
 HANDOFF_KEY = "handoff"
+LENSES_KEY = "review_lenses"
+STAGE_KEYS = ("stage_plan", "stage_build", "stage_verify", "stage_open_pr")
+RUN_KEYS = {LENSES_KEY} | set(STAGE_KEYS)  # write-run freezes these into the run folder
 USER_KEYS = {FOLDER_KEY, HANDOFF_KEY}
-PROJECT_KEYS = {FOLDER_KEY, HANDOFF_KEY} | set(RULE_SWITCHES)
+PROJECT_KEYS = {FOLDER_KEY, HANDOFF_KEY} | RUN_KEYS | set(RULE_SWITCHES)
+
+# The one list of the default lens names. Every other script reads it from here.
+DEFAULT_REVIEW_LENSES = ("ce-code-review", "fit-review", "cubic-loop")
+BUILDER_LENS = "cubic-loop"  # it edits and commits, so only the builder runs it
+FIT_LENS = "fit-review"
+PLANNER_FIT_TOOLS = ("fit-plan-assist", "fit-validate-plan")
+RUN_CONFIG_FILE = "run-config.yml"
+BUILT_IN = "built-in"  # how the commands print a stage with no skill
+# What the show command says about a stage that has a skill.
+STAGE_USE = {
+    "stage_plan": " The planner calls this skill for its main work.",
+    "stage_build": " The builder calls this skill for its main work.",
+    "stage_verify": " The verifier calls this skill for its main work.",
+    "stage_open_pr": " The orchestrator calls this skill to open the pull request.",
+}
+SKILL_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
 
 REFERENCES = Path(__file__).resolve().parent.parent / "skills"
 SETUP_REFERENCES = REFERENCES / "ba-orchestration-setup" / "references"
@@ -111,6 +146,9 @@ def parse(text, path, allowed):
             if key in RULE_SWITCHES:
                 raise ConfigError(path, number, "the run rule switch '%s' belongs in the project file (%s), "
                                                 "not in this file" % (key, PROJECT_FILE))
+            if key in RUN_KEYS:
+                raise ConfigError(path, number, "the key '%s' belongs in the project file (%s), not in this file"
+                                  % (key, PROJECT_FILE))
             raise ConfigError(path, number, "unknown key '%s'. Known keys: %s" % (key, ", ".join(sorted(allowed))))
         if key in values:
             raise ConfigError(path, number, "the key '%s' is set twice" % key)
@@ -130,6 +168,8 @@ def _value(text, key, path, number):
         value, quoted = text[1:end], True
     else:
         value, quoted = text.split(" #", 1)[0].strip(), False
+    if key in RUN_KEYS:
+        return _skills(value, key, path, number)
     if not value:
         raise ConfigError(path, number, "the key '%s' has no value" % key)
     if key in RULE_SWITCHES or key == HANDOFF_KEY:
@@ -144,6 +184,41 @@ def _value(text, key, path, number):
         raise ConfigError(path, number, "'%s' must not hold a space, a quote, a backslash, $ or a backtick ('%s'). "
                                         "Run commands use the path as it is, with no quotes." % (key, value))
     return value
+
+
+def _skills(value, key, path, number):
+    """Read the value of a run key: a tuple of names for review_lenses, one name for a stage key."""
+    if not value and key == LENSES_KEY:
+        raise ConfigError(path, number, "'review_lenses' has no value. Write the names on one line with commas, "
+                                        "for example: review_lenses: ce-code-review, gr-verify")
+    if not value:
+        raise ConfigError(path, number, "the key '%s' has no value" % key)
+    if value in ("true", "false"):
+        raise ConfigError(path, number, "'%s' takes skill names, not true or false. To keep the built-in, remove "
+                                        "the line." % key)
+    if key in STAGE_KEYS:
+        if value == BUILT_IN:
+            raise ConfigError(path, number, "'built-in' is the word for no stage skill. Take the line out to use the "
+                                            "built-in steps")
+        return _skill_name(value, path, number)
+    if value.startswith("["):
+        raise ConfigError(path, number, "'review_lenses' takes names with commas and no brackets, for example: "
+                                        "review_lenses: ce-code-review, gr-verify")
+    names = []
+    for name in (part.strip() for part in value.split(",")):
+        if not name:
+            raise ConfigError(path, number, "'review_lenses' has an empty name. Take the extra comma out")
+        if _skill_name(name, path, number) in names:
+            raise ConfigError(path, number, "'review_lenses' names '%s' twice" % name)
+        names.append(name)
+    return tuple(names)
+
+
+def _skill_name(name, path, number):
+    if not SKILL_NAME.fullmatch(name):
+        raise ConfigError(path, number, "'%s' is not a skill name. Write the bare name in lower case, with no '/' and "
+                                        "no 'plugin:' before it" % name)
+    return name
 
 
 def read_file(path, allowed):
@@ -225,6 +300,8 @@ def load(cwd):
     settings = {FOLDER_KEY: (DEFAULT_FOLDER, "default")}
     settings.update({key: (False, "default") for key in RULE_SWITCHES})
     settings[HANDOFF_KEY] = (True, "default")
+    settings[LENSES_KEY] = (DEFAULT_REVIEW_LENSES, "default")
+    settings.update({key: (None, "default") for key in STAGE_KEYS})
     for key, value in read_file(user_path(), USER_KEYS).items():
         settings[key] = (value, "user")
     project = project_path(cwd)
@@ -254,6 +331,68 @@ def resolve_folder(cwd):
                                      "a backtick. Run commands use it without quotes: set orchestration_folder to "
                                      "another folder in the user file" % folder)
     return folder
+
+
+def gate_order(lenses):
+    """Return the lenses in the order that the gate runs them: the builder's lens is the last one."""
+    return tuple(name for name in lenses if name != BUILDER_LENS) \
+        + tuple(name for name in lenses if name == BUILDER_LENS)
+
+
+def judging_lenses(lenses):
+    """Return the lenses that the orchestrator runs, in gate order. They report and change no file."""
+    return tuple(name for name in gate_order(lenses) if name != BUILDER_LENS)
+
+
+def required_tools(lenses):
+    """Return the lenses, and the Expectation Fit calls of a planner when fit-review is a lens."""
+    return tuple(lenses) + (PLANNER_FIT_TOOLS if FIT_LENS in lenses else ())
+
+
+def settings_of_project(cwd):
+    """Return {key: value} for review_lenses (a tuple) and each stage key (a name or None), from the config files."""
+    settings = load(cwd)
+    return {key: settings[key][0] for key in (LENSES_KEY,) + STAGE_KEYS}
+
+
+def run_config_path(run):
+    """Return <run>/run-config.yml. Raise ConfigError when run is not a run folder."""
+    run = Path(run).expanduser()
+    if not (run / "WORKLIST.md").is_file():
+        raise ConfigError("--run", 0, "not a run folder: %s (no WORKLIST.md)" % run)
+    return run / RUN_CONFIG_FILE
+
+
+def settings_of_run(run):
+    """Return the settings of one run, in the form of settings_of_project.
+
+    They come from run-config.yml in the run folder. An older run folder has no such file: it gives the
+    defaults.
+    """
+    settings = dict.fromkeys(STAGE_KEYS)
+    settings[LENSES_KEY] = DEFAULT_REVIEW_LENSES
+    settings.update(read_file(run_config_path(run), RUN_KEYS))
+    return settings
+
+
+def write_run(cwd, run):
+    """Write run-config.yml of a run from the project's settings. Return (path, wrote).
+
+    wrote is False when the file exists (it is left as it is).
+    """
+    path = run_config_path(run)
+    settings = settings_of_project(cwd)
+    lines = ["# The review lenses and the stage skills of this run. "
+             'Written by "ba_config.py write-run" when the run was',
+             "# prepared, from the project file .ba-orchestration.yml. The scripts of the run read this file.",
+             "# To change a value for this run, edit this file before the run starts.",
+             "%s: %s" % (LENSES_KEY, ", ".join(settings[LENSES_KEY]))]
+    lines += ["%s: %s" % (key, settings[key]) for key in STAGE_KEYS if settings[key]]
+    try:
+        _write_new(path, "\n".join(lines) + "\n")
+    except FileExistsError:
+        return path, False
+    return path, True
 
 
 def _template(name):
@@ -358,6 +497,13 @@ def main(argv=None):
     project.add_argument("--cwd", default=os.getcwd(), help="a folder in the project (default: here)")
     project.add_argument("--allow", action="append", default=[], metavar="KEY",
                          help="a run rule switch to set to true; repeat for more")
+    freeze = commands.add_parser("write-run", help="write run-config.yml in a run folder; never overwrites")
+    freeze.add_argument("--cwd", default=os.getcwd(), help="a folder in the project (default: here)")
+    freeze.add_argument("--run", required=True, help="the run folder (it holds WORKLIST.md)")
+    lenses = commands.add_parser("run-settings", help="print the review lenses and the stage skills")
+    place = lenses.add_mutually_exclusive_group(required=True)
+    place.add_argument("--run", help="a run folder: read its run-config.yml")
+    place.add_argument("--cwd", help="a folder in the project: read the project file")
     args = parser.parse_args(argv)
     try:
         if args.command == "folder":
@@ -371,6 +517,11 @@ def main(argv=None):
         elif args.command == "write-user":
             path = write_user(args.folder)
             print("Wrote the user file: %s" % path)
+        elif args.command == "write-run":
+            path, wrote = write_run(args.cwd, args.run)
+            print("written: %s" % path if wrote else "kept: %s exists" % path)
+        elif args.command == "run-settings":
+            run_settings(args.run, args.cwd)
         else:
             path, wrote, ignored = write_project(args.cwd, args.allow)
             print(("Wrote the project file: %s" if wrote else "The project file exists, left as it is: %s") % path)
@@ -390,19 +541,54 @@ def main(argv=None):
     return 0
 
 
+def run_settings(run, cwd):
+    """Print the lenses in gate order, how a plan is checked, and the skill of each stage."""
+    if run is not None:
+        settings, path = settings_of_run(run), run_config_path(run)
+        source = str(path) if path.exists() else "default (no %s in %s)" % (RUN_CONFIG_FILE, path.parent)
+    else:
+        loaded = load(cwd)
+        settings = {key: loaded[key][0] for key in RUN_KEYS}
+        source = str(project_path(cwd)) if any(loaded[key][1] == "project" for key in RUN_KEYS) else "default"
+    print("source: %s" % source)
+    for name in gate_order(settings[LENSES_KEY]):
+        print("lens: %s (%s)" % (name, "builder" if name == BUILDER_LENS else "judging"))
+    print("plan check: %s" % (" and ".join(PLANNER_FIT_TOOLS) if FIT_LENS in settings[LENSES_KEY]
+                              else "second opinion (%s is not a lens)" % FIT_LENS))
+    for key in STAGE_KEYS:
+        print("%s: %s" % (key, settings[key] or BUILT_IN))
+
+
+def _about_lenses(lenses):
+    """Return the sentences of the show command that are true for these lenses."""
+    about = " The prepare skill writes it into %s of the next run you prepare." % RUN_CONFIG_FILE
+    if BUILDER_LENS in lenses:
+        about += " %s is the builder's lens." % BUILDER_LENS
+    if judging_lenses(lenses):
+        about += " Each %s is a judging lens: the orchestrator runs it, and it only reports." \
+                 % ("other lens" if BUILDER_LENS in lenses else "lens")
+    if FIT_LENS not in lenses:
+        about += " %s is not in the list, so a planner makes no Expectation Fit call." % FIT_LENS
+    return about
+
+
 def show(cwd):
     settings = load(cwd)
     print("User file: %s%s" % (user_path(), "" if user_path().is_file() else " (none)"))
     project = project_path(cwd)
     print("Project file: %s" % (("%s%s" % (project, "" if project.is_file() else " (none)")) if project
                                 else "(not in a main checkout)"))
-    for key in [FOLDER_KEY, HANDOFF_KEY] + list(RULE_SWITCHES):
+    for key in [FOLDER_KEY, HANDOFF_KEY, LENSES_KEY] + list(STAGE_KEYS) + list(RULE_SWITCHES):
         value, source = settings[key]
         shown = str(value).lower() if isinstance(value, bool) else value
         about = " When true, RULES.md relaxes the hard stop: %s." % RULE_SWITCHES[key] if key in RULE_SWITCHES else ""
         if key == HANDOFF_KEY:
             about = (" When true, the orchestrator keeps HANDOFF.md in the run folder current. "
                      "A change applies at the next start of a run.")
+        elif key == LENSES_KEY:
+            shown, about = ", ".join(value), _about_lenses(value)
+        elif key in STAGE_KEYS:
+            shown, about = value or BUILT_IN, STAGE_USE[key] if value else ""
         print("%s: %s (%s).%s" % (key, shown, source, about))
     print("The prepare skill writes the switches into the run's RULES.md. "
           "A change to a switch applies to the next run you prepare.\n"

@@ -11,14 +11,15 @@ Tracked in [issue #23](https://github.com/davidteren/better_agentic_skills/issue
 - What: before grouping, the prepare step rates each issue: ready, ready with defaults (each gap gets a default in `DECISIONS.md`), or not ready. It looks at the goal, the acceptance criteria, how to reproduce a defect, the area of code, the decisions needed and the links. A "not ready" issue stays out of the run, with the exact missing facts. The planner repeats a short check on its group.
 - Why: a run never stops to ask. A vague issue makes the run guess, and a wrong guess costs a full plan, build and review cycle.
 
-## Coming: recursive self-improvement
+## Recursive self-improvement (built, not yet used by a run)
 
-Tracked in [issue #22](https://github.com/davidteren/better_agentic_skills/issues/22). This is a core part of the flow, not an extra.
+Built as the skill `/ba-orchestration-learn` and the script `learn.py` ([issue #22](https://github.com/davidteren/better_agentic_skills/issues/22) and [issue #54](https://github.com/davidteren/better_agentic_skills/issues/54)). No run has used it yet. This is a core part of the flow, not an extra.
 
 - What: in the last phase, the run collects every review finding of its pull requests (bots, local review lenses, verifier reports, owner comments). It groups the findings that repeat, in this run and in earlier runs. For each, it proposes the cheapest lasting fix: a test, a lint rule, a line in the project's agent rules, a CI or branch-protection check, or a change to the plugin's templates and agent files.
 - Why: a finding that reviewers catch twice should not need a third catch. Fewer findings mean fewer fix rounds, which are a large part of the cost of a run.
 - Safety: the run only proposes. It writes the proposals to a "Proposed improvements" section in `reports/SUMMARY.md`. The owner accepts each one, and it lands as a normal pull request. A proposal never weakens a guard or a hard stop.
-- Reuse: `/ce-compound`, `/fit-from-pr-learnings` and cubic learnings may do most of the work.
+- Reuse: an accepted project lesson goes to `/ce-compound`. The skill never runs `/fit-from-pr-learnings`, because that skill cannot run unattended. The owner can run it.
+- Still open: a count of the themes over projects and computers, and more pages of a large pull request.
 
 ## Evals
 

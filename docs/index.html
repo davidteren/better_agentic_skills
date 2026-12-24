@@ -416,7 +416,8 @@
         <li><code>plans/</code><span>One plan per group, with the model that wrote it.</span></li>
         <li><code>briefs/</code><span>One brief per helper: objective, output, tools, limits, stop rule.</span></li>
         <li><code>returns/</code><span>One hand-back record per helper. A script checks each record.</span></li>
-        <li><code>reports/</code><span>The group reports, the summary for you, and a retro for the next run. Coming: proposed rules and guards learned from the reviews.</span></li>
+        <li><code>reports/</code><span>The group reports, the summary for you, and a retro for the next run. The summary also holds the proposed improvements that the run learned from its reviews.</span></li>
+          <li><code>learn/</code><span>The lessons of the run: the findings that repeat, one proposal for each, and the drafts. Nothing is posted without your yes.</span></li>
         <li><code>runs.jsonl</code><span>One line per helper: model, effort, tools used, pull request, cost.</span></li>
       </ul>
     </div>
@@ -595,8 +596,8 @@ allow_merge_main: true</code></pre></div>
           <dd><p>A run never stops to ask, so everything must be known up front. Before a run, the prepare step will rate each issue for enough context to do the work with high confidence. An issue that is not ready stays out, with a list of the facts it needs. <a href="https://github.com/davidteren/better_agentic_skills/issues/23">Issue #23</a> tracks it.</p></dd>
         </div>
         <div>
-          <dt>Coming: each run learns from its reviews</dt>
-          <dd><p>Recursive self-improvement is a core part of the plan. At the end of a run, the run will read its own pull request reviews, find the findings that repeat, and propose a lasting fix for each: a test, a lint rule, a project rule or a CI or branch-protection check. You accept or reject each one. <a href="https://github.com/davidteren/better_agentic_skills/issues/22">Issue #22</a> tracks it.</p></dd>
+          <dt>Each run learns from its reviews</dt>
+          <dd><p>Recursive self-improvement is a core part of the plan. At the close of a run, the learn skill (<code>/ba-orchestration-learn</code>) reads the verifier records, the retro and the review threads of each pull request. It finds the findings that repeat and proposes a lasting fix for each: a test, a lint rule, a project rule or a CI or branch-protection check. You accept or reject each one, and nothing is posted without your yes. Call it one more time after the merges.</p></dd>
         </div>
         <div>
           <dt>Built for Claude Code</dt>

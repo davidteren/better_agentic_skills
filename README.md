@@ -15,6 +15,7 @@ The first plugin is `ba-orchestration`. It runs a batch of work (a release, a se
 | `ba-orchestration-run` | Starts or resumes a run from its `ORCHESTRATOR.md` and runs it to the end with no questions. |
 | `ba-orchestration-status` | Shows every run: healthy, problem, or needs you. |
 | `ba-orchestration-gate` | Runs the review lenses on one head commit, in their fixed order, and writes one report and the gate record. With the default lenses, `/cubic-loop` commits its fixes, and the record names the new head. |
+| `ba-orchestration-learn` | Collects the lessons of a run, groups the findings that repeat, and proposes a lasting change for each. It posts nothing without your yes in that session. |
 
 ## Why
 
@@ -102,7 +103,7 @@ A run never merges into your main branch and never pushes to it. It never force-
 | Path | What is in it |
 |---|---|
 | `.claude-plugin/marketplace.json` | The marketplace and its list of plugins |
-| `plugins/ba-orchestration/skills/` | The five orchestration skills (setup, prepare, run, status, gate) and their templates |
+| `plugins/ba-orchestration/skills/` | The six orchestration skills (setup, prepare, run, status, gate, learn) and their templates |
 | `plugins/ba-orchestration/docs/` | How runs work, the files of a run folder, the turns, the learnings and the open improvements |
 | `plugins/ba-orchestration/scripts/` | Standard-library scripts a run uses. See the list below. |
 | `plugins/ba-orchestration/schema/` | The hand-back schemas for planners, builders and verifiers |
@@ -124,6 +125,7 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - `github_writes.py`: checks that a commit is on the remote branch before a reply names it, and logs each GitHub write of a run to `github-writes.jsonl`.
 - `ba_config.py`: reads the user and project config files, prints the orchestration folder, and writes the config templates.
 - `gate_record.py`: writes the gate record of a head commit, and checks that a record names the commit, each lens ran or is skipped with a reason, one lens or more ran, the reviews start at the base of the pull request or at an earlier commit of it (`--base`), and no P0 or P1 finding is open.
+- `learn.py`: collects the lessons of a run from the retro, the verifier records and the review threads of each pull request, groups the ones that repeat, and checks a draft for leaks before it is posted.
 
 [The plugin README](plugins/ba-orchestration/README.md#what-is-in-the-plugin) says more about each one.
 
@@ -144,9 +146,9 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 
 A run never stops to ask, so everything must be known and decided up front. Before a run starts, the prepare step will rate each issue for enough context to do the work with high confidence. An issue that is not ready stays out of the run, with a list of the facts it needs. Tracked in [issue #23](https://github.com/davidteren/better_agentic_skills/issues/23).
 
-## Coming: recursive self-improvement
+## Recursive self-improvement
 
-Each run will learn from its own pull request reviews. At the end of a run, it will find the review findings that repeat and propose a lasting fix for each: a test, a lint rule, a project rule or a CI or branch-protection check. You accept or reject each proposal in the summary, and nothing changes without your yes. Tracked in [issue #22](https://github.com/davidteren/better_agentic_skills/issues/22).
+Each run learns from its own reviews. At the close of a run, the learn skill (`/ba-orchestration-learn`) reads the verifier records, the retro and the review threads of each pull request. It finds the findings that repeat and proposes a lasting fix for each: a test, a lint rule, a project rule or a CI or branch-protection check. The proposals are in the summary under "Proposed improvements" and in `learn/proposals.md` in the run folder. The proposals from the retro are only in that file, because the retro is written after the summary. You accept or reject each one, and nothing is posted or changed without your yes. After the merges, call the skill one more time: it then also reads the review threads and the fix commits that came after the close. A lesson about the plugin becomes a draft for this repository, and a script refuses a draft that holds a name of your project that it can read in the run folder. A clean check is not a proof, so read each draft before your yes. A lesson about your project stays in your project. Built for [issue #22](https://github.com/davidteren/better_agentic_skills/issues/22) and [issue #54](https://github.com/davidteren/better_agentic_skills/issues/54).
 
 ## Changes
 

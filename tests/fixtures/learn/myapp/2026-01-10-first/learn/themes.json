@@ -1,0 +1,17 @@
+{
+ "aaaaaaaaaaa1": {
+  "theme": "missing-test",
+  "scope": "project"
+ },
+ "aaaaaaaaaaa2": {
+  "theme": "brief-too-vague",
+  "scope": "plugin"
+ },
+ "aaaaaaaaaaa3": {
+  "theme": "silent-error",
+  "scope": "project"
+ },
+ "aaaaaaaaaaa4": {
+  "theme": "none"
+ }
+}

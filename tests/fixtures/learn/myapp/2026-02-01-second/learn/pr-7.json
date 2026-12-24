@@ -1,0 +1,116 @@
+{
+ "number": 7,
+ "headRefOid": "abc1234000000000000000000000000000000000",
+ "mergeCommit": {
+  "oid": "9990000000000000000000000000000000000abc"
+ },
+ "commits": {
+  "totalCount": 1,
+  "nodes": [
+   {
+    "commit": {
+     "oid": "abc1234000000000000000000000000000000000"
+    }
+   }
+  ]
+ },
+ "comments": {
+  "totalCount": 2,
+  "nodes": [
+   {
+    "author": {
+     "__typename": "Bot",
+     "login": "review-bot"
+    },
+    "body": "<!-- summary -->Review summary: 3 findings.",
+    "url": "https://example.invalid/acme/myapp/pull/7#r1"
+   },
+   {
+    "author": {
+     "__typename": "User",
+     "login": "sam-dev"
+    },
+    "body": "Thank you. I merge this today.",
+    "url": "https://example.invalid/acme/myapp/pull/7#r2"
+   }
+  ]
+ },
+ "reviewThreads": {
+  "totalCount": 3,
+  "nodes": [
+   {
+    "isResolved": true,
+    "path": "lib/billing.py",
+    "comments": {
+     "totalCount": 2,
+     "nodes": [
+      {
+       "author": {
+        "__typename": "Bot",
+        "login": "review-bot"
+       },
+       "body": "<!-- finding -->The new option has no test.",
+       "url": "https://example.invalid/acme/myapp/pull/7#r3"
+      },
+      {
+       "author": {
+        "__typename": "User",
+        "login": "sam-dev"
+       },
+       "body": "**Claude:** Fixed in abc1234. The test is in the same commit.",
+       "url": "https://example.invalid/acme/myapp/pull/7#r4"
+      }
+     ]
+    }
+   },
+   {
+    "isResolved": true,
+    "path": "lib/money.py",
+    "comments": {
+     "totalCount": 2,
+     "nodes": [
+      {
+       "author": {
+        "__typename": "Bot",
+        "login": "review-bot"
+       },
+       "body": "The error of the rounding is dropped.",
+       "url": "https://example.invalid/acme/myapp/pull/7#r5"
+      },
+      {
+       "author": {
+        "__typename": "User",
+        "login": "sam-dev"
+       },
+       "body": "**Claude:** Fixed in def5678.",
+       "url": "https://example.invalid/acme/myapp/pull/7#r6"
+      }
+     ]
+    }
+   },
+   {
+    "isResolved": false,
+    "path": "README.md",
+    "comments": {
+     "totalCount": 1,
+     "nodes": [
+      {
+       "author": {
+        "__typename": "User",
+        "login": "sam-dev"
+       },
+       "body": "The brief did not say which branch to use.",
+       "url": "https://example.invalid/acme/myapp/pull/7#r7"
+      }
+     ]
+    }
+   }
+  ]
+ },
+ "repo": "acme/myapp",
+ "author": null,
+ "reviews": {
+  "totalCount": 0,
+  "nodes": []
+ }
+}

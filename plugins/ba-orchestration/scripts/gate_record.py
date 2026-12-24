@@ -38,10 +38,11 @@ range that the lens reviewed starts, which is the merge base of --base and the h
 keeps the merge_base of that entry.
 
 check passes when a record names the commit (--commit, or HEAD of --repo), the record
-holds every lens as ran or as skipped with a reason, one lens or more ran, and no P0 and
-no P1 finding is open. It writes nothing. With --base, it also refuses when the review of a
-lens starts neither at that base nor at an earlier commit of it: the merge_base of each entry
-that ran must be the merge base of --base and the commit, or an ancestor of it. Give --base when a pull request opens: a pull
+holds every lens as ran or as skipped with a reason, one lens or more ran on that
+commit, and no P0 and no P1 finding is open. A record that holds only reviews of earlier
+commits (written with --since and no --ran lens) does not pass. It writes nothing. With
+--base, it also refuses when the review of a lens starts neither at that base nor at an
+earlier commit of it: the merge_base of each entry that ran must be the merge base of --base and the commit, or an ancestor of it. Give --base when a pull request opens: a pull
 request into an older base shows commits that no lens looked at. When no record names the commit, it also prints
 "last-recorded: SHA" for the nearest earlier commit that has a record of the branch that
 --repo has checked out, if there is one.
@@ -311,8 +312,13 @@ def check(args):
         elif entry["result"] == "ran" and start and not reaches(repo, entry.get("merge_base"), start):
             reasons.append("the review of the lens %s does not start at %s or at an earlier commit of it. Run the gate again with mode:full"
                            % (name, args.base))
-    if not any(isinstance(lenses.get(name), dict) and lenses[name].get("result") == "ran" for name in LENSES):
+    ran = [lenses[name] for name in LENSES if isinstance(lenses.get(name), dict) and lenses[name].get("result") == "ran"]
+    if not ran:
         reasons.append("no lens ran")
+    elif not any(entry.get("head") == commit for entry in ran):
+        # A --since record can hold only reviews of earlier commits (issue #85).
+        reasons.append("no lens looked at this commit: each review is of an earlier commit. "
+                       "Run the gate again on this commit with a lens that is not skipped")
     counts = {level: record["open"].get(level) for level in BLOCKING}
     still = ["%s: %s" % item for item in counts.items() if type(item[1]) is not int or item[1] != 0]
     if still:

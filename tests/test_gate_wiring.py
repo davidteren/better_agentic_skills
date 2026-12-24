@@ -80,6 +80,16 @@ class GateWiringTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertIn("`/%s`" % name, requires)
 
+    def test_every_copy_of_the_check_rule_asks_for_a_lens_on_that_commit(self):
+        # Issue #85: a record that holds only reviews of earlier commits does not pass.
+        copies = [ROOT / "README.md", PLUGIN / "README.md", PLUGIN / "docs" / "FILES.md",
+                  PLUGIN / "scripts" / "gate_record.py", GATE, RULES]
+        for path in copies:
+            with self.subTest(path=path.name):
+                text = flat(path)
+                self.assertIn("one lens or more ran on that commit", text)
+                self.assertNotRegex(text, r"one lens or more ran(?! on that commit)")
+
     def test_the_templates_give_the_run_folder_as_a_full_path(self):
         long_form = "<orchestration folder>/<project>/<run folder>"
         self.assertIn("run:" + long_form, flat(RULES))

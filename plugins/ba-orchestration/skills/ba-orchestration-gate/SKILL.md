@@ -1,6 +1,6 @@
 ---
 name: ba-orchestration-gate
-description: Run the review gate on one head commit and write the gate record. Give it a worktree or a branch, and a base branch. It runs the review lenses in their fixed order, writes one report, and writes a record that says which lenses looked at the commit and which findings are open. The record check then passes only when a record names the head commit, each lens ran or is skipped with a reason, one lens or more ran, and no P0 or P1 finding is open. Use when the user says "run the gate", "run the review gate", "gate this branch", "review before the pull request", or "/ba-orchestration-gate". With the default `lenses:all`, `/cubic-loop` fixes what it finds and commits, so the head can move and the record names the new head. An orchestrated run calls it before each pull request.
+description: Run the review gate on one head commit and write the gate record. Give it a worktree or a branch, and a base branch. It runs the review lenses in their fixed order, writes one report, and writes a record that says which lenses looked at the commit and which findings are open. The record check then passes only when a record names the head commit, each lens ran or is skipped with a reason, one lens or more ran on that commit, and no P0 or P1 finding is open. Use when the user says "run the gate", "run the review gate", "gate this branch", "review before the pull request", or "/ba-orchestration-gate". With the default `lenses:all`, `/cubic-loop` fixes what it finds and commits, so the head can move and the record names the new head. An orchestrated run calls it before each pull request.
 ---
 
 # Review gate
@@ -146,12 +146,16 @@ When a config file cannot be read, the items are not known: the gate stops (step
    at the start when that head has a record now (step 2 found one, or the first write of step 5 made one). Else
    it is `<since>` of step 2. With no such commit, add no `--since`. Exit 1 or 2: the gate
    has not passed. Give the line that the script printed.
-8. **Check and reply.** Run the check of step 2 again, with `--base`. Reply with: `passed` or each `refused:` line, each
-   `skipped:` line, each `note:` line (a lens that looked at another commit), the open counts, the report path,
+8. **Check and reply.** Run the check of step 2 again, with `--base`. Reply with: `passed` or each `refused:` line,
+   each `skipped:` line, each `note:` line (a lens that looked at another commit), the open counts, the report path,
    the record path, and the model and effort. When the check refuses for open findings, the session that owns the
-   commits fixes the P0 and P1 findings, commits, and runs the gate again with `mode:new-commits`. With `lenses:judging`, change nothing: give the findings to the session
-   that owns the commits. There the line "the record has no entry for the lens cubic-loop" is expected, because
-   the other session adds that lens.
+   commits fixes the P0 and P1 findings, commits, and runs the gate again with `mode:new-commits`. When the check
+   refuses with "no lens looked at this commit", each review in the record is of an earlier commit, and a lens must
+   run on this head. In an orchestrated run, a builder that runs as a subagent pushes the head and returns: the
+   orchestrator makes the judging call again. Outside a run, run the gate again on this head at the top level of a
+   session, with a lens that is not skipped. With `lenses:judging`, change nothing: give the findings to the session
+   that owns the commits. There the line "the record has no entry for the lens cubic-loop" is expected, because the
+   other session adds that lens.
 
 ## In an orchestrated run
 
@@ -175,9 +179,9 @@ call in full.
 python3 "<scripts>/gate_record.py" check --repo "<worktree>" <place> --base "<base>" [--commit <commit>]
 ```
 
-- Exit 0: a record names the commit, it holds each lens as ran or as skipped with a reason, one lens or more ran,
-  each review starts at the base or at an earlier commit of it, and no P0 or P1 finding is open. `<base>` is the base
-  of the pull request, also when it changed after the review.
+- Exit 0: a record names the commit, it holds each lens as ran or as skipped with a reason, one lens or more ran on
+  that commit, each review starts at the base or at an earlier commit of it, and no P0 or P1 finding is open. `<base>`
+  is the base of the pull request, also when it changed after the review.
 - Exit 1: refused. Each `refused:` line gives one reason. Open no pull request.
 - Exit 2: the check did not do its work. Open no pull request.
 

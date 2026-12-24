@@ -125,6 +125,29 @@ class WriteAndCheckTest(Base):
         self.assertEqual((lenses["fit-review"]["model"], lenses["fit-review"]["effort"]), ("Model A", "high"))
         self.assertEqual((lenses["cubic-loop"]["model"], lenses["cubic-loop"]["effort"]), ("Model B", "medium"))
 
+    def test_a_head_that_no_lens_looked_at_does_not_pass(self):
+        # Issue #85: the judging lenses ran on the first commit, a fix followed, and cubic-loop is waived.
+        self.write("--ran", "ce-code-review=0,0,1,0", "--ran", "fit-review=0,0,0,0")
+        second = self.commit("two")
+        result = self.write("--since", self.first, "--skipped", "cubic-loop=waived in DECISIONS.md", mode="new-commits")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        checked = self.check()
+        self.assertEqual(checked.returncode, 1, checked.stdout + checked.stderr)
+        self.assertIn("refused: %s: no lens looked at this commit" % second, checked.stdout)
+        self.assertNotIn("passed:", checked.stdout)
+        self.assertNotIn("no lens ran", checked.stdout)
+
+    def test_a_lens_that_runs_on_that_head_makes_it_pass(self):
+        self.write("--ran", "ce-code-review=0,0,1,0", "--ran", "fit-review=0,0,0,0")
+        self.commit("two")
+        self.write("--since", self.first, "--skipped", "cubic-loop=waived in DECISIONS.md", mode="new-commits")
+        self.assertEqual(self.check().returncode, 1)
+        self.write("--ran", "ce-code-review=0,0,0,0")
+        checked = self.check()
+        self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+        self.assertIn("note: fit-review looked at %s, not at this commit" % self.first[:12], checked.stdout)
+        self.assertNotIn("note: ce-code-review", checked.stdout)
+
     def test_since_starts_from_the_lenses_of_an_earlier_record(self):
         self.write("--ran", "ce-code-review=0,2,0,0", "--ran", "fit-review=0,0,0,0", open_now="0,2,0,0")
         second = self.commit("two")
@@ -522,6 +545,18 @@ class PullRequestBaseTest(Base):
                                       mode="new-commits"))
         self.assert_passes(self.check("--base", "lower"))
         self.assert_refused(self.check("--base", "main"))
+
+    def test_a_clean_merge_of_the_base_with_a_record_needs_a_lens_of_its_own(self):
+        # land.py takes the record below a clean merge only when the merge has no record (issue #85).
+        self.write_all(base="lower")
+        git(self.repo, "checkout", "-q", "lower")
+        git(self.repo, "commit", "--allow-empty", "-m", "four")
+        self.merge("upper", "lower")
+        self.assert_passes(self.write("--since", self.upper, "--skipped", "cubic-loop=waived", base="lower",
+                                      mode="new-commits"))
+        result = self.check("--base", "lower")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("no lens looked at this commit", result.stdout)
 
     def test_a_review_of_new_commits_keeps_the_start_of_the_first_review(self):
         self.write_all(base="lower")

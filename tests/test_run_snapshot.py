@@ -198,6 +198,54 @@ class RunSnapshotTest(unittest.TestCase):
             problems = self.only_run(folder)["problems"]
             self.assertEqual(any("skipped fit-review" in p for p in problems), expected, problems)
 
+    def test_skipped_lens_uses_the_lenses_of_the_run(self):
+        folder = self.temp()
+        run = self.make_run(folder)
+        (run / "run-config.yml").write_text("review_lenses: gr-verify\n", encoding="utf-8")
+        self.write_record(run, group="A", role="planner", tools_skipped=[
+            {"tool": "fit-plan-assist", "reason": "fit-review is not a lens of this run"}])
+        self.assertEqual(self.only_run(folder)["problems"], [])
+        self.write_record(run, group="A", role="builder", tools_skipped=[{"tool": "gr-verify", "reason": "no time"}])
+        problems = self.only_run(folder)["problems"]
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("A builder skipped gr-verify", problems[0])
+
+    def test_a_waiver_names_the_whole_lens(self):
+        folder = self.temp()
+        run = self.make_run(folder)
+        (run / "run-config.yml").write_text("review_lenses: gr, gr-verify\n", encoding="utf-8")
+        (run / "DECISIONS.md").write_text("# d\n\n## Skipped review lenses\n\n- `/gr-verify`: no group needs it.\n",
+                                          encoding="utf-8")
+        self.write_record(run, group="A", role="builder", tools_skipped=[
+            {"tool": "gr", "reason": "none"}, {"tool": "gr-verify", "reason": "none"}])
+        self.assertEqual(self.only_run(folder)["problems"], [
+            "A builder skipped gr, and DECISIONS.md does not list it under Skipped review lenses."])
+
+    def test_a_skipped_stage_skill_is_a_problem(self):
+        folder = self.temp()
+        run = self.make_run(folder)
+        (run / "run-config.yml").write_text("review_lenses: gr-verify\nstage_plan: gr-spec\nstage_build: gr-build\n"
+                                            "stage_verify: gr-check\n", encoding="utf-8")
+        self.write_record(run, group="A", role="planner", tools_skipped=[{"tool": "gr-build", "reason": "no use"}])
+        self.write_record(run, group="A", role="builder", partial=True, tools_skipped=[
+            {"tool": "gr-build", "reason": "stopped before the main work"}])
+        self.assertEqual(self.only_run(folder)["problems"], [])
+        skills = {"planner": "gr-spec", "builder": "gr-build", "verifier": "gr-check"}
+        for role, name in skills.items():
+            self.write_record(run, group="B", role=role, tools_skipped=[
+                {"tool": "/green:" + name, "reason": "subagent: a private reason"}])
+        self.assertEqual(self.only_run(folder)["problems"],
+                         ["B %s skipped the stage skill %s." % pair for pair in skills.items()])
+
+    def test_a_bad_run_config_is_one_problem(self):
+        folder = self.temp()
+        run = self.make_run(folder)
+        (run / "run-config.yml").write_text("review_lenses: [gr-verify]\n", encoding="utf-8")
+        self.write_record(run, group="A", role="builder", tools_skipped=[{"tool": "cubic-loop", "reason": "no time"}])
+        problems = self.only_run(folder)["problems"]
+        self.assertEqual(len(problems), 1, problems)
+        self.assertTrue(problems[0].startswith("run-config.yml cannot be read: "), problems)
+
     def test_subagent_skip_is_not_a_problem(self):
         folder = self.temp()
         run = self.make_run(folder)

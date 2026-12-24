@@ -44,7 +44,7 @@ class Base(unittest.TestCase):
 
     def run_script(self, *args, env=None):
         return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True,
-                              env={**os.environ, **(env or {})})
+                              env={**os.environ, "XDG_CONFIG_HOME": str(self.root / "no-config"), **(env or {})})
 
     def write(self, *args, place=None, model="Model A", effort="high", open_now=CLEAN, base="main", mode="full"):
         place = place or ("--dir", str(self.records))
@@ -55,6 +55,14 @@ class Base(unittest.TestCase):
     def check(self, *args, place=None):
         place = place or ("--dir", str(self.records))
         return self.run_script("check", "--repo", str(self.repo), *place, *args)
+
+    def run_with_lenses(self, lenses):
+        """Make a run folder with these review lenses, and return the arguments that name it."""
+        run = self.root / "run"
+        run.mkdir()
+        (run / "WORKLIST.md").write_text("", encoding="utf-8")
+        (run / "run-config.yml").write_text("review_lenses: %s\n" % lenses, encoding="utf-8")
+        return ("--run", str(run))
 
     def record(self, commit):
         return json.loads((self.records / (commit + ".json")).read_text(encoding="utf-8"))
@@ -238,6 +246,49 @@ class WriteAndCheckTest(Base):
         self.assertFalse(self.records.exists())
 
 
+    def test_a_run_with_another_lens_takes_that_lens_only(self):
+        place = self.run_with_lenses("gr-verify")
+        refused = self.write("--ran", "cubic-loop=" + CLEAN, place=place)
+        self.assertEqual(refused.returncode, 2, refused.stdout + refused.stderr)
+        self.assertIn("LENS is one of gr-verify. Got: cubic-loop=", refused.stderr)
+        self.assertEqual(self.write("--ran", "gr-verify=" + CLEAN, place=place).returncode, 0)
+        result = self.check(place=place)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_the_check_asks_for_each_lens_of_the_run(self):
+        place = self.run_with_lenses("gr-verify, cubic-loop")
+        self.assertEqual(self.write("--ran", "gr-verify=" + CLEAN, place=place).returncode, 0)
+        result = self.check(place=place)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("the record has no entry for the lens cubic-loop", result.stdout)
+        self.assertNotIn("fit-review", result.stdout)
+        self.assertEqual(self.write("--ran", "cubic-loop=" + CLEAN, place=place).returncode, 0)
+        self.assertEqual(self.check(place=place).returncode, 0)
+
+
+class ProjectLensesTest(Base):
+    """Outside a run, the project config file of --repo gives the lenses."""
+
+    def project_file(self, text):
+        path = self.repo / ".ba-orchestration.yml"
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_the_project_file_sets_the_lenses(self):
+        self.project_file("review_lenses: gr-verify\n")
+        self.assertEqual(self.write("--ran", "fit-review=" + CLEAN).returncode, 2)
+        self.assertEqual(self.write("--ran", "gr-verify=" + CLEAN).returncode, 0)
+        result = self.check()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_a_project_file_that_is_not_valid_is_an_error(self):
+        path = self.project_file("review_lenses: Not A Skill\n")
+        for result in (self.write("--ran", "fit-review=" + CLEAN), self.check()):
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertIn(str(path), result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+
+
 class FolderTest(Base):
     def test_the_folder_is_never_inside_the_repository(self):
         inside = ("--dir", str(self.repo / "gates"))
@@ -367,7 +418,8 @@ class FailureTest(Base):
                 "gate_record.commit_id = crash\n"
                 "sys.exit(gate_record.main(['check', '--repo', %r, '--dir', %r]))"
                 % (str(SCRIPTS), str(self.repo), str(self.records)))
-        self.assert_error(subprocess.run([sys.executable, "-c", code], capture_output=True, text=True), "boom")
+        env = {**os.environ, "XDG_CONFIG_HOME": str(self.root / "no-config")}
+        self.assert_error(subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env), "boom")
 
     def test_a_records_folder_that_cannot_be_read_is_an_error(self):
         self.write_all()
@@ -462,6 +514,34 @@ class LensEntryTest(Base):
         self.assertIn("the record has no entry for the lens cubic-loop", result.stdout)
         for args in (("--ran", "cubic-loop=" + CLEAN), ("--skipped", "cubic-loop=why")):
             self.assertEqual(self.write("--unfinished", "cubic-loop", *args).returncode, 2)
+
+    def test_unfinished_takes_a_lens_in_use_only(self):
+        self.write_all()
+        result = self.write("--unfinished", "my-review")
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("--unfinished takes LENS, and LENS is one of", result.stderr)
+
+    def test_new_open_counts_alone_carry_the_entries_when_no_builder_lens_is_in_use(self):
+        place = self.run_with_lenses("gr-verify")
+        self.assertEqual(self.write("--ran", "gr-verify=0,1,0,0", open_now="0,1,0,0", place=place).returncode, 0)
+        self.commit("two")
+        refused = self.write(place=place)
+        self.assertEqual(refused.returncode, 2, refused.stdout + refused.stderr)
+        self.assertIn("give one --ran or --skipped or more", refused.stderr)
+        result = self.write("--since", self.first, place=place)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        result = self.check(place=place)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("note: gr-verify looked at %s, not at this commit" % self.first[:12], result.stdout)
+
+    def test_new_open_counts_alone_do_not_carry_the_entries_when_the_builder_lens_is_in_use(self):
+        self.write_all()
+        second = self.commit("two")
+        result = self.write("--since", self.first)
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("give one --ran or --skipped or more. Only a record that exists takes new --open counts alone",
+                      result.stderr)
+        self.assertFalse((self.records / (second + ".json")).exists())
 
     def test_the_check_of_the_orchestrator_finds_the_record_of_the_builder(self):
         run = self.root / "run"

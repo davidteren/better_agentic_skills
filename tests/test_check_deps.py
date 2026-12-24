@@ -25,7 +25,8 @@ class FakeComputer:
         self.claude_json = root / "claude.json"
         self.cwd = root / "project"
         self.bin = root / "bin"
-        for folder in (self.claude_dir / "plugins", self.claude_dir / "skills", self.cwd, self.bin):
+        self.xdg = root / "xdg"  # empty, so no test reads the real user config file of ba_config.py
+        for folder in (self.claude_dir / "plugins", self.claude_dir / "skills", self.cwd, self.bin, self.xdg):
             folder.mkdir(parents=True)
         self.plugins = {}
         self.write_json(self.claude_json, {})
@@ -64,12 +65,12 @@ class FakeComputer:
         self.add_command("cubic")
         self.write_json(self.claude_json, {"mcpServers": {"auggie": {"command": "auggie"}}})
 
-    def run(self):
-        env = dict(os.environ)
+    def run(self, *extra):
+        env = dict(os.environ, XDG_CONFIG_HOME=str(self.xdg))
         env.pop("CLAUDE_CONFIG_DIR", None)
         return subprocess.run(
             [sys.executable, str(SCRIPT), "--claude-dir", str(self.claude_dir),
-             "--claude-json", str(self.claude_json), "--cwd", str(self.cwd), "--path", str(self.bin)],
+             "--claude-json", str(self.claude_json), "--cwd", str(self.cwd), "--path", str(self.bin), *extra],
             capture_output=True, text=True, env=env)
 
 
@@ -97,7 +98,7 @@ class CheckDepsTest(unittest.TestCase):
                      "https://cubic.dev/install", "claude mcp add-json auggie"):
             self.assertIn(text, result.stdout)
         self.assertIn("Not ready: missing compound-engineering, expectation-fit, cubic, cubic-loop.", result.stdout)
-        self.assertIn("Skipped review lenses", result.stdout)
+        self.assertIn('To go on without one, the owner lists it under "Skipped review lenses"', result.stdout)
 
     def test_missing_plugin_fails(self):
         fake = self.fake()
@@ -278,11 +279,169 @@ class CheckDepsTest(unittest.TestCase):
         config = fake.root / "config"
         shutil.copytree(str(fake.claude_dir), str(config))
         shutil.copy(str(fake.claude_json), str(config / ".claude.json"))
-        env = dict(os.environ, CLAUDE_CONFIG_DIR=str(config), PATH=str(fake.bin))
+        env = dict(os.environ, CLAUDE_CONFIG_DIR=str(config), PATH=str(fake.bin), XDG_CONFIG_HOME=str(fake.xdg))
         result = subprocess.run([sys.executable, str(SCRIPT), "--cwd", str(fake.cwd)],
                                 capture_output=True, text=True, env=env)
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertIn("found: Augment", result.stdout)
+
+    def run_folder(self, fake, config):
+        folder = fake.root / "run"
+        folder.mkdir()
+        (folder / "WORKLIST.md").write_text("", encoding="utf-8")
+        (folder / "run-config.yml").write_text(config, encoding="utf-8")
+        return folder
+
+    def test_a_run_with_one_other_lens_needs_only_that_skill(self):
+        fake = self.fake()
+        folder = self.run_folder(fake, "review_lenses: gr-verify\n")
+        result = fake.run("--run", str(folder))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("missing: gr-verify (required, gives the review lens `/gr-verify`)", result.stdout)
+        self.assertIn("  install: the plugin or the skill that gives /gr-verify, or put the default lenses in the "
+                      "review_lenses line of %s (ce-code-review, fit-review, cubic-loop)\n"
+                      % (folder / "run-config.yml"), result.stdout)
+        self.assertNotIn(".ba-orchestration.yml", result.stdout)
+        self.assertNotIn("A stage skill cannot be skipped", result.stdout)
+        fake.add_user_skill("gr-verify")
+        result = fake.run("--run", str(folder))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("found: gr-verify (", result.stdout)
+        self.assertEqual([line for line in result.stdout.splitlines() if line.startswith("not needed:")],
+                         ["not needed: compound-engineering (its lens ce-code-review is not in review_lenses)",
+                          "not needed: expectation-fit (its lens fit-review is not in review_lenses)",
+                          "not needed: cubic (its lens cubic-loop is not in review_lenses)",
+                          "not needed: cubic-loop (its lens cubic-loop is not in review_lenses)"])
+
+    def test_a_default_lens_in_the_list_keeps_its_dependency(self):
+        fake = self.fake()
+        fake.add_user_skill("gr-verify")
+        result = fake.run("--run", str(self.run_folder(fake, "review_lenses: ce-code-review, gr-verify\n")))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Not ready: missing compound-engineering. ", result.stdout)
+        for name in ("expectation-fit", "cubic", "cubic-loop"):
+            self.assertIn("not needed: %s (" % name, result.stdout)
+
+    def test_one_of_two_lenses_can_be_taken_out(self):
+        fake = self.fake()
+        folder = self.run_folder(fake, "review_lenses: gr-verify, cubic-loop\n")
+        self.assertIn("or take gr-verify out of %s\n" % (folder / "run-config.yml"),
+                      fake.run("--run", str(folder)).stdout)
+        folder = self.run_folder(self.fake(), "review_lenses: gr-verify, cubic-loop\nstage_verify: gr-verify\n")
+        self.assertIn("or take gr-verify out of %s (the lines review_lenses and stage_verify)\n"
+                      % (folder / "run-config.yml"), fake.run("--run", str(folder)).stdout)
+
+    def test_the_waiver_names_only_the_items_that_can_be_waived(self):
+        fake = self.fake()
+        fake.everything()
+        folder = self.run_folder(fake, "review_lenses: gr-verify, gr-check\nstage_build: gr-build\n")
+        result = fake.run("--run", str(folder))
+        self.assertIn('To go on without gr-verify or gr-check, the owner lists it under "Skipped review lenses"',
+                      result.stdout)
+        self.assertIn("A stage skill cannot be skipped: install gr-build, ", result.stdout)
+
+    def test_a_missing_stage_skill_cannot_be_skipped(self):
+        fake = self.fake()
+        fake.everything()
+        folder = self.run_folder(fake, "review_lenses: ce-code-review, fit-review, cubic-loop\n"
+                                       "stage_build: gr-build\n")
+        result = fake.run("--run", str(folder))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("missing: gr-build (required, gives the stage skill of stage_build)", result.stdout)
+        self.assertIn("A stage skill cannot be skipped: install gr-build, "
+                      "or take the stage line that needs it out of %s."
+                      % (folder / "run-config.yml"), result.stdout)
+        self.assertNotIn("not needed:", result.stdout)
+        self.assertNotIn("To go on without", result.stdout)
+
+    def test_a_stage_skill_needs_its_command(self):
+        fake = self.fake()
+        fake.add_user_skill("gr-verify")
+        fake.add_user_skill("cubic-loop")
+        folder = self.run_folder(fake, "review_lenses: gr-verify\nstage_build: cubic-loop\n")
+        result = fake.run("--run", str(folder))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("missing: cubic (required, gives the cubic command for `cubic review`, for the stage skill "
+                      "/cubic-loop)", result.stdout)
+        self.assertIn("install cubic, or take the stage line that needs it out of ", result.stdout)
+        self.assertNotIn("To go on without", result.stdout)
+        self.assertNotIn("not needed: cubic", result.stdout)
+        fake.add_command("cubic")
+        self.assertEqual(fake.run("--run", str(folder)).returncode, 0)
+
+    def test_a_command_of_a_lens_that_is_also_a_stage_skill_cannot_be_waived(self):
+        fake = self.fake()
+        fake.add_user_skill("cubic-loop")
+        folder = self.run_folder(fake, "review_lenses: cubic-loop\nstage_build: cubic-loop\n")
+        result = fake.run("--run", str(folder))
+        self.assertIn("missing: cubic (required, gives the cubic command for `cubic review`)", result.stdout)
+        self.assertNotIn("To go on without", result.stdout)
+
+    def test_a_subfolder_of_the_checkout_finds_the_project_files(self):
+        fake = self.fake()
+        fake.everything()
+        shutil.rmtree(str(fake.claude_dir / "skills" / "cubic-loop"))
+        fake.write_json(fake.claude_json, {})
+        skill = fake.cwd / ".claude" / "skills" / "cubic-loop"
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").write_text("---\nname: cubic-loop\n---\n")
+        fake.write_json(fake.cwd / ".mcp.json", {"mcpServers": {"auggie": {}}})
+        fake.cwd = fake.cwd / "app" / "models"
+        fake.cwd.mkdir(parents=True)
+        self.assertIn("missing: cubic-loop", fake.run().stdout)  # outside git, only the folder itself counts
+        top = fake.cwd.parent.parent
+        subprocess.run(["git", "init", "-q", str(top)], check=True, capture_output=True)
+        result = fake.run()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("found: Augment", result.stdout)
+        fake.write_json(top / ".claude" / "settings.json",
+                        {"enabledPlugins": {"expectation-fit@expectation-fit-marketplace": False}})
+        self.assertIn("missing: expectation-fit", fake.run().stdout)
+
+    def test_a_skill_with_two_uses_gives_one_line(self):
+        fake = self.fake()
+        result = fake.run("--run", str(self.run_folder(fake, "review_lenses: gr-verify\nstage_verify: gr-verify\n")))
+        lines = [line for line in result.stdout.splitlines() if line.startswith("missing:")]
+        self.assertEqual(lines, ["missing: gr-verify (required, gives the review lens `/gr-verify` and the stage "
+                                 "skill of stage_verify)"])
+        self.assertIn("(ce-code-review, fit-review, cubic-loop), and remove its stage_verify line\n", result.stdout)
+        self.assertNotIn("To go on without", result.stdout)
+
+    def test_the_project_file_sets_the_lenses_outside_a_run(self):
+        fake = self.fake()
+        subprocess.run(["git", "init", "-q", str(fake.cwd)], check=True, capture_output=True)
+        path = fake.cwd / ".ba-orchestration.yml"
+        path.write_text("review_lenses: gr-verify\n", encoding="utf-8")
+        result = fake.run()
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("or remove the review_lenses line from %s to use the default lenses\n" % path, result.stdout)
+        self.assertIn("not needed: expectation-fit", result.stdout)
+
+    def assert_config_error(self, result, text):
+        self.assertEqual((result.returncode, result.stdout), (2, ""))
+        self.assertTrue(result.stderr.startswith("error: "), result.stderr)
+        self.assertIn(text, result.stderr)
+        self.assertNotIn("unexpected failure", result.stderr)
+
+    def test_a_bad_run_config_exits_2(self):
+        fake = self.fake()
+        folder = self.run_folder(fake, "review_lenses: [gr-verify]\n")
+        self.assert_config_error(fake.run("--run", str(folder)), "%s:1:" % (folder / "run-config.yml"))
+
+    def test_a_folder_that_is_not_a_run_folder_exits_2(self):
+        fake = self.fake()
+        for folder in (fake.root / "none", fake.bin):
+            self.assert_config_error(fake.run("--run", str(folder)), "not a run folder: %s" % folder)
+
+    def test_a_bad_user_config_file_exits_2(self):
+        fake = self.fake()
+        fake.everything()
+        path = fake.xdg / "ba-orchestration" / "config.yml"
+        path.parent.mkdir()
+        path.write_text("handoff: maybe\n", encoding="utf-8")
+        self.assert_config_error(fake.run(), "%s:1:" % path)
+        folder = self.run_folder(fake, "review_lenses: ce-code-review, fit-review, cubic-loop\n")
+        self.assertEqual(fake.run("--run", str(folder)).returncode, 0)
 
     def test_wrong_use_exits_2(self):
         result = subprocess.run([sys.executable, str(SCRIPT), "--no-such-flag"], capture_output=True, text=True)

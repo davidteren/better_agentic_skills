@@ -3,6 +3,8 @@
 Run folder: `<orchestration folder>/<project>/<run folder>`. Do not open `RULES.md` there as a whole. Print your part of it first, and follow it: `awk '/^## /{p=/^## (Rules for a verifier|Helper state|Hand-back record|Hard stops)/} p||/Labels for this run:/' "<orchestration folder>/<project>/<run folder>/RULES.md"`. The command prints the line with the labels of the run and the sections "Rules for a verifier", "Helper state", "Hand-back record" and "Hard stops". If the command fails or prints no heading "Rules for a verifier", read those four sections and the labels line of `RULES.md` with a file read.
 Model and effort for this helper: <the middle tier>, `medium`. The orchestrator sets them when it starts you.
 Agent file: `ba-run-verifier`.
+Stage skill: <the skill of this helper's stage from `run-settings`; leave the line out when the stage is built-in>.
+With a stage skill: call it to check the pull request against the plan. You still change nothing, and you still write the report and the record in the form of the verifier rules. Put the skill in `tools_used`.
 
 ## 1. Objective
 

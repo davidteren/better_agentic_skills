@@ -3,8 +3,8 @@
 # stays on this computer. Every git worktree of this repository reads this one file.
 #
 # This file uses a small part of YAML: one "key: value" per line, and comments that start
-# with "#". No nesting and no lists. A wrong line stops the plugin's scripts with a message
-# that names the file and the line.
+# with "#". No nesting and no lists. "review_lenses" takes names with commas on one line.
+# A wrong line stops the plugin's scripts with a message that names the file and the line.
 
 # Where this project's run folders live. Leave it commented out to use the folder from
 # your user file (~/.config/ba-orchestration/config.yml), or ~/Projects/orchestration.
@@ -17,6 +17,20 @@
 # on when your user file turns it off. A change applies at the next start of a run, also of
 # a run that you prepared earlier.
 # handoff: false
+
+# Review lenses: the review skills that the gate of a run must run. Bare skill names, with commas.
+# This list replaces the default list. It does not add to it. cubic-loop is the lens that the builder
+# runs. Each other lens is a judging lens: the orchestrator runs it, and it only reports.
+# When fit-review is not in the list, a planner makes no Expectation Fit call.
+# A change applies to the next run you prepare.
+# review_lenses: ce-code-review, fit-review, cubic-loop
+
+# Stage skills: one skill for the main work of a stage. The run rules still hold.
+# To use the built-in steps of a stage, leave its line out.
+# stage_plan: <skill>
+# stage_build: <skill>
+# stage_verify: <skill>
+# stage_open_pr: <skill>
 
 # Run rule switches.
 # Every run has hard stops in its RULES.md. Agents follow them as rules. Nothing blocks

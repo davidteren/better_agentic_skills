@@ -1,0 +1,25 @@
+plugins/ba-orchestration/scripts/land.py
+  s_f2f3cc653d2b1e::t_8ad1b184d0a1df 41-43,557-565,584-594
+plugins/ba-orchestration/skills/ba-orchestration-land/SKILL.md
+  s_f2f3cc653d2b1e::t_03f5108f6ecf9f 182-184
+tests/test_land.py
+  s_f2f3cc653d2b1e::t_8b1ee5692ad8f7 57,121-123,744-779
+tests/test_land_wiring.py
+  s_f2f3cc653d2b1e::t_9faf38c8c3a242 81-82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f6a28417e8095d0be58d66f16e480e2ea35a089f",
+  "prompts": {},
+  "sessions": {
+    "s_f2f3cc653d2b1e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2938eb52-909a-4351-a182-2c6aa85aea60",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

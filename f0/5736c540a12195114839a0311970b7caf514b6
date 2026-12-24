@@ -1,0 +1,29 @@
+CHANGELOG.md
+  s_f2f3cc653d2b1e::t_0e7823d4939599 11
+plugins/ba-orchestration/docs/FILES.md
+  s_f2f3cc653d2b1e::t_65a27b339356db 317
+plugins/ba-orchestration/skills/ba-orchestration-land/SKILL.md
+  s_f2f3cc653d2b1e::t_dda438f6250300 149-150,180-182,201-203
+tests/test_land.py
+  s_f2f3cc653d2b1e::t_a7293d8c5953ca 169-170,172-174,717-734,743,930
+tests/test_land_wiring.py
+  s_f2f3cc653d2b1e::t_aa7e14a0d822fe 103-104
+plugins/ba-orchestration/scripts/land.py
+  s_f2f3cc653d2b1e::t_53579aee6137eb 8-9,12-13,229-233,237,328-329,341-346,476-477,507,514-515,616-617,678-679,696-697
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f05736c540a12195114839a0311970b7caf514b6",
+  "prompts": {},
+  "sessions": {
+    "s_f2f3cc653d2b1e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2938eb52-909a-4351-a182-2c6aa85aea60",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

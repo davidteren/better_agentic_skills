@@ -49,6 +49,8 @@ branch, or the order holds any other pull request, stop and tell the owner where
 
 **Quotes.** Each value in a command below stands in single quotes. Keep them. A value of an input (a path, `<repo>`,
 `<main>`) that holds a single quote or a line break never goes into a command: stop and tell the owner.
+Only a pull request number (`<N>`) stands without quotes. It holds digits only: if it holds anything else, stop and
+tell the owner.
 
 `<head branch of N>` below is the branch name in the output of `plan`. `plan` refuses a branch name, a main branch and
 a repository name with a character that is not safe in a command, so never take one of them from another place. A

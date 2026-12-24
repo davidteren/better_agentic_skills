@@ -66,12 +66,14 @@ with an older version), `<scripts>` is `${CLAUDE_PLUGIN_ROOT}/scripts`.
 ## Steps
 
 1. **Fetch.** Run `python3 "<scripts>/learn.py" fetch --run "<run>" --repo "<owner>/<name>"`, with one
-   `--pr <number>` for each number of `pr:`. It asks GitHub one time for each pull request and saves
-   `learn/pr-<number>.json`. It also removes `learn/groups.json`, so steps 2 to 4 must run after it. A `cut:` line means that a large pull request was not read to its end. If the command
-   fails (exit 2) and each `error:` line names a pull request, those were not read and the others are saved: go on
-   with step 2. Keep each `cut:`, `error:` and `skipped:` line for step 5. On an `error:` line of another kind, stop
-   (rule 10). If `gh` is not there, or it has no sign-in, or `repo` is not known, do not run this step: keep the line
-   "pull requests: not read (<reason>)" for step 5 and go on with step 2.
+   `--pr <number>` for each number of `pr:`. It asks GitHub for each page of each pull request (100 threads, comments,
+   reviews or commits in one page) and saves `learn/pr-<number>.json`. It also removes `learn/groups.json`, so steps 2
+   to 4 must run after it. A `cut:` line means that a pull request was not read to its end. Run this step one more
+   time. If the line stays, the pull request is most likely larger than the script reads (50 pages of one list). If
+   the command fails (exit 2) and each `error:` line names a pull request, those were not read and the others are
+   saved: go on with step 2. Keep each `cut:`, `error:` and `skipped:` line for step 5. On an `error:` line of another
+   kind, stop (rule 10). If `gh` is not there, or it has no sign-in, or `repo` is not known, do not run this step:
+   keep the line "pull requests: not read (<reason>)" for step 5 and go on with step 2.
 2. **Collect.** Run `python3 "<scripts>/learn.py" collect --run "<run>"`. It writes `learn/items.jsonl`, one
    item on each line. It prints the count of the items that have no theme yet, and the theme keys that are in use.
    Keep each `skipped:` and `retro:` line for step 5.
@@ -147,17 +149,18 @@ with an older version), `<scripts>` is `${CLAUDE_PLUGIN_ROOT}/scripts`.
     the user names an open issue of the plugin for it). If the check says "Run fetch first", do not ask: the post is
     refused. Run the command of step 1 with each `--pr` that the line gives, then
     steps 2 to 4 again (collect, sort the new items, group), and check again. If the key is not a plugin lesson in
-    `learn/groups.json` now, tell the user and leave this key. If the line stays (step 1
-    reads only the first part of a large pull request, and it does not repair a record), tell the user the reason and
-    that the user can post the draft by hand, and leave this key. With a clean check, go on. Then ask: "Post <key>? A post cannot be taken back." Only a yes to that question
-    runs `python3 "<scripts>/learn.py" post --run "<run>" --key "<key>"`, with `--comment-on <number>` for a comment. A
-    comment starts with the title of the draft in bold. After a `posted:` line, set the state of the row to `posted`,
-    with the address that the script printed. Exit 2 after a `posted:` line means that the post is there: report the
-    `error:` line, which says what was not recorded, and do not post that key again. Exit 2 with "gh failed" means that
-    the post can be there: tell the user to look at the issues of the plugin. `learn/posted.jsonl` holds the key now, so
-    the script refuses a second try. If the post is there, set the state of the row to `posted` with its address. Only
-    when the user says that it is not there, remove the line of that key from `learn/posted.jsonl`, and ask again before
-    a new post. With another `error:` line or a `refused:` line, nothing was posted.
+    `learn/groups.json` now, tell the user and leave this key. If the line stays (step 1 stops after 50 pages of one
+    list of a pull request, and it does not repair a record), tell the user the reason and that the user can post the
+    draft by hand, and leave this key. With a clean check, go on. Then ask: "Post <key>? A post cannot be taken back."
+    Only a yes to that question runs `python3 "<scripts>/learn.py" post --run "<run>" --key "<key>"`, with
+    `--comment-on <number>` for a comment. A comment starts with the title of the draft in bold. After a `posted:`
+    line, set the state of the row to `posted`, with the address that the script printed. Exit 2 after a `posted:`
+    line means that the post is there: report the `error:` line, which says what was not recorded, and do not post
+    that key again. Exit 2 with "gh failed" means that the post can be there: tell the user to look at the issues of
+    the plugin. `learn/posted.jsonl` holds the key now, so the script refuses a second try. If the post is there, set
+    the state of the row to `posted` with its address. Only when the user says that it is not there, remove the line
+    of that key from `learn/posted.jsonl`, and ask again before a new post. With another `error:` line or a `refused:`
+    line, nothing was posted.
 
 ## In an orchestrated run
 

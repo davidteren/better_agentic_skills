@@ -9,13 +9,13 @@
 
 DIR is a run folder (it holds WORKLIST.md). Each command but post writes only in DIR/learn/.
 
-fetch asks GitHub one time for each pull request (one GraphQL query through "gh api graphql") and
-saves the answer as learn/pr-<N>.json: the review threads, the reviews, the comments and the commits.
-It removes learn/groups.json first, also when a pull request then fails: that file is of the old answers. Without
---pr it takes the numbers from returns/*.json and runs.jsonl. With --pr it reads only the numbers
-that --pr gives. A number that it cannot read (for
-example the number of an issue) gets one "error:" line. The other numbers are still read and saved,
-and the exit code is then 2.
+fetch asks GitHub for each pull request (GraphQL queries through "gh api graphql", one for each page
+of 100 threads, comments, reviews or commits, and at most 50 pages of one list) and saves the answer
+as learn/pr-<N>.json: the review threads, the reviews, the comments and the commits. It removes
+learn/groups.json first, also when a pull request then fails: that file is of the old answers.
+Without --pr it takes the numbers from returns/*.json and runs.jsonl. With --pr it reads only the
+numbers that --pr gives. A number that it cannot read (for example the number of an issue) gets one
+"error:" line. The other numbers are still read and saved, and the exit code is then 2.
 
 collect writes learn/items.jsonl new, one lesson item on each line, from "What to change next run"
 in reports/RETRO.md, from the verifier records (the lines of runs.jsonl and returns/*-verifier.json)
@@ -56,9 +56,9 @@ runs.jsonl, cannot be read or has no number and no null in "pr"; a pull request 
 WORKLIST.md is not saved; a saved file cannot be read; the last fetch of a saved file failed; a saved
 file holds only a part of the threads, comments or reviews, or names no author; no pull request of the
 project is saved. No edit of the draft helps there. Run the fetch that the line names, and check again.
-If the reason stays (fetch reads only 100 threads, 100 comments, 100 reviews and 50 comments of each
-thread), the user can post by hand. The check does not know a name in look-alike letters of another
-alphabet, a customer or a class name. So the user reads each draft.
+If the reason stays (fetch stops after 50 pages of one list, and it does not repair a record), the
+user can post by hand. The check does not know a name in look-alike letters of another alphabet, a
+customer or a class name. So the user reads each draft.
 
 post runs the same check on learn/drafts/<KEY>.md (":" in KEY becomes "_"; the first line is
 "# <title>"), and only then makes one issue in the repository of the plugin, or one comment on the
@@ -109,17 +109,27 @@ THEME = re.compile(r"(?:run:)?[a-z0-9]+(?:-[a-z0-9]+)*")
 REPO = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
 # A unit id of a plan, such as U2. Another text in "unit" of a verifier record can be a text of the project.
 UNIT_ID = re.compile(r"[A-Za-z]{0,3}[0-9]{1,4}[a-z]?")
-# shortcut: 100 threads, comments, reviews and commits of a pull request; add pages when a "cut:" line shows up.
-QUERY = """query($owner: String!, $name: String!, $number: Int!) {
+# shortcut: 50 pages of 100 for each list of a pull request and for the comments of one thread; a larger one stays "cut:".
+PAGES = 50
+LISTS = ("reviewThreads", "comments", "reviews", "commits")  # each name is also the name of its cursor in QUERY
+QUERY = """query($owner: String!, $name: String!, $number: Int!,
+  $reviewThreads: String, $comments: String, $reviews: String, $commits: String) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
     number headRefOid author { __typename login }
     mergeCommit { oid }
-    commits(last: 100) { totalCount nodes { commit { oid } } }
-    comments(first: 100) { totalCount nodes { author { __typename login } body url } }
-    reviews(last: 100) { totalCount nodes { author { __typename login } body url } }
-    reviewThreads(first: 100) { totalCount nodes { isResolved path
-      comments(first: 50) { totalCount nodes { author { __typename login } body url } } } }
+    commits(first: 100, after: $commits) { totalCount pageInfo { hasNextPage endCursor } nodes { commit { oid } } }
+    comments(first: 100, after: $comments) { totalCount pageInfo { hasNextPage endCursor }
+      nodes { author { __typename login } body url } }
+    reviews(first: 100, after: $reviews) { totalCount pageInfo { hasNextPage endCursor }
+      nodes { author { __typename login } body url } }
+    reviewThreads(first: 100, after: $reviewThreads) { totalCount pageInfo { hasNextPage endCursor }
+      nodes { id isResolved path
+      comments(first: 50) { totalCount pageInfo { hasNextPage endCursor } nodes { author { __typename login } body url } } } }
   } }
+}"""
+THREAD_QUERY = """query($id: ID!, $after: String!) {
+  node(id: $id) { ... on PullRequestReviewThread {
+    comments(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { author { __typename login } body url } } } }
 }"""
 
 BROKEN_SORT = "refused: learn/themes.json is not a JSON object"
@@ -276,6 +286,74 @@ def mark_stale(path):
     path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
 
 
+def ask(args, keys):
+    """Ask GitHub one query. Return (the object at KEYS of the answer or None, the error of gh or None)."""
+    code, out, error = run_gh(["api", "graphql"] + args)
+    if code != 0:
+        return None, error or "no error text"
+    try:
+        value = json.loads(out)["data"]
+        for key in keys:
+            value = value[key]
+    except (ValueError, KeyError, TypeError):
+        value = None
+    return (value if isinstance(value, dict) else None), None
+
+
+def page_end(part):
+    """Return (the cursor at the end of this page or None, True when GitHub names a page after it)."""
+    info = part.get("pageInfo") if isinstance(part, dict) else None
+    info = info if isinstance(info, dict) else {}
+    cursor = info.get("endCursor") if isinstance(info.get("endCursor"), str) and info.get("endCursor") else None
+    return cursor, cursor is not None and info.get("hasNextPage") is True
+
+
+def read_pull_request(repo, number):
+    """Return (the pull request with each page that GitHub gives, None) or (None, the fault).
+
+    A page that fails is a fault of the whole pull request: a file with a part of the pages is not written.
+    After PAGES pages a list stays short, and cut_parts then finds it in the saved file."""
+    owner, name = repo.split("/")
+    first = ["-f", "owner=" + owner, "-f", "name=" + name, "-F", "number=%d" % number, "-f", "query=" + QUERY]
+    pull, error = ask(first, ("repository", "pullRequest"))
+    if error:
+        return None, "gh failed for pull request %d: %s" % (number, error)
+    if pull is None:
+        return None, "%s has no pull request %d" % (repo, number)
+    ends = {part: page_end(pull.get(part)) for part in LISTS}
+    for _ in range(PAGES - 1):
+        more = [part for part in LISTS if ends[part][1]]
+        if not more:
+            break
+        # One call reads the next page of each list that has one. A list at its end gets its last cursor too,
+        # so GitHub does not send its first page again.
+        args = first + [arg for part in LISTS if ends[part][0] for arg in ("-f", "%s=%s" % (part, ends[part][0]))]
+        page, error = ask(args, ("repository", "pullRequest"))
+        if page is None:
+            return None, "gh failed for pull request %d: %s" % (number, error or "a later page holds no pull request")
+        for part in more:
+            pull[part]["nodes"] = nodes(pull, part) + nodes(page, part)
+            cursor, again = page_end(page.get(part))
+            ends[part] = (cursor or ends[part][0], again)
+    for thread in nodes(pull, "reviewThreads"):
+        comments = thread.get("comments")
+        cursor, again = page_end(comments)
+        for _ in range(PAGES - 1):
+            if not again or not isinstance(thread.get("id"), str):
+                break
+            page, error = ask(["-f", "id=" + thread["id"], "-f", "after=" + cursor, "-f", "query=" + THREAD_QUERY],
+                              ("node", "comments"))
+            if page is None:
+                return None, "gh failed for pull request %d: %s" % (number, error or "a thread holds no later page")
+            comments["nodes"] = nodes(thread, "comments") + nodes({"comments": page}, "comments")
+            cursor, again = page_end(page)
+    # A cursor in the file would be the one of the first page. The counts say what is complete.
+    for part in [pull.get(name) for name in LISTS] + [thread.get("comments") for thread in nodes(pull, "reviewThreads")]:
+        if isinstance(part, dict):
+            part.pop("pageInfo", None)
+    return pull, None
+
+
 def fetch(run, repo, numbers):
     if not REPO.fullmatch(repo):
         return fail("--repo is not OWNER/NAME: %s" % repo)
@@ -287,34 +365,23 @@ def fetch(run, repo, numbers):
     if not numbers:
         print("fetched: 0 (the records of the run name no pull request)")
         return 0
-    owner, name = repo.split("/")
     (run / "learn").mkdir(exist_ok=True)
     (run / "learn" / "groups.json").unlink(missing_ok=True)  # it is of the old answers, also when a fetch fails
     failed = 0  # One pull request that cannot be read does not lose the others.
     for number in numbers:
         path = run / "learn" / ("pr-%d.json" % number)
-        code, out, error = run_gh(["api", "graphql", "-f", "owner=" + owner, "-f", "name=" + name,
-                                   "-F", "number=%d" % number, "-f", "query=" + QUERY])
-        if code != 0:
+        data, fault = read_pull_request(repo, number)
+        if fault:
             failed += 1
             mark_stale(path)
-            fail("gh failed for pull request %d: %s" % (number, error))
-            continue
-        try:
-            data = json.loads(out)["data"]["repository"]["pullRequest"]
-        except (ValueError, KeyError, TypeError):
-            data = None
-        if not isinstance(data, dict):
-            failed += 1
-            mark_stale(path)
-            fail("%s has no pull request %d" % (repo, number))
+            fail(fault)
             continue
         data["repo"] = repo
         path.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
         print("fetched: pull request %d: %s" % (number, count(len(nodes(data, "reviewThreads")), "thread")))
         commits = data.get("commits") or {}
         for part in cut_parts(data) + (["commits"] if commits.get("totalCount", 0) > len(nodes(data, "commits")) else []):
-            print("cut: pull request %d has more %s than one query reads; the rest is not in the file" % (number, part))
+            print("cut: pull request %d has more %s than fetch read; the rest is not in the file" % (number, part))
     return 2 if failed else 0
 
 

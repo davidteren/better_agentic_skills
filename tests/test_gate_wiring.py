@@ -155,7 +155,10 @@ class GateWiringTest(unittest.TestCase):
         self.assertIn('ba_config.py" run-settings --cwd "<main checkout>"', text)
         steps = GATE.read_text(encoding="utf-8").split("\n## Steps\n", 1)[1].split("\n## ", 1)[0]
         step_5 = re.search(r"^5\. .*?(?=^6\. )", steps, re.M | re.S).group(0)
-        self.assertIn("at its place among the judging lenses", " ".join(step_5.split()))
+        step_5_flat = " ".join(step_5.split())
+        for words in ("Run only the lenses of the list", "at its place among the judging lenses",
+                      "when `/cubic-loop` is in the list, run it and write the record again"):
+            self.assertIn(words, step_5_flat)
         self.assertIsNone(re.search(r"^\s*4\.", step_5, re.M))
 
     def test_a_run_of_an_older_version_keeps_its_own_rules(self):

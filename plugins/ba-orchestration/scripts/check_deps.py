@@ -9,7 +9,10 @@ a review lens and nobody is told. This script names each one as found or missing
 It checks what the review lenses and the stage skills in use need. With --run they come from
 run-config.yml in that run folder. Without --run they come from the config files of
 ba_config.py for the project in --cwd. A "not needed:" line names an item whose lens is not
-in review_lenses. It is not checked.
+in review_lenses and is no stage skill. It is not checked.
+
+In a git checkout, --cwd can be a folder below the top. The project files below are then read from
+--cwd and from each folder above it, up to the top of the checkout. Outside git: from --cwd only.
 
 It reads, and writes nothing:
 
@@ -128,6 +131,15 @@ def as_dict(value):
     return value if isinstance(value, dict) else {}
 
 
+def project_folders(cwd):
+    """Return cwd and the folders above it, up to the top of the git checkout. Outside git: cwd only."""
+    folders = [cwd, *cwd.parents]
+    for number, folder in enumerate(folders, start=1):
+        if (folder / ".git").exists():  # a folder, or a file in a linked worktree
+            return folders[:number]
+    return [cwd]
+
+
 def installed_plugins(claude_dir, cwd):
     """Return a dict with the plugins that apply in cwd and what else the files say.
 
@@ -145,8 +157,10 @@ def installed_plugins(claude_dir, cwd):
     errors = [error] if error else []
     # The user settings first, then the project's own settings: a later file wins for a key it names.
     enabled = {}
-    for settings_path in (Path(claude_dir) / "settings.json", cwd / ".claude" / "settings.json",
-                          cwd / ".claude" / "settings.local.json"):
+    settings_paths = [Path(claude_dir) / "settings.json"]
+    for folder in reversed(project_folders(cwd)):  # the folder nearest to cwd wins
+        settings_paths += [folder / ".claude" / "settings.json", folder / ".claude" / "settings.local.json"]
+    for settings_path in dict.fromkeys(settings_paths):
         settings, settings_error = read_json(settings_path)
         if settings_error:
             errors.append(settings_error)
@@ -175,16 +189,19 @@ def mcp_servers(claude_json, cwd):
     names = set()
     data, error = read_json(claude_json)
     names.update(as_dict(as_dict(data).get("mcpServers")))
-    project = as_dict(as_dict(as_dict(data).get("projects")).get(str(cwd)))
-    names.update(as_dict(project.get("mcpServers")))
-    local, local_error = read_json(Path(cwd) / ".mcp.json")
-    names.update(as_dict(as_dict(local).get("mcpServers")))
-    return names, error or local_error
+    for folder in project_folders(cwd):
+        project = as_dict(as_dict(as_dict(data).get("projects")).get(str(folder)))
+        names.update(as_dict(project.get("mcpServers")))
+        local, local_error = read_json(folder / ".mcp.json")
+        names.update(as_dict(as_dict(local).get("mcpServers")))
+        error = error or local_error
+    return names, error
 
 
 def has_skill(skill, claude_dir, cwd, plugin_paths):
     """Look in the user skills, the project skills and the skills of each plugin that is on."""
-    places = [Path(claude_dir) / "skills", cwd / ".claude" / "skills"]
+    places = [Path(claude_dir) / "skills"]
+    places += [folder / ".claude" / "skills" for folder in project_folders(cwd)]
     places += [Path(path) / "skills" for paths in plugin_paths.values() for path in paths]
     return any((place / skill / "SKILL.md").is_file() for place in places)
 
@@ -224,14 +241,33 @@ def skill_entries(settings, settings_path):
             for name, gives in uses.items()]
 
 
+def needed_dependencies(settings):
+    """Return (the entries of DEPENDENCIES that the settings need, the entries that nothing needs).
+
+    A stage skill gets its own entry from skill_entries. A command that the skill needs is not in that entry, so it
+    is taken from here, and marked: a stage skill cannot be skipped, so its command cannot be skipped either.
+    """
+    lenses = settings[ba_config.LENSES_KEY]
+    stage_skills = {settings[key] for key in ba_config.STAGE_KEYS if settings[key]}
+    needed, not_needed = [], []
+    for dep in DEPENDENCIES:
+        for_stage = "command" in dep and dep["lens"] in stage_skills
+        if for_stage and dep["lens"] not in lenses:
+            needed.append(dict(dep, stage=True, gives="%s, for the stage skill /%s" % (dep["gives"], dep["lens"])))
+        elif dep["lens"] is None or dep["lens"] in lenses:
+            needed.append(dict(dep, stage=for_stage))
+        elif dep["lens"] not in stage_skills:
+            not_needed.append(dep)
+    return needed, not_needed
+
+
 def check(claude_dir, claude_json, cwd, path, settings, settings_path):
-    """Return (list of (dependency, found, note, fix), warnings, the dependencies that no lens needs)."""
+    """Return (list of (dependency, found, note, fix), warnings, the dependencies that nothing needs)."""
     plugins = installed_plugins(claude_dir, cwd)
     servers, mcp_error = mcp_servers(claude_json, cwd)
-    lenses = settings[ba_config.LENSES_KEY]
-    not_needed = [dep for dep in DEPENDENCIES if dep["lens"] and dep["lens"] not in lenses]
+    needed, not_needed = needed_dependencies(settings)
     results = []
-    for dep in [dep for dep in DEPENDENCIES if dep not in not_needed] + skill_entries(settings, settings_path):
+    for dep in needed + skill_entries(settings, settings_path):
         note, fix = "", dep["install"]
         if "plugin" in dep:
             name = dep["plugin"]

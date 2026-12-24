@@ -25,7 +25,7 @@ WIRING = {
     SKILLS / "ba-orchestration-run" / "SKILL.md": [
         'check_deps.py" --cwd <repository> --run "<run folder>"', "run settings not valid", "does not waive it",
         "stage skill missing"],
-    GATE: ["If one differs, the lens changed the branch"],
+    GATE: ["git symbolic-ref --quiet --short HEAD", "If one differs, the lens changed the branch or the working tree"],
     SKILLS / "ba-orchestration-status" / "SKILL.md": [
         "in place of `ce-code-review`, `fit-review` and `cubic-loop`", "the stage skill of its role"],
     SKILLS / "ba-orchestration-setup" / "SKILL.md": ["`review_lenses`", "`stage_*`"],
@@ -60,7 +60,7 @@ class StageWiringTest(unittest.TestCase):
         added = []
         for path in ORCHESTRATORS:
             text = path.read_text(encoding="utf-8")
-            self.assert_holds(path.name, text, [
+            words = [
                 "run-settings", "Stage skill:", "stage_open_pr", "stage_verify", "run with its own lenses",
                 "If no pull request exists for the branch", "Do not call the skill a second time",
                 "The two bullets above hold for the judging lenses of the run in place of `ce-code-review` and "
@@ -69,10 +69,12 @@ class StageWiringTest(unittest.TestCase):
                 "The same holds for each group when `run-settings` prints `plan check: second opinion`",
                 "to `tools_used` in your record when it is a lens of this run",
                 "Put each lens of this run (by default `ce-code-review`, `fit-review` and `cubic-loop`) in `tools_used`",
-                "names that skill in `tools_skipped` or in neither list", "each judging lens of the run ran on"])
-            words = ("run-settings", "Stage skill:", "stage_open_pr", "stage_verify", "run with its own lenses",
-                     "each judging lens of the run ran on")
-            added.append([line for line in text.splitlines() if any(word in line for word in words)])
+                "names that skill in `tools_skipped` or in neither list", "each judging lens of the run ran on",
+                "replace the old line, or remove it when `run-settings` prints `built-in`"]
+            self.assert_holds(path.name, text, words)
+            # One line differs in the two files for another reason: its number, and the rebase of an integration branch.
+            added.append([re.sub(r"^\d+\. ", "", line).replace("the code or the rebase,", "the code,")
+                          for line in text.splitlines() if any(word in line for word in words)])
         self.assertEqual(added[0], added[1])
 
     def test_each_caller_file_names_the_settings(self):
@@ -88,7 +90,16 @@ class StageWiringTest(unittest.TestCase):
 
     def test_each_agent_file_names_the_stage_skill(self):
         for path in AGENTS:
-            self.assert_holds(path.name, flat(path), ["If your brief names a stage skill"])
+            self.assert_holds(path.name, flat(path), ["If your brief names a stage skill",
+                                                      "Put the skill in `tools_used` of your record"])
+
+    def test_each_opener_of_a_pull_request_uses_the_skill_of_the_run(self):
+        text = RULES.read_text(encoding="utf-8")
+        self.assert_holds("RULES.md", section(text, HEADING), [
+            "The stage skill of a helper never opens", "a builder that runs as its own session",
+            "Do not call the skill a second time"])
+        rule_6 = re.search(r"^6\. \*\*Open the pull request\*\*.*$", text, re.M).group(0)
+        self.assertIn("\"Skill for the pull request\"", rule_6)
 
     def test_the_verifier_does_not_read_the_new_section(self):
         brief = (TEMPLATES / "BRIEF.verifier.md").read_text(encoding="utf-8")

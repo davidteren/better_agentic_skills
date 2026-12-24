@@ -1,6 +1,6 @@
 # ba-orchestration
 
-Orchestrated runs for Claude Code. One orchestrator session starts planner helpers for a batch of work, then builder helpers that build it. The orchestrator runs `/ce-code-review` and `/fit-review`, each builder runs `/cubic-loop` in its own worktree, and the orchestrator opens the pull requests. You review and merge. How a run works is in [docs/README.md](docs/README.md).
+Orchestrated runs for Claude Code. One orchestrator session starts planner helpers for a batch of work, then builder helpers that build it. By default, the orchestrator runs `/ce-code-review` and `/fit-review`, and each builder runs `/cubic-loop` in its own worktree. A project can name other review lenses ("Stage skills and review lenses"). After the reviews, the orchestrator opens the pull requests. You review and merge. How a run works is in [docs/README.md](docs/README.md).
 
 Install it from the `better-agentic-skills` marketplace:
 
@@ -63,7 +63,7 @@ python3 ~/.claude/plugins/cache/better-agentic-skills/ba-orchestration/<version>
 
 - Run it from the project folder, or pass `--cwd <project folder>`. A plugin installed for one project counts only there.
 - With `CLAUDE_CONFIG_DIR` set, it reads that folder instead of `~/.claude`, and `$CLAUDE_CONFIG_DIR/.claude.json` instead of `~/.claude.json`.
-- Each item prints one line: `found:`, `missing:` (a required item), `warning: missing:` (an optional item) or `not needed:` (no lens in use needs it).
+- Each item prints one line: `found:`, `missing:` (a required item), `warning: missing:` (an optional item) or `not needed:` (no lens and no stage skill in use needs it).
 - `--run <run folder>` checks the lenses and stage skills of that run. Without it, the check reads the project file.
 - A missing item adds an `install:` line. A plugin that is turned off adds an `enable:` line with the `claude plugin enable` command. Install or enable it, then start a new session, so the session loads it.
 - The cubic-loop skill counts when it is in `~/.claude/skills/`, in the project's `.claude/skills/`, or in any enabled plugin.

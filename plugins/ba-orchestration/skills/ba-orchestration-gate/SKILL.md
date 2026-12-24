@@ -129,14 +129,14 @@ line of `git worktree list`). Each `lens:` line names one lens. The lines are in
       what it finds and commits, so the head can move.
 
    With `lenses:all`, write the record (step 7) one time after the last judging lens, for the head that the
-   judging lenses saw. Then run `/cubic-loop` and write the record again.
+   judging lenses saw. Then, when `/cubic-loop` is in the list, run it and write the record again.
 
    Run only the lenses of the list. The order is the order of the `lens:` lines. A lens that is not one of the
    three above runs at its place among the judging lenses: call `/<lens>` on the range, with the plan path when a
    plan is given. Review only: tell it to change no file and to make no commit. `/cubic-loop` runs last.
-   Save the output of `git rev-parse HEAD` and `git status --porcelain` of the worktree before such a lens, and
-   compare both with the state when it ends. If one differs, the lens changed the branch: undo nothing, write no
-   record, say what changed, and stop. No lens reviewed that change.
+   Save the output of `git rev-parse HEAD`, `git symbolic-ref --quiet --short HEAD` and `git status --porcelain` of
+   the worktree before such a lens, and compare all three with the state when it ends. If one differs, the lens
+   changed the branch or the working tree: undo nothing, write no record, say what changed, and stop. No lens reviewed that change.
 
    With `lenses:judging` when the list has no judging lens: run no lens and write no record. Say that the list
    has no judging lens. With `lenses:cubic-loop` when `/cubic-loop` is not in the list: run no lens. Do steps 6

@@ -353,6 +353,50 @@ class CheckDepsTest(unittest.TestCase):
         self.assertNotIn("not needed:", result.stdout)
         self.assertNotIn("To go on without", result.stdout)
 
+    def test_a_stage_skill_needs_its_command(self):
+        fake = self.fake()
+        fake.add_user_skill("gr-verify")
+        fake.add_user_skill("cubic-loop")
+        folder = self.run_folder(fake, "review_lenses: gr-verify\nstage_build: cubic-loop\n")
+        result = fake.run("--run", str(folder))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("missing: cubic (required, gives the cubic command for `cubic review`, for the stage skill "
+                      "/cubic-loop)", result.stdout)
+        self.assertIn("A stage skill cannot be skipped: install cubic, ", result.stdout)
+        self.assertNotIn("To go on without", result.stdout)
+        self.assertNotIn("not needed: cubic", result.stdout)
+        fake.add_command("cubic")
+        self.assertEqual(fake.run("--run", str(folder)).returncode, 0)
+
+    def test_a_command_of_a_lens_that_is_also_a_stage_skill_cannot_be_waived(self):
+        fake = self.fake()
+        fake.add_user_skill("cubic-loop")
+        folder = self.run_folder(fake, "review_lenses: cubic-loop\nstage_build: cubic-loop\n")
+        result = fake.run("--run", str(folder))
+        self.assertIn("missing: cubic (required, gives the cubic command for `cubic review`)", result.stdout)
+        self.assertNotIn("To go on without", result.stdout)
+
+    def test_a_subfolder_of_the_checkout_finds_the_project_files(self):
+        fake = self.fake()
+        fake.everything()
+        shutil.rmtree(str(fake.claude_dir / "skills" / "cubic-loop"))
+        fake.write_json(fake.claude_json, {})
+        skill = fake.cwd / ".claude" / "skills" / "cubic-loop"
+        skill.mkdir(parents=True)
+        (skill / "SKILL.md").write_text("---\nname: cubic-loop\n---\n")
+        fake.write_json(fake.cwd / ".mcp.json", {"mcpServers": {"auggie": {}}})
+        fake.cwd = fake.cwd / "app" / "models"
+        fake.cwd.mkdir(parents=True)
+        self.assertIn("missing: cubic-loop", fake.run().stdout)  # outside git, only the folder itself counts
+        top = fake.cwd.parent.parent
+        subprocess.run(["git", "init", "-q", str(top)], check=True, capture_output=True)
+        result = fake.run()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("found: Augment", result.stdout)
+        fake.write_json(top / ".claude" / "settings.json",
+                        {"enabledPlugins": {"expectation-fit@expectation-fit-marketplace": False}})
+        self.assertIn("missing: expectation-fit", fake.run().stdout)
+
     def test_a_skill_with_two_uses_gives_one_line(self):
         fake = self.fake()
         result = fake.run("--run", str(self.run_folder(fake, "review_lenses: gr-verify\nstage_verify: gr-verify\n")))

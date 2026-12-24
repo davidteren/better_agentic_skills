@@ -791,6 +791,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertIn("the builder has not run cubic-loop yet", result.stderr)
         missing = run("record-missing", folder, "--group", "A", "--role", "builder", "--model", "Opus 5.5",
                       "--effort", "medium", "--outcome", "no record", "--pr", "12", "--complete")
+        self.assertEqual(missing.returncode, 1)
         self.assertIn("(cubic-loop in its worktree)", missing.stderr)
 
     def test_check_command(self):

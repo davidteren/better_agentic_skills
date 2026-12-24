@@ -19,8 +19,8 @@ The helpers of a run call these. Check 5 of "Checks before the run" checks them 
 | cubic-loop | user skill, required | `/cubic-loop` in local mode |
 | Augment context retrieval | MCP server, optional | `codebase-retrieval`. Without it, use exact search (`grep`, `rg`). |
 
-With a `review_lenses` list of your own, the run needs only the items of the lenses in the list, and each
-other lens as an installed skill.
+With a `review_lenses` list of your own, the run does not need the items of a default lens that is not in the
+list. A lens in the list that is not a default lens must be an installed skill.
 
 The install commands are in "Requires" in the plugin's `README.md`.
 
@@ -49,7 +49,8 @@ cheaper, do not judge on it: record the builder's line first with `record-missin
 three gate skills in `tools_used` (in a run with its own lenses: each lens of the run), set `pr`, and pass
 `--gate-model` and `--gate-effort`. Pass the same two
 flags on the builder's later hand-back, after CI. A builder that runs as its own side session runs the whole
-gate itself, on the strongest model at `high`, and then opens the pull request. This is option (a) of
+gate itself, on the strongest model at `high`, and then opens the pull request (with the skill of `stage_open_pr`,
+when the run has one: builder rule 6 in `RULES.md`). This is option (a) of
 davidteren/better_agentic_skills#18.
 
 ## Input

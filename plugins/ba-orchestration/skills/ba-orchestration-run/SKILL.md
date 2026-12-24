@@ -32,10 +32,14 @@ and `mcp__ccd_session_mgmt__set_session_effort` with ToolSearch, switch this ses
 rule 5 in `RULES.md` gives each call in full. That skill holds the lenses and their order, and it writes the gate record.
 Do not run `/cubic-loop` yourself: it edits and commits, and the builder owns every commit. Send the findings
 back. The builder applies them in its worktree, runs the builder call of rule 5 there, and returns.
-The commits that apply the findings are reviewed by `/cubic-loop` only. When they are large, or when no lens looked at
-the pushed head, run the judging call a second time: the bullet "The judging reviews, a second time" in "When a helper
-hands back" says when. Then run the record check, `gate_record.py check`, as "When a helper hands back" in
-`ORCHESTRATOR.md` says. No pull request opens until that check exits 0. If `RULES.md` in the run folder does not name
+The commits that apply the findings are reviewed by `/cubic-loop` only. Then run the record check,
+`gate_record.py check`, as "When a helper hands back" in `ORCHESTRATOR.md` says. When the check says that no lens looked
+at the pushed head, or when the commits after the judging reviews are large, run the judging call a second time: the
+bullet "The judging reviews, a second time" in that section says when. If `ORCHESTRATOR.md` has no bullet with that
+name, the run was prepared before 0.8.25: run no second judging call, and follow its own rules for a check that refuses.
+When no lens looked at the pushed head of such a run, write in `reports/SUMMARY.md`:
+"run the gate at the top level on <head> with run:<run folder>".
+No pull request opens until that check exits 0. If `RULES.md` in the run folder does not name
 `/ba-orchestration-gate`, the run was prepared with an older version: follow its own rules, and run no record check.
 You open the pull request, then switch this session back to the model and effort that check 3 set (the one in
 "Start command", or one tier below the strongest at `medium` when it names none). If the session tools are
@@ -196,8 +200,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/runstate.py" acquire "<run folder>" --ses
 
 ## The run tools
 
-Helpers read plain files in the run folder. So copy the plugin's scripts and schemas into the run folder at each
-start, also on a resume:
+The rule files of a run are plain files and cannot hold the plugin path. So copy the plugin's scripts and schemas into
+the run folder at each start, also on a resume. One exception: a helper gets the gate scripts from the gate skill that it
+loads.
 
 ```
 mkdir -p "<run folder>/tools"

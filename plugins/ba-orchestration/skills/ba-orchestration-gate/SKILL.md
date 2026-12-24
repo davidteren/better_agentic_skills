@@ -60,6 +60,9 @@ Never use `<run folder>/tools/scripts`: each helper of the run can write in the 
 if a pull request opens. `<place>` is `--run "<run folder>"` when `run:` is given, else nothing: the script then takes
 the folder from the config files (`<orchestration folder>/<project>/gates`).
 
+First look at this text. If it shows the words `${CLAUDE_PLUGIN_ROOT}` with the dollar sign, the harness did not fill
+them: the skill is not loaded from the plugin. Stop, say so, and write no record.
+
 1. **The head.** Go to the worktree. `git status --porcelain` must print nothing. If it prints a line, stop and
    say so: a review of work that is not committed names no commit. Read the head: `git rev-parse HEAD`.
    Then get the base. `<branch>` is the branch name of `base:` without `origin/`.
@@ -93,7 +96,8 @@ the folder from the config files (`<orchestration folder>/<project>/gates`).
    - In these three cases, give the reason in the report and in the reply. With `lenses:all` or `lenses:judging`, add:
      "So the lenses reviewed the whole branch." With `lenses:cubic-loop`, never say that this is a full gate. Add:
      "`/cubic-loop` looked at the whole branch. The judging lenses did not look at the new commits. A top-level
-     session must run the gate with `mode:full lenses:judging` on this head."
+     session must run the gate with `mode:full lenses:judging` on this head." With `run:`, the rule in the
+     `ORCHESTRATOR.md` of the run decides if it does.
    - In `mode:new-commits`, when no lens of `lenses:` has something to review, say "nothing new to review" and go
      to step 8. Write nothing, with one exception: when the report now gives the reason why an open finding is not
      valid, add that to the report and write the record with the new `--open` counts and with no `--ran` and no
@@ -150,13 +154,14 @@ the folder from the config files (`<orchestration folder>/<project>/gates`).
 8. **Check and reply.** Run the check of step 2 again, with `--base`. Reply with: `passed` or each `refused:` line,
    each `skipped:` line, each `note:` line (a lens that looked at another commit), the open counts, the report path,
    the record path, and the model and effort. When the check refuses for open findings, the session that owns the
-   commits fixes the P0 and P1 findings, commits, and runs the gate again with `mode:new-commits`. When the check
-   refuses with "no lens looked at this commit", each review in the record is of an earlier commit, and a lens must
-   run on this head. In an orchestrated run, a builder that runs as a subagent pushes the head and returns: the
-   orchestrator makes the judging call again. Outside a run, run the gate again on this head at the top level of a
-   session, with a lens that is not skipped. With `lenses:judging`, change nothing: give the findings to the session
-   that owns the commits. There the line "the record has no entry for the lens cubic-loop" is expected, because the
-   other session adds that lens.
+   commits fixes the P0 and P1 findings, commits, and runs the gate again with `mode:new-commits`. With
+   `lenses:judging`, change nothing: give the findings to the session that owns the commits. There the line "the record
+   has no entry for the lens cubic-loop" is expected, because the other session adds that lens.
+
+   When the check refuses with "no lens looked at this commit", each review in the record is of an earlier commit, and
+   a lens must run on this head. In an orchestrated run, a builder that runs as a subagent pushes the head and returns:
+   the orchestrator makes the judging call again. Outside a run, run the gate again on this head at the top level of a
+   session, with a lens that is not skipped.
 
 ## In an orchestrated run
 
@@ -177,7 +182,10 @@ call in full.
    pull request open. When no lens looked at the pushed head, or when the commits after the judging reviews are large
    (the limit of step 3), it makes the judging call a second time. "When a helper hands back" in the `ORCHESTRATOR.md`
    of the run holds that rule. With `lenses:cubic-loop`, the limit of step 3 only makes that lens review the whole
-   branch: the orchestrator's rule decides if the judging reviews run again.
+   branch: the orchestrator's rule decides if the judging reviews run again. If `ORCHESTRATOR.md` has no bullet "The
+   judging reviews, a second time", the run was prepared before 0.8.25: run no second judging call, and follow its own
+   rules for a check that refuses. When no lens looked at the pushed head of such a run, write in `reports/SUMMARY.md`:
+   "run the gate at the top level on <head> with run:<run folder>".
 
 ## The check before a pull request
 

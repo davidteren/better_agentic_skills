@@ -89,6 +89,8 @@ class GateWiringTest(unittest.TestCase):
         self.assertIn(limit, flat(GATE))
         self.assertIn("it makes the judging call a second time", flat(GATE))
         self.assertIn("run the judging call a second time", flat(RUN))
+        for path in (GATE, RUN):  # A run that was prepared before 0.8.25 has no such bullet.
+            self.assertIn("the run was prepared before 0.8.25: run no second judging call", flat(path), path.name)
         for path in ORCHESTRATORS:
             with self.subTest(path=path.name):
                 text = flat(path)
@@ -100,6 +102,9 @@ class GateWiringTest(unittest.TestCase):
                 self.assertIn('has the words "%s", send no line to the builder' % words, text)
                 self.assertIn(limit, text)
                 self.assertIn("This case counts one time for each group", text)
+                self.assertIn("reviewed by the builder's lens only", text)
+                self.assertIn("second judging run on <head>, <n> findings left for David", text)
+                self.assertIn("run the gate at the top level on <head> with run:", text)
                 self.assertIn("run the judging call of builder rule 5 again on the pushed head", text)
                 self.assertIn("do not run the judging call a third time", text)
 
@@ -125,6 +130,7 @@ class GateWiringTest(unittest.TestCase):
         self.assertIn("`<scripts>` is always `${CLAUDE_PLUGIN_ROOT}/scripts`, the folder of the installed plugin, "
                       "also when `run:` is given. Never use `<run folder>/tools/scripts`", flat(GATE))
         self.assertNotIn("the scripts come from `tools/scripts/`", flat(GATE))
+        self.assertIn("If it shows the words `${CLAUDE_PLUGIN_ROOT}` with the dollar sign", flat(GATE))
         for path in [RULES] + ORCHESTRATORS:
             with self.subTest(path=path.name):
                 text = flat(path)

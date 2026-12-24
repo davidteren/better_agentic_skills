@@ -1,0 +1,158 @@
+"""The review gate is one skill. The files that call it name the skill and the record check.
+
+The order of the lenses is in the gate skill only (issue 56, acceptance checks 4 and 6).
+"""
+import json
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PLUGIN = ROOT / "plugins" / "ba-orchestration"
+SKILLS = PLUGIN / "skills"
+TEMPLATES = SKILLS / "ba-orchestration-prepare" / "references" / "templates"
+GATE = SKILLS / "ba-orchestration-gate" / "SKILL.md"
+
+RULES = TEMPLATES / "RULES.md"
+ORCHESTRATORS = [TEMPLATES / "ORCHESTRATOR.main-branch.md", TEMPLATES / "ORCHESTRATOR.integration-branch.md"]
+RUN = SKILLS / "ba-orchestration-run" / "SKILL.md"
+CALLERS = [RULES, TEMPLATES / "BRIEF.md", PLUGIN / "agents" / "ba-builder.md", RUN,
+           SKILLS / "ba-orchestration-prepare" / "SKILL.md"] + ORCHESTRATORS
+
+LENS = r"`/(?:ce-code-review|fit-review|cubic-loop)"
+# Words that put one lens before or after another one.
+ORDER = re.compile(r"\b(?:then|before|after) %s|%s`,? (?:then|before|after)\b" % (LENS, LENS))
+
+# The skills of other plugins that this plugin may name: its "Requires" lists.
+REQUIRED = {"ce-code-review", "fit-plan-assist", "fit-validate-plan", "fit-review", "cubic-loop"}
+# Named only to say "do not run it".
+FORBIDDEN = {"fit-audit", "fit-from-pr-learnings"}
+# Commands of Claude Code itself.
+BUILT_IN = {"rename"}
+COMMAND = re.compile(r"`/([a-z][a-z0-9-]*)(?![a-z0-9/_.-])")
+
+
+def flat(path):
+    return " ".join(path.read_text(encoding="utf-8").split())
+
+
+def text_files():
+    files = sorted(SKILLS.rglob("*.md")) + sorted((PLUGIN / "agents").glob("*.md"))
+    return [path for path in files if path != GATE]
+
+
+class GateWiringTest(unittest.TestCase):
+    def test_every_caller_names_the_gate_skill(self):
+        for path in CALLERS:
+            with self.subTest(path=path.name):
+                self.assertIn("/ba-orchestration-gate", flat(path))
+
+    def test_the_run_files_name_the_record_check(self):
+        for path in [RULES, RUN] + ORCHESTRATORS:
+            with self.subTest(path=path.name):
+                self.assertRegex(flat(path), r'gate_record\.py"? check')
+
+    def test_no_file_but_the_gate_skill_holds_the_lens_order(self):
+        for path in text_files() + [PLUGIN / "docs" / "FILES.md", PLUGIN / "docs" / "README.md"]:
+            with self.subTest(path=str(path.relative_to(ROOT))):
+                self.assertEqual(ORDER.findall(flat(path)), [])
+
+    def test_the_gate_skill_holds_the_lens_order(self):
+        text = flat(GATE)
+        steps = ("1. `/ce-code-review`", "2. `/fit-review mode:agent`", "3. `/cubic-loop` in local mode")
+        self.assertEqual([text.count(step) for step in steps], [1, 1, 1])
+        places = [text.index(step) for step in steps]
+        self.assertEqual(places, sorted(places))
+
+    def test_no_file_names_a_skill_outside_the_plugin_and_its_requires_list(self):
+        own = {path.parent.name for path in SKILLS.glob("*/SKILL.md")}
+        allowed = own | REQUIRED | FORBIDDEN | BUILT_IN
+        for path in text_files() + [GATE]:
+            with self.subTest(path=str(path.relative_to(ROOT))):
+                self.assertEqual(sorted(set(COMMAND.findall(path.read_text(encoding="utf-8"))) - allowed), [])
+
+    def test_the_gate_skill_names_only_its_own_requires_list(self):
+        text = GATE.read_text(encoding="utf-8")
+        requires = text.split("## Requires", 1)[1].split("\n## ", 1)[0]
+        for name in sorted(set(COMMAND.findall(text)) - {"ba-orchestration-gate"}):
+            with self.subTest(name=name):
+                self.assertIn("`/%s`" % name, requires)
+
+    def test_the_templates_give_the_run_folder_as_a_full_path(self):
+        long_form = "<orchestration folder>/<project>/<run folder>"
+        self.assertIn("run:" + long_form, flat(RULES))
+        for path in [RULES] + ORCHESTRATORS:
+            self.assertIn(long_form + "/tools/scripts/gate_record.py", flat(path), path.name)
+            self.assertNotIn("run:<run folder>", flat(path), path.name)
+
+    def test_the_record_check_looks_at_the_pushed_commit_and_the_base(self):
+        # The full refspecs: a clone of one branch has no origin/<other branch> after a plain fetch.
+        fetch = " ".join('"+refs/heads/<%s branch>:refs/remotes/origin/<%s branch>"' % (name, name)
+                         for name in ("group", "base"))
+        for path in [RULES] + ORCHESTRATORS:
+            with self.subTest(path=path.name):
+                self.assertRegex(flat(path), "fetch origin " + re.escape(fetch) + r'` and (?:then )?the record check: '
+                                             r'`[^`]*gate_record\.py" check [^`]*--commit "origin/<group branch>" '
+                                             r'--base "origin/<base branch>"`')
+
+    def test_rule_5_holds_each_gate_call_with_every_argument(self):
+        rules = RULES.read_text(encoding="utf-8").split("## Rules for a builder", 1)[1]
+        rule = re.search(r"^5\. .*?(?=^6\. )", rules, re.M | re.S).group(0)
+        calls = [dict(part.split(":", 1) for part in re.split(r" (?=[a-z]+:)", call))
+                 for call in re.findall(r"`/ba-orchestration-gate ([^`]*)`", rule)]
+        run = "<orchestration folder>/<project>/<run folder>"
+        every = {"worktree": "<worktree>", "base": "<base branch>", "plan": "<the group's plan file>", "run": run}
+        report = run + "/reports/<group>-gate.md"
+        self.assertEqual(calls, [
+            dict(every, worktree="<the builder's worktree>", mode="full", lenses="judging", report=report),
+            dict(every, mode="full", lenses="cubic-loop"),
+            dict(every, mode="new-commits", lenses="cubic-loop"),
+            dict(every, mode="full", lenses="all", report=report)])
+        self.assertIn("Add `skip:<lens>=<reason>` to each call for a lens that", rule)
+
+    def test_the_other_files_point_to_the_calls_of_rule_5(self):
+        for path in [one for one in CALLERS if one != RULES] + [PLUGIN / "docs" / "FILES.md", GATE]:
+            with self.subTest(path=path.name):
+                self.assertRegex(flat(path), "[Bb]uilder rule 5")
+                self.assertEqual(re.findall(r"`/ba-orchestration-gate [^`]*`", flat(path)), [])
+
+    def test_a_subagent_runs_the_author_self_check_before_its_first_return(self):
+        for path in (RULES, TEMPLATES / "BRIEF.md", PLUGIN / "agents" / "ba-builder.md"):
+            with self.subTest(path=path.name):
+                self.assertIn("the project's author self-check", flat(path))
+
+    def test_the_hook_example_reads_the_command_only(self):
+        script = (PLUGIN / "README.md").read_text(encoding="utf-8").split("```sh\n#!/bin/sh\n", 1)[1].split("```", 1)[0]
+        with tempfile.TemporaryDirectory() as folder:
+            record = Path(folder) / "gate_record.py"
+            record.write_text("import sys\nprint('refused: made up')\nsys.exit(1)\n", encoding="utf-8")
+            script = re.sub(r'GATE_RECORD=.*', 'GATE_RECORD="%s"' % record, script)
+            words = "gh pr " + "create"
+            for tool_input, code, line in (
+                    ({"command": words + " --base main --fill"}, 2, "made up"), ({"command": "git status"}, 0, ""),
+                    ({"command": words + " --fill"}, 2, "Name the base"),
+                    ({"command": words + " --base dev"}, 2, "Name the base"),
+                    ({"command": words + " --base main -B dev"}, 2, "one time"),
+                    ({"command": "git status", "description": "Before " + words}, 0, "")):
+                with self.subTest(tool_input=tool_input):
+                    result = subprocess.run(["sh", "-c", script], input=json.dumps({"tool_input": tool_input}),
+                                            capture_output=True, text=True)
+                    self.assertEqual(result.returncode, code, result.stderr)
+                    self.assertIn(line, result.stderr)
+
+    def test_the_orchestrator_skips_only_a_waived_judging_review(self):
+        for path in ORCHESTRATORS:
+            with self.subTest(path=path.name):
+                self.assertIn("Add `skip:<lens>=<reason>` for a judging review that `DECISIONS.md` waives. Add no "
+                              "`skip:` for `cubic-loop`", flat(path))
+        self.assertIn("Give `skip:` only for a lens that nobody runs for this head", flat(GATE))
+
+    def test_a_run_of_an_older_version_keeps_its_own_rules(self):
+        for path in (RUN, PLUGIN / "agents" / "ba-builder.md"):
+            self.assertIn("prepared with an older version", flat(path), path.name)
+
+
+if __name__ == "__main__":
+    unittest.main()

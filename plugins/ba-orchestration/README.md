@@ -84,7 +84,7 @@ The run then tells each helper to record that review in `tools_skipped`, with yo
 
 ### Known limit: two review skills hang inside a helper
 
-`/ce-code-review` and `/fit-review` start their own reviewer agents, and a helper subagent cannot start agents. So the orchestrator runs these two reviews itself, at the top level, on the builder's head commit.
+`/ce-code-review` and `/fit-review` start their own reviewer agents, and a helper subagent cannot start agents. So the orchestrator runs these two reviews itself, at the top level, on the builder's head commit. It calls `/ba-orchestration-gate` with `lenses:judging` for them, and the builder calls it with `lenses:cubic-loop`.
 
 - The builder lists them in `tools_skipped` with the reason "subagent: the orchestrator runs it".
 - The orchestrator moves both names to `tools_used` in the builder's record before it records the hand-back. `handback.py record` refuses the record until it does. On a later finished hand-back of that builder, `record` keeps a review as used when an earlier line of the group from the same helper (or when one of the two has no helper id) holds it in `tools_used` and the record gives the first-return reason again.
@@ -100,11 +100,13 @@ The fix is item 5 of [issue #5](https://github.com/davidteren/better_agentic_ski
 | Skill | `skills/ba-orchestration-prepare/` | Groups the work and writes the run folder. Its templates are in `references/templates/`. |
 | Skill | `skills/ba-orchestration-run/` | Starts or resumes a run and runs it to the end. |
 | Skill | `skills/ba-orchestration-status/` | Shows the state of every run. |
+| Skill | `skills/ba-orchestration-gate/` | Runs the review gate on one head commit: the review lenses in their fixed order, one report, and the gate record. With the default lenses, `/cubic-loop` commits its fixes, and the record names the new head. It also works outside a run. |
 | Script | `scripts/ba_config.py` | Reads the config files. Prints the orchestration folder (`folder`) and every setting with its source (`show`). Writes the config templates and the folder (`write-user`, `write-project`, `init-folder`). |
 | Script | `scripts/check_deps.py` | Checks the plugins and tools a run needs. The prepare and run skills call it at the start. |
 | Script | `scripts/check_checkout.py` | Reports a checkout that is behind the main branch, has unpushed commits on the main branch, is on another branch, or is dirty. It fetches and does not update the checkout. Prepare stops on a finding. A run warns, and tells planners to read the remote base branch. |
 | Script | `scripts/worktree_cleanup.py` | Removes a builder worktree after its pull request is merged, only when the worktree is clean (no changed, untracked or ignored file) and its commits are in the base. `check` gives the reason a worktree is kept. `stale` lists merged and detached worktrees and removes nothing. |
 | Script | `scripts/github_writes.py` | `check-commit` tells if a commit is on a branch of `origin`, so that a reply names only a pushed commit. `log` adds one line for each GitHub write to `github-writes.jsonl` in the run folder. `unlogged` prints each URL that the log does not hold. |
+| Script | `scripts/gate_record.py` | `write` adds the review lenses and the open findings to the gate record of a head commit. `check` passes only when a record names the commit, each lens ran or is skipped with a reason, one lens or more ran, the reviews start at the base of the pull request or at an earlier commit of it (`--base`), and no P0 or P1 finding is open. The records are outside the repository. |
 | Script | `scripts/runstate.py` | The run lock (`acquire`, `heartbeat`, `release`), the planning claim for all runs (`plan-claim`, `plan-release`), the helper state files (`helper`), the usage-limit stop (`limit`) and a read-only `status`. |
 | Script | `scripts/handback.py` | Checks a helper's hand-back record (`check`). Writes the `runs.jsonl` line (`record`, `record-missing`). Checks that a plan is complete (`plan-ready`). |
 | Script | `scripts/plan_coverage.py` | The file check of the verify step. It compares the files of a pull request with the plan's "Units and files" table. |
@@ -176,6 +178,46 @@ A project can relax some hard stops with a switch in its project file `.ba-orche
 ### Enforce a hard stop for real
 
 The hard stops are rules that agents follow, not a block. To enforce one for real, protect the branch on GitHub: branch protection or a ruleset can refuse a direct push, a force-push or a merge without review, and a tag ruleset can refuse tag changes. GitHub has no such control for releases or new labels; limit those through the account's permissions. Deny rules in your Claude Code settings can add another layer.
+
+## Check the gate record in your own hook
+
+In a run, the rules tell the orchestrator to open no pull request until the record check passes. No hook of this plugin enforces it. The record check is a command, so your own hook can call it. This example is a `PreToolUse` hook for the Bash tool. It refuses `gh pr create` when the record check does not pass: for example, no gate record names the head commit, a lens has no entry, or a P0 or P1 finding is open.
+
+Save this as `~/.claude/hooks/gate-check.sh` and make it executable. Set `GATE_RECORD` to the path of `scripts/gate_record.py` in your copy of the plugin.
+
+```sh
+#!/bin/sh
+# Refuse "gh pr create" when no gate record names the head commit.
+GATE_RECORD="$HOME/path/to/ba-orchestration/scripts/gate_record.py"
+BASE="origin/main"  # the base branch of your pull requests
+command=$(python3 -c 'import json, sys; print(json.load(sys.stdin)["tool_input"]["command"])') || exit 2
+case "$command" in
+  *"gh pr create"*) ;;
+  *) exit 0 ;;
+esac
+case "$command " in
+  *" -B"*|*--base*--base*) echo "Name the base one time, with --base" >&2; exit 2 ;;
+  *"--base ${BASE#origin/} "*) ;;
+  *) echo "Name the base in the command: --base ${BASE#origin/}" >&2; exit 2 ;;
+esac
+if ! out=$(python3 "$GATE_RECORD" check --repo "${CLAUDE_PROJECT_DIR:-$PWD}" --base "$BASE" 2>&1); then
+  echo "$out" >&2
+  exit 2
+fi
+```
+
+Then name it in `.claude/settings.local.json` of the project, so that the hook runs only in that project:
+
+```json
+{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "~/.claude/hooks/gate-check.sh"}]}]}}
+```
+
+- Exit code 2 of a `PreToolUse` hook refuses the tool call, and Claude gets the lines that the check printed.
+- **The example is for work outside an orchestrated run.** It checks the head of the project folder and the records folder outside a run. In a run, the branch is in a worktree and the records are in the run folder, so the example refuses each pull request. There, the record check in the rules of the run applies.
+- The example looks for the words in the whole command. So it also refuses a command that only names `gh pr create`, for example in a file that it writes. It does not see a pull request that another tool, a script or a variable opens.
+- The check reads the head of the folder in `CLAUDE_PROJECT_DIR`. When the branch is in a worktree, give the path of the worktree to `--repo`.
+- `BASE` must be the base of the pull request. The example refuses a command that does not hold `--base <that branch>` exactly one time in this form, because the pull request could then go into another base than the one that the check looks at. The check refuses a pull request into an older base than the reviews had.
+- Nobody has run this example in a real session yet.
 
 ## Not yet verified
 

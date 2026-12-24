@@ -28,9 +28,14 @@ runs after the orchestrator's findings". Its helper state for this return is `br
 not record that line yet. Run only the reviews that carry the subagent reason. A review that "Skipped review
 lenses" in `DECISIONS.md` waives keeps its skip and is not run. Load `mcp__ccd_session_mgmt__set_session_model`
 and `mcp__ccd_session_mgmt__set_session_effort` with ToolSearch, switch this session to the strongest model at
-`high`, and run those reviews on the builder's pushed head. Do not run `/cubic-loop` yourself: it edits and
-commits, and the builder owns every commit. Send the findings back. The builder applies them in its worktree,
-runs `/cubic-loop` there, and returns. The commits that apply the findings are reviewed by `/cubic-loop` only.
+`high`, and run those reviews on the builder's pushed head with the judging call of `/ba-orchestration-gate`. Builder
+rule 5 in `RULES.md` gives each call in full. That skill holds the lenses and their order, and it writes the gate record.
+Do not run `/cubic-loop` yourself: it edits and commits, and the builder owns every commit. Send the findings
+back. The builder applies them in its worktree, runs the builder call of rule 5 there, and returns.
+The commits that apply the findings are reviewed by `/cubic-loop` only. Then run the record check,
+`gate_record.py check`, as "When a helper hands back" in `ORCHESTRATOR.md` says. No pull request opens until that
+check exits 0. If `RULES.md` in the run folder does not name `/ba-orchestration-gate`, the run was prepared with an
+older version: follow its own rules, and run no record check.
 You open the pull request, then switch this session back to the model and effort that check 3 set (the one in
 "Start command", or one tier below the strongest at `medium` when it names none). If the session tools are
 missing and this session is already the strongest model at `high`, run the reviews that are not waived here. The terminal line
@@ -55,7 +60,8 @@ message on line 1, and on line 2: "Fix that file (the line the message names, if
 `/ba-orchestration-run <path>` again, or start with the full path of the run folder."
 
 With no path: list the run folders under the orchestration folder (newest first for each project),
-and ask which one. Skip a folder whose name starts with `.`. This is the only question the skill may ask.
+and ask which one. Skip a folder whose name starts with `.`, and `gates/` (the gate records of reviews
+outside a run). This is the only question the skill may ask.
 
 ## Checks before the run (stop if check 0, 1, 2, 3 or 5 fails)
 

@@ -52,7 +52,8 @@ class BriefTemplateTest(unittest.TestCase):
         output = self.brief.split("## 2. Output")[1].split("## 3. ")[0]
         line = [text for text in output.splitlines() if text.startswith("- <Builder: Tests before you hand back:")]
         self.assertEqual(len(line), 1)
-        for part in ("for each rule that you add or change, write a test that fails when the rule breaks",
+        for part in ("for each rule of the code that you add or change (a check, a condition, a calculation), "
+                     "write a test that fails when that rule breaks",
                      "Cover the error path and the empty case too.",
                      "say so in the report with the reason"):
             self.assertIn(part, line[0], part)
@@ -60,7 +61,8 @@ class BriefTemplateTest(unittest.TestCase):
     def test_retro_counts_the_findings_that_asked_for_a_test(self):
         section = (T / "RETRO.md").read_text().split("\n## Missing tests\n")[1].split("\n## ")[0]
         for part in ("Review findings that asked for a missing test: <n> of <total> findings.", "For each group:",
-                     '"not counted, <why>"', "Count a finding one time", 'With no review findings, write "0 of 0".'):
+                     '"not counted, <why>"', "from `reports/<group>-gate.md` (the open findings and the fixed ones)",
+                     "Count a finding one time", 'With no review findings, write "0 of 0".'):
             self.assertIn(part, section, part)
 
     def test_prepare_skill_keeps_an_existing_run_folder(self):
@@ -72,6 +74,9 @@ class BriefTemplateTest(unittest.TestCase):
                      "Add `-2` to the new name. If that name exists too, use `-3`, and so on, until the name is free.",
                      "Do not ask. Say it in one line:",
                      "Use the new name in every file of the run, in the `QUEUE.md` row and in the start command.",
+                     "If `QUEUE.md` has a row for the old folder, leave that row as it is.",
+                     "Add this text to \"Start after\" of the new row, and to the one line: \"`<name>` is an earlier run "
+                     "folder: close its row, or start only one\".",
                      "If the check itself fails (for example the folder cannot be read), stop and say why."):
             self.assertIn(part, rule, part)
         # The check comes before the first file is filled.

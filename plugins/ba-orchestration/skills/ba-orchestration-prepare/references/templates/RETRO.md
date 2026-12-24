@@ -38,7 +38,7 @@ Which brief was too vague? Quote it.
 
 ## Missing tests
 
-Review findings that asked for a missing test: <n> of <total> findings. For each group: <group: n of m, or "not counted, <why>">. Count the valid findings of every review of the group (the review gate, the review bots, the project's own reviewer), from `reports/<group>.md` and the review threads of its pull request. Count a finding one time, also when two reviewers made it. With no review findings, write "0 of 0".
+Review findings that asked for a missing test: <n> of <total> findings. For each group: <group: n of m, or "not counted, <why>">. Count the valid findings of every review of the group (the review gate, the review bots, the project's own reviewer), from `reports/<group>-gate.md` (the open findings and the fixed ones), `reports/<group>.md` and the review threads of its pull request. Count a finding one time, also when two reviewers made it. With no review findings, write "0 of 0".
 
 ## Project reviewer
 

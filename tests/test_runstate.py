@@ -619,13 +619,16 @@ class HandoffStatusTest(RunMixin, unittest.TestCase):
     def lines(self, now=NOW):
         return [line for line in runstate.status_lines(self.folder, now) if line.startswith("handoff:")]
 
-    def project(self, setting):
-        """A git project with a project config file, named by the run's ORCHESTRATOR.md."""
+    def project(self, setting, mode="main", home=False):
+        """A git project with a project config file, named by an ORCHESTRATOR.md from the real template."""
         project = self.temp()
         subprocess.run(["git", "init", "-q", str(project)], check=True)
         (project / ".ba-orchestration.yml").write_text(setting, encoding="utf-8")
-        (self.folder / "ORCHESTRATOR.md").write_text(
-            "## Start command\n\nPaste this into a new Claude Code session in `%s`.\n" % project, encoding="utf-8")
+        name = "~/" + project.name if home else str(project)
+        template = (T / ("ORCHESTRATOR.%s-branch.md" % mode)).read_text(encoding="utf-8")
+        self.assertIn("<project folder>", template)
+        (self.folder / "ORCHESTRATOR.md").write_text(template.replace("<project folder>", name), encoding="utf-8")
+        return project
 
     def test_no_file(self):
         self.assertEqual(self.lines(), ["handoff: none (no HANDOFF.md)"])
@@ -656,13 +659,20 @@ class HandoffStatusTest(RunMixin, unittest.TestCase):
         self.assertEqual(self.lines(), ["handoff: unreadable (%s)" % (self.folder / "HANDOFF.md")])
 
     def test_the_setting_false_prints_no_line(self):
-        self.project("handoff: false\n")
-        self.assertEqual(self.lines(), [])
+        for mode in ("main", "integration"):
+            with self.subTest(mode=mode):
+                self.project("handoff: false\n", mode)
+                self.assertEqual(self.lines(), [])
         self.write("HANDOFF.md", minutes(-12))
         self.write("STATE.md", minutes(-11))
         self.assertEqual(self.lines(), [])
         self.project("handoff: true\n")
         self.assertEqual(len(self.lines()), 1)
+
+    def test_a_project_folder_that_starts_with_a_tilde(self):
+        project = self.project("handoff: false\n", home=True)
+        with mock.patch.dict(os.environ, {"HOME": str(project.parent)}):
+            self.assertEqual(self.lines(), [])
 
     def test_the_user_setting_counts_with_no_project_folder(self):
         (self.config / "ba-orchestration").mkdir()

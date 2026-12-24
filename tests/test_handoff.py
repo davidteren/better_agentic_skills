@@ -91,7 +91,10 @@ class RulesTest(unittest.TestCase):
         text = flat(STATUS_SKILL)
         for phrase in ("Say its age, or that there is none.", "A line with `-> old` means",
                        "With no `handoff:` line, the setting `handoff` is `false`: say nothing about the file.",
-                       "None of these lines makes a run unhealthy.", "3. The handoff file: its age"):
+                       "None of these lines makes a run unhealthy.",
+                       "With a `fresh` lock that is normal:", "so do not say that it is old. With any other lock line, say",
+                       "Say nothing about a missing file when the run has not started, or when the run folder has no `tools/HANDOFF.md`",
+                       "3. The handoff file: its age"):
             self.assertIn(phrase, text)
 
     def test_both_run_files_hold_the_same_rule(self):
@@ -109,7 +112,8 @@ class RulesTest(unittest.TestCase):
         self.assertIn("when the run took the merge-refused exit", flat(TEMPLATES / "ORCHESTRATOR.integration-branch.md"))
         self.assertEqual(rules[0], rules[1])
         for phrase in ("tools/HANDOFF.md", "first the three handoff lines, last the start prompt", SHOW,
-                       "then the release of the lock", "you do not hold the lock", "one time at each start", "With `false`, write no"):
+                       "then the release of the lock", "you do not hold the lock", "one time at each start", "With `false`, write no",
+                       "Add no line to `STATE.md` after that:", "If you must add one, write `HANDOFF.md` again."):
             self.assertIn(phrase, rules[0])
 
 

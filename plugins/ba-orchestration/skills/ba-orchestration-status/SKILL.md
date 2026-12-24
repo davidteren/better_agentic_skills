@@ -172,7 +172,8 @@ One line for each `waiting` row: what it is, and what it waits for. Mark the one
 usage limit until <date>", and "can start now" when that date is passed. Also write "can start now" before that
 date when rule 7 of `QUEUE.md` allows it: the run's next work needs no limited model (for example a group whose
 "Plan fallback" cell in its `WORKLIST.md` names a model that no limit holds), and, when that work is planning, no
-other run is planning.
+other run is planning. A `plan claim:` line from `runstate.py status` that ends with `-> start no planner` means
+that another run holds the planning claim.
 
 ### 3. A little more on each
 

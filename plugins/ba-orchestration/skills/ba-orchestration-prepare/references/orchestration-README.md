@@ -6,6 +6,8 @@ One folder for every project's planned runs on this computer. It is a plain fold
 
 Read `QUEUE.md` in this folder. It lists every run and brief, its status and its start command.
 
+`PLAN-CLAIM` and `PLAN-CLAIM.mutex` in this folder belong to `runstate.py`. `PLAN-CLAIM` names the run that may plan now. Do not edit them.
+
 ## Layout
 
 `<this folder>/<project>/<YYYY-MM-DD>-<run-name>/`

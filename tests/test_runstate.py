@@ -349,5 +349,285 @@ class StateDocsTest(unittest.TestCase):
         self.assertIn("the age of each source", status)
 
 
+class PlanClaimTest(RunMixin, unittest.TestCase):
+    """The planning claim: one file for every run, at the top of the orchestration folder."""
+
+    def two_runs(self):
+        orch = self.temp()
+        runs = []
+        for name, session in (("2026-01-15-one", "session-1"), ("2026-01-15-two", "session-2")):
+            run = orch / "myapp" / name
+            run.mkdir(parents=True)
+            (run / "WORKLIST.md").write_text("", encoding="utf-8")
+            self.assertEqual(runstate.acquire(run, session, NOW)[0], 0)
+            runs.append(run)
+        return orch, runs[0], runs[1]
+
+    def claim(self, orch):
+        return json.loads((orch / "PLAN-CLAIM").read_text(encoding="utf-8"))
+
+    def names(self, folder):
+        return sorted(path.name for path in folder.iterdir())
+
+    def test_the_second_run_is_refused(self):
+        orch, one, two = self.two_runs()
+        code, message = runstate.plan_claim(one, "session-1", NOW)
+        self.assertEqual(code, 0, message)
+        code, message = runstate.plan_claim(two, "session-2", minutes(5))
+        self.assertEqual(code, 1)
+        for text in ("Run myapp/2026-01-15-one holds the planning claim", "Start no planner now", "goes stale at"):
+            self.assertIn(text, message)
+        self.assertEqual(self.claim(orch)["run"], str(one))
+        self.assertEqual(self.names(orch), ["PLAN-CLAIM", "PLAN-CLAIM.mutex", "myapp"])
+
+    def test_two_claims_at_the_same_moment(self):
+        import threading
+        orch, one, two = self.two_runs()
+        gate, results = threading.Barrier(2), []
+
+        def take(run, session):
+            gate.wait()
+            results.append(runstate.plan_claim(run, session, NOW)[0])
+
+        workers = [threading.Thread(target=take, args=pair) for pair in ((one, "session-1"), (two, "session-2"))]
+        for worker in workers:
+            worker.start()
+        for worker in workers:
+            worker.join()
+        self.assertEqual(sorted(results), [0, 1])
+
+    def test_two_processes_claim_at_the_same_time(self):
+        orch, one, two = self.two_runs()
+        started = [(run_folder, subprocess.Popen(
+            [sys.executable, str(SCRIPT), "plan-claim", str(run_folder), "--session", session],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+            for run_folder, session in ((one, "session-1"), (two, "session-2"))]
+        codes = {process.wait(): run_folder for run_folder, process in started}
+        self.assertEqual(sorted(codes), [0, 1])
+        self.assertEqual(self.claim(orch)["run"], str(codes[0]))
+
+    def test_the_create_is_one_step_also_without_the_mutex(self):
+        orch, one, two = self.two_runs()
+        path = orch / "PLAN-CLAIM"
+        first = runstate._new_claim(one, "session-1", NOW)
+        self.assertTrue(runstate._create_lock(path, "session-1", NOW, first))
+        self.assertFalse(runstate._create_lock(path, "session-2", NOW, runstate._new_claim(two, "session-2", NOW)))
+        self.assertEqual(self.claim(orch), first)
+        self.assertEqual(self.names(orch), ["PLAN-CLAIM", "myapp"])
+
+    def test_the_same_run_keeps_the_claim(self):
+        orch, one, _two = self.two_runs()
+        runstate.plan_claim(one, "session-1", NOW)
+        code, message = runstate.plan_claim(one, "session-1", minutes(30))
+        self.assertEqual((code, message), (0, "planning claim kept for run myapp/2026-01-15-one"))
+        claim = self.claim(orch)
+        self.assertEqual((claim["started_at"], claim["heartbeat_at"]), ("2026-01-15T15:30:00Z", "2026-01-15T16:00:00Z"))
+
+    def test_a_new_session_of_the_same_run_keeps_the_claim(self):
+        orch, one, _two = self.two_runs()
+        runstate.plan_claim(one, "session-1", NOW)
+        (one / "LOCK").unlink()  # the old session is gone and did not release
+        runstate.acquire(one, "session-9", minutes(10))
+        self.assertEqual(runstate.plan_claim(one, "session-9", minutes(10))[0], 0)
+        self.assertEqual(self.claim(orch)["session"], "session-9")
+
+    def test_a_session_without_the_run_lock_gets_no_claim(self):
+        orch, one, _two = self.two_runs()
+        code, message = runstate.plan_claim(one, "session-7", NOW)
+        self.assertEqual(code, 1)
+        self.assertIn("You do not hold the lock", message)
+        self.assertEqual(self.names(orch), ["myapp"])
+
+    def test_a_stale_claim_is_taken_over_and_noted(self):
+        orch, one, two = self.two_runs()
+        runstate.plan_claim(one, "session-1", NOW)
+        runstate.heartbeat(two, "session-2", minutes(121))
+        code, message = runstate.plan_claim(two, "session-2", minutes(121))
+        self.assertEqual((code, message), (0, "stale planning claim taken over from run myapp/2026-01-15-one"))
+        self.assertEqual(self.claim(orch)["run"], str(two))
+        self.assertIn("Planning claim taken over from run myapp/2026-01-15-one",
+                      (two / "STATE.md").read_text(encoding="utf-8"))
+        self.assertEqual(self.names(orch), ["PLAN-CLAIM", "PLAN-CLAIM.mutex", "myapp"])
+
+    def test_a_planner_state_write_keeps_the_claim_fresh_and_a_builder_does_not(self):
+        orch, one, two = self.two_runs()
+        runstate.plan_claim(one, "session-1", NOW)
+        runstate.write_helper(one, "a-totals", "planner", "started", minutes(100))
+        self.assertEqual(runstate.plan_claim(two, "session-2", minutes(121))[0], 1)
+        runstate.write_helper(one, "a-totals", "builder", "started", minutes(220))
+        self.assertEqual(runstate.plan_claim(two, "session-2", minutes(221))[0], 0)
+
+    def test_a_claim_of_a_removed_run_goes_stale_by_its_heartbeat(self):
+        orch, one, two = self.two_runs()
+        runstate.plan_claim(one, "session-1", NOW)
+        shutil.rmtree(str(one))
+        self.assertEqual(runstate.plan_claim(two, "session-2", minutes(120))[0], 1)
+        self.assertEqual(runstate.plan_claim(two, "session-2", minutes(121))[0], 0)
+
+    def test_an_unreadable_claim_is_replaced_and_noted(self):
+        orch, one, _two = self.two_runs()
+        for text in ("not json", "{}"):
+            (orch / "PLAN-CLAIM").write_text(text, encoding="utf-8")
+            code, message = runstate.plan_claim(one, "session-1", NOW)
+            self.assertEqual((code, message), (0, "unreadable planning claim replaced for run myapp/2026-01-15-one"))
+            self.assertEqual(self.claim(orch)["run"], str(one))
+        self.assertEqual((one / "STATE.md").read_text(encoding="utf-8").count("Planning claim replaced"), 2)
+
+    def test_release_by_a_run_or_a_session_that_does_not_hold_it(self):
+        orch, one, two = self.two_runs()
+        runstate.plan_claim(one, "session-1", NOW)
+        before = self.claim(orch)
+        code, message = runstate.plan_release(two, "session-2")
+        self.assertEqual(code, 1)
+        self.assertIn("not your planning claim: run myapp/2026-01-15-one holds it", message)
+        self.assertIn("Nothing to release: go on.", message)
+        code, message = runstate.plan_release(one, "session-7")
+        self.assertEqual(code, 1)
+        self.assertIn("You do not hold the lock", message)
+        self.assertEqual(self.claim(orch), before)
+        self.assertEqual(runstate.plan_release(one, "session-1"), (0, "planning claim released"))
+        self.assertFalse((orch / "PLAN-CLAIM").exists())
+        self.assertEqual(runstate.plan_claim(two, "session-2", NOW)[0], 0)
+
+    def test_release_with_no_claim_writes_nothing(self):
+        orch, one, _two = self.two_runs()
+        self.assertEqual(runstate.plan_release(one, "session-1"), (0, "no planning claim"))
+        self.assertEqual(runstate.release(one, "session-1"), (0, "lock released"))
+        self.assertEqual(self.names(orch), ["myapp"])
+
+    def test_the_run_lock_release_drops_the_claim_of_this_run_only(self):
+        orch, one, two = self.two_runs()
+        runstate.plan_claim(one, "session-1", NOW)
+        self.assertEqual(runstate.release(two, "session-2"), (0, "lock released"))
+        self.assertEqual(self.claim(orch)["run"], str(one))
+        self.assertEqual(runstate.release(one, "session-1"), (0, "lock released; planning claim released"))
+        self.assertFalse((orch / "PLAN-CLAIM").exists())
+
+    def test_a_release_waits_for_the_claim_mutex(self):
+        import threading
+        orch, one, two = self.two_runs()
+        runstate.plan_claim(one, "session-1", NOW)
+        results = []
+        worker = threading.Thread(target=lambda: results.append(runstate.plan_release(one, "session-1")))
+        with runstate._mutex(orch, runstate.CLAIM_MUTEX):
+            worker.start()
+            worker.join(0.3)
+            self.assertTrue(worker.is_alive())
+            runstate.write_json(orch / "PLAN-CLAIM", runstate._new_claim(two, "session-2", NOW))
+        worker.join(10)
+        self.assertEqual(results[0][0], 1)
+        self.assertEqual(self.claim(orch)["run"], str(two))
+
+    def test_a_release_leaves_an_unreadable_claim(self):
+        orch, one, _two = self.two_runs()
+        path = orch / "PLAN-CLAIM"
+        path.write_text("not json", encoding="utf-8")
+        code, message = runstate.plan_release(one, "session-1")
+        self.assertEqual(code, 1)
+        self.assertIn("cannot be read", message)
+        self.assertEqual(path.read_text(encoding="utf-8"), "not json")
+        code, message = runstate.release(one, "session-1")
+        self.assertEqual(code, 0)
+        self.assertIn("lock released", message)
+        self.assertEqual(path.read_text(encoding="utf-8"), "not json")
+
+    def test_the_run_lock_release_says_when_the_claim_stays(self):
+        orch, one, _two = self.two_runs()
+        runstate.plan_claim(one, "session-1", NOW)
+        (orch / "PLAN-CLAIM.mutex").unlink()
+        (orch / "PLAN-CLAIM.mutex").mkdir()  # opening it fails
+        code, message = runstate.release(one, "session-1")
+        self.assertEqual(code, 0)
+        self.assertIn("lock released; the planning claim was not released (", message)
+        self.assertFalse((one / "LOCK").exists())
+        self.assertTrue((orch / "PLAN-CLAIM").is_file())
+
+    def test_a_takeover_whose_state_line_fails_still_says_that_the_claim_is_taken(self):
+        orch, one, two = self.two_runs()
+        runstate.plan_claim(one, "session-1", NOW)
+        (two / "STATE.md").mkdir()  # reading it fails
+        code, message = runstate.plan_claim(two, "session-2", minutes(121))
+        self.assertEqual(code, 0)
+        self.assertIn("stale planning claim taken over from run myapp/2026-01-15-one\n", message)
+        self.assertIn("The STATE.md line was not written (", message)
+        self.assertEqual(self.claim(orch)["run"], str(two))
+
+    def test_status_shows_the_claim_and_writes_nothing(self):
+        orch, one, two = self.two_runs()
+        self.assertFalse(any(line.startswith("plan claim:") for line in runstate.status_lines(one, NOW)))
+        self.assertEqual(self.names(orch), ["myapp"])
+        runstate.plan_claim(one, "session-1", NOW)
+        self.assertEqual(runstate.status_lines(one, minutes(3))[1],
+                         "plan claim: this run holds it, fresh, last sign of life 3 min ago (claim heartbeat)")
+        self.assertEqual(runstate.status_lines(two, minutes(3))[1],
+                         "plan claim: run myapp/2026-01-15-one holds it, fresh, last sign of life 3 min ago "
+                         "(claim heartbeat) -> start no planner")
+        self.assertTrue(runstate.status_lines(two, minutes(121))[1].endswith("-> plan-claim takes it over"))
+        (orch / "PLAN-CLAIM").write_text("{}", encoding="utf-8")
+        self.assertEqual(runstate.status_lines(two, NOW)[1],
+                         "plan claim: unreadable (%s) -> plan-claim replaces it" % (orch / "PLAN-CLAIM"))
+        self.assertEqual(self.names(orch), ["PLAN-CLAIM", "PLAN-CLAIM.mutex", "myapp"])
+
+    def test_a_claim_that_is_a_folder_is_reported(self):
+        orch, one, two = self.two_runs()
+        (orch / "PLAN-CLAIM").mkdir()
+        code, message = runstate.plan_claim(one, "session-1", NOW)
+        self.assertEqual(code, 2)
+        self.assertIn("PLAN-CLAIM cannot be replaced: ", message)
+        self.assertIn("/PLAN-CLAIM (", message)
+        self.assertIn("The owner removes it.", message)
+        self.assertTrue((orch / "PLAN-CLAIM").is_dir())
+
+    def test_status_says_what_a_stale_claim_of_this_run_means(self):
+        orch, one, two = self.two_runs()
+        self.assertEqual(runstate.plan_claim(one, "session-1", NOW)[0], 0)
+        line = [text for text in runstate.status_lines(one, minutes(121)) if text.startswith("plan claim:")][0]
+        self.assertTrue(line.startswith("plan claim: this run holds it, stale"), line)
+        self.assertTrue(line.endswith("-> another run may take it over; plan-claim renews it"), line)
+
+    def test_command_line(self):
+        orch, one, two = self.two_runs()
+        taken = run("plan-claim", one, "--session", "session-1")
+        self.assertEqual(taken.returncode, 0, taken.stderr)
+        self.assertIn("planning claim taken for run myapp/2026-01-15-one", taken.stdout)
+        # The real clock is far past the lock of the test (NOW), so give run two a current heartbeat first.
+        self.assertEqual(run("acquire", two, "--session", "session-2").returncode, 0)
+        refused = run("plan-claim", two, "--session", "session-2")
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("Start no planner now", refused.stderr)
+        self.assertEqual(run("plan-release", two, "--session", "session-2").returncode, 1)
+        self.assertEqual(run("plan-release", one, "--session", "session-1").returncode, 0)
+        self.assertEqual(run("plan-claim", one).returncode, 2)
+
+
+class PlanClaimDocsTest(unittest.TestCase):
+    def claim_rule(self, name):
+        text = (T / name).read_text(encoding="utf-8")
+        start = text.index("- Then take the planning claim")
+        end = text.index("- Do the work that needs no planner.", start)
+        return " ".join(text[start:end].split())
+
+    def test_the_claim_rule_is_the_same_in_both_run_files(self):
+        rule = self.claim_rule("ORCHESTRATOR.main-branch.md")
+        self.assertEqual(rule, self.claim_rule("ORCHESTRATOR.integration-branch.md"))
+        for text in ('runstate.py" plan-claim "<orchestration folder>/<project>/<run folder>" --session "<session>"',
+                     "Exit 0", "add the line it prints to `STATE.md` first", "Exit 1", "Exit 2", "runstate.py plan-release", "`runstate.py release` also removes",
+                     "before each `SendMessage` that resumes a planner"):
+            self.assertIn(text, rule)
+
+    def test_the_merge_order_planner_also_waits_for_the_claim(self):
+        text = (T / "ORCHESTRATOR.integration-branch.md").read_text(encoding="utf-8")
+        item = next(line for line in text.splitlines() if "one planner for the merge order" in line)
+        self.assertIn("The checks of item 3, with the planning claim, come first for this planner too.", item)
+
+    def test_the_docs_name_the_claim(self):
+        files = (P / "docs" / "FILES.md").read_text(encoding="utf-8")
+        for text in ("## `PLAN-CLAIM` (orchestration root)", "PLAN-CLAIM.mutex", "plan-claim", "plan-release",
+                     "plan claim:", "| `PLAN-CLAIM` (root) |"):
+            self.assertIn(text, files)
+        status = (P / "skills" / "ba-orchestration-status" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("plan claim:", status)
+
+
 if __name__ == "__main__":
     unittest.main()

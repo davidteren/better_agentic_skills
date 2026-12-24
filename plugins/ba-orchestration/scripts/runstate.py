@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Keep the state of an orchestrated run: the lock, the helper state files.
+"""Keep the state of an orchestrated run: the lock, the planning claim, the helper state files.
 
 Commands:
 
@@ -8,17 +8,28 @@ Commands:
   runstate.py heartbeat <run-folder> --session TEXT
       Mark the orchestrator as alive. Exit 1 when it does not hold the lock.
   runstate.py release <run-folder> --session TEXT
-      Give the lock back.
+      Give the lock back, and the planning claim when this run holds it.
+  runstate.py plan-claim <run-folder> --session TEXT
+      Take the planning claim for this run, or renew it. The claim is one file for all runs: PLAN-CLAIM in
+      the orchestration folder (two levels above the run folder). The session must hold the run's LOCK.
+      Exit 1 when another run holds a fresh claim.
+  runstate.py plan-release <run-folder> --session TEXT
+      Give the planning claim back. Exit 1 when another run holds it.
   runstate.py helper <run-folder> <group> <role> <moment> [--pr N] [--branch NAME] [--note TEXT]
       Write state/<group>-<role>.json for one helper at one moment.
   runstate.py limit <run-folder> --until TIME --model TEXT [--message TEXT]
       Record a usage-limit stop: the LIMIT file, one STATE.md line and the QUEUE.md row.
   runstate.py status <run-folder>
-      Print the lock, the usage limit while it holds, and one line per helper. A read: it writes nothing.
+      Print the lock, the planning claim while one exists, the usage limit while it holds, and one line per
+      helper. A read: it writes nothing.
 
 A lock is fresh when its newest sign of life (the lock heartbeat or any
 helper state write) is at most 120 minutes old. Else it is stale, and a new
 start may take it over.
+
+The planning claim is fresh when its newest sign of life (the claim heartbeat
+or a state write of a planner of its run) is at most 120 minutes old. Else it
+is stale, and plan-claim from another run takes it over.
 
 Exit codes: 0 done, or the answer is yes. 1 the answer is no (a refused lock,
 a lock you do not hold). 2 wrong use, or something is broken.
@@ -38,6 +49,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 STALE_SECONDS = 120 * 60
+CLAIM = "PLAN-CLAIM"  # one file for every run, at the top of the orchestration folder
+CLAIM_MUTEX = "PLAN-CLAIM.mutex"
+CLAIM_RELEASED = "planning claim released"
 MOMENTS = ("started", "branch-pushed", "pr-opened", "ci-ended", "done", "stopped")
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 GROUP_RE = r"[A-Za-z0-9][A-Za-z0-9._-]*"
@@ -102,15 +116,15 @@ def write_json(path, data):
     os.replace(str(tmp), str(path))
 
 
-def read_lock(run):
-    path = Path(run) / "LOCK"
+def _read_stamped(path, keys):
+    """Read LOCK or PLAN-CLAIM: a JSON object with a text value for each key. None when there is no file."""
     if not os.path.lexists(str(path)):
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             raise ValueError("not an object")
-        for key in ("session", "started_at", "heartbeat_at"):
+        for key in keys + ("started_at", "heartbeat_at"):
             if not isinstance(data.get(key), str):
                 raise ValueError("no %s" % key)
         parse_time(data["started_at"])
@@ -118,6 +132,14 @@ def read_lock(run):
         return data
     except (OSError, ValueError) as error:
         raise UnreadableError("%s: %s" % (path, error))
+
+
+def read_lock(run):
+    return _read_stamped(Path(run) / "LOCK", ("session",))
+
+
+def read_claim(folder):
+    return _read_stamped(Path(folder) / CLAIM, ("run", "session"))
 
 
 def helper_states(run):
@@ -138,8 +160,8 @@ def helper_states(run):
     return out
 
 
-def last_sign_of_life(lock, states):
-    best = (parse_time(lock["heartbeat_at"]), "lock heartbeat") if lock else (None, None)
+def last_sign_of_life(lock, states, label="lock heartbeat"):
+    best = (parse_time(lock["heartbeat_at"]), label) if lock else (None, None)
     for _name, state in states:
         if state is None:
             continue
@@ -166,14 +188,14 @@ def _new_lock(session, now):
     return {"session": session, "started_at": time_text(now), "heartbeat_at": time_text(now)}
 
 
-def _create_lock(path, session, now):
-    """Make LOCK only if no LOCK exists. Return False when one exists.
+def _create_lock(path, session, now, data=None):
+    """Make LOCK only if no LOCK exists. Return False when one exists. `data` is the content of a PLAN-CLAIM.
 
     The full lock is written to a temporary file first and then linked to LOCK in one step, so a kill at
     any moment never leaves an empty or half-written LOCK.
     """
-    tmp = path.with_name("LOCK.new-%s-%d" % (session, os.getpid()))
-    tmp.write_text(json.dumps(_new_lock(session, now), indent=2) + "\n", encoding="utf-8")
+    tmp = path.with_name("%s.new-%s-%d" % (path.name, session, os.getpid()))
+    tmp.write_text(json.dumps(data or _new_lock(session, now), indent=2) + "\n", encoding="utf-8")
     try:
         os.link(str(tmp), str(path))
         return True
@@ -184,13 +206,13 @@ def _create_lock(path, session, now):
 
 
 @contextlib.contextmanager
-def _mutex(run):
-    """Hold an OS file lock while one command reads and changes LOCK.
+def _mutex(run, name="LOCK.mutex"):
+    """Hold an OS file lock while one command reads and changes LOCK or PLAN-CLAIM.
 
-    Without it, a release or heartbeat that read LOCK could delete or overwrite a lock that
-    another session took over between the read and the write.
+    Without it, a command that read the file (a release, a heartbeat, a renewed claim) could delete or
+    overwrite one that another session or run took over between the read and the write.
     """
-    with open(str(Path(run) / "LOCK.mutex"), "a") as handle:
+    with open(str(Path(run) / name), "a") as handle:
         fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
         try:
             yield
@@ -234,16 +256,16 @@ def _acquire(run, session, now):
     return 0, "stale lock taken over from %s" % lock["session"]
 
 
-def _take_stale(path, stale, session, now):
-    """Take over a stale LOCK so that only one of two racing starts wins.
+def _take_stale(path, stale, session, now, data=None):
+    """Take over a stale LOCK or PLAN-CLAIM so that only one of two racing starts wins.
 
     The stale file is moved aside with one rename: only one start can move it. If the moved file is not the
-    stale lock this start judged (another start already replaced it), it is put back without overwriting, and
-    this start loses. If it cannot be put back because a LOCK exists again, that LOCK wins. If it cannot be
-    put back for another reason, it stays beside LOCK under its moved name, so no lock is lost. The new LOCK
-    is then made with one link, so a second creator also loses.
+    stale file this start judged (another start already replaced it), it is put back without overwriting, and
+    this start loses. If it cannot be put back because the file exists again, that file wins. If it cannot be
+    put back for another reason, it stays in the same folder under its moved name, so nothing is lost. The new
+    file is then made with one link, so a second creator also loses.
     """
-    aside = path.with_name("LOCK.taken-by-%s" % session)
+    aside = path.with_name("%s.taken-by-%s" % (path.name, session))
     try:
         os.rename(str(path), str(aside))
     except FileNotFoundError:
@@ -262,7 +284,7 @@ def _take_stale(path, stale, session, now):
         aside.unlink()
         return False
     aside.unlink()
-    return _create_lock(path, session, now)
+    return _create_lock(path, session, now, data)
 
 
 def _not_holder(reason):
@@ -275,15 +297,23 @@ def heartbeat(run, session, now):
         return _heartbeat(Path(run), session, now)
 
 
-def _heartbeat(run, session, now):
+def _held_lock(run, session):
+    """Return (lock, None) when this session holds the run's LOCK, else (None, why not)."""
     try:
         lock = read_lock(run)
     except UnreadableError:
-        return _not_holder("LOCK cannot be read")
+        return None, "LOCK cannot be read"
     if lock is None:
-        return _not_holder("no LOCK")
+        return None, "no LOCK"
     if lock["session"] != session:
-        return _not_holder("held by session %s" % lock["session"])
+        return None, "held by session %s" % lock["session"]
+    return lock, None
+
+
+def _heartbeat(run, session, now):
+    lock, why = _held_lock(run, session)
+    if lock is None:
+        return _not_holder(why)
     lock["heartbeat_at"] = time_text(now)
     write_json(run / "LOCK", lock)
     return 0, "heartbeat %s" % time_text(now)
@@ -306,7 +336,118 @@ def _release(run, session):
     if lock["session"] != session:
         return 1, "not your lock: %s stays" % path
     path.unlink()
-    return 0, "lock released"
+    # A run that stops (a usage limit, a hand-over, the end) must not keep other runs from planning.
+    try:
+        dropped = _drop_claim(Path(run))[1] == CLAIM_RELEASED
+    except OSError as error:
+        return 0, "lock released; the planning claim was not released (%s). It goes stale by itself." % error
+    return 0, ("lock released; %s" % CLAIM_RELEASED) if dropped else "lock released"
+
+
+def _new_claim(run, session, now):
+    return {"run": str(run), "session": session, "started_at": time_text(now), "heartbeat_at": time_text(now)}
+
+
+def _run_name(run):
+    run = Path(run)
+    return "%s/%s" % (run.parent.name, run.name)
+
+
+def _claim_sign(claim):
+    """The newest sign of life of a claim: its heartbeat, or a state write of a planner of its run."""
+    planners = [(name, state) for name, state in helper_states(claim["run"])
+                if state is not None and state["role"] == "planner"]
+    return last_sign_of_life(claim, planners, "claim heartbeat")
+
+
+def plan_claim(run, session, now):
+    """Take the planning claim for this run. The run mutex is always taken before the claim mutex."""
+    run = Path(run)
+    with _mutex(run):
+        lock, why = _held_lock(run, session)
+        if lock is None:
+            return _not_holder(why)
+        with _mutex(run.parent.parent, CLAIM_MUTEX):
+            return _plan_claim(run, session, now)
+
+
+def _plan_claim(run, session, now):
+    path = run.parent.parent / CLAIM
+    new = _new_claim(run, session, now)
+    lost = 1, "Another run took the planning claim first. Start no planner now. Do the work that needs no planner."
+    if _create_lock(path, session, now, new):
+        return 0, "planning claim taken for run %s (%s)" % (_run_name(run), path)
+    try:
+        claim = read_claim(path.parent)
+    except UnreadableError as error:
+        # Not as LOCK, which waits for the owner: an unreadable claim would stop the planning of every run.
+        try:
+            path.unlink()
+        except OSError as unlink_error:
+            return 2, "PLAN-CLAIM cannot be replaced: %s (%s). The owner removes it." % (path, unlink_error)
+        if not _create_lock(path, session, now, new):
+            return lost
+        missed = _note_claim(run, "- %s Planning claim replaced: the old file could not be read (%s)."
+                             % (time_text(now), error))
+        return 0, "unreadable planning claim replaced for run %s%s" % (_run_name(run), missed)
+    if claim is None:
+        return _plan_claim(run, session, now)
+    if claim["run"] == str(run):
+        claim["session"] = session
+        claim["heartbeat_at"] = time_text(now)
+        write_json(path, claim)
+        return 0, "planning claim kept for run %s" % _run_name(run)
+    sign, source = _claim_sign(claim)
+    age = (now - sign).total_seconds()
+    if age <= STALE_SECONDS:
+        stale_at = sign + timedelta(seconds=STALE_SECONDS)
+        return 1, ("Run %s holds the planning claim (session %s). Last sign of life: %s (%s ago, %s). "
+                   "Start no planner now. Do the work that needs no planner.\nThe claim goes stale at %s."
+                   % (_run_name(claim["run"]), claim["session"], time_text(sign), age_text(age), source,
+                      time_text(stale_at)))
+    if not _take_stale(path, claim, session, now, new):
+        return lost
+    missed = _note_claim(run, "- %s Planning claim taken over from run %s. Last sign of life: %s (%s ago, %s)."
+                         % (time_text(now), _run_name(claim["run"]), time_text(sign), age_text(age), source))
+    return 0, "stale planning claim taken over from run %s%s" % (_run_name(claim["run"]), missed)
+
+
+def _note_claim(run, line):
+    """Add the line to STATE.md. A failure must not hide that the claim is taken: return a text that says so."""
+    try:
+        _append_state_line(run, line)
+    except (OSError, ValueError) as error:
+        return "\nThe STATE.md line was not written (%s). Add it by hand: %s" % (error, line)
+    return ""
+
+
+def plan_release(run, session):
+    run = Path(run)
+    with _mutex(run):
+        lock, why = _held_lock(run, session)
+        if lock is None:
+            return _not_holder(why)
+        return _drop_claim(run)
+
+
+def _drop_claim(run):
+    """Remove the planning claim when this run holds it. With no claim file it writes nothing, also no mutex."""
+    folder = run.parent.parent
+    path = folder / CLAIM
+    if not os.path.lexists(str(path)):
+        return 0, "no planning claim"
+    with _mutex(folder, CLAIM_MUTEX):
+        try:
+            claim = read_claim(folder)
+        except UnreadableError:
+            return 1, "planning claim cannot be read: %s stays. The next plan-claim replaces it." % path
+        if claim is None:
+            return 0, "no planning claim"
+        if claim["run"] != str(run):
+            return 1, ("not your planning claim: run %s holds it. %s stays. Nothing to release: go on."
+                       % (_run_name(claim["run"]), path))
+        path.unlink()
+        return 0, CLAIM_RELEASED
 
 
 def write_helper(run, group, role, moment, now, pr=None, branch=None, note=None):
@@ -468,8 +609,32 @@ def limit_lines(run, now):
     return lines
 
 
+def claim_line(run, now):
+    """One line on the planning claim of the orchestration folder. None when there is no claim file."""
+    run = Path(run)
+    path = run.parent.parent / CLAIM
+    try:
+        claim = read_claim(path.parent)
+    except UnreadableError:
+        return "plan claim: unreadable (%s) -> plan-claim replaces it" % path
+    if claim is None:
+        return None
+    sign, source = _claim_sign(claim)
+    age = (now - sign).total_seconds()
+    fresh = age <= STALE_SECONDS
+    text = "%s, last sign of life %s ago (%s)" % ("fresh" if fresh else "stale", age_text(age), source)
+    if claim["run"] == str(run):
+        return "plan claim: this run holds it, %s%s" % (
+            text, "" if fresh else " -> another run may take it over; plan-claim renews it")
+    return "plan claim: run %s holds it, %s -> %s" % (_run_name(claim["run"]), text,
+                                                      "start no planner" if fresh else "plan-claim takes it over")
+
+
 def status_lines(run, now):
     lines = [lock_line(run, now)]
+    claim = claim_line(run, now)
+    if claim:
+        lines.append(claim)
     lines.extend(limit_lines(run, now))
     states = helper_states(run)
     for name, state in states:
@@ -490,9 +655,10 @@ def status_lines(run, now):
 
 
 def build_parser():
-    parser = argparse.ArgumentParser(description="Keep the lock and the helper state of an orchestrated run.")
+    parser = argparse.ArgumentParser(
+        description="Keep the lock, the planning claim and the helper state of an orchestrated run.")
     sub = parser.add_subparsers(dest="command")
-    for name in ("acquire", "heartbeat", "release"):
+    for name in ("acquire", "heartbeat", "release", "plan-claim", "plan-release"):
         cmd = sub.add_parser(name)
         cmd.add_argument("run_folder")
         cmd.add_argument("--session", required=True)
@@ -522,6 +688,10 @@ def dispatch(args, now):
         return heartbeat(run, check_session(args.session), now)
     if args.command == "release":
         return release(run, check_session(args.session))
+    if args.command == "plan-claim":
+        return plan_claim(run, check_session(args.session), now)
+    if args.command == "plan-release":
+        return plan_release(run, check_session(args.session))
     if args.command == "helper":
         return write_helper(run, args.group, args.role, args.moment, now, args.pr, args.branch, args.note)
     if args.command == "limit":

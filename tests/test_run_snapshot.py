@@ -301,6 +301,14 @@ class RunSnapshotTest(unittest.TestCase):
         result = subprocess.run([sys.executable, str(SCRIPT), "--now", "yesterday"], capture_output=True, text=True)
         self.assertEqual(result.returncode, 2)
 
+    def test_the_planning_claim_files_are_not_a_run(self):
+        folder = self.temp()
+        self.make_run(folder)
+        before = snap(folder)
+        (folder / "PLAN-CLAIM").write_text("{}", encoding="utf-8")
+        (folder / "PLAN-CLAIM.mutex").write_text("", encoding="utf-8")
+        self.assertEqual(snap(folder), before)
+
 
 if __name__ == "__main__":
     unittest.main()

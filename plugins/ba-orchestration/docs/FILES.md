@@ -13,6 +13,8 @@ Some names are fixed text that the scripts and skills look for: the heading "Dec
 |---|---|
 | `<orchestration folder>/QUEUE.md` | The one list of every run and brief, on this computer. |
 | `<orchestration folder>/README.md` | The layout of the orchestration folder. |
+| `<orchestration folder>/PLAN-CLAIM` | The planning claim: the one run that may start planners now. Written by `runstate.py plan-claim`. It exists while a run holds the claim. A file that cannot be read holds for no run, and the next `plan-claim` replaces it. |
+| `<orchestration folder>/PLAN-CLAIM.mutex` | An empty file for the operating system lock on `PLAN-CLAIM`. It stays. |
 | `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` | One run folder. |
 | `~/.config/ba-orchestration/config.yml` | The user config file (`$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is an absolute path). It names the orchestration folder. Written by the setup skill. |
 | `<main checkout>/.ba-orchestration.yml` | The project config file, in `.gitignore`. Its own orchestration folder and the run rule switches, which relax hard stops in the next run's `RULES.md`. Written by the setup skill. |
@@ -29,9 +31,11 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 | `WORKLIST.md` | The prepare skill; then only the orchestrator. | The orchestrator, the status skill. Helpers read their row, but keep their state in `state/`. |
 | `RULES.md` | The prepare skill. The orchestrator may change a rule when a plan decision needs it, and records that in `DECISIONS.md`. | Every planner, builder and verifier |
 | `DECISIONS.md` | The prepare skill (open and made decisions, skipped review lenses); the orchestrator ("Taken by the run"); a helper ("Facts", when needed). | You, before the branch goes to the main branch |
-| `STATE.md` | The orchestrator: one line at each state moment, and a stop block before it stops. `runstate.py` adds a line when a lock is taken over. | The next orchestrator session |
+| `STATE.md` | The orchestrator: one line at each state moment, and a stop block before it stops. `runstate.py` adds a line when a lock or the planning claim is taken over, and when an unreadable claim is replaced. | The next orchestrator session |
 | `LOCK` | `runstate.py`, for the orchestrator. | A second start, the status skill |
 | `LOCK.mutex` | `runstate.py`. It is empty. | The operating system lock |
+| `PLAN-CLAIM` (root) | `runstate.py`, for the orchestrator that plans. | The orchestrator of every run, the status skill |
+| `PLAN-CLAIM.mutex` (root) | `runstate.py`. It is empty. | The operating system lock |
 | `LIMIT` | `runstate.py limit`, for the orchestrator. | The orchestrator, the status skill |
 | `state/<group>-<role>.json` | `runstate.py`, for that helper only. | The orchestrator, the status skill |
 | `briefs/<group>-<role>.md` | The prepare skill. The orchestrator adds late facts before it sends it. | That helper |
@@ -62,7 +66,7 @@ The program of the run. Its sections:
 - **Phases:** 0 setup (for example, cut an integration branch), 1 plan, 2 build (and, in integration-branch mode, merge), 3 close.
 - **Briefs:** each helper's brief is a saved file in `briefs/`. Save it before you send it.
 - **How helpers run:** as a subagent or as a side session, and the limits below. It also says what to do on a usage limit or after two failures. And it says when to start a new orchestrator session (at about 200,000 tokens).
-  - At most two planners at the same time, and never while another run plans.
+  - At most two planners at the same time, and never while another run plans. Before each planner start or resume the orchestrator takes the planning claim (`runstate.py plan-claim`).
   - A usage-limit stop: `runstate.py limit` writes the state, a finished plan stands, and the run ends its turn until the reset.
   - In main-branch mode, at most two builders at the same time, and only for a safe pair: two groups that share no file.
   - In integration-branch mode, one builder at a time.
@@ -202,6 +206,22 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - Hand-over: the old orchestrator writes `WORKLIST.md` and the stop block, releases the lock, and only then starts the new session.
 
 `LIMIT` is written by `runstate.py limit` when the usage limit stops a helper. It holds one entry for each model. An entry holds the model, the reset time (`until`, UTC), the limit message and the time it was written. While a limit holds, `runstate.py status` prints a `limit:` line for that model that ends with `-> wait`. After the reset time it prints no `limit:` line for that model, and the entry stays as a record. A new limit on the same model replaces that entry only, so a limit on the fallback model does not hide the limit on the first model. To end one model's wait early, remove only that model's entry from the file. Deleting the file ends the wait for every model and loses the record.
+
+## `PLAN-CLAIM` (orchestration root)
+
+Only one run plans at a time. The planning claim keeps that rule when two runs start at the same moment.
+
+- `PLAN-CLAIM` is one file for every run, at the top of the orchestration folder. It names the run that may start planners now: `run` (the run folder), `session`, `started_at`, `heartbeat_at` (UTC times). No file means that no run holds the claim.
+- `runstate.py plan-claim <run folder> --session <session>` takes the claim in one step: it writes the full file under another name and links it to `PLAN-CLAIM`, which fails when that file exists. Only the session that holds the run's `LOCK` can take it. Exit 0: this run holds the claim. When a takeover or a replacement could not write its line to `STATE.md`, the message also gives that line, and you add it by hand. Exit 1: another run holds it, or the session does not hold the run's `LOCK`. The message says which.
+- The same run can run `plan-claim` again. That renews the claim (`heartbeat_at`). The claim belongs to the run, so a new session of the same run keeps it. `runstate.py heartbeat` does not renew the claim: only `plan-claim` does, so a run that builds does not hold it.
+- `runstate.py plan-release <run folder> --session <session>` removes the claim. It exits 1 and changes nothing when another run holds the claim.
+- `runstate.py release` also removes the claim of its run, and says so. So a run that stops for a usage limit, hands over or ends does not keep other runs from planning.
+- A sign of life of the claim is its heartbeat or a state write of a planner of that run. A builder's state write does not count. The claim is stale when the newest sign of life is more than 120 minutes old. A `plan-claim` from another run then takes it over and adds a line to that run's `STATE.md`.
+- A `PLAN-CLAIM` that cannot be read holds for no run: the next `plan-claim` replaces it and adds a line to `STATE.md`. `LOCK` is different, because it waits for you. An unreadable claim would stop the planning of every run. If `plan-claim` cannot replace the file (for example it is a folder), it exits 2 and names the file. Then you remove it.
+- `plan-claim` and `plan-release` hold an operating system file lock on `PLAN-CLAIM.mutex` while they read and change the claim. That file stays; it holds no data.
+- While `PLAN-CLAIM` exists, `runstate.py status` on any run folder prints one `plan claim:` line: which run holds the claim, whether it is fresh, and `-> start no planner` when a fresh claim belongs to another run.
+- A run prepared before plugin version 0.8.18 takes no claim. The orchestrator's read of the other runs' `WORKLIST.md` still finds such a run.
+- `run_snapshot.py` and the run pane do not read these two files. They are not a run.
 
 ## `plans/`
 

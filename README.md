@@ -112,7 +112,7 @@ A run never merges into your main branch and never pushes to it. It never force-
 The scripts in `plugins/ba-orchestration/scripts/`:
 
 - `handback.py`: checks and records the hand-back records of helpers.
-- `runstate.py`: the run lock and the helper state files.
+- `runstate.py`: the run lock, the planning claim for all runs and the helper state files.
 - `runs_cost.py`: the cost report.
 - `transcript_cost.py`: reads a helper transcript and fills turns and billed tokens on its `runs.jsonl` line.
 - `run_snapshot.py`: one JSON snapshot of every run, for the run pane.

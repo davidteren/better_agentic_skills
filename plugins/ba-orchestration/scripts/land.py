@@ -5,11 +5,12 @@ This script changes nothing on GitHub. The land skill (ba-orchestration-land) ma
 of its own, and it merges only on the owner's yes in that session.
 
   land.py plan   --run DIR --repo OWNER/NAME --pr N [--pr N ...] [--main BRANCH]
-  land.py status --run DIR --checkout DIR --pr N [--allow-missing-gate-record]
-  land.py verify --run DIR --checkout DIR --pr N
+  land.py status --run DIR --repo OWNER/NAME --checkout DIR --pr N [--main BRANCH] [--allow-missing-gate-record]
+  land.py verify --run DIR --repo OWNER/NAME --checkout DIR --pr N [--main BRANCH]
 
 --repo is the repository on GitHub. --checkout is a local checkout of it (a worktree is fine). --main is the branch
-that the pull requests land on (default: main).
+that the pull requests land on (default: main). Give `status` and `verify` the --repo and the --main of `plan`: they
+stop when the plan names another one, because each helper of a run can write land/plan.json.
 
 plan    Read each pull request and check the order of the --pr values, which is the merge order. A pull request
         whose base is the branch of another one in the list must come after that one. A base that is not the main
@@ -23,18 +24,23 @@ plan    Read each pull request and check the order of the --pr values, which is 
         first, so a call that does not pass leaves no plan. It also notes the time at which it first saw each head
         commit in land/seen.json.
 status  The check before one merge. It fetches the main branch and the head branch, and it can add the head commit
-        to land/seen.json (no other local change).
+        to land/seen.json (no other local change). It stops (exit 2) when the main branch or the head branch of
+        origin is not at the commit that GitHub names, and when land/seen.json holds a value that is not a time (a
+        whole number above 0). A whole number above 0 is taken as a time, also when it is not a real one.
         It refuses when an earlier pull request of the plan is not merged, when the base is not the main branch,
-        when the head branch has another name than in the plan, when the pull request is a draft or has
-        a conflict, when the main branch holds changes that the head does not hold (update it), when a check waits
-        or failed, when a review thread has no answer (it is not resolved and its last comment is not a submitted one
-        from the account of this session), when `plan` or `status` first saw the head commit less than 3 minutes ago
-        (its checks and review bots do not all show yet; the time of the commit itself proves nothing, because the
-        computer that makes the commit sets it), when land/seen.json holds a time in the future for it, when no
-        gate record passes, when the main branch has a merge queue (the queue chooses the merge method and the
-        moment), or when the repository does not allow a merge commit.
+        when the head branch has another name than in the plan, when the pull request is a draft or has a conflict,
+        when the main branch holds changes that the head does not hold (update it), when a check waits or failed,
+        when a review thread has no answer (it is not resolved, and it has one comment only or its last comment is
+        not a submitted one from the account of this session), when `plan` or `status` first saw the head commit
+        less than 3 minutes ago (its checks and review bots do not all show yet; the time of the commit itself
+        proves nothing, because the computer that makes the commit sets it), when land/seen.json holds a time in the
+        future for it, when no gate record passes, when the main branch has a merge queue (the queue chooses the
+        merge method and the moment), or when the repository does not allow a merge commit.
         A pull request with no check that ran and passed (a skipped or neutral check did not), a reviewer who asks
-        for changes, and a repository that deletes a head branch after its merge give a `note:` line.
+        for changes, a repository that deletes a head branch after its merge, and a resolved review thread that does
+        not end with a reply of the account of this session give a `note:` line. So does a bot that wrote a review
+        on this pull request or on an earlier one of the plan, and none on the head commit: it can still be at work.
+        A bot that wrote no review on these pull requests is not known, so no line names it.
         The gate record of the head must pass (gate_record.py check with --base). When the head has no record and
         is a merge of the main branch that git makes with no conflict, the record of the commit below that merge
         counts. A record that is there and fails always refuses. A `skipped:` or `note:` line of a record that
@@ -84,7 +90,7 @@ THREADS = """query($owner: String!, $name: String!, $number: Int!, $after: Strin
   viewer { login }
   repository(owner: $owner, name: $name) { mergeCommitAllowed deleteBranchOnMerge pullRequest(number: $number) {
     isMergeQueueEnabled reviewThreads(first: 100, after: $after) { totalCount pageInfo { hasNextPage endCursor }
-      nodes { isResolved comments(last: 1) { nodes { url state author { login } } } } } } } }"""
+      nodes { isResolved comments(last: 1) { totalCount nodes { url state author { login } } } } } } } }"""
 COMMENTS = ("issues/%d/comments", "pulls/%d/comments", "pulls/%d/reviews")
 
 
@@ -170,7 +176,8 @@ def note_first_seen(run, heads):
     path = run / "land" / "seen.json"
     try:
         seen = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-        if not all(isinstance(moment, int) for moment in seen.values()):
+        # True is an int in Python, and a time of 0 or less ends the wait.
+        if not all(type(moment) is int and moment > 0 for moment in seen.values()):
             raise ValueError
     except (ValueError, AttributeError):
         raise Stop("cannot read %s. Remove that file, then run the command again. `status` then waits %d minutes again."
@@ -219,11 +226,15 @@ def below_chain(by_number, entry):
     return chain
 
 
+def check_repo(repo):
+    if not REPO.fullmatch(repo):
+        raise Stop("--repo is <owner>/<name> on GitHub, not a folder: %s. The local folder is --checkout." % repo)
+
+
 def plan(run, repo, numbers, main):
     path = run / "land" / "plan.json"
     path.unlink(missing_ok=True)
-    if not REPO.fullmatch(repo):
-        raise Stop("--repo is <owner>/<name> on GitHub, not a folder: %s. The local folder is --checkout." % repo)
+    check_repo(repo)
     if not BRANCH.fullmatch(main):
         raise Stop("the main branch %r has a character that is not safe in a command" % main)
     if len(set(numbers)) != len(numbers):
@@ -314,7 +325,8 @@ def plan(run, repo, numbers, main):
     return 0
 
 
-def read_plan(run, checkout, number):
+def read_plan(run, checkout, number, repo, main):
+    check_repo(repo)
     path = run / "land" / "plan.json"
     if not path.is_file():
         raise Stop("no plan: run `land.py plan` first (%s)" % path)
@@ -326,6 +338,12 @@ def read_plan(run, checkout, number):
             raise ValueError
     except (ValueError, KeyError, TypeError):
         raise Stop("cannot read %s. Run `land.py plan` again: it writes a new one." % path)
+    for flag, name, given in ("--repo", "repository", repo), ("--main", "main branch", main):
+        planned = data[flag[2:]]
+        if planned != given:
+            raise Stop("%s is %s and the plan has the %s %s. Give the %s that `plan` got. If that is %s, "
+                       "land/plan.json was changed after `plan`: run `land.py plan` again."
+                       % (flag, given, name, planned, flag, given))
     if number not in numbers:
         raise Stop("#%d is not in the plan. Run `land.py plan` again with it." % number)
     index = numbers.index(number)
@@ -411,9 +429,10 @@ def checks(rollup):
 
 
 def threads(repo, number):
-    """Return (the URLs of the threads with no answer, the number of threads, the merge settings)."""
+    """Return (the URLs of the open threads with no answer, the URLs of the resolved threads that do not end with a
+    reply of this account, the number of threads, the merge settings)."""
     owner, name = repo.split("/")
-    open_urls, total, after = [], 0, None
+    open_urls, resolved_urls, total, after = [], [], 0, None
     while True:
         args = ["api", "graphql", "-f", "query=" + THREADS, "-f", "owner=" + owner, "-f", "name=" + name,
                 "-F", "number=%d" % number]
@@ -432,24 +451,30 @@ def threads(repo, number):
             raise Stop("GitHub did not give each merge setting of the repository for #%d: %s" % (number, settings))
         for thread in node["nodes"]:
             total += 1
-            last = ((thread.get("comments") or {}).get("nodes") or [{}])[-1]
-            # A reply in a review that is not submitted (PENDING) is seen by nobody else.
-            answered = (last.get("author") or {}).get("login") == login and last.get("state") == "SUBMITTED"
-            if not thread.get("isResolved") and not answered:
-                open_urls.append(last.get("url") or "a thread with no URL")
+            comments = thread.get("comments") or {}
+            count = comments.get("totalCount")
+            if type(count) is not int:
+                raise Stop("GitHub gave no number of comments for a review thread of #%d" % number)
+            last = (comments.get("nodes") or [{}])[-1]
+            # A reply in a review that is not submitted (PENDING) is seen by nobody else. A thread with one comment
+            # has no reply: when that comment is from this account, the account opened the thread.
+            answered = (count > 1 and (last.get("author") or {}).get("login") == login
+                        and last.get("state") == "SUBMITTED")
+            if not answered:
+                urls = resolved_urls if thread.get("isResolved") else open_urls
+                urls.append(last.get("url") or "a thread with no URL")
         page = node.get("pageInfo") or {}
         if page.get("hasNextPage") is False:
             if total != node["totalCount"]:
                 raise Stop("GitHub gave %d of %s review threads for #%d" % (total, node["totalCount"], number))
-            return open_urls, total, settings
+            return open_urls, resolved_urls, total, settings
         after = page.get("endCursor")
         if not after:
             raise Stop("GitHub gave no next page of the review threads for #%d" % number)
 
 
-def status(run, checkout, number, allow_missing_gate_record):
-    data, index, entry = read_plan(run, checkout, number)
-    repo, main = data["repo"], data["main"]
+def status(run, checkout, number, repo, main, allow_missing_gate_record):
+    data, index, entry = read_plan(run, checkout, number, repo, main)
     main_ref = "refs/remotes/origin/%s" % main
     for earlier in data["order"][:index]:
         now = view(repo, earlier["number"], "state,baseRefName")
@@ -479,7 +504,15 @@ def status(run, checkout, number, allow_missing_gate_record):
     local = git_out(checkout, "rev-parse", "--verify", "refs/remotes/origin/%s^{commit}" % pr["headRefName"])
     if local != head:
         raise Stop("origin/%s is %s here and %s on GitHub. The branch moved a moment ago, or origin of --checkout "
-                   "is not the repository of the plan." % (pr["headRefName"], local, head))
+                   "is not %s." % (pr["headRefName"], local, head, repo))
+    answer = gh_json(["api", "repos/%s/git/ref/heads/%s" % (repo, main)])
+    on_github = (answer.get("object") or {}).get("sha") if isinstance(answer, dict) else None
+    if not on_github:
+        raise Stop("GitHub gave no commit for the branch %s of %s" % (main, repo))
+    if on_github != main_commit:
+        raise Stop("origin/%s is %s here and %s on GitHub. The branch moved a moment ago, or origin of --checkout "
+                   "is not %s. Run status again. If it stops again, give a --checkout whose origin is that "
+                   "repository." % (main, main_commit, on_github, repo))
     problems, notes = [], []
     if head != entry["head"]:
         notes.append("the head of #%d changed since the plan: %s then, %s now." % (number, entry["head"], head))
@@ -511,7 +544,7 @@ def status(run, checkout, number, allow_missing_gate_record):
         problems.append("#%d waits for checks: %s." % (number, ", ".join(waiting)))
     if not passed:
         notes.append("#%d has no check that ran and passed on %s." % (number, head))
-    open_urls, total, settings = threads(repo, number)
+    open_urls, resolved_urls, total, settings = threads(repo, number)
     if settings["queue"]:
         problems.append("%s has a merge queue. The queue chooses the merge method and the moment, so this skill cannot "
                         "land #%d." % (main, number))
@@ -524,6 +557,18 @@ def status(run, checkout, number, allow_missing_gate_record):
         more = " and %d more" % (len(open_urls) - 5) if len(open_urls) > 5 else ""
         problems.append("#%d has review threads with no answer: %d. %s%s"
                         % (number, len(open_urls), " ".join(open_urls[:5]), more))
+    if resolved_urls:
+        notes.append("#%d has resolved review threads that do not end with a reply of this account: %d. %s"
+                     % (number, len(resolved_urls), " ".join(resolved_urls)))
+    bots = {}
+    for one in data["order"][:index + 1]:
+        for login, commit in bot_reviews(repo, one["number"]):
+            bots[login] = bots.get(login, False) or (one["number"] == number and commit == head)
+    silent = sorted(login for login, reviewed in bots.items() if not reviewed)
+    if silent:
+        notes.append("#%d has no review on its head %s from: %s. Each one is a bot that wrote a review on a pull "
+                     "request of the plan. It can still be at work, or it has nothing to say on this commit."
+                     % (number, head, ", ".join(silent)))
     gate_problems, gate_notes, gate_line = gate(run, checkout, main_ref, number, head, allow_missing_gate_record)
     say("#%d %s" % (number, pr["title"]))
     say("checks: %d passed, %d skipped, %d wait, %d failed" % (passed, skipped, len(waiting), len(failed)))
@@ -542,6 +587,17 @@ def status(run, checkout, number, allow_missing_gate_record):
     return 0
 
 
+def bot_reviews(repo, number):
+    """Return (login, commit) for each review of a pull request that an account of the type Bot wrote."""
+    path = "repos/%s/pulls/%d/reviews" % (repo, number)
+    code, out, error = run_gh(["api", "--paginate", path, "--jq",
+                               ".[] | [.user.login, .user.type, .commit_id] | @json"])
+    if code != 0:
+        raise Stop("gh api %s failed: %s" % (path, error))
+    rows = [json.loads(line) for line in out.split("\n") if line.strip()]
+    return [(login, commit) for login, kind, commit in rows if kind == "Bot" and isinstance(login, str)]
+
+
 def own_comments(repo, number):
     code, out, error = run_gh(["api", "user", "--jq", ".login"])
     if code != 0 or not out.strip():
@@ -557,9 +613,8 @@ def own_comments(repo, number):
     return [(url, body or "") for author, url, body in rows if author == login]
 
 
-def verify(run, checkout, number):
-    data, _, _ = read_plan(run, checkout, number)
-    repo, main = data["repo"], data["main"]
+def verify(run, checkout, number, repo, main):
+    read_plan(run, checkout, number, repo, main)
     main_ref = "refs/remotes/origin/%s" % main
     pr = view(repo, number, "state,baseRefName,mergeCommit")
     if pr["state"] != "MERGED":
@@ -620,10 +675,10 @@ def main(argv=None):
     for name in ("plan", "status", "verify"):
         command = commands.add_parser(name)
         command.add_argument("--run", required=True, type=Path)
+        command.add_argument("--repo", required=True)
+        command.add_argument("--main", default="main")
         if name == "plan":
-            command.add_argument("--repo", required=True)
             command.add_argument("--pr", type=int, action="append", required=True)
-            command.add_argument("--main", default="main")
         else:
             command.add_argument("--checkout", required=True, type=Path)
             command.add_argument("--pr", type=int, required=True)
@@ -638,8 +693,8 @@ def main(argv=None):
             return plan(args.run, args.repo, args.pr, args.main)
         checkout = args.checkout.expanduser().resolve()
         if args.command == "status":
-            return status(args.run, checkout, args.pr, args.allow_missing_gate_record)
-        return verify(args.run, checkout, args.pr)
+            return status(args.run, checkout, args.pr, args.repo, args.main, args.allow_missing_gate_record)
+        return verify(args.run, checkout, args.pr, args.repo, args.main)
     except (Stop, github_writes.GitDidNotRun) as stop:
         return fail(str(stop))
     except OSError as error:

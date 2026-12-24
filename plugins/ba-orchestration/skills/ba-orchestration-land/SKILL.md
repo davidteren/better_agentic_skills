@@ -49,6 +49,8 @@ branch, or the order holds any other pull request, stop and tell the owner where
 
 **Quotes.** Each value in a command below stands in single quotes. Keep them. A value of an input (a path, `<repo>`,
 `<main>`) that holds a single quote or a line break never goes into a command: stop and tell the owner.
+Only a pull request number (`<N>`) stands without quotes. It holds digits only: if it holds anything else, stop and
+tell the owner.
 
 `<head branch of N>` below is the branch name in the output of `plan`. `plan` refuses a branch name, a main branch and
 a repository name with a character that is not safe in a command, so never take one of them from another place. A
@@ -108,9 +110,9 @@ Both commands name the branch, because the branch of a stack can still follow th
 9. **Exit 2 means that nothing is known.** When `land.py` ends with exit 2, stop and report its `error:` line. Do
    not merge. Exit 1 is a refusal: each `refused:` line is one reason.
 10. **Log each change on GitHub.** After a base change, an update, a reply that you post yourself or a merge, add one
-    line with `python3 '<scripts>/github_writes.py' log --run '<run>' --helper land --kind <kind> --target '<URL>'`.
+    line with `python3 '<scripts>/github_writes.py' log --run '<run>' --helper land --kind '<kind>' --target '<URL>'`.
     The kind is `edit` for a base change and for an update, `reply` for a reply, and `merge` for a merge. The URL is
-    the one of the pull request, or of the reply. Add `--commit <commit>` for a merge (the merge commit, from the
+    the one of the pull request, or of the reply. Add `--commit '<commit>'` for a merge (the merge commit, from the
     `merged:` line of step 8) and for a reply that names a commit. A reply of `/ce-babysit-pr` gets no line. If the
     log command fails, show its error and go on: the change on GitHub stays.
 
@@ -140,13 +142,14 @@ merged, do only steps 9 and 10: `verify` changes nothing, and step 10 asks befor
    branch of `<N>`. If it offers to do the whole stack, say no. Without it, run the command of step 6 every few
    minutes, and answer each thread by hand: a fix reply names its commit only after the push. For each reply that
    you post yourself: start it with the name of the agent in bold, and log it (rule 10). Before it names a commit, run
-   `python3 '<scripts>/github_writes.py' check-commit --repo '<checkout>' --commit <commit> --branch '<head branch of N>'`
+   `python3 '<scripts>/github_writes.py' check-commit --repo '<checkout>' --commit '<commit>' --branch '<head branch of N>'`
    and post it only on exit 0. Step 9 checks the replies of `/ce-babysit-pr` after the merge. A fix is a new head
    commit: run the gate call with the mode `new-commits` on it before step 6. Stop and report (step 12) when a check
    still fails after one fix attempt, when the same refusal of step 6 comes back after one fix attempt, or when a
    check still waits after 30 minutes.
-6. **Check.** Run `python3 '<scripts>/land.py' status --run '<run>' --checkout '<checkout>' --pr <N>`. It fetches
-   in the checkout and changes nothing on GitHub. Read the exit code and the last line:
+6. **Check.** Run
+   `python3 '<scripts>/land.py' status --run '<run>' --repo '<repo>' --checkout '<checkout>' --pr <N> --main '<main>'`.
+   It fetches in the checkout and changes nothing on GitHub. Read the exit code and the last line:
    - Exit 0 and `merged: #<N> at <commit>`: it is merged already. Do not ask. Go to step 9. If this session ran
      the merge command for `<N>` and logged no merge, log it first (rule 10).
    - Exit 0 and `ready: #<N> at <commit>`: go to step 7.
@@ -156,7 +159,8 @@ merged, do only steps 9 and 10: `verify` changes nothing, and step 10 asks befor
      If the update fails, stop and show the error of `gh`. A conflict is the usual cause.
    - "conflicts with": stop and tell the owner. Someone merges `<main>` into the branch in its worktree, solves the
      conflict, pushes, and runs the gate call with the mode `new-commits` on the new head commit.
-   - "waits for checks", "has failed checks", "review threads with no answer": go back to step 5.
+   - "waits for checks", "has failed checks", "review threads with no answer": go back to step 5. A thread
+     with one comment has no answer, also when this account wrote that comment. Reply on it.
    - "GitHub has not said yet": wait one minute.
    - "first saw the head": wait the time that the line names. The script counts three minutes from the first time
      that `plan` or `status` saw this head commit, because its checks and review bots do not all show at once.
@@ -173,7 +177,13 @@ merged, do only steps 9 and 10: `verify` changes nothing, and step 10 asks befor
    - "is a draft", "is closed and not merged", "merged into <another branch>, not into <main>": stop and tell the
      owner. Never mark a pull request as ready, and never open one again.
 7. **Ask.** After a `ready:` line, show the owner: the number, the title and the URL, the full head commit of the
-   `ready:` line, and the lines `checks:`, `threads:`, `gate:` and each `note:` of that call. Then ask:
+   `ready:` line, and the lines `checks:`, `threads:`, `gate:` and each `note:` of that call. A note with "resolved
+   review threads that do not end with a reply of this account" names resolved threads whose last comment is not a
+   reply from this account (somebody else wrote it, the reply of this account is not submitted yet, or the thread has
+   one comment only). Read each one. If one holds a finding with no answer, answer it on that thread yourself (a fix
+   or a reply, as step 5 says), then go back to step 6. A note with "has no review on its head" names review bots that
+   wrote a review on a pull request of the plan and none on this head commit. A bot can still be at work, or it has
+   nothing to say. Do not wait for it. The owner decides. Then ask:
    "Merge #<N> at <commit> into <main> with a merge commit, and then remove the local worktree <worktree> and the
    local branch <head branch of N>? A merge cannot be taken back."
    When step 10 has nothing to remove, or when this session runs in that worktree, leave out the part about the
@@ -190,15 +200,16 @@ merged, do only steps 9 and 10: `verify` changes nothing, and step 10 asks befor
    - Exit 0 or 1 with another line: `<N>` is not merged. When the error of `gh` says that the head commit changed,
      the yes has ended (rule 2): go back to step 6. For each other error or state, stop, show the error of `gh` and
      the lines of `status`, and tell the owner.
-9. **Verify.** Run `python3 '<scripts>/land.py' verify --run '<run>' --checkout '<checkout>' --pr <N>`. It checks that
-   the merge is a merge commit on `<main>`, and that each commit that a comment, a reply or a review of this account
-   names is on `<main>`. Show the owner each `note:` line. A note says that `status` did not check the merged commits
-   together: `<main>` moved between `status` and the merge, or the merge was made without this skill. GitHub pins only
-   the head commit of a merge. The repository setting "Require branches to be up to date before merging" closes that
-   gap, and only the owner decides on it. On exit 1 or 2, stop before the next pull request, show the lines, and let
-   the owner say how to go on. The merge itself stays. For a line that names a comment, the owner edits that comment
-   so that it names a commit on `<main>`. To go on past a refusal, the owner says so in this session. A later call
-   with the same inputs stops here again, until the owner says in that session to go on.
+9. **Verify.** Run
+   `python3 '<scripts>/land.py' verify --run '<run>' --repo '<repo>' --checkout '<checkout>' --pr <N> --main '<main>'`.
+   It checks that the merge is a merge commit on `<main>`, and that each commit that a comment, a reply or a review of
+   this account names is on `<main>`. Show the owner each `note:` line. A note says that `status` did not check the
+   merged commits together: `<main>` moved between `status` and the merge, or the merge was made without this skill.
+   GitHub pins only the head commit of a merge. The repository setting "Require branches to be up to date before
+   merging" closes that gap, and only the owner decides on it. On exit 1 or 2, stop before the next pull request, show
+   the lines, and let the owner say how to go on. The merge itself stays. For a line that names a comment, the owner
+   edits that comment so that it names a commit on `<main>`. To go on past a refusal, the owner says so in this
+   session. A later call with the same inputs stops here again, until the owner says in that session to go on.
 10. **Clean up.** Do this only when the owner agreed to it: in the answer to step 7 for this merge, or, for a pull
     request that was merged already, in the answer to this question, asked one time: "#<N> is merged. Remove the local
     worktree <worktree> and the local branch <head branch of N>?" When there is no worktree, do not ask. If this

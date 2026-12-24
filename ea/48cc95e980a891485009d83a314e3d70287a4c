@@ -1,0 +1,25 @@
+plugins/ba-orchestration/README.md
+  s_f4f386bb92f243::t_d8600533d88839 210
+plugins/ba-orchestration/scripts/gate_record.py
+  s_f4f386bb92f243::t_96ae9bf02404d7 151-152
+plugins/ba-orchestration/skills/ba-orchestration-gate/SKILL.md
+  s_f4f386bb92f243::t_75b185763e4e99 22
+tests/test_gate_record.py
+  s_f4f386bb92f243::t_2aec16247a9bfa 171-173
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ea48cc95e980a891485009d83a314e3d70287a4c",
+  "prompts": {},
+  "sessions": {
+    "s_f4f386bb92f243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7d6e978-fc2c-462c-866f-d75bfccfbc1c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+tests/test_github_writes.py
+  s_f4f386bb92f243::t_3765e8158849bf 117-122
+plugins/ba-orchestration/scripts/github_writes.py
+  s_f4f386bb92f243::t_09e6b83b2eba27 95-99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "adc34b66681697d06e50b4ae84cb33ffd717faeb",
+  "prompts": {},
+  "sessions": {
+    "s_f4f386bb92f243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7d6e978-fc2c-462c-866f-d75bfccfbc1c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

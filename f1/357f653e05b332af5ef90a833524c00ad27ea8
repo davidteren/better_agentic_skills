@@ -1,0 +1,53 @@
+CHANGELOG.md
+  s_f4f386bb92f243::t_c12d83533b0527 9-10,12
+README.md
+  s_f4f386bb92f243::t_4488ff2ec5e058 9,17,126
+docs/index.html
+  s_f4f386bb92f243::t_ac167dc4882101 611
+plugins/ba-orchestration/README.md
+  s_f4f386bb92f243::t_a3fb0dc1dfeece 103,109,184
+plugins/ba-orchestration/agents/ba-builder.md
+  s_f4f386bb92f243::t_9cfc475cca82f7 18
+plugins/ba-orchestration/docs/FILES.md
+  s_f4f386bb92f243::t_4dd242fb2c4b24 146,289-290,292
+plugins/ba-orchestration/docs/README.md
+  s_f4f386bb92f243::t_bc8bdb39f89e31 11
+plugins/ba-orchestration/scripts/gate_record.py
+  s_f4f386bb92f243::t_ce48c238421dc5 15,21-23,33-34,41-43,47,72,112-118,124,127-128,159-162,168-169,174,179-180,195-196,208,237,250-251,278-280,300-301,313-315,319-320
+plugins/ba-orchestration/skills/ba-orchestration-gate/SKILL.md
+  s_f4f386bb92f243::t_775a6177c5a166 3,41,71-89,92,95-98,104,109-112,122-123,127,131-133,139-140,155-156
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_f4f386bb92f243::t_8d0d8b077776e4 216-217,220-221
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/BRIEF.md
+  s_f4f386bb92f243::t_ac033d18dbf0e9 27
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_f4f386bb92f243::t_c21a58c7fef73f 80,125
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_f4f386bb92f243::t_d7daa5424537c7 69,113
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_f4f386bb92f243::t_add7d1ce3de969 34-36
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_f4f386bb92f243::t_4f812330ca10f0 31-35
+tests/test_file_agreements.py
+  s_f4f386bb92f243::t_0fcbe0ea90feb4 36
+tests/test_gate_record.py
+  s_f4f386bb92f243::t_5a25187065286f 140-142,255-266,338-339,347,350-445
+tests/test_gate_wiring.py
+  s_f4f386bb92f243::t_a75a46bebb0233 86-110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f1357f653e05b332af5ef90a833524c00ad27ea8",
+  "prompts": {},
+  "sessions": {
+    "s_f4f386bb92f243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7d6e978-fc2c-462c-866f-d75bfccfbc1c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

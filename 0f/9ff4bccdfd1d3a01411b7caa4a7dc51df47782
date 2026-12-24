@@ -1,0 +1,45 @@
+README.md
+  s_f4f386bb92f243::t_79ce680127e355 127
+plugins/ba-orchestration/README.md
+  s_f4f386bb92f243::t_8b13b871402cf5 110
+plugins/ba-orchestration/scripts/learn.py
+  s_f4f386bb92f243::t_202e7c77aa057b 1-668
+tests/fixtures/learn/myapp/2026-01-10-first/WORKLIST.md
+  s_f4f386bb92f243::t_515989ccc6cf3e 1-3
+tests/fixtures/learn/myapp/2026-01-10-first/learn/items.jsonl
+  s_f4f386bb92f243::t_183686a027e96e 1-4
+tests/fixtures/learn/myapp/2026-01-10-first/learn/proposals.md
+  s_f4f386bb92f243::t_52972ea425d593 1-6
+tests/fixtures/learn/myapp/2026-01-10-first/learn/themes.json
+  s_f4f386bb92f243::t_a3edce89474c87 1-17
+tests/fixtures/learn/myapp/2026-02-01-second/WORKLIST.md
+  s_f4f386bb92f243::t_ff0c3949df69b0 1-3
+tests/fixtures/learn/myapp/2026-02-01-second/learn/pr-7.json
+  s_f4f386bb92f243::t_7aa2c8b3c148b4 1-129
+tests/fixtures/learn/myapp/2026-02-01-second/reports/RETRO.md
+  s_f4f386bb92f243::t_55632e7f110d24 1-18
+tests/fixtures/learn/myapp/2026-02-01-second/returns/A-builder.json
+  s_f4f386bb92f243::t_146133102f4141 1-8
+tests/fixtures/learn/myapp/2026-02-01-second/returns/A-verifier.json
+  s_f4f386bb92f243::t_8682706f519a8d 1-33
+tests/fixtures/learn/myapp/2026-02-01-second/runs.jsonl
+  s_f4f386bb92f243::t_f4197a337fc97f 1-2
+tests/test_learn.py
+  s_f4f386bb92f243::t_adb7fbee1373fa 1-658
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0f9ff4bccdfd1d3a01411b7caa4a7dc51df47782",
+  "prompts": {},
+  "sessions": {
+    "s_f4f386bb92f243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7d6e978-fc2c-462c-866f-d75bfccfbc1c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

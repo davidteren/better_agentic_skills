@@ -1,0 +1,27 @@
+plugins/ba-orchestration/docs/FILES.md
+  s_f4f386bb92f243::t_d54e3d7c87e632 53,272,297-309,314
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_f4f386bb92f243::t_752b17b88e6a03 223-224,247
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_f4f386bb92f243::t_7a6dde40b3c08c 213-214,238
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RETRO.md
+  s_f4f386bb92f243::t_d43004112686de 55-57
+tests/test_learn_wiring.py
+  s_f4f386bb92f243::t_56b488f8873ac1 77-120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2d35a75a1098f6c6e7424c87af0b9b2c061a0b58",
+  "prompts": {},
+  "sessions": {
+    "s_f4f386bb92f243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7d6e978-fc2c-462c-866f-d75bfccfbc1c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

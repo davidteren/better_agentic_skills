@@ -1,0 +1,23 @@
+plugins/ba-orchestration/README.md
+  s_f4f386bb92f243::t_b9e7b3567ad6bd 105,113
+plugins/ba-orchestration/skills/ba-orchestration-land/SKILL.md
+  s_f4f386bb92f243::t_5a2b775224c159 3
+tests/test_land.py
+  s_f4f386bb92f243::t_d62ebcd0f3b52a 930-937
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "387e2f12e913befe8b04de5fa3176551948b6d75",
+  "prompts": {},
+  "sessions": {
+    "s_f4f386bb92f243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7d6e978-fc2c-462c-866f-d75bfccfbc1c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

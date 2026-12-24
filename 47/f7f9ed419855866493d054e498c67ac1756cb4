@@ -1,0 +1,25 @@
+README.md
+  s_f4f386bb92f243::t_419ba39b32d986 125
+plugins/ba-orchestration/README.md
+  s_f4f386bb92f243::t_a500a9c39697a2 108
+plugins/ba-orchestration/scripts/gate_record.py
+  s_f4f386bb92f243::t_1e1e5c2bf8c9eb 1-306
+tests/test_gate_record.py
+  s_f4f386bb92f243::t_e641248d394390 1-340
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "47f7f9ed419855866493d054e498c67ac1756cb4",
+  "prompts": {},
+  "sessions": {
+    "s_f4f386bb92f243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7d6e978-fc2c-462c-866f-d75bfccfbc1c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

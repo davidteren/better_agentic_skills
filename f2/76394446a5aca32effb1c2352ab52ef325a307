@@ -1,0 +1,39 @@
+CHANGELOG.md
+  s_f4f386bb92f243::t_fb0f1070ff79b9 10,13
+plugins/ba-orchestration/docs/FILES.md
+  s_f4f386bb92f243::t_5e6726a08e2ffa 201
+plugins/ba-orchestration/scripts/ba_config.py
+  s_f4f386bb92f243::t_4c5d30cd3c17c3 137
+plugins/ba-orchestration/scripts/plan_coverage.py
+  s_f4f386bb92f243::t_4d454a294c916b 36
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/HANDOFF.md
+  s_f4f386bb92f243::t_493e353f003280 48
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_f4f386bb92f243::t_631fe3c6d9d1a7 116,235
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_f4f386bb92f243::t_23f5fbe4bbab56 104,226
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_f4f386bb92f243::t_02587cc6fb60f4 283-284,358
+tests/test_ba_config.py
+  s_f4f386bb92f243::t_706c32199aa550 136
+tests/test_handoff.py
+  s_f4f386bb92f243::t_5df0b3972a8577 39-42,72,84-86,89
+tests/test_plan_coverage.py
+  s_f4f386bb92f243::t_c2c28a5c5828c3 143,146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f276394446a5aca32effb1c2352ab52ef325a307",
+  "prompts": {},
+  "sessions": {
+    "s_f4f386bb92f243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7d6e978-fc2c-462c-866f-d75bfccfbc1c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

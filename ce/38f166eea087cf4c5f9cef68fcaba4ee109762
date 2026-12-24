@@ -1,0 +1,29 @@
+README.md
+  s_f4f386bb92f243::t_513f53a76880e2 119
+plugins/ba-orchestration/README.md
+  s_f4f386bb92f243::t_89ab5ff9e9fab1 115
+plugins/ba-orchestration/docs/FILES.md
+  s_f4f386bb92f243::t_6c2a26e8468331 43,316-338,343
+plugins/ba-orchestration/docs/README.md
+  s_f4f386bb92f243::t_d060df35ab6fe5 69
+plugins/ba-orchestration/scripts/resources.py
+  s_f4f386bb92f243::t_84eb55963ab076 1-499
+tests/test_resources.py
+  s_f4f386bb92f243::t_94c0dd1f8a66b9 1-645
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ce38f166eea087cf4c5f9cef68fcaba4ee109762",
+  "prompts": {},
+  "sessions": {
+    "s_f4f386bb92f243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7d6e978-fc2c-462c-866f-d75bfccfbc1c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+plugins/ba-orchestration/docs/FILES.md
+  s_f4f386bb92f243::t_7c3cc18c3b5a52 343
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "766ac1b64a4cb0e821165bafed1a662ad82cf64f",
+  "prompts": {},
+  "sessions": {
+    "s_f4f386bb92f243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7d6e978-fc2c-462c-866f-d75bfccfbc1c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

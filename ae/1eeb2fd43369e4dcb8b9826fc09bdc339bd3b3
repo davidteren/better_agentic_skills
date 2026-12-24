@@ -1,0 +1,21 @@
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RETRO.md
+  s_50e527e6a710cc::t_d0896c5f7f0695 25
+tests/test_verifier_reads.py
+  s_50e527e6a710cc::t_a96da94e9f98ac 171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ae1eeb2fd43369e4dcb8b9826fc09bdc339bd3b3",
+  "prompts": {},
+  "sessions": {
+    "s_50e527e6a710cc": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a707f24487cb4c967",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+tests/test_github_writes.py
+  s_f4f386bb92f243::t_f2e19e67fc7c30 3-4,12,15,143-167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f91c216f4fa9a3e050f49d39e7c3bc3dadb5f097",
+  "prompts": {},
+  "sessions": {
+    "s_f4f386bb92f243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7d6e978-fc2c-462c-866f-d75bfccfbc1c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

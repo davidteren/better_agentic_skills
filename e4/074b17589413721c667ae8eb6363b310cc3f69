@@ -1,0 +1,37 @@
+CHANGELOG.md
+  s_f4f386bb92f243::t_eebba34f371665 9,14
+README.md
+  s_f4f386bb92f243::t_a5f05601ec0809 106
+plugins/ba-orchestration/README.md
+  s_f4f386bb92f243::t_8fc1226f2e0f04 111
+plugins/ba-orchestration/docs/FILES.md
+  s_f4f386bb92f243::t_fefe7c041ac06a 305,307-308
+plugins/ba-orchestration/scripts/learn.py
+  s_f4f386bb92f243::t_d97410b05a1928 59,64-66,81-82,86,760-770,779,835,871-872
+plugins/ba-orchestration/skills/ba-orchestration-learn/SKILL.md
+  s_f4f386bb92f243::t_a15a141d8c098c 19-20,108-109,120-121,161-162
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_f4f386bb92f243::t_1307af879ae228 223,237
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_f4f386bb92f243::t_78bcb2c2d2c0a7 213,228
+tests/test_learn.py
+  s_f4f386bb92f243::t_654c1a756766aa 4,999-1024
+tests/test_learn_wiring.py
+  s_f4f386bb92f243::t_047b3565437019 86,88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e4074b17589413721c667ae8eb6363b310cc3f69",
+  "prompts": {},
+  "sessions": {
+    "s_f4f386bb92f243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7d6e978-fc2c-462c-866f-d75bfccfbc1c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

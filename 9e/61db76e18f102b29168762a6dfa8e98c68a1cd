@@ -1,0 +1,21 @@
+plugins/ba-orchestration/scripts/learn.py
+  s_f4f386bb92f243::t_3116e0395c35bc 761-762,766,771,783-785
+tests/test_learn.py
+  s_f4f386bb92f243::t_ec0b86bb5d7da8 887-902
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9e61db76e18f102b29168762a6dfa8e98c68a1cd",
+  "prompts": {},
+  "sessions": {
+    "s_f4f386bb92f243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7d6e978-fc2c-462c-866f-d75bfccfbc1c",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+README.md
+  s_f4f386bb92f243::t_804957c5eaa9e5 123
+plugins/ba-orchestration/scripts/github_writes.py
+  s_f4f386bb92f243::t_0356ab38512aba 1-229
+plugins/ba-orchestration/scripts/plan_coverage.py
+  s_f4f386bb92f243::t_aec774961c27b6 35-36
+tests/test_plan_coverage.py
+  s_f4f386bb92f243::t_0d23b62def78fc 150-153
+tests/test_github_writes.py
+  s_f4f386bb92f243::t_ae3b61a2fe323f 1-192
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b2c8e73e7cf569114d4c1500f1f092e4f4d65ae5",
+  "prompts": {},
+  "sessions": {
+    "s_f4f386bb92f243": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c7d6e978-fc2c-462c-866f-d75bfccfbc1c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

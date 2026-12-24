@@ -191,15 +191,17 @@ def has_skill(skill, claude_dir, cwd, plugin_paths):
 
 def way_out(name, settings, settings_path):
     """Say how to take a skill out of the settings, as the second way on next to an install."""
+    stages = [key for key in ba_config.STAGE_KEYS if settings[key] == name]
     if settings[ba_config.LENSES_KEY] != (name,):
-        return "take %s out of %s" % (name, settings_path)
+        lines = [ba_config.LENSES_KEY] * (name in settings[ba_config.LENSES_KEY]) + stages
+        where = " (the lines %s)" % " and ".join(lines) if len(lines) > 1 else ""
+        return "take %s out of %s%s" % (name, settings_path, where)
     # It is the only lens. The review_lenses line cannot be empty, and run-config.yml cannot go without the line.
     if Path(settings_path).name == ba_config.RUN_CONFIG_FILE:
         text = "put the default lenses in the review_lenses line of %s (%s)" \
                % (settings_path, ", ".join(ba_config.DEFAULT_REVIEW_LENSES))
     else:
         text = "remove the review_lenses line from %s to use the default lenses" % settings_path
-    stages = [key for key in ba_config.STAGE_KEYS if settings[key] == name]
     return text + "".join(", and remove its %s line" % key for key in stages)
 
 

@@ -65,6 +65,9 @@ class StageWiringTest(unittest.TestCase):
                 "The two bullets above hold for the judging lenses of the run in place of `ce-code-review` and "
                 "`fit-review`: read the review rule files when at least one judging lens runs, and a \"subagent:\" skip "
                 "of any judging lens starts the judging call.",
+                "The same holds for each group when `run-settings` prints `plan check: second opinion`",
+                "to `tools_used` in your record when it is a lens of this run",
+                "Put each lens of this run (by default `ce-code-review`, `fit-review` and `cubic-loop`) in `tools_used`",
                 "names that skill in `tools_skipped` or in neither list", "each judging lens of the run ran on"])
             words = ("run-settings", "Stage skill:", "stage_open_pr", "stage_verify", "run with its own lenses",
                      "each judging lens of the run ran on")

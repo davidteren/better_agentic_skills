@@ -327,6 +327,9 @@ class CheckDepsTest(unittest.TestCase):
         folder = self.run_folder(fake, "review_lenses: gr-verify, cubic-loop\n")
         self.assertIn("or take gr-verify out of %s\n" % (folder / "run-config.yml"),
                       fake.run("--run", str(folder)).stdout)
+        folder = self.run_folder(self.fake(), "review_lenses: gr-verify, cubic-loop\nstage_verify: gr-verify\n")
+        self.assertIn("or take gr-verify out of %s (the lines review_lenses and stage_verify)\n"
+                      % (folder / "run-config.yml"), fake.run("--run", str(folder)).stdout)
 
     def test_the_waiver_names_only_the_items_that_can_be_waived(self):
         fake = self.fake()

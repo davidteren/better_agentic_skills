@@ -238,6 +238,15 @@ line. Do not use context retrieval or read the working files.
      reach this run. On any exit but 0, stop the prepare and show the message: the run has no valid settings. On a
      "Not applied:" line, the run folder keeps an earlier file: show the line to the user and ask which values this
      run uses.
+   - Plan folder: read the `plan_dir:` line that `ba_config.py show` printed. If it says `not set`, change nothing:
+     builder rule 3 in `RULES.md` and each `briefs/<group>-verifier.md` keep `none`. If it names a folder
+     (`plan_dir: <folder> (project)`), change the text "Plan folder in the repository: `none`." of builder rule 3 to
+     "Plan folder in the repository: `<folder>`.", and change the text "Plan copy in the repository: `none`." of
+     each verifier brief to "Plan copy in the repository: `<folder>/<run folder>-<group>-plan.md`.". Each text is in
+     its file one time. Add one line to `DECISIONS.md` under "Made": "Plan copy: the builder commits each group's
+     plan to `<folder>/` in the repository (`plan_dir`)." Then run `git -C <project folder> check-ignore -v --
+     "<folder>/x.md"`. If it prints a line, add to that entry: "Git ignores this folder (<the printed line>). The
+     builder adds the copy with `git add -f`." A change of `plan_dir` applies to the next run you prepare.
    - Put each open question in `DECISIONS.md` with a default, so the run does not need an answer.
    - If code-mapping helpers wrote maps, copy every file in `.prepare-scratch/maps/` into the run folder under
      `maps/`, then delete `<orchestration folder>/<project>/.prepare-scratch/maps/`. A later prepare must not

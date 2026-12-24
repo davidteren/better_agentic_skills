@@ -152,6 +152,10 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 
 **Merge rules** (integration-branch mode only, and only when you allowed agent merges for this run): merge one pull request at a time, with a merge commit and never a squash, so each item keeps its commit. Merge only when the review gate, the checks, a reply on each thread and the labels are done, and the group is `verified #N` or got no planner. Merge the main branch forward with a merge commit, never a squash. Never merge the integration branch into the main branch.
 
+**Local services:** one line for each service that CI runs: the version CI uses, the version of the server that the local gate connects to, and, when the two differ or the local version is not known, the command, the port, the setting that points the local gate at that port and the stop command of a matching local server. The prepare skill fills it and installs nothing. Each local gate of the run uses that server. With no matching server, or when it does not start, the gate runs against the local version, without that setting. A builder starts it only with that command. It uses a server that already answers on the port only when that server has the version CI uses. It writes each server that it started in its report, and a "Local gate version" line when the gate ran against another version.
+
+**Project review rules and reviewer:** the review rule files of the project and its hosted reviewer. The builder and the orchestrator read the rule files before a local review. The builder starts a hosted reviewer only when it is marked "free", after the pull request is open, and it writes the result or "no answer" in its report. A run never starts a paid bot. A reviewer that runs in the repository is one of the review steps of builder rule 5. The prepare skill fills the section.
+
 **Hard stops:** a run never merges into or pushes to the main branch. It never tags, releases, force-pushes or creates a label. It never commits the run folder, and it never stops to ask. The full list is in [the plugin README](../README.md#hard-stops).
 
 ## `DECISIONS.md`
@@ -213,16 +217,23 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - `briefs/<group>-verifier.md`: the verifier's brief, from the `BRIEF.verifier.md` template, with the same five sections. The orchestrator adds the pull request and head commit as its last line. The second verify uses a copy, `briefs/<group>-verifier-2.md`.
 - The file is what is sent. The orchestrator adds late facts to the file, saves it, and sends only "Read the brief file and do it".
 - A helper that continues the work of an earlier one gets a copy named `briefs/<group>-<role>-<n>.md`.
+- A builder brief says when to hand back: after the local gate and the push, and after CI on the head commit has ended when the pull request is open. An early stop is the one exception. It carries the labels of the run, with "Add no other label". Each planner brief and each builder brief names the helper's own scratch folder in the temp folder.
+- A builder brief points to "Local services" in `RULES.md` for the services of the local gate.
+- A builder brief names the review rule files of the project as required reading.
 
 ## `reports/`
 
 - `reports/<group>.md`: the builder's details: commits, gate results, findings and fixes, a "Deferred" list (each deferred finding with its reason and its tracking item), deviations from the plan.
+- `reports/<group>.md` also holds "Servers started", a "Local gate version" line for each service whose local gate ran against another version than CI, and one "Project reviewer" line for each reviewer of the project.
 - `reports/<group>-verify.md`: the verifier's report. It holds the verifier's model, the head commit, the result, and one line per unit with the quoted line. It also holds the files outside the plan, the hard stops, and the claims it could not check. A second verify replaces it.
 - `reports/<group>-fit-validate-plan.md`: the plan validation report from `/fit-validate-plan mode:agent`.
 - `/fit-plan-assist` writes no report unless the planner asks it to. The planner may note that it ran in the plan or the hand-back.
 - `reports/SUMMARY.md`: one line per group, the count of deferred findings for each group, "Decisions for David", what still waits, a "Models used" table.
+- `reports/SUMMARY.md` also names each server that the run started, with the command that stops it, and each group whose local gate ran against another version than CI. It takes them from "Servers started" and "Local gate version" in each builder's report, and from the lines of `STATE.md` that start with "summary:" for the orchestrator's own.
+- `reports/SUMMARY.md` also names each reviewer of the project that was not started or that gave no answer.
 - `reports/<group>-triage.md`: the builder's triage file: open threads, what is fixed, what is next. Written at the end of review round 1, updated each round. A builder that continues the work starts from it.
 - `reports/RETRO.md`: in the form of `tools/RETRO.md`: what worked, what cost the most (from `runs_cost.py`), the hand-backs the orchestrator wrote, what to change next time. Its lessons also go to [LEARNINGS.md](LEARNINGS.md).
+- `reports/RETRO.md` also counts the findings of the project's own reviewer for each pull request. It takes them from the "Project reviewer" lines in each builder's report.
 
 ## `returns/`
 

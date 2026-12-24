@@ -118,6 +118,27 @@ line. Do not use context retrieval or read the working files.
 
 1. **Read the project's rules.** `AGENTS.md` or `CLAUDE.md`: the local gate commands, the label rules, the merge
    policy, the review bots, the hard rules. The project's file wins over this skill.
+   - **CI services.** Read the CI config (for example `.github/workflows/*.yml`, `.circleci/config.yml` or
+     `.gitlab-ci.yml`) and list each service that CI runs, with its version: a `services:` entry, a container
+     image tag, or a version in a setup step. The local version is the version of the server that the
+     local gate connects to. Find the address the gate uses (a setting, the test config or the compose file), and
+     ask the server at that address for its version with a command that only reads (for example `SHOW
+     server_version` or `redis-cli INFO server`). An installed program or an image tag shows only what is
+     installed, not what the gate uses. If no server answers at that address, or you cannot read its version,
+     the local version is "version not known", not a match. Where the two differ, or the local version is not
+     known, look for a server of the CI version that is already on this computer. Note the command that starts it, a free
+     port, the setting that points the local gate at that port, and the command that stops it.
+     Install nothing, pull no image and start no server. The owner approves an install and does it.
+     If you cannot read the CI config or one version, note that with the reason. Do not guess a version.
+   - **Review rules and reviewer.** Find the review rule files of the project: for example `REVIEW.md`,
+     `CODING_STANDARDS.md`, `.github/copilot-instructions.md`, a rules folder of a coding tool, or a file that
+     `AGENTS.md` or `CLAUDE.md` names for reviews. Find the project's own reviewer: a review agent or a review skill in the
+     repository, or a hosted reviewer that a comment or a label on the pull request starts (the CI config shows
+     it). Mark a hosted reviewer "free" only when the project's rules say that a review costs no money and no
+     paid quota, or when the user says so now. If the rules do not say it, ask the user one time. With no yes,
+     mark it "do not start". A reviewer that a label starts is "free" only when that label is also one of the
+     labels of the run. A bot that starts by itself on each pull request is one of the review bots, not this
+     reviewer.
 2. **Collect the work.** The issue tracker and the open pull requests for the goal. For a project with no
    tracker, use its board (`STATUS.md`, a roadmap). Read each item's text, not only its title.
 3. **Find the code each item changes.** Use context retrieval first, then exact search. With the remote-only
@@ -148,6 +169,22 @@ line. Do not use context retrieval or read the working files.
    - Write `briefs/<group>-verifier.md` from `references/templates/BRIEF.verifier.md` for each group that gets a
      planner. Fill every angle-bracket word.
    - Take the gate commands, the review steps, the labels and the bots from the project's own rules.
+   - Fill "Local services" in `RULES.md` from the CI services of step 1: one line for each service, or "CI runs
+     no service.", or "CI services: not known, <why>". Keep the section also when each version matches, so that
+     each builder brief can point to it. When a version differs and no matching server is installed, write that
+     on the line, and add an open question to `DECISIONS.md`: the service, the version CI uses, and the default
+     "the run uses the local version, and CI checks the other one". Add the way to change it: the owner
+     installs a server of that version and prepares again, or adds its start command, its port, the setting that
+     points the local gate at that port and its stop command to the line in `RULES.md` before the run starts. Add the same open question when the CI config
+     or one version was not read.
+   - Fill "Project review rules and reviewer" in `RULES.md` from step 1, and write the review rule files in each
+     builder brief. Write a reviewer that runs in the repository (a review agent or a review skill) with the
+     review steps of builder rule 5, not on the "Hosted reviewer" line, and
+     write "(the project's own reviewer)" after that step. For a hosted reviewer that is marked
+     "do not start", add an open question to `DECISIONS.md`: the default "do not start", and that the owner
+     can change the mark on its line in `RULES.md` to "free" before the run starts. For a reviewer that a label
+     starts, add that with the change to "free" the owner also adds that existing label to "Labels for this run" in `RULES.md` and to each
+     builder brief. Until then, leave that label out of both. The run never starts a paid bot.
    - Replace every `<orchestration folder>` with the orchestration folder, as a full path. `ba_config.py` refuses
      a folder with a space, a tab, a quote, a backslash, `$` or a backtick (also the default one), so the commands
      work without quotes. If the path holds one anyway, stop and tell the user.

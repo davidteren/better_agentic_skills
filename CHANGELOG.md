@@ -2,6 +2,19 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.14 (23 Dec 2026)
+
+A brief and the run rules now carry what a builder needs from the project: when to hand back, the labels, the services that CI uses and the review rules.
+
+- A builder brief says: hand back only after the local gate has ended and the push is on the remote, and wait until CI on the head commit has ended after the pull request is open. An early stop is the one exception (issue #45).
+- A builder brief carries the labels of the run, with "Add no other label" (issue #45).
+- Each planner brief and each builder brief names the helper's own scratch folder in the temp folder, with "Delete only your own scratch folder" (issue #45).
+- The prepare skill reads the CI config, lists the service versions that CI runs and compares them with the servers that the local gate connects to. A local version that it cannot read there is "not known", not a match. It writes them in a new section "Local services" of the run's `RULES.md`, with the command, the port and the gate setting of a matching local server. It installs nothing and starts nothing (issue #46).
+- A builder brief points to "Local services". A builder starts a server only with the command in that section, and it uses a server that already answers on the port only when that server has the version CI uses. The summary names each server that the run started, with the command that stops it, and each group whose local gate ran against another version (issue #46).
+- The prepare skill finds the review rule files of the project and its own reviewer. It writes the rule files and a hosted reviewer in a new section "Project review rules and reviewer" of the run's `RULES.md`, and a reviewer that runs in the repository with the review steps of builder rule 5. A builder brief names the rule files as required reading (issue #53).
+- The orchestrator reads the review rule files before it runs `/ce-code-review` and `/fit-review` for a builder (issue #53).
+- A builder starts a hosted reviewer of the project after the pull request is open, only when the section marks it "free". It writes "no answer" when the reviewer gives no result. A run never starts a paid bot. The summary names a reviewer that was not started or that gave no answer, and the retro form counts the findings of each reviewer for each pull request (issue #53).
+
 ## 0.8.13 (23 Dec 2026)
 
 The orchestrator's rules now cover its own limits and who writes the close.

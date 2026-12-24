@@ -1,0 +1,37 @@
+CHANGELOG.md
+  s_f2f3cc653d2b1e::t_779963bcd40b37 5-13
+plugins/ba-orchestration/.claude-plugin/plugin.json
+  s_f2f3cc653d2b1e::t_3add9c3d9ca224 3
+plugins/ba-orchestration/README.md
+  s_f2f3cc653d2b1e::t_b2f30f45246b73 87
+plugins/ba-orchestration/docs/FILES.md
+  s_f2f3cc653d2b1e::t_1c0f64c61f8b5f 297
+plugins/ba-orchestration/docs/README.md
+  s_f2f3cc653d2b1e::t_3cd0faa25f0793 49
+plugins/ba-orchestration/skills/ba-orchestration-gate/SKILL.md
+  s_f2f3cc653d2b1e::t_3a6e3356349f7a 176-180
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_f2f3cc653d2b1e::t_9b7a2c45f1cc30 80,126-130,136
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_f2f3cc653d2b1e::t_6b41760d2d5c4d 69,114-118,124
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_f2f3cc653d2b1e::t_aee0cf94ac847a 35-39
+tests/test_gate_wiring.py
+  s_f2f3cc653d2b1e::t_26c9763bff00fd 83-105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4b3f7886ebf277a48faa9c5ceaf1c4869cb30dbd",
+  "prompts": {},
+  "sessions": {
+    "s_f2f3cc653d2b1e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2938eb52-909a-4351-a182-2c6aa85aea60",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

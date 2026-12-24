@@ -1,0 +1,27 @@
+plugins/ba-orchestration/README.md
+  s_556a4db95b2d7b::t_0345d6b0394731 103
+plugins/ba-orchestration/scripts/run_snapshot.py
+  s_556a4db95b2d7b::t_dee4832c8b4e28 252
+plugins/ba-orchestration/skills/ba-orchestration-gate/SKILL.md
+  s_556a4db95b2d7b::t_ae43694c2e3795 137-139
+tests/test_run_snapshot.py
+  s_556a4db95b2d7b::t_105dda2cc5739c 213-223
+tests/test_stage_wiring.py
+  s_556a4db95b2d7b::t_bc9018df1853e0 28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6a085c8163a82a49a80eedce509feb61ee02423c",
+  "prompts": {},
+  "sessions": {
+    "s_556a4db95b2d7b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2a3593c6-9056-4675-8384-b58073884a99",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

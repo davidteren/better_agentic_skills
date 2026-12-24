@@ -210,7 +210,9 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/H
   the prepare skill does not copy it.
 - `tools/HANDOFF.md` is the form for `HANDOFF.md` ("The handoff"). The orchestrator fills it during the run, so
   the prepare skill does not copy it.
-- Every rule in the run folder calls a script by its full path: `python3 <run folder>/tools/scripts/<name>.py`.
+- Every rule in the run folder calls a script by its full path: `python3 <run folder>/tools/scripts/<name>.py`. One
+  exception: the record check of the review gate runs `gate_record.py` from the installed plugin, because each helper
+  of the run can write in `tools/scripts/`. `<plugin scripts>` in the run rules is `${CLAUDE_PLUGIN_ROOT}/scripts`.
 - When a helper hands back, follow "When a helper hands back" in `ORCHESTRATOR.md`: check the record, then make
   the `runs.jsonl` line, then change `WORKLIST.md`.
 - If `ORCHESTRATOR.md` has no such section, the run was prepared with an older version: let each helper add its

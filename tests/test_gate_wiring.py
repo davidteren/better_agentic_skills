@@ -94,8 +94,21 @@ class GateWiringTest(unittest.TestCase):
         long_form = "<orchestration folder>/<project>/<run folder>"
         self.assertIn("run:" + long_form, flat(RULES))
         for path in [RULES] + ORCHESTRATORS:
-            self.assertIn(long_form + "/tools/scripts/gate_record.py", flat(path), path.name)
+            self.assertIn('--run "%s"' % long_form, flat(path), path.name)
             self.assertNotIn("run:<run folder>", flat(path), path.name)
+
+    def test_the_gate_scripts_never_come_from_the_run_folder(self):
+        # Issue #85: each helper of a run can write in tools/scripts of the run folder.
+        self.assertIn("`<scripts>` is always `${CLAUDE_PLUGIN_ROOT}/scripts`, the folder of the installed plugin, "
+                      "also when `run:` is given. Never use `<run folder>/tools/scripts`", flat(GATE))
+        self.assertNotIn("the scripts come from `tools/scripts/`", flat(GATE))
+        for path in [RULES] + ORCHESTRATORS:
+            with self.subTest(path=path.name):
+                text = flat(path)
+                self.assertIn('python3 "<plugin scripts>/gate_record.py" check', text)
+                self.assertNotIn("tools/scripts/gate_record.py", text)
+                self.assertIn("`<plugin scripts>` is the `scripts` folder of the installed plugin", text)
+        self.assertIn("`<plugin scripts>` in the run rules is `${CLAUDE_PLUGIN_ROOT}/scripts`", flat(RUN))
 
     def test_the_record_check_looks_at_the_pushed_commit_and_the_base(self):
         # The full refspecs: a clone of one branch has no origin/<other branch> after a plain fetch.

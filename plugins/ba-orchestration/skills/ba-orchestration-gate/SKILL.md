@@ -33,8 +33,8 @@ When a config file cannot be read, the items are not known: the gate stops (step
 - `lenses:all` (default), `lenses:judging` or `lenses:cubic-loop`. `judging` is the two judging lenses,
   `/ce-code-review` and `/fit-review`. Use `judging` and `cubic-loop` when two sessions share one gate (see "In an
   orchestrated run").
-- `run:<run folder>`: optional, the full path of the run folder. The gate is part of an orchestrated run. The
-  records go to `gates/` in that run folder, and the scripts come from `tools/scripts/` in that run folder.
+- `run:<run folder>`: optional, the full path of the run folder. The gate is part of an orchestrated run. The records
+  go to `gates/` in that run folder. The scripts still come from the installed plugin.
 - `report:<path>`: optional. Where the report goes: a path outside the repository and outside each of its worktrees
   (`git worktree list`). Stop when it is inside one. Default: the `report` field of the record that step 2 finds
   (the record of the head, else the record of `<since>`), so a later call adds to the same report. With no such
@@ -55,9 +55,10 @@ When a config file cannot be read, the items are not known: the gate stops (step
 
 ## Steps
 
-`<scripts>` is `<run folder>/tools/scripts` when `run:` is given, else `${CLAUDE_PLUGIN_ROOT}/scripts`. `<place>` is
-`--run "<run folder>"` when `run:` is given, else nothing: the script then takes the folder from the config files
-(`<orchestration folder>/<project>/gates`).
+`<scripts>` is always `${CLAUDE_PLUGIN_ROOT}/scripts`, the folder of the installed plugin, also when `run:` is given.
+Never use `<run folder>/tools/scripts`: each helper of the run can write in the run folder, and these scripts decide
+if a pull request opens. `<place>` is `--run "<run folder>"` when `run:` is given, else nothing: the script then takes
+the folder from the config files (`<orchestration folder>/<project>/gates`).
 
 1. **The head.** Go to the worktree. `git status --porcelain` must print nothing. If it prints a line, stop and
    say so: a review of work that is not committed names no commit. Read the head: `git rev-parse HEAD`.

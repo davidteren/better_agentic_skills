@@ -22,7 +22,7 @@ This folder is outside every repository, so any session can write to it. Always 
 | `runs.jsonl` | One line per helper hand-back: model, effort, pull request, findings, outcome and cost. Made by the orchestrator. |
 | `github-writes.jsonl` | One line per GitHub write of the run (comment, reply, label, review request, pull request, issue, edit, merge). Written with `tools/scripts/github_writes.py log`. |
 | `returns/` | One hand-back record per helper, checked by a script. |
-| `gates/` | One gate record per reviewed head commit. Written and checked with `tools/scripts/gate_record.py`. |
+| `gates/` | One gate record per reviewed head commit. Written and checked with `gate_record.py` of the installed plugin, not with the copy in `tools/scripts/`. |
 | `tools/` | The scripts and schemas this run uses. Copied by the run skill. |
 | `LOCK` | The session that runs this run now. |
 | `HANDOFF.md` | For a new session: where the run is, the steps left and the start prompt. The orchestrator keeps it current, unless the `handoff` setting is `false`. |

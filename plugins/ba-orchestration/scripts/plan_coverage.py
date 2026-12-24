@@ -2,7 +2,7 @@
 """Check the file names of a pull request against the plan's "Units and files" table.
 
 Usage:
-  plan_coverage.py <plan.md> <pull-request.diff> [--run-name NAME]
+  plan_coverage.py <plan.md> <pull-request.diff> [--run-name NAME] [--plan-copy PATH]
 
 It reads the plan and the diff and prints one line per unit, then each changed
 file that the plan does not name, and each run-folder file. It writes nothing.
@@ -15,6 +15,10 @@ path the plan does not name whose first part is a run-folder folder (plans/,
 reports/, returns/, state/, briefs/) or whose file name is a run-folder file
 name (WORKLIST.md, RULES.md, runs.jsonl and the others in RUN_ONLY_NAMES).
 A repository's own docs/plans/ is not a run-folder folder.
+
+--plan-copy is the path of the plan copy in the repository, as the diff names it, for example
+docs/plans/2026-01-15-billing-fixes-A-plan.md. That file is then neither out of scope nor a
+run-folder file, and one line says if its text is the same as the plan.
 
 Exit codes:
   0 nothing found. Units the plan names no file for are listed as
@@ -30,7 +34,7 @@ import re
 import sys
 from pathlib import Path
 
-USE = "use: plan_coverage.py <plan.md> <pull-request.diff> [--run-name NAME]"
+USE = "use: plan_coverage.py <plan.md> <pull-request.diff> [--run-name NAME] [--plan-copy PATH]"
 RUN_ONLY_NAMES = ("ORCHESTRATOR.md", "WORKLIST.md", "runs.jsonl", "STATE.md", "LOCK", "LIMIT", "QUEUE.md",
                   "RULES.md", "DECISIONS.md", "SUMMARY.md", "RETRO.md",
                   "github-writes.jsonl", "HANDOFF.md")
@@ -125,10 +129,47 @@ def covers(plan_path, changed):
     return changed == plan_path or changed.startswith(plan_path.rstrip("/") + "/")
 
 
-def coverage(units, changed, run_name=None):
+def added_file_text(diff_text, path):
+    """Return the text of path when the diff adds it as one whole new file, else None."""
+    sections = []
+    for line in diff_text.split("\n"):
+        if line.startswith("diff --git "):
+            sections.append([])
+        if sections:
+            sections[-1].append(line)
+    found = []
+    for lines in sections:
+        start = next((index for index, line in enumerate(lines) if line.startswith("@@")), len(lines))
+        names = [line.split("\t")[0] for line in lines[:start]]
+        new = [unquote(name[4:]) for name in names if name.startswith("+++ ")]
+        if new == ["b/" + path]:
+            found.append(("--- /dev/null" in names, lines[start + 1:]))
+    if len(found) != 1 or not found[0][0]:
+        return None
+    text = []
+    for line in found[0][1]:
+        if line.startswith("+"):
+            text.append(line[1:])
+        elif line and line != "\\ No newline at end of file":
+            return None  # a context line, a removed line or a second hunk
+    return "\n".join(text)
+
+
+def plan_copy_state(plan_text, diff_text, changed, path):
+    if path not in changed:
+        return "missing"
+    text = added_file_text(diff_text, path)
+    if text is None:
+        return "not compared"
+    return "same" if text.rstrip("\n") == plan_text.rstrip("\n") else "differs"
+
+
+def coverage(units, changed, run_name=None, plan_copy=None):
     planned = [path for _, paths in (units or []) for path in paths]
     run_files, outside = [], []
     for path in changed:
+        if path == plan_copy:
+            continue
         named = any(covers(plan_path, path) for plan_path in planned)
         parts = path.split("/")
         run_shaped = parts[-1] in RUN_ONLY_NAMES or (len(parts) > 1 and parts[0] in RUN_ONLY_FOLDERS)
@@ -151,6 +192,10 @@ def coverage(units, changed, run_name=None):
     return {"units": rows, "out_of_scope": outside, "run_files": run_files}
 
 
+PLAN_COPY_LINES = {"same": "same as the plan", "missing": "missing from the diff", "differs": "differs from the plan",
+                   "not compared": "not compared (the diff does not add the whole file)"}
+
+
 def render(result, changed_count, why_not_checked=None):
     lines = ["changed files: %d" % changed_count]
     if why_not_checked:
@@ -167,32 +212,41 @@ def render(result, changed_count, why_not_checked=None):
             lines.append(text + ")")
         lines.extend("out of scope change: " + path for path in result["out_of_scope"])
     lines.extend("run-folder file: " + path for path in result["run_files"])
+    copy_state, copy_path = result.get("plan_copy", (None, None))
+    if copy_state:
+        lines.append("plan copy: %s: %s" % (PLAN_COPY_LINES[copy_state], copy_path))
     if why_not_checked:
         lines.append("file check: not checked")
         return 1, lines
     counts = [("not done", sum(1 for row in result["units"] if row["status"] == "not done")),
               ("partly", sum(1 for row in result["units"] if row["status"] == "partly")),
               ("out of scope", len(result["out_of_scope"])),
-              ("run-folder files", len(result["run_files"]))]
+              ("run-folder files", len(result["run_files"])),
+              ("plan copy", int(copy_state in ("missing", "differs")))]
     found = ["%s: %d" % pair for pair in counts if pair[1]]
     skipped = sum(1 for row in result["units"] if row["status"] == "not checked")
+    unchecked = ["units not checked: %d" % skipped] if skipped else []
+    if copy_state == "not compared":
+        unchecked.append("plan copy: not compared")
     if found:
         lines.append("file check: findings (%s)" % ", ".join(found))
-    elif skipped:
-        lines.append("file check: nothing found (units not checked: %d)" % skipped)
+    elif unchecked:
+        lines.append("file check: nothing found (%s)" % ", ".join(unchecked))
     else:
         lines.append("file check: nothing found")
     lines.append(LAST_LINE)
     return (1 if found else 0), lines
 
 
-def check(plan_path, diff_path, run_name=None):
+def check(plan_path, diff_path, run_name=None, plan_copy=None):
     if not plan_path.is_file():
         return 1, "not checked: no plan file at %s. Give the path of the plan in the run folder." % plan_path
     if not diff_path.is_file():
         return 1, "not checked: no diff file at %s. Save the diff of the pull request there first." % diff_path
-    units = plan_units(plan_path.read_text(encoding="utf-8"))
-    changed = changed_files(diff_path.read_text(encoding="utf-8", errors="replace"))
+    plan_text = plan_path.read_text(encoding="utf-8")
+    diff_text = diff_path.read_text(encoding="utf-8", errors="replace")
+    units = plan_units(plan_text)
+    changed = changed_files(diff_text)
     why = None
     if not changed:
         why = "the diff names no file. Did `gh pr diff` fail?"
@@ -200,7 +254,10 @@ def check(plan_path, diff_path, run_name=None):
         why = 'the plan has no section "Units and files". Check the units by reading the plan.'
     elif not any(paths for _, paths in units):
         why = 'the "Units and files" table names no file. Check the units by reading the plan.'
-    code, lines = render(coverage(None if why else units, changed, run_name), len(changed), why)
+    result = coverage(None if why else units, changed, run_name, plan_copy)
+    if plan_copy is not None:
+        result["plan_copy"] = (plan_copy_state(plan_text, diff_text, changed, plan_copy), plan_copy)
+    code, lines = render(result, len(changed), why)
     return code, "\n".join(lines)
 
 
@@ -218,6 +275,7 @@ def build_parser():
     parser.add_argument("plan")
     parser.add_argument("diff")
     parser.add_argument("--run-name")
+    parser.add_argument("--plan-copy", help="the path of the plan copy, relative to the repository root")
     return parser
 
 
@@ -231,10 +289,14 @@ def main(argv=None):
     if args.run_name is not None and ("/" in args.run_name or not args.run_name.strip()):
         print("--run-name is the name of the run folder, not a path (got: %s)" % args.run_name, file=sys.stderr)
         return 2
+    if args.plan_copy is not None and any(part in ("", ".", "..") for part in args.plan_copy.split("/")):
+        print("--plan-copy is the path of the plan copy, relative to the repository root (got: %s)" % args.plan_copy,
+              file=sys.stderr)
+        return 2
     try:
         plan_path = Path(args.plan).expanduser().resolve()
         diff_path = Path(args.diff).expanduser().resolve()
-        code, message = check(plan_path, diff_path, args.run_name)
+        code, message = check(plan_path, diff_path, args.run_name, args.plan_copy)
     except Exception as error:  # a crash must never look like exit 1
         print("error: unexpected failure in check: %r" % (error,), file=sys.stderr)
         return 2

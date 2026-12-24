@@ -223,6 +223,7 @@ class PlanCoverageTest(unittest.TestCase):
         before = {p: p.stat().st_mtime_ns for f in folders for p in f.rglob("*")}
         run(PLAN, SEEDED / "clean.diff", "--run-name", RUN_NAME)
         run(PLAN, SEEDED / "run-folder-file.diff", "--run-name", RUN_NAME)
+        run(PLAN, SEEDED / "clean.diff", "--run-name", RUN_NAME, "--plan-copy", "docs/plans/R-A-plan.md")
         after = {p: p.stat().st_mtime_ns for f in folders for p in f.rglob("*")}
         self.assertEqual(before, after)
 
@@ -238,6 +239,145 @@ class PlanCoverageTest(unittest.TestCase):
             code = module.main([str(PLAN), str(SEEDED / "clean.diff")])
         self.assertEqual(code, 2)
         self.assertIn("error: unexpected failure in check", err.getvalue())
+
+
+def added(path, text, last_newline=True):
+    """The diff section of a new file, as git writes it."""
+    lines = text.rstrip("\n").split("\n")
+    return ("diff --git a/%s b/%s\nnew file mode 100644\nindex 0000000..1111111\n--- /dev/null\n+++ b/%s\n"
+            "@@ -0,0 +1,%d @@\n" % (path, path, path, len(lines))
+            + "".join("+%s\n" % line for line in lines)
+            + ("" if last_newline else "\\ No newline at end of file\n"))
+
+
+class PlanCopyTest(unittest.TestCase):
+    COPY = "docs/plans/R-A-plan.md"
+    # The blank line and the lines that look like diff headers are part of the compare.
+    TEXT = ("# Plan\n\n-- a/x.md\n++ b/x.md\n@@ x\ndiff --git a/x b/x\n\n## Units and files\n\n"
+            "| Unit | Item | Files |\n|---|---|---|\n| U1 | #1 | `a.py` |\n")
+
+    def check(self, diff, *options, plan=None, newline="\n"):
+        folder = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, str(folder), True)
+        plan_path, diff_path = folder / "A-plan.md", folder / "pr.diff"
+        plan_path.write_text(plan or self.TEXT, encoding="utf-8")
+        diff_path.write_bytes(diff.replace("\n", newline).encode("utf-8"))
+        result = run(plan_path, diff_path, *options)
+        return result.returncode, result.stdout + result.stderr
+
+    def code(self):
+        return added("a.py", "x = 1\n")
+
+    def test_the_plan_copy_is_no_finding(self):
+        diff = added(self.COPY, self.TEXT) + self.code()
+        code, out = self.check(diff, "--plan-copy", self.COPY)
+        self.assertEqual(code, 0, out)
+        self.assertIn("\nplan copy: same as the plan: %s\nfile check: nothing found\n" % self.COPY, out)
+        self.assertNotIn("out of scope", out)
+        code, out = self.check(diff)
+        self.assertEqual(code, 1)
+        self.assertIn("out of scope change: " + self.COPY, out)
+        self.assertNotIn("plan copy", out)
+
+    def test_a_copy_in_a_top_level_plans_folder_is_no_run_file(self):
+        diff = added("plans/R-A-plan.md", self.TEXT) + self.code()
+        code, out = self.check(diff, "--plan-copy", "plans/R-A-plan.md")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("run-folder file:", out)
+        self.assertIn("run-folder file: plans/R-A-plan.md", self.check(diff)[1])
+
+    def test_a_copy_under_the_run_name_is_no_run_file(self):
+        diff = added("docs/R/A-plan.md", self.TEXT) + self.code()
+        code, out = self.check(diff, "--run-name", "R", "--plan-copy", "docs/R/A-plan.md")
+        self.assertEqual(code, 0, out)
+        self.assertNotIn("run-folder file:", out)
+
+    def test_a_missing_copy_is_a_finding(self):
+        code, out = self.check(self.code(), "--plan-copy", self.COPY)
+        self.assertEqual(code, 1)
+        self.assertIn("plan copy: missing from the diff: " + self.COPY, out)
+        self.assertIn("file check: findings (plan copy: 1)\n", out)
+
+    def test_a_changed_copy_is_a_finding(self):
+        diff = added(self.COPY, self.TEXT.replace("# Plan", "# The plan")) + self.code()
+        code, out = self.check(diff, "--plan-copy", self.COPY)
+        self.assertEqual(code, 1)
+        self.assertIn("plan copy: differs from the plan: " + self.COPY, out)
+        self.assertIn("file check: findings (plan copy: 1)\n", out)
+
+    def test_line_ends_do_not_count(self):
+        for name, diff, newline in (("crlf", added(self.COPY, self.TEXT), "\r\n"),
+                                    ("no last newline", added(self.COPY, self.TEXT, last_newline=False), "\n")):
+            with self.subTest(name):
+                code, out = self.check(diff + self.code(), "--plan-copy", self.COPY, newline=newline)
+                self.assertEqual(code, 0, out)
+                self.assertIn("plan copy: same as the plan", out)
+
+    def test_a_diff_that_only_edits_the_copy_is_not_compared(self):
+        edit = ("diff --git a/{0} b/{0}\nindex 1..2 100644\n--- a/{0}\n+++ b/{0}\n@@ -1,2 +1,2 @@\n-# Old\n+# Plan\n"
+                " text\n".format(self.COPY))
+        code, out = self.check(edit + self.code(), "--plan-copy", self.COPY)
+        self.assertEqual(code, 0, out)
+        self.assertIn("plan copy: not compared (the diff does not add the whole file): " + self.COPY, out)
+        self.assertIn("\nfile check: nothing found (plan copy: not compared)\n", out)
+
+    def test_not_compared_is_counted_after_the_units(self):
+        plan = self.TEXT + "| U2 | none | |\n"
+        diff = "diff --git a/{0} b/{0}\nnew file mode 100644\nindex 0..1\n".format(self.COPY) + self.code()
+        code, out = self.check(diff, "--plan-copy", self.COPY, plan=plan)
+        self.assertEqual(code, 0, out)
+        self.assertIn("\nfile check: nothing found (units not checked: 1, plan copy: not compared)\n", out)
+
+    def test_two_sections_for_the_copy_are_not_compared(self):
+        section = added(self.COPY, self.TEXT)
+        code, out = self.check(section + self.code() + section, "--plan-copy", self.COPY)
+        self.assertEqual(code, 0, out)
+        self.assertIn("plan copy: not compared", out)
+
+    def test_an_empty_copy_is_not_compared(self):
+        empty = "diff --git a/{0} b/{0}\nnew file mode 100644\nindex 0000000..e69de29\n".format(self.COPY)
+        code, out = self.check(empty + self.code(), "--plan-copy", self.COPY)
+        self.assertEqual(code, 0, out)
+        self.assertIn("plan copy: not compared", out)
+
+    def test_the_copy_line_is_printed_when_the_check_is_not_checked(self):
+        plan = "# Plan\n\nNo table.\n"
+        code, out = self.check(added(self.COPY, plan), "--plan-copy", self.COPY, plan=plan)
+        self.assertEqual(code, 1)
+        self.assertIn("\nplan copy: same as the plan: %s\nfile check: not checked" % self.COPY, out)
+
+    def test_other_files_in_the_folder_stay_out_of_scope(self):
+        diff = added(self.COPY, self.TEXT) + added("docs/plans/other.md", "x\n") + self.code()
+        code, out = self.check(diff, "--plan-copy", self.COPY)
+        self.assertEqual(code, 1)
+        self.assertIn("out of scope change: docs/plans/other.md", out)
+        self.assertIn("file check: findings (out of scope: 1)", out)
+
+    def test_other_run_files_stay_run_files(self):
+        diff = added(self.COPY, self.TEXT) + added("reports/A.md", "x\n") + self.code()
+        code, out = self.check(diff, "--plan-copy", self.COPY)
+        self.assertEqual(code, 1)
+        self.assertIn("run-folder file: reports/A.md", out)
+
+    def test_a_planned_copy_counts_as_planned(self):
+        plan = self.TEXT.replace("`a.py`", "`a.py`, `%s`" % self.COPY)
+        code, out = self.check(added(self.COPY, plan) + self.code(), "--plan-copy", self.COPY, plan=plan)
+        self.assertEqual(code, 0, out)
+        self.assertIn("unit U1: files changed (changed: 2 of 2)", out)
+        self.assertIn("plan copy: same as the plan", out)
+
+    def test_wrong_use(self):
+        for value in ("/abs/x.md", "../x.md", "./x.md", "a//b.md", ""):
+            with self.subTest(value=value):
+                result = run(PLAN, SEEDED / "clean.diff", "--plan-copy", value)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("--plan-copy is the path of the plan copy", result.stderr)
+
+    def test_added_file_text(self):
+        quoted = added("X", "a\n\nb\n").replace("b/X", '"b/caf\\303\\251.md"').replace("a/X", '"a/caf\\303\\251.md"')
+        self.assertIn('+++ "b/caf\\303\\251.md"', quoted)
+        self.assertEqual(pc.added_file_text(quoted, "caf\u00e9.md"), "a\n\nb")
+        self.assertIsNone(pc.added_file_text("--- /dev/null\n+++ b/x.md\n@@ -0,0 +1 @@\n+a\n", "x.md"))
 
 
 class SeededPullRequestTest(unittest.TestCase):

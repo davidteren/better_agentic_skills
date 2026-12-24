@@ -179,7 +179,9 @@ merged, do only steps 9 and 10: `verify` changes nothing, and step 10 asks befor
    review threads that do not end with a reply of this account" names resolved threads whose last comment is not a
    reply from this account (somebody else wrote it, or the thread has one comment only). Read each one. If one holds a
    finding with no answer, answer it on that thread yourself (a fix or a reply, as step 5 says), then go back to
-   step 6. Then ask:
+   step 6. A note with "has no review on its head" names review bots that wrote a review on a pull request of the plan
+   and none on this head commit. A bot can still be at work, or it has nothing to say. Do not wait for it. The owner
+   decides. Then ask:
    "Merge #<N> at <commit> into <main> with a merge commit, and then remove the local worktree <worktree> and the
    local branch <head branch of N>? A merge cannot be taken back."
    When step 10 has nothing to remove, or when this session runs in that worktree, leave out the part about the

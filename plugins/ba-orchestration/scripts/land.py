@@ -38,7 +38,9 @@ status  The check before one merge. It fetches the main branch and the head bran
         merge method and the moment), or when the repository does not allow a merge commit.
         A pull request with no check that ran and passed (a skipped or neutral check did not), a reviewer who asks
         for changes, a repository that deletes a head branch after its merge, and a resolved review thread that does
-        not end with a reply of the account of this session give a `note:` line.
+        not end with a reply of the account of this session give a `note:` line. So does a bot that wrote a review
+        on this pull request or on an earlier one of the plan, and none on the head commit: it can still be at work.
+        A bot that wrote no review on these pull requests is not known, so no line names it.
         The gate record of the head must pass (gate_record.py check with --base). When the head has no record and
         is a merge of the main branch that git makes with no conflict, the record of the commit below that merge
         counts. A record that is there and fails always refuses. A `skipped:` or `note:` line of a record that
@@ -552,6 +554,15 @@ def status(run, checkout, number, main, allow_missing_gate_record):
     if resolved_urls:
         notes.append("#%d has resolved review threads that do not end with a reply of this account: %d. %s"
                      % (number, len(resolved_urls), " ".join(resolved_urls)))
+    bots = {}
+    for one in data["order"][:index + 1]:
+        for login, commit in bot_reviews(repo, one["number"]):
+            bots[login] = bots.get(login, False) or (one["number"] == number and commit == head)
+    silent = sorted(login for login, reviewed in bots.items() if not reviewed)
+    if silent:
+        notes.append("#%d has no review on its head %s from: %s. Each one is a bot that wrote a review on a pull "
+                     "request of the plan. It can still be at work, or it has nothing to say on this commit."
+                     % (number, head, ", ".join(silent)))
     gate_problems, gate_notes, gate_line = gate(run, checkout, main_ref, number, head, allow_missing_gate_record)
     say("#%d %s" % (number, pr["title"]))
     say("checks: %d passed, %d skipped, %d wait, %d failed" % (passed, skipped, len(waiting), len(failed)))
@@ -568,6 +579,17 @@ def status(run, checkout, number, main, allow_missing_gate_record):
     (run / "land" / "ready.json").write_text(json.dumps(ready, indent=2) + "\n", encoding="utf-8")
     say("ready: #%d at %s" % (number, head))
     return 0
+
+
+def bot_reviews(repo, number):
+    """Return (login, commit) for each review of a pull request that an account of the type Bot wrote."""
+    path = "repos/%s/pulls/%d/reviews" % (repo, number)
+    code, out, error = run_gh(["api", "--paginate", path, "--jq",
+                               ".[] | [.user.login, .user.type, .commit_id] | @json"])
+    if code != 0:
+        raise Stop("gh api %s failed: %s" % (path, error))
+    rows = [json.loads(line) for line in out.split("\n") if line.strip()]
+    return [(login, commit) for login, kind, commit in rows if kind == "Bot" and isinstance(login, str)]
 
 
 def own_comments(repo, number):

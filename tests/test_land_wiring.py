@@ -78,7 +78,8 @@ class LandSkillTest(unittest.TestCase):
                       "Set its base", "is a draft", "is closed and not merged", "suggested:",
                       "has a merge queue", "does not allow a merge commit", "first saw the head",
                       "holds a time in the future", "the head branch of",
-                      "resolved review threads that do not end with a reply of this account"):
+                      "resolved review threads that do not end with a reply of this account",
+                      "has no review on its head"):
             with self.subTest(words=words):
                 self.assertIn(words, script)
                 self.assertIn(words, text)

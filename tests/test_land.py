@@ -54,6 +54,7 @@ class Project:
         self.prs, self.threads, self.thread_pages, self.gates = {}, [], None, {}
         self.comments, self.code_comments, self.reviews = [], [], []
         self.github_main = None
+        self.bot_reviews = {}
         self.login, self.gh_fails, self.lost_threads = "owner", False, 0
         self.queue, self.merge_commit, self.deletes_branch = False, True, False
 
@@ -117,6 +118,9 @@ class Project:
             branch = args[1].split("/heads/", 1)[1]
             commit = self.github_main or git(self.origin, "rev-parse", "refs/heads/" + branch)
             return 0, json.dumps({"ref": "refs/heads/" + branch, "object": {"type": "commit", "sha": commit}}), ""
+        if args[:2] == ["api", "--paginate"] and "commit_id" in args[-1]:
+            rows = self.bot_reviews.get(int(args[2].split("/")[-2]), [])
+            return 0, "".join(json.dumps(row) + "\n" for row in rows), ""
         if args[:2] == ["api", "--paginate"]:
             path = args[2].split("?")[0]
             rows = {"issues/1/comments": self.comments, "pulls/1/comments": self.code_comments,
@@ -736,6 +740,42 @@ class StatusTests(Base):
             # The limit that stays: a whole number above 0 is taken as a time, so 1 ends the wait.
             seen.write_text(json.dumps({head: 1}), encoding="utf-8")
             self.assertEqual(self.status(1)[0], 0)
+
+    def test_a_review_bot_with_no_review_on_the_head_is_a_note(self):
+        first, second = self.stack()
+        self.assertEqual(self.plan(1, 2)[0], 0)
+        self.p.merge(1)
+        self.p.prs[2]["baseRefName"] = "main"
+        git(self.p.work, "checkout", "--quiet", "feat/b")
+        git(self.p.work, "merge", "--quiet", "--no-edit", "main")
+        head = self.p.push("feat/b")
+        self.p.prs[2]["headRefOid"] = head
+        self.p.gates[head] = PASS
+        self.p.bot_reviews = {
+            1: [["a-bot[bot]", "Bot", first], ["b-bot[bot]", "Bot", first], ["person", "User", first],
+                [None, None, first]],
+            2: [["a-bot[bot]", "Bot", second], ["b-bot[bot]", "Bot", head]]}
+        code, out, _ = self.status(2)
+        self.assertEqual(code, 0, out)
+        note = ("note: #2 has no review on its head %s from: a-bot[bot]. Each one is a bot that wrote a review on a "
+                "pull request of the plan." % head)
+        self.assertIn(note, out)
+        self.assertLess(out.index(note), out.index("ready: #2 at "))
+        self.assertNotIn("b-bot", out)
+        self.assertNotIn("person", out)
+        self.p.bot_reviews[2].append(["a-bot[bot]", "Bot", head])
+        self.assertNotIn("has no review on its head", self.status(2)[1])
+
+    def test_a_review_list_that_fails_exits_2(self):
+        self.one()
+
+        def no_reviews(args):
+            return (1, "", "HTTP 502") if "commit_id" in args[-1] else self.p.gh(args)
+
+        with mock.patch.object(land, "run_gh", no_reviews):
+            code, out, err = self.status(1)
+        self.assertEqual(code, 2, out)
+        self.assertIn("gh api repos/%s/pulls/1/reviews failed: HTTP 502" % REPO, err)
 
     def test_a_short_list_of_threads_exits_2(self):
         self.one()

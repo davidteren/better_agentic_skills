@@ -180,10 +180,10 @@ merged, do only steps 9 and 10: `verify` changes nothing, and step 10 asks befor
    `ready:` line, and the lines `checks:`, `threads:`, `gate:` and each `note:` of that call. A note with "resolved
    review threads that do not end with a reply of this account" names resolved threads whose last comment is not a
    reply from this account (somebody else wrote it, the reply of this account is not submitted yet, or the thread has
-   one comment only). Read each one. If one holds a finding with no answer, answer it on that thread yourself (a fix or
-   a reply, as step 5 says), then go back to step 6. A note with "has no review on its head" names review bots that wrote a review on a pull request of the plan
-   and none on this head commit. A bot can still be at work, or it has nothing to say. Do not wait for it. The owner
-   decides. Then ask:
+   one comment only). Read each one. If one holds a finding with no answer, answer it on that thread yourself (a fix
+   or a reply, as step 5 says), then go back to step 6. A note with "has no review on its head" names review bots that
+   wrote a review on a pull request of the plan and none on this head commit. A bot can still be at work, or it has
+   nothing to say. Do not wait for it. The owner decides. Then ask:
    "Merge #<N> at <commit> into <main> with a merge commit, and then remove the local worktree <worktree> and the
    local branch <head branch of N>? A merge cannot be taken back."
    When step 10 has nothing to remove, or when this session runs in that worktree, leave out the part about the
@@ -202,14 +202,14 @@ merged, do only steps 9 and 10: `verify` changes nothing, and step 10 asks befor
      the lines of `status`, and tell the owner.
 9. **Verify.** Run
    `python3 '<scripts>/land.py' verify --run '<run>' --repo '<repo>' --checkout '<checkout>' --pr <N> --main '<main>'`.
-   It checks that the merge is a merge commit on `<main>`, and that each commit that a comment, a reply or a review of this account
-   names is on `<main>`. Show the owner each `note:` line. A note says that `status` did not check the merged commits
-   together: `<main>` moved between `status` and the merge, or the merge was made without this skill. GitHub pins only
-   the head commit of a merge. The repository setting "Require branches to be up to date before merging" closes that
-   gap, and only the owner decides on it. On exit 1 or 2, stop before the next pull request, show the lines, and let
-   the owner say how to go on. The merge itself stays. For a line that names a comment, the owner edits that comment
-   so that it names a commit on `<main>`. To go on past a refusal, the owner says so in this session. A later call
-   with the same inputs stops here again, until the owner says in that session to go on.
+   It checks that the merge is a merge commit on `<main>`, and that each commit that a comment, a reply or a review of
+   this account names is on `<main>`. Show the owner each `note:` line. A note says that `status` did not check the
+   merged commits together: `<main>` moved between `status` and the merge, or the merge was made without this skill.
+   GitHub pins only the head commit of a merge. The repository setting "Require branches to be up to date before
+   merging" closes that gap, and only the owner decides on it. On exit 1 or 2, stop before the next pull request, show
+   the lines, and let the owner say how to go on. The merge itself stays. For a line that names a comment, the owner
+   edits that comment so that it names a commit on `<main>`. To go on past a refusal, the owner says so in this
+   session. A later call with the same inputs stops here again, until the owner says in that session to go on.
 10. **Clean up.** Do this only when the owner agreed to it: in the answer to step 7 for this merge, or, for a pull
     request that was merged already, in the answer to this question, asked one time: "#<N> is merged. Remove the local
     worktree <worktree> and the local branch <head branch of N>?" When there is no worktree, do not ask. If this

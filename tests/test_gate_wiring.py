@@ -159,6 +159,7 @@ class GateWiringTest(unittest.TestCase):
                 text = flat(path)
                 self.assertIn("After its push, run the fetch again and then the check", text)
                 self.assertIn("Run the fetch and the record check again: when the builder pushed", text)
+                self.assertIn("A review that `DECISIONS.md` waives does not have to run for this. The commits", text)
                 second = text.split("**The judging reviews, a second time.**", 1)[1]
                 self.assertIn("does not start at the base (the base moved), run the judging call again first", second)
                 self.assertIn("with `--patch` in place of `--stat --summary`", second)

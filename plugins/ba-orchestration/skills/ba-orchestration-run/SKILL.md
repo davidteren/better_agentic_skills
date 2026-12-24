@@ -20,7 +20,8 @@ The helpers of a run call these. Check 5 of "Checks before the run" checks them 
 | Augment context retrieval | MCP server, optional | `codebase-retrieval`. Without it, use exact search (`grep`, `rg`). |
 
 With a `review_lenses` list of your own, the run does not need the items of a default lens that is not in the
-list. A lens in the list that is not a default lens must be an installed skill.
+list, unless a stage of the run uses that skill. A lens in the list that is not a default lens must be an
+installed skill. `check_deps.py --run` names what the run needs.
 
 The install commands are in "Requires" in the plugin's `README.md`.
 

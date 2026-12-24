@@ -10,6 +10,8 @@ A project can name its own review lenses and one skill for each stage of a run. 
 - The prepare skill writes them into `run-config.yml` in the run folder. `ba_config.py run-settings` prints them.
 - `check_deps.py`, `handback.py`, `gate_record.py` and the run pane read the lens list from there. `ba_config.py` holds the one default list. A run with `review_lenses: gr-verify` needs no cubic and no expectation-fit.
 - `check_deps.py` takes `--run`, checks each lens and stage skill of your own as an installed skill, and prints `not needed:` for an item that no lens uses. A missing stage skill cannot be skipped.
+- The run pane shows a problem when a helper skipped the stage skill of its role.
+- `write-run` never changes an existing `run-config.yml`. It prints a `Not applied:` line when the project settings differ from that file. A `run-config.yml` with no `review_lenses` line is not valid.
 - `check_deps.py` and `gate_record.py` now read the ba-orchestration config files. A config file that is not valid, or a project file that git tracks, gives exit 2 with an `error:` line that names the file.
 - In a run with no `cubic-loop`, `gate_record.py write` takes `--since` with only `--open` counts.
 - `ba-run-verifier` gets the Skill tool, for a `stage_verify` skill.

@@ -235,7 +235,9 @@ line. Do not use context retrieval or read the working files.
    - Stage skills and review lenses: when the run folder is written, with its `WORKLIST.md`, run
      `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" write-run --cwd <project folder> --run <run folder>`.
      `write-run` copies them from the project file into `run-config.yml`. A later change of the project file does not
-     reach this run.
+     reach this run. On any exit but 0, stop the prepare and show the message: the run has no valid settings. On a
+     "Not applied:" line, the run folder keeps an earlier file: show the line to the user and ask which values this
+     run uses.
    - Put each open question in `DECISIONS.md` with a default, so the run does not need an answer.
    - If code-mapping helpers wrote maps, copy every file in `.prepare-scratch/maps/` into the run folder under
      `maps/`, then delete `<orchestration folder>/<project>/.prepare-scratch/maps/`. A later prepare must not

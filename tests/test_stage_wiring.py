@@ -20,11 +20,13 @@ WIRING = {
     TEMPLATES / "BRIEF.verifier.md": ["Stage skill:", "You still change nothing"],
     TEMPLATES / "README.md": ["`run-config.yml`"],
     SKILLS / "ba-orchestration-prepare" / "SKILL.md": [
-        'ba_config.py" write-run --cwd <project folder> --run <run folder>', "A missing stage skill cannot be skipped"],
+        'ba_config.py" write-run --cwd <project folder> --run <run folder>', "A missing stage skill cannot be skipped",
+        "On any exit but 0, stop the prepare", '"Not applied:" line'],
     SKILLS / "ba-orchestration-run" / "SKILL.md": [
         'check_deps.py" --cwd <repository> --run "<run folder>"', "run settings not valid", "does not waive it",
         "stage skill missing"],
-    SKILLS / "ba-orchestration-status" / "SKILL.md": ["`run-config.yml`"],
+    SKILLS / "ba-orchestration-status" / "SKILL.md": [
+        "in place of `ce-code-review`, `fit-review` and `cubic-loop`", "the stage skill of its role"],
     SKILLS / "ba-orchestration-setup" / "SKILL.md": ["`review_lenses`", "`stage_*`"],
 }
 
@@ -59,8 +61,13 @@ class StageWiringTest(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             self.assert_holds(path.name, text, [
                 "run-settings", "Stage skill:", "stage_open_pr", "stage_verify", "run with its own lenses",
-                "If no pull request exists for the branch", "Do not call the skill a second time"])
-            words = ("run-settings", "Stage skill:", "stage_open_pr", "stage_verify", "run with its own lenses")
+                "If no pull request exists for the branch", "Do not call the skill a second time",
+                "The two bullets above hold for the judging lenses of the run in place of `ce-code-review` and "
+                "`fit-review`: read the review rule files when at least one judging lens runs, and a \"subagent:\" skip "
+                "of any judging lens starts the judging call.",
+                "names that skill in `tools_skipped` or in neither list", "each judging lens of the run ran on"])
+            words = ("run-settings", "Stage skill:", "stage_open_pr", "stage_verify", "run with its own lenses",
+                     "each judging lens of the run ran on")
             added.append([line for line in text.splitlines() if any(word in line for word in words)])
         self.assertEqual(added[0], added[1])
 

@@ -104,7 +104,7 @@ class GateWiringTest(unittest.TestCase):
                 self.assertIn("This case counts one time for each group", text)
                 self.assertIn("reviewed by the builder's lens only", text)
                 self.assertIn("second judging run on <head>, <n> findings left for David", text)
-                self.assertIn("run the gate at the top level on <head> with run:", text)
+                self.assertIn("run the gate at the top level on <head> with base:<base branch> lenses:judging run:", text)
                 self.assertIn("run the judging call of builder rule 5 again on the pushed head", text)
                 self.assertIn("do not run the judging call a third time", text)
 
@@ -122,7 +122,9 @@ class GateWiringTest(unittest.TestCase):
         long_form = "<orchestration folder>/<project>/<run folder>"
         self.assertIn("run:" + long_form, flat(RULES))
         for path in [RULES] + ORCHESTRATORS:
-            self.assertIn('--run "%s"' % long_form, flat(path), path.name)
+            # Each record check, not only one command of the file.
+            runs = re.findall(r'gate_record\.py" check [^`]*?--run "([^"]*)"', flat(path))
+            self.assertEqual(set(runs), {long_form}, path.name)
             self.assertNotIn("run:<run folder>", flat(path), path.name)
 
     def test_the_gate_scripts_never_come_from_the_run_folder(self):
@@ -138,6 +140,28 @@ class GateWiringTest(unittest.TestCase):
                 self.assertNotIn("tools/scripts/gate_record.py", text)
                 self.assertIn("`<plugin scripts>` is the `scripts` folder of the installed plugin", text)
         self.assertIn("`<plugin scripts>` in the run rules is `${CLAUDE_PLUGIN_ROOT}/scripts`", flat(RUN))
+
+    def test_a_run_of_before_0_8_25_does_not_check_with_the_copy(self):
+        self.assertIn("run the record check with `${CLAUDE_PLUGIN_ROOT}/scripts/gate_record.py` in its place", flat(RUN))
+        self.assertIn("run the check with `<scripts>/gate_record.py` in its place", flat(GATE))
+
+    def test_a_gate_run_for_the_owner_names_the_judging_lenses(self):
+        # The default lenses:all runs /cubic-loop, also when the run waives it.
+        for path in [GATE] + ORCHESTRATORS:
+            with self.subTest(path=path.name):
+                calls = re.findall(r'run the gate at the top level on <head> with ([^"]*)"', flat(path))
+                self.assertEqual(len(calls), 1)
+                self.assertIn("base:<base branch> lenses:judging run:", calls[0])
+
+    def test_the_orchestrator_checks_the_new_head_and_the_new_base(self):
+        for path in ORCHESTRATORS:
+            with self.subTest(path=path.name):
+                text = flat(path)
+                self.assertIn("After its push, run the fetch again and then the check", text)
+                self.assertIn("Run the fetch and the record check again: when the builder pushed", text)
+                second = text.split("**The judging reviews, a second time.**", 1)[1]
+                self.assertIn("does not start at the base (the base moved), run the judging call again first", second)
+                self.assertIn("with `--patch` in place of `--stat --summary`", second)
 
     def test_the_record_check_looks_at_the_pushed_commit_and_the_base(self):
         # The full refspecs: a clone of one branch has no origin/<other branch> after a plain fetch.

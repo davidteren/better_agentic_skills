@@ -184,8 +184,11 @@ call in full.
    of the run holds that rule. With `lenses:cubic-loop`, the limit of step 3 only makes that lens review the whole
    branch: the orchestrator's rule decides if the judging reviews run again. If `ORCHESTRATOR.md` has no bullet "The
    judging reviews, a second time", the run was prepared before 0.8.25: run no second judging call, and follow its own
-   rules for a check that refuses. When no lens looked at the pushed head of such a run, write in `reports/SUMMARY.md`:
-   "run the gate at the top level on <head> with run:<run folder>".
+   rules for a check that refuses. Its rules name `tools/scripts/gate_record.py`: run the check with
+   `<scripts>/gate_record.py` in its place. When no lens looked at the pushed head of such a run, write in
+   `reports/SUMMARY.md`: "run the gate at the top level on <head> with base:<base branch> lenses:judging
+   run:<run folder>". Add `skip:<lens>=<reason>` to that text for a judging lens that `DECISIONS.md` waives. When it
+   waives both, name no gate call: write that the owner must take back one waiver first.
 
 ## The check before a pull request
 

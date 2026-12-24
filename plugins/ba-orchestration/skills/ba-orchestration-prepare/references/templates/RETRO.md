@@ -40,6 +40,10 @@ Which brief was too vague? Quote it.
 
 Findings of the project's own reviewer for each pull request: <pull request: reviewer: n, or "not started, <why>", or "no answer", or "not reported", or "the project has no reviewer">. Take each one from the "Project reviewer" lines in `reports/<group>.md`.
 
+## GitHub writes
+
+Writes in `github-writes.jsonl`: <n>. Comments, replies, labels and review requests from the account of the run, on the pull requests of the run, that the file does not hold: <one line for each: the URL of the comment or the reply, or the pull request, the name and the time of the label or the review request; or "none"; or "not compared, <why>">. Broken lines of the file, left out of the comparison: <each `skipped:` line; or "none">. Make the list with the commands in "GitHub writes" in `ORCHESTRATOR.md`. If that file has no such section, write "not compared, the run was prepared before version 0.8.17".
+
 ## Decisions
 
 Choices the run took: <n>. Kept: <n>. Changed: <n>. Not read: <n>. Parked choices: <n>.

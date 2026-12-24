@@ -33,7 +33,7 @@ Run folder: `<orchestration folder>/<project>/<run folder>`. Every command below
 
 5. **Review gate on the head commit before the pull request, once per head.** In this order: the project's author self-check if it has one, then `/ce-code-review`, then `/fit-review mode:agent` with `plan:<path>` set to this group's plan file, then `/cubic-loop` in local mode. The two judging reviews, `/ce-code-review` and `/fit-review`, run on the strongest model at `high`. Do not lower that model to save cost. Do not set `CLAUDE_CODE_SUBAGENT_MODEL`: it would move the judging lenses onto a cheaper model. The two reviews start their own lenses, so no call or agent file sets the lenses' model: it comes from the session that runs the reviews. A builder that runs as a subagent does not open the pull request on its first return. It pushes the branch, records `ce-code-review` and `fit-review` in `tools_skipped` with the reason "subagent: the orchestrator runs it" and `cubic-loop` with the reason "builder: runs after the orchestrator's findings", writes helper state `branch-pushed` (not `done`), and returns. The orchestrator runs those two on the strongest model at `high` and sends the findings back. The builder applies them in its own worktree, runs `/cubic-loop` there (it owns every commit), and returns again. The orchestrator then opens the pull request. A builder that runs as its own session runs the whole gate itself on that model, then opens the pull request. Then any extra project steps: `<the project's review steps>`. Fix findings between steps. The builder owns every commit: never run `/fit-review` in default interactive mode (it may apply fixes and commit). Do not run `/fit-review` mid-build. Do not run `/fit-audit` for the group. Do not run `/fit-from-pr-learnings` in the run (it cannot run unattended yet). After a later commit, run the tests in full and review only the new commits. On a `/fit-review` fix round, pass `prior:<path to the last report>`.
 6. **Open the pull request** against `<base branch>`. A subagent does not do this step: the orchestrator opens the pull request after the review gate. A builder that runs as its own session opens it after the gate. Body in What, Why, How form, then "Decisions for David": each choice taken, the other option, and what is uncertain. Add "Planned by" and "Built by" lines with the model and effort. If the pull request closes more than one item, add the line "Merge method: merge commit. A squash merge drops the commit of each item."
-7. **After it is open:** wait for CI and the review bots on the head commit. Reply on every review thread, and start each reply with your agent name in bold. Fixed: say what changed and the commit. Declined: say why. Deferred: name the tracking item and the reason (rule 10). Add the pull request number to each tracking item that names only the branch.
+7. **After it is open:** wait for CI and the review bots on the head commit. Reply on every review thread, and start each reply with your agent name in bold. Fixed: say what changed and the commit. Declined: say why. Deferred: name the tracking item and the reason (rule 10). Add the pull request number to each tracking item that names only the branch. Before a reply that names a commit, run the commit check of "GitHub writes" below. The reply names the commit only when the check exits 0. Log each GitHub write that you make, as that section says.
 8. **Round cap.** One fix round is one push of fixes after the pull request opened, and the reviews that follow it. At most 3 fix rounds for a group. Count them as `fix_rounds` in your hand-back record. A thread is open when it has no reply, or when the reviewer reports it again after a fix. A thread that you answered as declined, or as deferred with its tracking item and a reason that rule 10 allows, is not open. A deferred reply that has no tracking item, or a reason that rule 10 does not allow, leaves the thread open. No progress means: a round closed none of the threads that were open before it. Stop when two rounds in a row made no progress, or when round 3 ends with a thread still open: write the open threads and your view of each to `reports/<group>.md`, return `blocked: review-loop`, and say which of the two causes it was. Rounds of the local gate before the pull request do not count.
 9. **Push as few times as possible.** Do the review rounds locally, then push once per round. While "Hard stops" forbids tags, push with `--no-follow-tags`, so a `push.followTags` setting cannot publish a tag.
 10. **Fix it now, or defer it.** Fix it now is the default: you hold the context, and a later session must find it again.
@@ -116,6 +116,39 @@ A verifier's record:
 2. It holds three short lists: the open threads (with links), what is fixed (with commits), and what is next.
 3. You cannot read your own token count. So the end of round 1 is the fixed moment.
 4. Update the file at the end of each later round. A builder that continues your work starts from this file.
+
+## GitHub writes (every helper and the orchestrator)
+
+A GitHub write is a comment, a reply on a review thread, a label, a review request, a pull request, an issue or other tracking item, an edit of one of these, or a merge. A push is not a GitHub write.
+
+1. **Check a commit before a reply names it.** Before you post a comment or a reply that names a commit (for example "Fixed in <commit>"), push the commit. Then run:
+
+   ```sh
+   python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/github_writes.py" check-commit --repo "<your worktree>" --commit "<commit>" --branch "<branch>"
+   ```
+
+   `<branch>` is the head branch of the pull request, without `origin/`. After the pull request has merged, give the branch that it merged into. `<commit>` is the commit id as the reply names it, 7 to 40 hex characters. Run the check once for each commit that the reply names.
+   - Exit 0: the commit is on that branch of `origin`. Post the reply.
+   - Exit 1: the check refused, and the line that starts with `refused:` says why. Do not post a reply that names the commit. Act on the fixed words of that line, then run the check again:
+     - `is not on origin/`: while the pull request is open, push the commit to its branch. If `--branch` is wrong, or the pull request has merged, correct `--branch` and push nothing.
+     - `is not a commit id` or `is not one commit of this repository`: correct `--commit`.
+     - `origin has no branch`: correct `--branch`.
+
+     If the check still refuses, or there is nothing to correct, push nothing more: post the reply with what changed and with no commit id, and write the `refused:` line in `open_questions` of your hand-back record. The orchestrator writes it in `STATE.md`.
+   - Exit 2: the check did not run, or it cannot tell (a shallow clone), and the message on standard error says why. If the message names an argument or a folder, correct it. Run the check one more time. If it fails again, post the reply with what changed and with no commit id, and write the error in `open_questions` of your hand-back record. The orchestrator writes the error in `STATE.md`.
+   - The orchestrator has no worktree and no hand-back record. It gives the project folder as `--repo`, and it writes the `refused:` line or the error in `STATE.md`.
+2. **Log each write.** After each GitHub write that you make, run:
+
+   ```sh
+   python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/github_writes.py" log --run "<orchestration folder>/<project>/<run folder>" --helper "<group>-<role>" --kind "<kind>" --target "<URL>"
+   ```
+
+   `<kind>` is one of `comment`, `reply`, `label`, `review-request`, `pull-request`, `issue`, `edit`, `merge`. `<URL>` is the `https://` URL that GitHub gives for the new comment, reply, pull request or issue (`html_url` in an answer of `gh api`). For a label, a review request, an edit or a merge, give the URL of the pull request or the issue. The orchestrator gives `orchestrator` as the helper.
+   - Add `--commit "<commit>"` for a reply that names a commit.
+   - For a label or a review request, log one line for each label and each reviewer, and add `--note "<name>"` with its name. Do this also when the command that opens the pull request or the issue sets the label or the reviewer.
+   - A comment that starts a hosted reviewer has the kind `review-request`. Its target is the URL of the comment.
+   - If the command exits 2, the line was not written. Read the message, correct the argument and run the command one more time. If it fails again, write the error in `open_questions` of your hand-back record and continue. The orchestrator writes the error in `STATE.md`.
+3. The file `github-writes.jsonl` in the run folder holds one line for each write. Never edit or delete a line of it. The retro compares it with the comments, the replies, the labels and the review requests on each pull request of the run.
 
 ## Local services
 

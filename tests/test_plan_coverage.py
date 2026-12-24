@@ -147,6 +147,10 @@ class PlanCoverageTest(unittest.TestCase):
         planned = pc.coverage([("U1", ["reports/"])], ["reports/A.md"])
         self.assertEqual((planned["run_files"], planned["out_of_scope"]), ([], []))
 
+    def test_the_github_write_log_is_a_run_file(self):
+        result = pc.coverage(units_of(), ["github-writes.jsonl"])
+        self.assertEqual((result["run_files"], result["out_of_scope"]), (["github-writes.jsonl"], []))
+
     def test_a_planned_fixture_is_not_a_run_file(self):
         units = [("U1", ["tests/fixtures/x/WORKLIST.md"])]
         result = pc.coverage(units, ["tests/fixtures/x/WORKLIST.md"])

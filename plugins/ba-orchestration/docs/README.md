@@ -71,6 +71,7 @@ The rules a run follows are the templates in this plugin: `RULES.md` and the two
 | `state/` | One state file per helper, written by the helper |
 | `tools/` | The scripts and schemas the run uses |
 | `runs.jsonl` | One line per helper hand-back |
+| `github-writes.jsonl` | One line per GitHub write of the run |
 
 ## Version control
 

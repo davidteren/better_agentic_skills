@@ -2,6 +2,15 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.17 (23 Dec 2026)
+
+A reply names only a pushed commit, and each run keeps a log of its GitHub writes (issue #50).
+
+- New script `github_writes.py`. `check-commit` tells if a commit is on a branch of `origin`: exit 0 means yes, exit 1 means refused with the reason, exit 2 means that the check did not run, or that it cannot tell (a shallow clone). A helper and the orchestrator run it before a comment or a reply that names a commit, and post only on exit 0 (issue #50).
+- `github_writes.py log` adds one line to `github-writes.jsonl` in the run folder for each GitHub write: the time, the helper, the kind and the target URL (issue #50).
+- The retro form has a "GitHub writes" section. The orchestrator compares the log with the comments, replies, labels and review requests that the account of the run made on each pull request, and names each write that the log does not hold. `github_writes.py unlogged` does the comparison of the URLs (issue #50).
+- The rules are in "GitHub writes" in the `RULES.md` and the `ORCHESTRATOR.md` of a run. No hook runs the check. A run that was prepared before this version keeps its old rule files and does not use the check or the log (issue #50).
+
 ## 0.8.16 (23 Dec 2026)
 
 The hand-back record tool closes three gaps that two runs found (issue #49).

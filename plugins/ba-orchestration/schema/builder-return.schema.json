@@ -94,7 +94,7 @@
       }
     },
     "tools_used": {
-      "description": "The review skills, commands and MCP tools the helper used, for example ce-code-review, fit-review, cubic-loop, cubic and codebase-retrieval. A finished builder record must name ce-code-review, fit-review and cubic-loop here, or in tools_skipped with a reason. The helper fills it; the orchestrator adds a review it ran itself for the helper.",
+      "description": "The review skills, commands and MCP tools the helper used, for example ce-code-review, fit-review, cubic-loop, cubic and codebase-retrieval. A finished builder record must name ce-code-review, fit-review and cubic-loop here, or in tools_skipped with a reason. A run with its own `review_lenses` (in `run-config.yml`) must name those lenses in place of the three. The helper fills it; the orchestrator adds a review it ran itself for the helper.",
       "type": "array",
       "items": {
         "type": "string",
@@ -102,7 +102,7 @@
       }
     },
     "tools_skipped": {
-      "description": "Each review skill or tool the helper did not run, with the reason. Empty when there is none. A subagent's first return skips ce-code-review and fit-review with the reason \"subagent: the orchestrator runs it\", and cubic-loop with the reason \"builder: runs after the orchestrator's findings\".",
+      "description": "Each review skill or tool the helper did not run, with the reason. Empty when there is none. A subagent's first return skips ce-code-review and fit-review with the reason \"subagent: the orchestrator runs it\", and cubic-loop with the reason \"builder: runs after the orchestrator's findings\". A run with its own `review_lenses` (in `run-config.yml`) must name those lenses in place of the three.",
       "type": "array",
       "items": {
         "type": "object",

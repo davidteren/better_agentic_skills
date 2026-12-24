@@ -198,6 +198,27 @@ class RunSnapshotTest(unittest.TestCase):
             problems = self.only_run(folder)["problems"]
             self.assertEqual(any("skipped fit-review" in p for p in problems), expected, problems)
 
+    def test_skipped_lens_uses_the_lenses_of_the_run(self):
+        folder = self.temp()
+        run = self.make_run(folder)
+        (run / "run-config.yml").write_text("review_lenses: gr-verify\n", encoding="utf-8")
+        self.write_record(run, group="A", role="planner", tools_skipped=[
+            {"tool": "fit-plan-assist", "reason": "fit-review is not a lens of this run"}])
+        self.assertEqual(self.only_run(folder)["problems"], [])
+        self.write_record(run, group="A", role="builder", tools_skipped=[{"tool": "gr-verify", "reason": "no time"}])
+        problems = self.only_run(folder)["problems"]
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("A builder skipped gr-verify", problems[0])
+
+    def test_a_bad_run_config_is_one_problem(self):
+        folder = self.temp()
+        run = self.make_run(folder)
+        (run / "run-config.yml").write_text("review_lenses: [gr-verify]\n", encoding="utf-8")
+        self.write_record(run, group="A", role="builder", tools_skipped=[{"tool": "cubic-loop", "reason": "no time"}])
+        problems = self.only_run(folder)["problems"]
+        self.assertEqual(len(problems), 1, problems)
+        self.assertTrue(problems[0].startswith("run-config.yml cannot be read: "), problems)
+
     def test_subagent_skip_is_not_a_problem(self):
         folder = self.temp()
         run = self.make_run(folder)

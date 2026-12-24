@@ -390,9 +390,9 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         depths = []
         real = handback.keep_lens_state
 
-        def spy(record, runs_path):
+        def spy(record, runs_path, lenses):
             depths.append(getattr(handback._runs_lock_depth, "n", 0))
-            return real(record, runs_path)
+            return real(record, runs_path, lenses)
 
         handback.keep_lens_state = spy
         self.addCleanup(setattr, handback, "keep_lens_state", real)
@@ -653,6 +653,124 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         order = list(handback.load_schema("verifier")["properties"])
         self.assertEqual(list(line), [k for k in order if k in line])
         self.assertEqual(list(line).index("prs"), list(line).index("head") + 1)
+
+    def run_with_lenses(self, lenses):
+        folder = self.make_run()
+        (folder / "run-config.yml").write_text("review_lenses: %s\n" % lenses)
+        return folder
+
+    def test_a_run_with_its_own_lens_needs_only_that_lens(self):
+        folder = self.run_with_lenses("gr-verify")
+        path = self.returns_file(folder, skills=[], tools_used=["gr-verify"])
+        checked = run("check", path)
+        self.assertEqual(checked.returncode, 0, checked.stderr)
+        recorded = run("record", folder, path)
+        self.assertEqual(recorded.returncode, 0, recorded.stderr)
+        self.assertEqual(self.lines(folder)[0]["tools_used"], ["gr-verify"])
+
+    def test_a_run_with_its_own_lens_refuses_a_record_without_it(self):
+        folder = self.run_with_lenses("gr-verify")
+        for used in ([], ["ce-code-review", "fit-review", "cubic-loop"]):
+            result = run("check", self.returns_file(folder, skills=[], tools_used=used))
+            self.assertEqual(result.returncode, 1, used)
+            self.assertIn('must name "gr-verify"', result.stderr)
+            self.assertIn("subagent: the orchestrator runs it", result.stderr)
+            self.assertNotIn("cubic-loop", result.stderr)
+
+    def test_a_run_with_its_own_lens_leaves_it_for_the_orchestrator(self):
+        folder = self.run_with_lenses("gr-verify")
+        path = self.returns_file(folder, skills=[], tools_used=[],
+                                 tools_skipped=[{"tool": "gr-verify", "reason": handback.SUBAGENT_REASON}])
+        self.assertEqual(run("check", path).returncode, 0)
+        result = run("record", folder, path)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("the builder left gr-verify for the orchestrator", result.stderr)
+        self.assertIn("makes its builder call", result.stderr)
+        self.assertNotIn("cubic-loop", result.stderr)
+        self.assertFalse((folder / "runs.jsonl").exists())
+
+    def test_a_run_folder_with_no_run_config_uses_the_default_lenses(self):
+        folder = self.make_run()
+        self.assertFalse((folder / "run-config.yml").exists())
+        refused = run("check", self.returns_file(folder, skills=[], tools_used=["gr-verify"]))
+        self.assertEqual(refused.returncode, 1)
+        for lens in ("ce-code-review", "fit-review", "cubic-loop"):
+            self.assertIn('must name "%s"' % lens, refused.stderr)
+        self.assertEqual(run("check", self.returns_file(folder)).returncode, 0)
+
+    def test_a_record_outside_a_run_folder_uses_the_default_lenses(self):
+        folder = self.run_with_lenses("gr-verify")
+        record = json.dumps(dict(load("builder-valid-1"), skills=[], tools_used=["gr-verify"]))
+        other = folder / "drafts"
+        other.mkdir()
+        no_run = self.make_run()
+        (no_run / "WORKLIST.md").unlink()
+        (no_run / "run-config.yml").write_text("review_lenses: gr-verify\n")
+        (no_run / "returns").mkdir()
+        for place in (other, no_run / "returns"):
+            path = place / "A-builder.json"
+            path.write_text(record)
+            result = run("check", path)
+            self.assertEqual(result.returncode, 1, place)
+            self.assertIn('must name "cubic-loop"', result.stderr)
+
+    def test_a_bad_run_config_is_a_tool_fault(self):
+        folder = self.run_with_lenses("[gr-verify]")
+        path = self.returns_file(folder)
+        for args in (("check", path), ("record", folder, path)):
+            result = run(*args)
+            self.assertEqual(result.returncode, 2, args[0])
+            self.assertIn("run-config.yml", result.stderr)
+        self.assertFalse((folder / "runs.jsonl").exists())
+
+    def test_record_missing_asks_for_the_lenses_of_the_run(self):
+        folder = self.run_with_lenses("gr-verify")
+        base = ["record-missing", folder, "--group", "A", "--role", "builder", "--model", "Opus 5.5",
+                "--effort", "medium", "--outcome", "no record", "--pr", "12", "--complete"]
+        refused = run(*base)
+        self.assertEqual(refused.returncode, 1)
+        self.assertIn("(gr-verify on the builder's pushed head)", refused.stderr)
+        for lens in ("ce-code-review", "fit-review", "cubic-loop"):
+            self.assertNotIn(lens, refused.stderr)
+        passed = run(*(base + ["--tool-used", "gr-verify"]))
+        self.assertEqual(passed.returncode, 0, passed.stderr)
+
+    def test_the_default_record_missing_hint(self):
+        self.assertEqual(handback.lenses_hint(("ce-code-review", "fit-review", "cubic-loop")),
+                         "ce-code-review and fit-review on the builder's pushed head, "
+                         "cubic-loop in its worktree after the findings")
+
+    def test_cubic_loop_stays_the_builders_lens_next_to_an_own_lens(self):
+        folder = self.run_with_lenses("cubic-loop, gr-verify")
+        left = {"tool": "gr-verify", "reason": handback.SUBAGENT_REASON}
+        path = self.returns_file(folder, skills=[], tools_used=[], tools_skipped=[left])
+        self.assertIn(handback.CUBIC_FIRST_RETURN_REASON, run("check", path).stderr)
+        path = self.returns_file(folder, skills=[], tools_used=[],
+                                 tools_skipped=[left, {"tool": "cubic-loop", "reason": handback.SUBAGENT_REASON}])
+        self.assertIn("runs in the builder's own worktree", run("check", path).stderr)
+        pending = {"tool": "cubic-loop", "reason": handback.CUBIC_FIRST_RETURN_REASON}
+        path = self.returns_file(folder, skills=[], tools_used=[], tools_skipped=[left, pending])
+        self.assertEqual(run("check", path).returncode, 0)
+        first = run("record", folder, path)
+        self.assertEqual(first.returncode, 1)
+        self.assertIn("runs cubic-loop in its own worktree", first.stderr)
+        second = run("record", folder, self.returns_file(folder, skills=[], tools_used=["gr-verify"],
+                                                         tools_skipped=[pending]))
+        self.assertEqual(second.returncode, 1)
+        self.assertIn("the builder has not run cubic-loop yet", second.stderr)
+
+    def test_a_run_with_cubic_loop_alone_leaves_nothing_for_the_orchestrator(self):
+        folder = self.run_with_lenses("cubic-loop")
+        path = self.returns_file(folder, skills=[], tools_used=[], tools_skipped=[
+            {"tool": "cubic-loop", "reason": handback.CUBIC_FIRST_RETURN_REASON}])
+        self.assertEqual(run("check", path).returncode, 0)
+        result = run("record", folder, path)
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn("for the orchestrator (reason", result.stderr)
+        self.assertIn("the builder has not run cubic-loop yet", result.stderr)
+        missing = run("record-missing", folder, "--group", "A", "--role", "builder", "--model", "Opus 5.5",
+                      "--effort", "medium", "--outcome", "no record", "--pr", "12", "--complete")
+        self.assertIn("(cubic-loop in its worktree)", missing.stderr)
 
     def test_check_command(self):
         good = run("check", RETURNS / "builder-valid-1.json")

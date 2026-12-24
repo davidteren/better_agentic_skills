@@ -9,7 +9,8 @@ Without --folder it reads the orchestration folder of the config files (see
 ba_config.py). --now (for example 2026-12-02T10:00:00Z) is for tests only.
 
 A run folder is <folder>/<project>/<run>/ that holds WORKLIST.md. The snapshot
-reads QUEUE.md, WORKLIST.md, DECISIONS.md, LOCK, state/*.json and runs.jsonl.
+reads QUEUE.md, WORKLIST.md, DECISIONS.md, run-config.yml, LOCK, state/*.json and
+runs.jsonl.
 A run that cannot be read adds a line to "errors" and is left out; the other
 runs still show. No orchestration folder gives no runs and no errors.
 
@@ -43,8 +44,6 @@ QUEUE_WORDS = {"needs david": "needs David", "waiting": "waiting", "running": "r
 DEFAULT_CAPS = {"planner": 200000, "builder": 250000, "verifier": 60000}
 RUN_CAP_FACTOR = 1.5
 BUDGET_ROWS = {"one planner": "planner", "one builder": "builder", "one verifier": "verifier", "the whole run": "run"}
-# The same list as the status skill.
-REQUIRED_LENSES = ("ce-code-review", "fit-review", "fit-plan-assist", "fit-validate-plan", "cubic-loop")
 STEPS = {
     "todo": "todo",
     "planning": "plan", "plan-go": "plan",
@@ -237,9 +236,14 @@ def snapshot_run(run, queue_row, now):
     for record in records:
         newest[(record.get("group"), record.get("role"))] = record
     skipped_text = "\n".join(section(decisions_text, "Skipped review lenses")).lower()
+    try:
+        required = ba_config.required_tools(ba_config.settings_of_run(run)[ba_config.LENSES_KEY])
+    except ba_config.ConfigError as error:
+        required = ()  # the lenses are unknown, so no skipped lens can be judged
+        problems.append("run-config.yml cannot be read: %s" % error)
     for record in records:
         for name in tool_names(record):
-            if name in REQUIRED_LENSES and name not in skipped_text:
+            if name in required and name not in skipped_text:
                 problems.append("%s %s skipped %s, and DECISIONS.md does not list it under Skipped review lenses."
                                 % (record.get("group"), record.get("role"), name))
     if bad_lines:

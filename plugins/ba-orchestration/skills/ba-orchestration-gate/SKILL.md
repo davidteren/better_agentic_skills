@@ -173,6 +173,11 @@ call in full.
    holds the commit that the lens looked at.
 3. Before each later push of fixes, the builder makes the later-commit call (the same call with `mode:new-commits`). Then
    it pushes the head that the record names.
+4. The orchestrator runs the record check before it opens the pull request, and again when the builder returns with the
+   pull request open. When no lens looked at the pushed head, or when the commits after the judging reviews are large
+   (the limit of step 3), it makes the judging call a second time. "When a helper hands back" in the `ORCHESTRATOR.md`
+   of the run holds that rule. With `lenses:cubic-loop`, the limit of step 3 only makes that lens review the whole
+   branch: the orchestrator's rule decides if the judging reviews run again.
 
 ## The check before a pull request
 

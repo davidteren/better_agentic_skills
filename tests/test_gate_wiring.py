@@ -80,6 +80,29 @@ class GateWiringTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertIn("`/%s`" % name, requires)
 
+    def test_the_orchestrator_runs_the_judging_reviews_a_second_time(self):
+        # Issues #83 and #85. The refusal words come from gate_record.py, the size limit from the gate skill.
+        words = "no lens looked at this commit"
+        limit = ("add a code file, change more than about 50 lines of code, or change a public contract "
+                 "(a skill name, a file format, a schema field)")
+        self.assertIn(words, (PLUGIN / "scripts" / "gate_record.py").read_text(encoding="utf-8"))
+        self.assertIn(limit, flat(GATE))
+        self.assertIn("it makes the judging call a second time", flat(GATE))
+        self.assertIn("run the judging call a second time", flat(RUN))
+        for path in ORCHESTRATORS:
+            with self.subTest(path=path.name):
+                text = flat(path)
+                self.assertIn("**The judging reviews, a second time.**", text)
+                self.assertIn('each `refused:` line has the words "%s". Only a review clears that line' % words, text)
+                self.assertIn("first look for the large fix round of the next bullet, then open the pull request", text)
+                self.assertIn("Exit 2, a check that then still refuses, or no fix round left", text)
+                self.assertIn("log --no-merges --stat --summary", text)
+                self.assertIn('has the words "%s", send no line to the builder' % words, text)
+                self.assertIn(limit, text)
+                self.assertIn("This case counts one time for each group", text)
+                self.assertIn("run the judging call of builder rule 5 again on the pushed head", text)
+                self.assertIn("do not run the judging call a third time", text)
+
     def test_every_copy_of_the_check_rule_asks_for_a_lens_on_that_commit(self):
         # Issue #85: a record that holds only reviews of earlier commits does not pass.
         copies = [ROOT / "README.md", PLUGIN / "README.md", PLUGIN / "docs" / "FILES.md",

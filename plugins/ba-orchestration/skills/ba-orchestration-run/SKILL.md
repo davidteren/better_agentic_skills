@@ -32,10 +32,11 @@ and `mcp__ccd_session_mgmt__set_session_effort` with ToolSearch, switch this ses
 rule 5 in `RULES.md` gives each call in full. That skill holds the lenses and their order, and it writes the gate record.
 Do not run `/cubic-loop` yourself: it edits and commits, and the builder owns every commit. Send the findings
 back. The builder applies them in its worktree, runs the builder call of rule 5 there, and returns.
-The commits that apply the findings are reviewed by `/cubic-loop` only. Then run the record check,
-`gate_record.py check`, as "When a helper hands back" in `ORCHESTRATOR.md` says. No pull request opens until that
-check exits 0. If `RULES.md` in the run folder does not name `/ba-orchestration-gate`, the run was prepared with an
-older version: follow its own rules, and run no record check.
+The commits that apply the findings are reviewed by `/cubic-loop` only. When they are large, or when no lens looked at
+the pushed head, run the judging call a second time: the bullet "The judging reviews, a second time" in "When a helper
+hands back" says when. Then run the record check, `gate_record.py check`, as "When a helper hands back" in
+`ORCHESTRATOR.md` says. No pull request opens until that check exits 0. If `RULES.md` in the run folder does not name
+`/ba-orchestration-gate`, the run was prepared with an older version: follow its own rules, and run no record check.
 You open the pull request, then switch this session back to the model and effort that check 3 set (the one in
 "Start command", or one tier below the strongest at `medium` when it names none). If the session tools are
 missing and this session is already the strongest model at `high`, run the reviews that are not waived here. The terminal line

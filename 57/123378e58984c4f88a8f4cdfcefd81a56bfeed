@@ -1,0 +1,19 @@
+CHANGELOG.md
+  s_0f4de441b9fb74::t_1c8859690221c1 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "57123378e58984c4f88a8f4cdfcefd81a56bfeed",
+  "prompts": {},
+  "sessions": {
+    "s_0f4de441b9fb74": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a9504212f4c37a9c3",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

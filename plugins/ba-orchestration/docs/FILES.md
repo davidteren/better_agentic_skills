@@ -40,6 +40,7 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 | `PLAN-CLAIM.mutex` (root) | `runstate.py`. It is empty. | The operating system lock |
 | `LIMIT` | `runstate.py limit`, for the orchestrator. | The orchestrator, the status skill |
 | `state/<group>-<role>.json` | `runstate.py`, for that helper only. | The orchestrator, the status skill |
+| `resources/<id>.json` | `resources.py start`, for the process that it started. | `resources.py status` and `close`, the orchestrator |
 | `briefs/<group>-<role>.md` | The prepare skill. The orchestrator adds late facts before it sends it. | That helper |
 | `plans/<group>-plan.md` | One planner per group. | The builder and the verifier of that group |
 | `reports/<group>.md` | The builder (or planner) of that group. | The orchestrator, the verifier, you |
@@ -212,7 +213,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 ## `LOCK` and `state/`
 
 - `LOCK` names the orchestrator session that holds the run: `session`, `started_at`, `heartbeat_at` (UTC times). `runstate.py acquire` writes it; `release` removes it.
-- Each of `acquire`, `heartbeat` and `release` holds an operating system file lock on `LOCK.mutex` while it reads and changes `LOCK`. So a stale session cannot undo a takeover. `LOCK.mutex` stays in the run folder; it holds no data.
+- Each of `acquire`, `heartbeat` and `release` holds an operating system file lock on `LOCK.mutex` while it reads and changes `LOCK`. So a stale session cannot undo a takeover. `resources.py close --session` holds it for each signal, from the check of the lock and the proof to the signal (normally about 50 ms). `LOCK.mutex` stays in the run folder; it holds no data.
 - A sign of life is the lock's heartbeat or any helper state write. The lock is fresh when the newest sign of life is at most 120 minutes old, else stale.
 - Why 120 minutes: the orchestrator is idle while a builder works, and one builder ran close to 2 hours. A shorter limit would call a healthy run dead.
 - A second start refuses a fresh lock, and says who holds it and when it goes stale. It takes over a stale lock and adds a line to `STATE.md`. An unreadable `LOCK` refuses every start: only you delete it.
@@ -312,11 +313,42 @@ The learn skill (`/ba-orchestration-learn`) and `learn.py` write here. The first
 
 `land.py plan` writes `land/plan.json` when the land skill starts: the repository, the main branch, and one entry for each pull request in the merge order (`number`, `title`, `url`, `state`, `head_branch`, `base_branch`, `head`, which is the head commit at that time, and `below`, the number of the pull request below it in a stack). `land.py status` and `land.py verify` read it. A new `plan` call removes it first, so a call that is refused leaves no plan. `land/seen.json` holds the time (seconds since 1970) at which `land.py plan` or `land.py status` first saw each head commit. `status` is not ready in the first 3 minutes after that time, because the checks and the review bots of a new commit do not all show at once. If you remove the file, `status` waits again. A time in the future (a wrong clock) is refused until you remove that entry. `land/ready.json` holds the head commit and the commit of the main branch at the last `ready:` line of each pull request. `land.py verify` gives a note when the merge has other commits. A run that never used the land skill has no such folder. Each base change, update and merge of the land skill, and each reply that it posts itself, adds a line to `github-writes.jsonl` with the `helper` value `land`. A reply of `/ce-babysit-pr` has no line. When the log command itself fails, the change on GitHub stays and has no line: the report of the skill says so.
 
+## `resources/`
+
+`resources/<id>.json` is the record of one process that the run started: a local server or another background command. `resources.py start` writes it when it starts the command, and again when the command ends. When the first record is written, it prints one line that starts with `recorded:` on standard error. Nothing else changes it. The command must stay in the foreground while it runs and must have no shell syntax. For a command that returns at once (a daemon start, a container), the record says `exited` while the server runs, and the close-out cannot stop it.
+
+| Field | Meaning |
+|---|---|
+| `schema_version` | 1 |
+| `id` | The first 8 characters of the token. It is also the file name |
+| `helper` | `<group>-<role>` of the helper that started the process, or `orchestrator` |
+| `label` | A short text that says what the process is |
+| `command` | The command and its arguments. When a line says `unknown`, the owner compares it with the output of `ps`. A server that sets its own process title shows the title there. Do not put a secret in a command |
+| `pid` | The process id of the command |
+| `start` | The start time of the process, as the system gives it. On Linux: the boot id and field 22 of `/proc/<pid>/stat`. On macOS: the text of `ps -o lstart=` in UTC. `null` when it could not be read |
+| `token` | 32 random hex characters. The command and its child processes carry it in the environment variable `BA_ORCHESTRATION_RESOURCE` |
+| `started_at` | When the command started, in UTC |
+| `run` | The path of the run folder. A record that was copied to another run folder, or a run folder that was moved, gives `unknown` |
+| `host` | The name of the computer. When it is not the name of this computer, an absent process is `unknown`, not `exited`, unless the record has an `ended_at` |
+| `ended_at`, `exit_status` | Written when the command ends. When the process id has no process, or another one, a record with an `ended_at` is `exited`, also when it comes from another computer. A negative status is the number of the signal that ended it. A record with no `ended_at` is a process that still runs, or one whose `start` command was stopped before it could write |
+
+`resources.py status` prints one line for each record.
+
+- `live`: the process id, the start time and the token all fit.
+- `exited`: the process is gone, or another process has its id now. If a process of its process group still runs, the line says "Its process group still has a process", and `close` counts the record as left. That process has no proof of its own, so it gets no signal.
+- `unknown`: there is no proof, and the line gives the reason. The start time or the process list cannot be read, the record has no start time, the token is not in the environment of the process, or the record names another run folder or another computer.
+
+On macOS some processes do not show their environment, so they are always `unknown`: a program of the system (such as `/bin/sh`), and a server that sets its own process title. On Linux, a server that writes its title over its environment can lose the token in the same way (not verified). `ps -o ppid=,command= -p <pid>` shows the parent of such a process. When the parent is the `resources.py start` command of this run, SIGTERM to that parent stops the server.
+
+`resources.py close` sends SIGTERM to each live process and its process group, waits for them to end (30 seconds, or the time of `--wait`), and prints the same lines. The time limit is for that wait only. The reads come on top: at most 2 seconds for the exit status, and at most 20 seconds for each call of `ps`, which normally takes less than one second. It sends no signal to a process that is `unknown`, and none to a process of a helper whose state is not `done` or `stopped`. It never sends SIGKILL. A process that stays after the wait is named in the output, and the owner stops it. With `--session`, it stops nothing and exits 2 when that session does not hold the `LOCK`. It reads the `LOCK`, the proof and the state of the helper again before each signal. When the session lost the lock in the meantime, it sends no more signals, names the processes that got one, and exits 2. Exit code 0 means that no recorded process is left. A server that was started without the script is not seen.
+
+Both commands also print one line for each helper state file. That line says `not seen` when the helper has no live process record, because a helper inside the harness has no process of its own. It never says `exited`. A helper line with a live process record does not prove that the helper still works.
+
 ## `tools/`
 
 The run skill copies the plugin's `scripts/` and `schema/` folders into `tools/` at each start, also on a resume. It also copies the retro form to `tools/RETRO.md` and the handoff form to `tools/HANDOFF.md`. Helpers read plain files, and a worktree or a side session cannot see the plugin folder.
 
-The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `transcript_cost.py`, `ba_config.py`, `plan_coverage.py` (the file check of the verify step), `check_deps.py`, `check_checkout.py` (the checkout preflight), `worktree_cleanup.py` (removes a builder worktree only when it is clean and its commits are in the base), `github_writes.py` (the commit check before a reply, and the log of GitHub writes), `gate_record.py` (it writes and checks the gate record of a head commit), `learn.py` (it collects the lessons of a run, groups them, and checks a draft for leaks) and `land.py` (it checks the merge order of the pull requests of a run, one pull request before its merge, and one after it). The copy replaces older files, so a resumed run uses the installed version.
+The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `transcript_cost.py`, `ba_config.py`, `plan_coverage.py` (the file check of the verify step), `check_deps.py`, `check_checkout.py` (the checkout preflight), `worktree_cleanup.py` (removes a builder worktree only when it is clean and its commits are in the base), `github_writes.py` (the commit check before a reply, and the log of GitHub writes), `gate_record.py` (it writes and checks the gate record of a head commit), `learn.py` (it collects the lessons of a run, groups them, and checks a draft for leaks) and `land.py` (it checks the merge order of the pull requests of a run, one pull request before its merge, and one after it). The copy also holds `resources.py` (it records each process that the run starts, says if the process is live, and stops the processes of the run at the close-out). The copy replaces older files, so a resumed run uses the installed version.
 
 ## `runs.jsonl`
 
@@ -414,6 +446,7 @@ The run skill writes these status texts:
 - `needs David (dependency check: config file unreadable)`: a settings file cannot be read.
 - `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`: the run ended with groups that are not verified.
 - `needs David (<p> parked: answer in DECISIONS.md, then start the run again)`: the run ended with a parked group or a parked question.
+- `needs David (processes left: read reports/SUMMARY.md)`: `resources.py close` ended with exit code 1 at the end of the run: a process is left or unknown. After exit code 2 the row says `needs David (processes not checked: read reports/SUMMARY.md)`. The exception is a session that does not hold the lock: it does not write the row.
 - `needs David (could not merge a group with a merge commit: read reports/SUMMARY.md, then start the run again)`: a run with an integration branch could not merge a group with a merge commit. It built no more groups.
 - `waiting`, with "Start after" set to "now: the orchestrator's context was full": a run outside the desktop app that needs a new orchestrator session.
 - `waiting (limit until <date>)`: the usage limit stopped the run. "Start after" names the model and the reset time: `<model> is limited until <date>`. The command `runstate.py limit` writes it. The row can start before that time when its next work needs no limited model, such as a builder for a `plan-go` group, or a group on a "Plan fallback" model that no limit holds. If that next work is planning, start it only once no other run is planning.

@@ -297,7 +297,7 @@ def heartbeat(run, session, now):
         return _heartbeat(Path(run), session, now)
 
 
-def _held_lock(run, session):
+def held_lock(run, session):
     """Return (lock, None) when this session holds the run's LOCK, else (None, why not)."""
     try:
         lock = read_lock(run)
@@ -311,7 +311,7 @@ def _held_lock(run, session):
 
 
 def _heartbeat(run, session, now):
-    lock, why = _held_lock(run, session)
+    lock, why = held_lock(run, session)
     if lock is None:
         return _not_holder(why)
     lock["heartbeat_at"] = time_text(now)
@@ -364,7 +364,7 @@ def plan_claim(run, session, now):
     """Take the planning claim for this run. The run mutex is always taken before the claim mutex."""
     run = Path(run)
     with _mutex(run):
-        lock, why = _held_lock(run, session)
+        lock, why = held_lock(run, session)
         if lock is None:
             return _not_holder(why)
         with _mutex(run.parent.parent, CLAIM_MUTEX):
@@ -424,7 +424,7 @@ def _note_claim(run, line):
 def plan_release(run, session):
     run = Path(run)
     with _mutex(run):
-        lock, why = _held_lock(run, session)
+        lock, why = held_lock(run, session)
         if lock is None:
             return _not_holder(why)
         return _drop_claim(run)

@@ -431,7 +431,7 @@ def verifier_items(run):
         for row, unit in enumerate(record.get("units") or [], 1):
             if isinstance(unit, dict) and unit.get("status") != "done":
                 row_name, key = "in row %d of the record" % row, unit.get("unit")
-                key = key if isinstance(key, str) and key.strip() else row_name
+                key = key.strip() if isinstance(key, str) and key.strip() else row_name
                 name = key if UNIT_ID.fullmatch(key) else row_name
                 facts.append(("run:unit-not-done", key,
                               "Unit %s is %s." % (name, "partly done" if unit.get("status") == "partly" else "not done")))

@@ -191,10 +191,11 @@ class CollectTest(LearnCase):
     def test_a_new_row_order_in_a_second_record_gives_no_second_item(self):
         path = self.run_folder / "returns" / "A-verifier.json"
         record = json.loads(path.read_text(encoding="utf-8"))
-        record["units"] = [{"unit": "the secret export", "status": "partly"}, {"unit": "U1", "status": "done"}]
+        record["units"] = [{"unit": "the secret export ", "status": "partly"}, {"unit": "U1", "status": "done"}]
         with (self.run_folder / "runs.jsonl").open("a", encoding="utf-8") as file:
             file.write(json.dumps(record) + "\n")
-        record["units"] = record["units"][::-1] + [{"unit": "API2", "status": "not done"}, {"status": "not done"}]
+        record["units"][0]["unit"] = "the secret export"
+        record["units"] = record["units"][::-1] + [{"unit": " API2", "status": "not done"}, {"status": "not done"}]
         path.write_text(json.dumps(record), encoding="utf-8")
         call("collect", "--run", self.run_folder)
         found = [item for item in self.items() if item["theme"] == "run:unit-not-done"]

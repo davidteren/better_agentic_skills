@@ -348,7 +348,8 @@ class CheckDepsTest(unittest.TestCase):
         result = fake.run("--run", str(folder))
         self.assertEqual(result.returncode, 1)
         self.assertIn("missing: gr-build (required, gives the stage skill of stage_build)", result.stdout)
-        self.assertIn("A stage skill cannot be skipped: install gr-build, or take the stage line that needs it out of %s."
+        self.assertIn("A stage skill cannot be skipped: install gr-build, "
+                      "or take the stage line that needs it out of %s."
                       % (folder / "run-config.yml"), result.stdout)
         self.assertNotIn("not needed:", result.stdout)
         self.assertNotIn("To go on without", result.stdout)

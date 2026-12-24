@@ -1,0 +1,21 @@
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_5a4c7bf5aa32b6::t_ad07079a3beba6 18
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_5a4c7bf5aa32b6::t_a98d6e64a5a435 23-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a7b59c2c871e90f60180a200998f17543715acab",
+  "prompts": {},
+  "sessions": {
+    "s_5a4c7bf5aa32b6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a9398c2f633e87a81",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

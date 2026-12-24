@@ -253,8 +253,10 @@ def snapshot_run(run, queue_row, now):
                 problems.append("%s %s skipped %s, and DECISIONS.md does not list it under Skipped review lenses."
                                 % (record.get("group"), record.get("role"), name))
         stage_skill = settings.get(STAGE_OF_ROLE.get(record.get("role")))
+        # A partial record is of a helper that stopped early, so it says nothing about the stage skill.
         # The orchestrator runs only a review lens for a helper, so a "subagent:" reason does not cover a stage skill.
-        if stage_skill and stage_skill in tool_names(record, planned=stage_skill not in required):
+        if stage_skill and not record.get("partial") \
+                and stage_skill in tool_names(record, planned=stage_skill not in required):
             problems.append("%s %s skipped the stage skill %s."
                             % (record.get("group"), record.get("role"), stage_skill))
     if bad_lines:

@@ -227,6 +227,8 @@ class RunSnapshotTest(unittest.TestCase):
         (run / "run-config.yml").write_text("review_lenses: gr-verify\nstage_plan: gr-spec\nstage_build: gr-build\n"
                                             "stage_verify: gr-check\n", encoding="utf-8")
         self.write_record(run, group="A", role="planner", tools_skipped=[{"tool": "gr-build", "reason": "no use"}])
+        self.write_record(run, group="A", role="builder", partial=True, tools_skipped=[
+            {"tool": "gr-build", "reason": "stopped before the main work"}])
         self.assertEqual(self.only_run(folder)["problems"], [])
         skills = {"planner": "gr-spec", "builder": "gr-build", "verifier": "gr-check"}
         for role, name in skills.items():

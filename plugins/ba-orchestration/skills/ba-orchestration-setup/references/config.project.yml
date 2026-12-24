@@ -18,6 +18,13 @@
 # a run that you prepared earlier.
 # handoff: false
 
+# A folder in this repository for a copy of each group's plan, relative to the repository root.
+# With it, the builder commits the plan as <plan_dir>/<run folder>-<group>-plan.md in the pull
+# request of the group, and the run folder keeps a pointer to it. Everyone who can read the
+# repository can read that plan. The builder adds the file also when git ignores the folder.
+# With no plan_dir, a plan stays in the run folder only. A change applies to the next run you prepare.
+# plan_dir: docs/plans
+
 # Review lenses: the review skills that the gate of a run must run. Bare skill names, with commas.
 # This list replaces the default list. It does not add to it. cubic-loop is the lens that the builder
 # runs. Each other lens is a judging lens: the orchestrator runs it, and it only reports.

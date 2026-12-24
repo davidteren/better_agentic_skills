@@ -185,6 +185,24 @@ class ParseTest(unittest.TestCase):
             self.assertIn("the key '%s' belongs in the project file (.ba-orchestration.yml), not in this file" % key,
                           str(caught.exception))
 
+    def test_plan_dir_takes_a_folder_inside_the_repository(self):
+        for value, want in (("docs/plans", "docs/plans"), ('"docs/plans"', "docs/plans"),
+                            ("docs/plans/", "docs/plans"), ("plans", "plans")):
+            with self.subTest(value=value):
+                self.assertEqual(self.parse("plan_dir: %s\n" % value), {"plan_dir": want})
+
+    def test_plan_dir_refuses_a_path_outside_the_repository(self):
+        for value in ("/abs/plans", "~/plans", "../plans", "docs/../plans", "./plans", "docs//plans", ".",
+                      ".git/plans", ".GIT", "-plans", "none", "None", "none/", '"docs/my plans"', "true", "/", ""):
+            with self.subTest(value=value), self.assertRaises(ba_config.ConfigError) as caught:
+                self.parse("plan_dir: %s\n" % value)
+            self.assertIn("plan_dir", str(caught.exception))
+
+    def test_plan_dir_in_the_user_file(self):
+        with self.assertRaises(ba_config.ConfigError) as caught:
+            ba_config.parse("plan_dir: docs/plans", "f", ba_config.USER_KEYS)
+        self.assertIn("the key 'plan_dir' belongs in the project file", str(caught.exception))
+
 
 class OrderTest(unittest.TestCase):
     def test_the_builder_lens_is_last(self):
@@ -264,6 +282,7 @@ class LoadTest(ConfigTestCase):
         for key in ba_config.RULE_SWITCHES:
             self.assertEqual(settings[key], (False, "default"))
         self.assertEqual(settings["handoff"], (True, "default"))
+        self.assertEqual(settings["plan_dir"], ("", "default"))
         self.assertEqual(settings["review_lenses"], (("ce-code-review", "fit-review", "cubic-loop"), "default"))
         for key in ba_config.STAGE_KEYS:
             self.assertEqual(settings[key], (None, "default"))
@@ -278,6 +297,10 @@ class LoadTest(ConfigTestCase):
         self.assertEqual(ba_config.settings_of_project(self.repo),
                          {"review_lenses": ("gr-verify",), "stage_plan": "gr-spec", "stage_build": None,
                           "stage_verify": None, "stage_open_pr": None})
+
+    def test_the_project_file_sets_the_plan_folder(self):
+        self.project_file("plan_dir: docs/plans\n")
+        self.assertEqual(ba_config.load(self.repo)["plan_dir"], ("docs/plans", "project"))
 
     def test_a_default_folder_with_a_space_is_refused(self):
         home = self.base / "my home"
@@ -375,6 +398,12 @@ class CommandTest(ConfigTestCase):
         self.assertIn("next start of a run", out)
         self.assertIn("(none)", out)  # no user file
         self.assertIn("next run", out)
+        use = ("When set, the builder commits a copy of each group's plan to this folder of the repository. "
+               "A change applies to the next run you prepare.\n")
+        self.assertIn("\nplan_dir: not set (default). " + use, out)
+        self.project_file("plan_dir: docs/plans\n")
+        _code, out, _err = self.main("show", "--cwd", str(self.repo))
+        self.assertIn("\nplan_dir: docs/plans (project). " + use, out)
 
     def test_show_the_default_lenses_and_stages(self):
         _code, out, _err = self.main("show", "--cwd", str(self.repo))
@@ -626,6 +655,11 @@ class CommandTest(ConfigTestCase):
             self.assertIn("\n# handoff: false\n", text, name)
             live = text.replace("<orchestration folder>", "~/x").replace("\n# handoff: false\n", "\nhandoff: false\n")
             self.assertIs(ba_config.parse(live, name, keys)["handoff"], False)
+        self.assertNotIn("plan_dir", user)
+        text = (ba_config.SETUP_REFERENCES / "config.project.yml").read_text(encoding="utf-8")
+        live = text.replace("\n# plan_dir: docs/plans\n", "\nplan_dir: docs/plans\n")
+        self.assertNotEqual(live, text)
+        self.assertEqual(ba_config.parse(live, "project", ba_config.PROJECT_KEYS)["plan_dir"], "docs/plans")
         # Each commented-out run key of the template is a valid line when the "#" goes away.
         text = (ba_config.SETUP_REFERENCES / "config.project.yml").read_text(encoding="utf-8")
         for key in (ba_config.LENSES_KEY,) + ba_config.STAGE_KEYS:

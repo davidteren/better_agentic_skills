@@ -21,7 +21,10 @@ defaults. With no file, the folder is ~/Projects/orchestration and every hard st
 of a run keeps HANDOFF.md in the run folder current, so a new session can finish the run from
 the files alone. The run skill reads it at each start of a run.
 
-Five keys are valid in the project file only. `review_lenses` names the review skills that
+`plan_dir` names a folder inside the repository, for a copy of each group's plan. It is valid in
+the project file only and has no default. The prepare skill reads it when a run is prepared.
+
+Five more keys are valid in the project file only. `review_lenses` names the review skills that
 the gate of a run must run (default: ce-code-review, fit-review, cubic-loop). `stage_plan`,
 `stage_build`, `stage_verify` and `stage_open_pr` each name one skill for the main work of
 that stage (default: the built-in steps). The prepare skill freezes the five values of a run
@@ -82,11 +85,13 @@ RULE_SWITCHES = {
 FOLDER_KEY = "orchestration_folder"
 # Not a run rule switch: it is valid in both files, it defaults to true, and the run reads it at each start.
 HANDOFF_KEY = "handoff"
+# Valid in the project file only, with no default. The prepare skill reads it when it writes a run.
+PLAN_DIR_KEY = "plan_dir"
 LENSES_KEY = "review_lenses"
 STAGE_KEYS = ("stage_plan", "stage_build", "stage_verify", "stage_open_pr")
 RUN_KEYS = {LENSES_KEY} | set(STAGE_KEYS)  # write-run freezes these into the run folder
 USER_KEYS = {FOLDER_KEY, HANDOFF_KEY}
-PROJECT_KEYS = {FOLDER_KEY, HANDOFF_KEY} | RUN_KEYS | set(RULE_SWITCHES)
+PROJECT_KEYS = {FOLDER_KEY, HANDOFF_KEY, PLAN_DIR_KEY} | RUN_KEYS | set(RULE_SWITCHES)
 
 # The one list of the default lens names. Every other script reads it from here.
 DEFAULT_REVIEW_LENSES = ("ce-code-review", "fit-review", "cubic-loop")
@@ -147,7 +152,7 @@ def parse(text, path, allowed):
             if key in RULE_SWITCHES:
                 raise ConfigError(path, number, "the run rule switch '%s' belongs in the project file (%s), "
                                                 "not in this file" % (key, PROJECT_FILE))
-            if key in RUN_KEYS:
+            if key in RUN_KEYS or key == PLAN_DIR_KEY:
                 raise ConfigError(path, number, "the key '%s' belongs in the project file (%s), not in this file"
                                   % (key, PROJECT_FILE))
             raise ConfigError(path, number, "unknown key '%s'. Known keys: %s" % (key, ", ".join(sorted(allowed))))
@@ -173,6 +178,8 @@ def _value(text, key, path, number):
         return _skills(value, key, path, number)
     if not value:
         raise ConfigError(path, number, "the key '%s' has no value" % key)
+    if key == PLAN_DIR_KEY:
+        return _plan_dir(value, quoted, path, number)
     if key in RULE_SWITCHES or key == HANDOFF_KEY:
         if quoted or value not in ("true", "false"):
             raise ConfigError(path, number, "'%s' takes true or false with no quotes, not '%s'" % (key, value))
@@ -185,6 +192,24 @@ def _value(text, key, path, number):
         raise ConfigError(path, number, "'%s' must not hold a space, a quote, a backslash, $ or a backtick ('%s'). "
                                         "Run commands use the path as it is, with no quotes." % (key, value))
     return value
+
+
+def _plan_dir(value, quoted, path, number):
+    """Read the value of plan_dir: a folder inside the repository, with no "/" at the end."""
+    if not quoted and value in ("true", "false"):
+        raise ConfigError(path, number, "'plan_dir' takes a folder path, not %s" % value)
+    if any(char in value for char in UNSAFE_PATH_CHARS):
+        raise ConfigError(path, number, "'plan_dir' must not hold a space, a quote, a backslash, $ or a backtick "
+                                        "('%s')." % value)
+    folder = value[:-1] if value.endswith("/") else value
+    parts = folder.split("/")
+    if value[0] in "/~-" or any(part in ("", ".", "..") for part in parts) or parts[0].lower() == ".git":
+        raise ConfigError(path, number, "'plan_dir' must be a folder inside the repository, relative to its root, "
+                                        "for example docs/plans ('%s')" % value)
+    if folder.lower() == "none":
+        raise ConfigError(path, number, "'plan_dir' cannot be the folder 'none': the run files use that word for no "
+                                        "plan folder")
+    return folder
 
 
 def _skills(value, key, path, number):
@@ -304,6 +329,7 @@ def load(cwd):
     settings = {FOLDER_KEY: (DEFAULT_FOLDER, "default")}
     settings.update({key: (False, "default") for key in RULE_SWITCHES})
     settings[HANDOFF_KEY] = (True, "default")
+    settings[PLAN_DIR_KEY] = ("", "default")
     settings[LENSES_KEY] = (DEFAULT_REVIEW_LENSES, "default")
     settings.update({key: (None, "default") for key in STAGE_KEYS})
     for key, value in read_file(user_path(), USER_KEYS).items():
@@ -602,13 +628,17 @@ def show(cwd):
     project = project_path(cwd)
     print("Project file: %s" % (("%s%s" % (project, "" if project.is_file() else " (none)")) if project
                                 else "(not in a main checkout)"))
-    for key in [FOLDER_KEY, HANDOFF_KEY, LENSES_KEY] + list(STAGE_KEYS) + list(RULE_SWITCHES):
+    for key in [FOLDER_KEY, HANDOFF_KEY, PLAN_DIR_KEY, LENSES_KEY] + list(STAGE_KEYS) + list(RULE_SWITCHES):
         value, source = settings[key]
         shown = str(value).lower() if isinstance(value, bool) else value
         about = " When true, RULES.md relaxes the hard stop: %s." % RULE_SWITCHES[key] if key in RULE_SWITCHES else ""
         if key == HANDOFF_KEY:
             about = (" When true, the orchestrator keeps HANDOFF.md in the run folder current. "
                      "A change applies at the next start of a run.")
+        elif key == PLAN_DIR_KEY:
+            shown = value or "not set"
+            about = (" When set, the builder commits a copy of each group's plan to this folder of the repository. "
+                     "A change applies to the next run you prepare.")
         elif key == LENSES_KEY:
             shown, about = ", ".join(value), _about_lenses(value)
         elif key in STAGE_KEYS:

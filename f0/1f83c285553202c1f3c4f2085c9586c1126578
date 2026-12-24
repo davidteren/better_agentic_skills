@@ -1,0 +1,19 @@
+plugins/ba-orchestration/skills/ba-orchestration-land/SKILL.md
+  s_f2f3cc653d2b1e::t_53610f034d7ee6 113,145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f01f83c285553202c1f3c4f2085c9586c1126578",
+  "prompts": {},
+  "sessions": {
+    "s_f2f3cc653d2b1e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2938eb52-909a-4351-a182-2c6aa85aea60",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

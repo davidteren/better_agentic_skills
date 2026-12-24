@@ -36,6 +36,10 @@ Which brief was too vague? Quote it.
 
 - <the brief file, the quoted words, and what the helper did because of them; or "none">
 
+## Missing tests
+
+Review findings that asked for a missing test: <n> of <total> findings. For each group: <group: n of m, or "not counted, <why>">. Count the valid findings of every review of the group (the review gate, the review bots, the project's own reviewer), from `reports/<group>.md` and the review threads of its pull request. Count a finding one time, also when two reviewers made it. With no review findings, write "0 of 0".
+
 ## Project reviewer
 
 Findings of the project's own reviewer for each pull request: <pull request: reviewer: n, or "not started, <why>", or "no answer", or "not reported", or "the project has no reviewer">. Take each one from the "Project reviewer" lines in `reports/<group>.md`.

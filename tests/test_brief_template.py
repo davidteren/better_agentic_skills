@@ -48,6 +48,21 @@ class BriefTemplateTest(unittest.TestCase):
                      "## How much effort a group gets"):
             self.assertIn(part, text)
 
+    def test_brief_asks_the_builder_for_the_tests_before_the_hand_back(self):
+        output = self.brief.split("## 2. Output")[1].split("## 3. ")[0]
+        line = [text for text in output.splitlines() if text.startswith("- <Builder: Tests before you hand back:")]
+        self.assertEqual(len(line), 1)
+        for part in ("for each rule that you add or change, write a test that fails when the rule breaks",
+                     "Cover the error path and the empty case too.",
+                     "say so in the report with the reason"):
+            self.assertIn(part, line[0], part)
+
+    def test_retro_counts_the_findings_that_asked_for_a_test(self):
+        section = (T / "RETRO.md").read_text().split("\n## Missing tests\n")[1].split("\n## ")[0]
+        for part in ("Review findings that asked for a missing test: <n> of <total> findings.", "For each group:",
+                     '"not counted, <why>"', "Count a finding one time", 'With no review findings, write "0 of 0".'):
+            self.assertIn(part, section, part)
+
     def test_prepare_skill_keeps_an_existing_run_folder(self):
         text = " ".join((P / "skills" / "ba-orchestration-prepare" / "SKILL.md").read_text().split())
         step = text.split("7. **Write the run folder**")[1].split("8. **Add the row**")[0]

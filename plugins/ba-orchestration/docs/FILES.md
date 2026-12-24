@@ -275,6 +275,7 @@ Only one run plans at a time. The planning claim keeps that rule when two runs s
 - `reports/<group>-triage.md`: the builder's triage file: open threads, what is fixed, what is next. Written at the end of review round 1, updated each round. A builder that continues the work starts from it.
 - `reports/RETRO.md`: in the form of `tools/RETRO.md`: what worked, what cost the most (from `runs_cost.py`), the hand-backs the orchestrator wrote, what to change next time. Its lessons also go to [LEARNINGS.md](LEARNINGS.md).
 - `reports/RETRO.md` also counts the findings of the project's own reviewer for each pull request. It takes them from the "Project reviewer" lines in each builder's report.
+- `reports/RETRO.md` also counts the review findings that asked for a missing test, for each group. The builder brief asks for these tests before the hand-back, so the count shows if that works.
 - `reports/RETRO.md` also names each comment, reply, label and review request from the account of the run, on the pull requests of the run, that `github-writes.jsonl` does not hold.
 
 ## `returns/`

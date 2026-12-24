@@ -1,0 +1,59 @@
+plugins/ba-orchestration/agents/ba-builder.md
+  s_556a4db95b2d7b::t_0bb7c2cd9fbdf4 18
+plugins/ba-orchestration/agents/ba-planner.md
+  s_556a4db95b2d7b::t_bdef9e0df77985 18
+plugins/ba-orchestration/agents/ba-run-verifier.md
+  s_556a4db95b2d7b::t_e39607a6b0cf13 7,19
+plugins/ba-orchestration/skills/ba-orchestration-gate/SKILL.md
+  s_556a4db95b2d7b::t_00cfb680ba7ca3 10,21-23,38-39,54,67-71,109-110,112-114,130-139,164-165,174-176,186-187,191-192,194-195
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_556a4db95b2d7b::t_d1f3222821f57e 26-28,71-74,163-164,235-238,264-265
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/BRIEF.md
+  s_556a4db95b2d7b::t_8b632aa3086ec9 6,28
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/BRIEF.verifier.md
+  s_556a4db95b2d7b::t_84c398ab0b7cc3 6-7
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_556a4db95b2d7b::t_ae191eb0ba8f62 120-121,129-130,136,156
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_556a4db95b2d7b::t_3bff38eb26f1f4 108-109,117-118,124,144
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/README.md
+  s_556a4db95b2d7b::t_95358ec16c6776 26
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_556a4db95b2d7b::t_6d8814f1c751ac 9-18,24,30,44,106
+plugins/ba-orchestration/skills/ba-orchestration-setup/SKILL.md
+  s_556a4db95b2d7b::t_0eae459fd5376a 18,118-119
+plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md
+  s_556a4db95b2d7b::t_16591c50ad2248 27-28
+tests/test_gate_wiring.py
+  s_556a4db95b2d7b::t_751f0a07f7f6ca 152-160
+tests/test_stage_wiring.py
+  s_556a4db95b2d7b::t_4fa26acf0d807a 1-91
+tests/test_verify_step.py
+  s_556a4db95b2d7b::t_e7f52ed1b3797b 34
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_5a4c7bf5aa32b6::t_bd93826e77d6df 22-24,49-50,106-107,119-120,124-129
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "12ee8abbf839c14edbbdacdf4a169ad086856d8c",
+  "prompts": {},
+  "sessions": {
+    "s_556a4db95b2d7b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2a3593c6-9056-4675-8384-b58073884a99",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    },
+    "s_5a4c7bf5aa32b6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-a9398c2f633e87a81",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

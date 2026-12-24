@@ -25,6 +25,7 @@ WIRING = {
     SKILLS / "ba-orchestration-run" / "SKILL.md": [
         'check_deps.py" --cwd <repository> --run "<run folder>"', "run settings not valid", "does not waive it",
         "stage skill missing"],
+    GATE: ["If one differs, the lens changed the branch"],
     SKILLS / "ba-orchestration-status" / "SKILL.md": [
         "in place of `ce-code-review`, `fit-review` and `cubic-loop`", "the stage skill of its role"],
     SKILLS / "ba-orchestration-setup" / "SKILL.md": ["`review_lenses`", "`stage_*`"],

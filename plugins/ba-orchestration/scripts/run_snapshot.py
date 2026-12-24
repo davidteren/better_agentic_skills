@@ -249,7 +249,7 @@ def snapshot_run(run, queue_row, now):
         problems.append("run-config.yml cannot be read: %s" % error)
     for record in records:
         for name in tool_names(record):
-            if name in required and name not in skipped_text:
+            if name in required and not re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(name), skipped_text):
                 problems.append("%s %s skipped %s, and DECISIONS.md does not list it under Skipped review lenses."
                                 % (record.get("group"), record.get("role"), name))
         stage_skill = settings.get(STAGE_OF_ROLE.get(record.get("role")))

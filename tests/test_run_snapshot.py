@@ -210,6 +210,17 @@ class RunSnapshotTest(unittest.TestCase):
         self.assertEqual(len(problems), 1, problems)
         self.assertIn("A builder skipped gr-verify", problems[0])
 
+    def test_a_waiver_names_the_whole_lens(self):
+        folder = self.temp()
+        run = self.make_run(folder)
+        (run / "run-config.yml").write_text("review_lenses: gr, gr-verify\n", encoding="utf-8")
+        (run / "DECISIONS.md").write_text("# d\n\n## Skipped review lenses\n\n- `/gr-verify`: no group needs it.\n",
+                                          encoding="utf-8")
+        self.write_record(run, group="A", role="builder", tools_skipped=[
+            {"tool": "gr", "reason": "none"}, {"tool": "gr-verify", "reason": "none"}])
+        self.assertEqual(self.only_run(folder)["problems"], [
+            "A builder skipped gr, and DECISIONS.md does not list it under Skipped review lenses."])
+
     def test_a_skipped_stage_skill_is_a_problem(self):
         folder = self.temp()
         run = self.make_run(folder)

@@ -100,6 +100,7 @@ stage_open_pr: gr-docs
 - **`review_lenses`** holds bare skill names with commas on one line. The list replaces the default list (`ce-code-review`, `fit-review`, `cubic-loop`). It does not add to it.
 - `cubic-loop` is the builder's lens: the builder runs it, and it can commit fixes. Each other lens is a judging lens: the orchestrator runs it, and it only reports.
 - With no `cubic-loop` in the list, no lens reviews the commits that fix the findings. The record check passes and prints a `note:` line for each lens that looked at an earlier commit.
+- A lens or a stage skill must have a `SKILL.md` in your skills, in the skills of the project or in a plugin that is on. The dependency check shows a skill that is built into Claude Code as missing.
 - With no `fit-review` in the list, a planner makes no Expectation Fit call. It writes a "Second opinion" section in the plan instead.
 - **`stage_plan`, `stage_build`, `stage_verify` and `stage_open_pr`** name one skill each. That skill does the main work of its stage. The rules of the run still hold, and they win where the skill differs.
 - A `stage_open_pr` skill writes the body and opens the pull request. It must not commit, so a step that writes docs into the branch does not work at this stage yet.

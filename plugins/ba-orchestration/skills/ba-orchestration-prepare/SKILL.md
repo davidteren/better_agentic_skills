@@ -23,6 +23,9 @@ The run that this skill prepares calls these. "First: check the checkout, then t
 | cubic-loop | user skill, required | `/cubic-loop` in local mode |
 | Augment context retrieval | MCP server, optional | `codebase-retrieval`. Without it, use exact search (`grep`, `rg`). |
 
+With a `review_lenses` list of your own, the run needs only the items of the lenses in the list, and each
+other lens as an installed skill.
+
 The install commands are in "Requires" in the plugin's `README.md`.
 
 ## Input
@@ -65,7 +68,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_deps.py" --cwd <project folder>
   The user installs it, starts a new session, and prepares again. Only when the user says to go on without
   one: go on, and write a section "Skipped review lenses" in the run's `DECISIONS.md`, one line per item:
   the item, the reviews it gives (`ce-code-review`, `fit-review`, `cubic-loop`), and the user's reason. The
-  run reads that section.
+  run reads that section. A missing lens of your own goes into that section by its name. A missing stage skill
+  cannot be skipped: tell the owner to install it, or to take its line out of the project file, and stop.
+- **An `error:` line that names `.ba-orchestration.yml` or the user config file:** the config file is not valid.
+  Give the line and stop. Do not go on as for a check that did not run.
 - **Any other exit:** the check did not run, so the required items are not known. Say the message in one line
   and stop, as for exit 1. Go on only when the user says so: then write "Dependency check did not run:
   <message>" in the run's `DECISIONS.md` when you write the run folder.
@@ -154,8 +160,8 @@ line. Do not use context retrieval or read the working files.
    `wait` for a risky group, the model one tier below the strongest for a low-risk group, and `-` for a group with
    no planner.
 7. **Write the run folder** `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` with `README.md`,
-   `WORKLIST.md`, `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `returns/` and `briefs/`. The date is
-   today.
+   `WORKLIST.md`, `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `returns/`, `briefs/` and
+   `run-config.yml` (the lenses and stage skills of this run). The date is today.
    The run name comes from a version, a goal or a stage. The folder names `<project>` and `<YYYY-MM-DD>-<run-name>`
    hold only letters, digits, `.`, `_` and `-`, so the commands work without quotes. In both names, replace
    each other character with `-` (example: `Billing cleanup` becomes `Billing-cleanup`). Do not ask the user for
@@ -226,6 +232,10 @@ line. Do not use context retrieval or read the working files.
      follow, so `RULES.md` is the only place a switch takes effect. With `allow_merge_main`, the main-branch
      workflow still leaves merges to the owner unless the run's `ORCHESTRATOR.md` says otherwise
      (davidteren/better_agentic_skills#11): say so in `DECISIONS.md`.
+   - Stage skills and review lenses: when the run folder is written, with its `WORKLIST.md`, run
+     `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" write-run --cwd <project folder> --run <run folder>`.
+     `write-run` copies them from the project file into `run-config.yml`. A later change of the project file does not
+     reach this run.
    - Put each open question in `DECISIONS.md` with a default, so the run does not need an answer.
    - If code-mapping helpers wrote maps, copy every file in `.prepare-scratch/maps/` into the run folder under
      `maps/`, then delete `<orchestration folder>/<project>/.prepare-scratch/maps/`. A later prepare must not
@@ -251,7 +261,8 @@ Use this table in steps 4 to 6. The numbers come from the author's first runs in
 
 1. One line: the run folder and how many items are in how many groups.
 2. A short table: group, items, plan model, build model.
-3. What is left out, and why.
+3. What is left out, and why. When `run-config.yml` holds other lenses than the default, or a stage skill, say them
+   in one line.
 4. The open decisions and their defaults, as a count with the file path.
 5. The start command in its own fenced block, with the folder to run it from and the model for that session:
    `/ba-orchestration-run <project>/<run folder name>`

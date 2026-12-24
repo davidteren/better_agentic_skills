@@ -7,7 +7,7 @@ description: Run the review gate on one head commit and write the gate record. G
 
 Run the review lenses on one head commit, write one report, and write the gate record of that commit. This file is
 the only place that holds the order of the lenses. Rules, templates and agent files call this skill and do not
-repeat the order.
+repeat the order. The names come from `ba_config.py`.
 
 ## Requires
 
@@ -17,6 +17,9 @@ repeat the order.
 | expectation-fit | plugin, required | `/fit-review` |
 | cubic | command, required | `cubic review` |
 | cubic-loop | user skill, required | `/cubic-loop` in local mode |
+
+With a `review_lenses` list of your own, the gate needs only the items of the lenses in the list, and each
+other lens as an installed skill.
 
 A missing item does not stop the gate. The lens that needs it is written to the record as skipped, with the reason.
 When a config file cannot be read, the items are not known: the gate stops (step 4). The install commands are in "Requires" in the plugin's `README.md`.
@@ -32,7 +35,8 @@ When a config file cannot be read, the items are not known: the gate stops (step
 - `mode:full` (default) or `mode:new-commits`. See step 3.
 - `lenses:all` (default), `lenses:judging` or `lenses:cubic-loop`. `judging` is the two judging lenses,
   `/ce-code-review` and `/fit-review`. Use `judging` and `cubic-loop` when two sessions share one gate (see "In an
-  orchestrated run").
+  orchestrated run"). With a `review_lenses` list of your own, `judging` is each lens of the list but
+  `/cubic-loop`, and `cubic-loop` is `/cubic-loop` when it is in the list.
 - `run:<run folder>`: optional, the full path of the run folder. The gate is part of an orchestrated run. The
   records go to `gates/` in that run folder, and the scripts come from `tools/scripts/` in that run folder.
 - `report:<path>`: optional. Where the report goes: a path outside the repository and outside each of its worktrees
@@ -47,6 +51,7 @@ When a config file cannot be read, the items are not known: the gate stops (step
   `lenses:all` or `lenses:cubic-loop` only in the session that owns the commits of the branch.
 - The two judging lenses start their own reviewer agents, and a subagent cannot start agents. Run `lenses:all` and
   `lenses:judging` only at the top level of a session. A subagent runs `lenses:cubic-loop` only.
+  Every other judging lens follows the same rule: only at the top level of a session, and only as a review.
 - The judging lenses judge on the model of this session. The record holds that model and effort for each lens.
 - Never run `/fit-review` in default interactive mode: it can apply fixes and commit. Ask `/ce-code-review` for
   the review only, with no fix.
@@ -58,6 +63,11 @@ When a config file cannot be read, the items are not known: the gate stops (step
 `<scripts>` is `<run folder>/tools/scripts` when `run:` is given, else `${CLAUDE_PLUGIN_ROOT}/scripts`. `<place>` is
 `--run "<run folder>"` when `run:` is given, else nothing: the script then takes the folder from the config files
 (`<orchestration folder>/<project>/gates`).
+
+The lenses of this gate: run `python3 "<scripts>/ba_config.py" run-settings --run "<run folder>"` when `run:` is
+given, else `python3 "<scripts>/ba_config.py" run-settings --cwd "<main checkout>"` (the main checkout is the first
+line of `git worktree list`). Each `lens:` line names one lens. The lines are in the order of the gate. Any exit but
+0: stop, give the line, and write no record. The line names the file to fix.
 
 1. **The head.** Go to the worktree. `git status --porcelain` must print nothing. If it prints a line, stop and
    say so: a review of work that is not committed names no commit. Read the head: `git rev-parse HEAD`.
@@ -96,10 +106,12 @@ When a config file cannot be read, the items are not known: the gate stops (step
    - In `mode:new-commits`, when no lens of `lenses:` has something to review, say "nothing new to review" and go
      to step 8. Write nothing, with one exception: when the report now gives the reason why an open finding is not
      valid, add that to the report and write the record with the new `--open` counts and with no `--ran` and no
-     `--skipped`.
+     `--skipped`. A second exception: with `lenses:cubic-loop`, when `/cubic-loop` is not in the list and the head
+     has no record, run no lens and do steps 6 and 7 with `--since` and with no `--ran`, so the head gets its record.
 4. **The lenses that can run.** Run `python3 "<scripts>/check_deps.py" --cwd "<main checkout>"` (the main checkout
-   is the first line of `git worktree list`). Exit 1 with `missing:` lines is expected here, and it does not stop
-   the gate. For each `missing:` line, the lens of `lenses:` that the item gives is skipped with the reason
+   is the first line of `git worktree list`). With `run:`, add `--run "<run folder>"` to the command. A `not needed:`
+   line is not a problem. A `missing:` line of a stage skill names no lens and skips no lens. Exit 1 with
+   `missing:` lines is expected here, and it does not stop the gate. For each `missing:` line, the lens of `lenses:` that the item gives is skipped with the reason
    `not installed: <item>`, plus the note in square brackets when the line has one (for example "installed but
    turned off in the settings"). A line `warning: cannot read a config file`, or any exit but 0 and 1: the items
    are not known. Say the line, write no record, and stop. A lens in `skip:` does not run and gets a skipped
@@ -115,8 +127,16 @@ When a config file cannot be read, the items are not known: the gate stops (step
    3. `/cubic-loop` in local mode. For new commits only, tell it to review against `<seen>` as the base. It fixes
       what it finds and commits, so the head can move.
 
-   With `lenses:all`, write the record (step 7) one time after lens 2, for the head that the judging lenses saw.
-   Then run lens 3 and write the record again.
+   With `lenses:all`, write the record (step 7) one time after the last judging lens, for the head that the
+   judging lenses saw. Then run `/cubic-loop` and write the record again.
+
+   Run only the lenses of the list. The order is the order of the `lens:` lines. A lens that is not one of the
+   three above runs at its place among the judging lenses: call `/<lens>` on the range, with the plan path when a
+   plan is given. Review only: tell it to change no file and to make no commit. `/cubic-loop` runs last.
+
+   With `lenses:judging` when the list has no judging lens: run no lens and write no record. Say that the list
+   has no judging lens. With `lenses:cubic-loop` when `/cubic-loop` is not in the list: run no lens. Do steps 6
+   and 7, with `--since` and with no `--ran`, so the head gets its record.
 
    A lens that starts and does not finish (an error, a time-out, a quota) did not run and is not skipped. Give it no
    `--ran` and no `--skipped`: give `--unfinished <lens>` in step 7. Write its error in the report, run and write
@@ -141,7 +161,8 @@ When a config file cannot be read, the items are not known: the gate stops (step
 
    Give one `--ran` for each lens that ran in this call, one `--skipped` for each skipped lens and one
    `--unfinished` for each lens that did not finish. The lens names are `ce-code-review`, `fit-review` and
-   `cubic-loop`. When the head at the end has no record, add
+   `cubic-loop` by default. With a list of your own, they are the names of the `lens:` lines. When the
+   head at the end has no record, add
    `--since <commit>`: the new record then starts with the lens entries of that record. `<commit>` is the head
    at the start when that head has a record now (step 2 found one, or the first write of step 5 made one). Else
    it is `<since>` of step 2. With no such commit, add no `--since`. Exit 1 or 2: the gate
@@ -150,8 +171,9 @@ When a config file cannot be read, the items are not known: the gate stops (step
    `skipped:` line, each `note:` line (a lens that looked at another commit), the open counts, the report path,
    the record path, and the model and effort. When the check refuses for open findings, the session that owns the
    commits fixes the P0 and P1 findings, commits, and runs the gate again with `mode:new-commits`. With `lenses:judging`, change nothing: give the findings to the session
-   that owns the commits. There the line "the record has no entry for the lens cubic-loop" is expected, because
-   the other session adds that lens.
+   that owns the commits. There the line "the record has no entry for the lens cubic-loop" is expected (only
+   when `cubic-loop` is a lens of the list), because the other session adds that lens. When the check refuses a lens
+   name, the list came from the file of the `source:` line.
 
 ## In an orchestrated run
 
@@ -161,13 +183,16 @@ path from the record, so both add to one report and one record. Builder rule 5 i
 call in full.
 
 1. The orchestrator, at the top level, on the model that the run rules name, makes the judging call (`mode:full
-   lenses:judging`). It sends the findings to the builder.
+   lenses:judging`). It sends the findings to the builder. With no judging lens in the run, the
+   orchestrator makes no judging call.
 2. The builder applies the findings and commits. Then it makes the builder call (`mode:full lenses:cubic-loop`). It
    adds `skip:<lens>=<reason>` for each lens that `DECISIONS.md` waives.
    The judging lenses did not look at the commits that apply the findings. The record says so: each lens entry
-   holds the commit that the lens looked at.
+   holds the commit that the lens looked at. With no `cubic-loop` in the run, the builder call runs no lens and
+   writes the record of the builder's head.
 3. Before each later push of fixes, the builder makes the later-commit call (the same call with `mode:new-commits`). Then
-   it pushes the head that the record names.
+   it pushes the head that the record names. With no `cubic-loop` in the run, each later-commit call does the same:
+   no lens, and the record of the new head.
 
 ## The check before a pull request
 

@@ -24,7 +24,8 @@ Optional argument: a project name, to show that project only. The fork has no ch
 
 This skill only reads, so it needs none of these itself. The runs it reports on need them. A `runs.jsonl` line
 with a `tools_skipped` entry for `ce-code-review`, `fit-review`, `fit-plan-assist`, `fit-validate-plan` or
-`cubic-loop` means a helper skipped a required review. Show it as a problem of that run,
+`cubic-loop` means a helper skipped a required review. A run with a `run-config.yml` uses the lenses of that file in
+place of these. Show it as a problem of that run,
 unless the run's `DECISIONS.md` lists that lens under "Skipped review lenses": then it is a known gap, say it in
 one line.
 

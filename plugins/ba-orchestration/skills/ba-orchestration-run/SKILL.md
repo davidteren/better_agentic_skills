@@ -19,6 +19,9 @@ The helpers of a run call these. Check 5 of "Checks before the run" checks them 
 | cubic-loop | user skill, required | `/cubic-loop` in local mode |
 | Augment context retrieval | MCP server, optional | `codebase-retrieval`. Without it, use exact search (`grep`, `rg`). |
 
+With a `review_lenses` list of your own, the run needs only the items of the lenses in the list, and each
+other lens as an installed skill.
+
 The install commands are in "Requires" in the plugin's `README.md`.
 
 **Review gate.** A builder subagent pushes the branch and returns. It does not open the pull request. It does
@@ -43,7 +46,8 @@ in "Start command" starts on that model for this reason. If the tools are missin
 cheaper, do not judge on it: record the builder's line first with `record-missing`, without `--complete`
 ("When a helper hands back", step 5), then set the group to `blocked` and write the terminal line `claude
 --model <strongest alias> --effort high`. Do not set `CLAUDE_CODE_SUBAGENT_MODEL`. Before you record, put the
-three gate skills in `tools_used`, set `pr`, and pass `--gate-model` and `--gate-effort`. Pass the same two
+three gate skills in `tools_used` (in a run with its own lenses: each lens of the run), set `pr`, and pass
+`--gate-model` and `--gate-effort`. Pass the same two
 flags on the builder's later hand-back, after CI. A builder that runs as its own side session runs the whole
 gate itself, on the strongest model at `high`, and then opens the pull request. This is option (a) of
 davidteren/better_agentic_skills#18.
@@ -99,8 +103,8 @@ Check 4 only warns. A stale checkout does not stop a run.
    - Any other exit: the check did not run. Say the `error:` line. There is no `main:` line. Add the same line to every planner brief as exit 1, and take the base ref from `RULES.md`: `origin/<base branch>` in main-branch mode, and `origin/<integration branch>` in integration-branch mode once that branch exists. If that ref is not in this clone, stop: set this run's `QUEUE.md` row to `needs David (checkout check did not run)` and start no planner. Otherwise continue.
 
 5. **The plugins and tools are there.** Run
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_deps.py" --cwd <repository>`. A missing prerequisite is not a
-   question: the run never asks about it.
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_deps.py" --cwd <repository> --run "<run folder>"`. A missing
+   prerequisite is not a question: the run never asks about it.
    - Exit 0: continue. Say each `warning:` line in one line. Without Augment, helpers use exact search.
    - Exit 1 with a line that starts with `warning: cannot read a config file`, whatever else it prints: a
      settings file cannot be read. Stop: set this run's
@@ -112,11 +116,17 @@ Check 4 only warns. A stale checkout does not stop a run.
      compound-engineering gives `ce-code-review`. expectation-fit gives `fit-plan-assist` and
      `fit-validate-plan` (a planner records these) and `fit-review` (a builder records this). cubic and
      cubic-loop give `cubic-loop`. The hand-back check requires `ce-code-review`, `fit-review` and
-     `cubic-loop` on a finished builder record. Else stop: set this run's `QUEUE.md` row to
-     `needs David (missing: <items>)` (the one write this stop makes), and show each `missing:` line with its
+     `cubic-loop` (or the lenses of `run-config.yml`) on a finished builder record.
+     Else stop: set this run's `QUEUE.md` row to `needs David (missing: <items>)` (the one write this stop makes), and show each `missing:` line with its
      `install:` or `enable:` line. Line 2 of the stop names both ways on: install or enable each item, start a
      new session and run `/ba-orchestration-run <path>` again; or add a section "Skipped review lenses" to
      `DECISIONS.md` with one line per item: the item, the reviews it gives, and the reason.
+     A missing lens of your own can be waived in the same way, by its name. A missing stage skill cannot be waived:
+     stop with `needs David (dependency check: stage skill missing)`, and tell the owner to install it or to take the
+     line out of `run-config.yml`.
+   - Any other exit with an `error:` line that names `run-config.yml`: the run settings are not valid. Stop with
+     `needs David (dependency check: run settings not valid)`, and name the file to fix. A line "Dependency check
+     did not run" in `DECISIONS.md` does not waive it.
    - Any other exit: the check did not run, so the required reviews are not known. Go on only when
      `DECISIONS.md` has a line "Dependency check did not run: <reason>" that the owner wrote; then say it in one
      line and continue. Else stop with the shape below, like exit 1: set the `QUEUE.md` row to

@@ -1,0 +1,91 @@
+"""Check that the stage skills and review lenses of a run stay in the rules, skills and agent files (issue #61)."""
+
+import re
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PLUGIN = ROOT / "plugins" / "ba-orchestration"
+SKILLS = PLUGIN / "skills"
+TEMPLATES = SKILLS / "ba-orchestration-prepare" / "references" / "templates"
+RULES = TEMPLATES / "RULES.md"
+ORCHESTRATORS = [TEMPLATES / "ORCHESTRATOR.main-branch.md", TEMPLATES / "ORCHESTRATOR.integration-branch.md"]
+GATE = SKILLS / "ba-orchestration-gate" / "SKILL.md"
+AGENTS = [PLUGIN / "agents" / (name + ".md") for name in ("ba-planner", "ba-builder", "ba-run-verifier")]
+HEADING = "Stage skills and review lenses"
+# Every other file that must name the settings of a run, and the words it must hold.
+WIRING = {
+    TEMPLATES / "BRIEF.md": ["Stage skill:", "a run with no `fit-review` lens: neither call"],
+    TEMPLATES / "BRIEF.verifier.md": ["Stage skill:", "You still change nothing"],
+    TEMPLATES / "README.md": ["`run-config.yml`"],
+    SKILLS / "ba-orchestration-prepare" / "SKILL.md": [
+        'ba_config.py" write-run --cwd <project folder> --run <run folder>', "A missing stage skill cannot be skipped"],
+    SKILLS / "ba-orchestration-run" / "SKILL.md": [
+        'check_deps.py" --cwd <repository> --run "<run folder>"', "run settings not valid", "does not waive it",
+        "stage skill missing"],
+    SKILLS / "ba-orchestration-status" / "SKILL.md": ["`run-config.yml`"],
+    SKILLS / "ba-orchestration-setup" / "SKILL.md": ["`review_lenses`", "`stage_*`"],
+}
+
+
+def flat(path):
+    """Return a file as one line, so that a line break inside a sentence does not matter."""
+    return " ".join(path.read_text(encoding="utf-8").split())
+
+
+def section(text, heading):
+    """Return the text of the "## " section with this heading."""
+    match = re.search(r"^## %s\n(.*?)(?=^## |\Z)" % re.escape(heading), text, re.M | re.S)
+    return match.group(1) if match else ""
+
+
+class StageWiringTest(unittest.TestCase):
+    def assert_holds(self, name, text, words):
+        for word in words:
+            with self.subTest(file=name, word=word):
+                self.assertIn(word, text)
+
+    def test_the_rules_explain_the_lenses_and_the_stage_skill(self):
+        text = RULES.read_text(encoding="utf-8")
+        self.assertLess(text.index("\n## %s\n" % HEADING), text.index("\n## Rules for a planner\n"))
+        self.assert_holds("RULES.md", section(text, HEADING), [
+            "run-config.yml", "run-settings", "Stage skill:", "this file wins", "each later-commit call",
+            "`tools_used`"])
+
+    def test_both_orchestrators_hold_the_same_added_text(self):
+        added = []
+        for path in ORCHESTRATORS:
+            text = path.read_text(encoding="utf-8")
+            self.assert_holds(path.name, text, [
+                "run-settings", "Stage skill:", "stage_open_pr", "stage_verify", "run with its own lenses",
+                "If no pull request exists for the branch", "Do not call the skill a second time"])
+            words = ("run-settings", "Stage skill:", "stage_open_pr", "stage_verify", "run with its own lenses")
+            added.append([line for line in text.splitlines() if any(word in line for word in words)])
+        self.assertEqual(added[0], added[1])
+
+    def test_each_caller_file_names_the_settings(self):
+        for path, words in WIRING.items():
+            self.assert_holds(path.name, flat(path), words)
+
+    def test_the_gate_skill_covers_a_run_with_no_builder_lens(self):
+        text = GATE.read_text(encoding="utf-8")
+        step_3 = re.search(r"^3\. .*?(?=^4\. )", section(text, "Steps"), re.M | re.S).group(0)
+        self.assertIn("A second exception", step_3)
+        self.assertIn("each later-commit call does the same",
+                      " ".join(section(text, "In an orchestrated run").split()))
+
+    def test_each_agent_file_names_the_stage_skill(self):
+        for path in AGENTS:
+            self.assert_holds(path.name, flat(path), ["If your brief names a stage skill"])
+
+    def test_the_verifier_does_not_read_the_new_section(self):
+        brief = (TEMPLATES / "BRIEF.verifier.md").read_text(encoding="utf-8")
+        program = re.search(r"awk '([^']+)'", brief).group(1)
+        printed = subprocess.run(["awk", program, str(RULES)], stdout=subprocess.PIPE, check=True).stdout.decode("utf-8")
+        self.assertIn("## Rules for a verifier", printed)
+        self.assertNotIn("## " + HEADING, printed)
+
+
+if __name__ == "__main__":
+    unittest.main()

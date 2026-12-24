@@ -297,7 +297,9 @@ older version, whose `ORCHESTRATOR.md` does not name the file.
    orchestrator model, the effort and the project folder from "Start command" in `ORCHESTRATOR.md`.
 5. The order at every stop: `WORKLIST.md`, the stop block, `HANDOFF.md`, then the release of the lock. Where a
    step in this file or in `ORCHESTRATOR.md` says to write the stop block and release the lock, write
-   `HANDOFF.md` between the two, also when the step does not name the file.
+   `HANDOFF.md` between the two, also when the step does not name the file. Add no line to `STATE.md` after that:
+   `runstate.py status` shows a `HANDOFF.md` that is older than `STATE.md` as old. If you must add one, write
+   `HANDOFF.md` again, unless the setting `handoff` is `false`.
 6. If a heartbeat says that you do not hold the lock, do not write `HANDOFF.md`. The session that holds the lock
    writes it.
 
@@ -367,6 +369,7 @@ this order:
      no limit holds.
    - A line `limit: unreadable`: the `LIMIT` file is broken. Add one line to `STATE.md` that says so, and continue as
      if no limit holds.
+   - A `handoff:` line needs no action here: step 6 writes the file again.
    - A `helper:` line that ends with `-> skip`: that helper finished its work. Do not start it again for the same
      work. If `runs.jsonl` has no line for it, record its hand-back now ("When a helper hands back"; a second
      `record` call adds nothing). `WORKLIST.md` decides if the group needs new work.

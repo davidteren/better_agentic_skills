@@ -70,12 +70,21 @@ Sessions are an extra: use them only when the session tool exists.
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/runstate.py" status "<run folder>"
 ```
 
-It is read-only. It prints the lock with the age of the last sign of life, and one line per helper with its last
-moment and its age. The helpers write these files themselves, so use these lines before the worklist. A run
-folder with no `LOCK` and no `state/` folder was made by an older version: use the sources below.
+It is read-only. It prints the lock with the age of the last sign of life, the age of `HANDOFF.md`, and one line per
+helper with its last moment and its age. The helpers write these files themselves, so use these lines before the
+worklist. A run folder with no `LOCK` and no `state/` folder was made by an older version: use the sources below.
 
 Say it in the user's words: a `fresh` lock means the run is running. A `stale` lock means it looks stopped.
 `-> skip` means that helper finished. `-> continue` means it has not finished.
+
+**The handoff file.** The `handoff:` line is about `HANDOFF.md`, the file that tells a new session how to continue the
+run. Say its age, or that there is none. A line with `-> old` means the state of the run changed after the file. With
+a `fresh` lock that is normal: the orchestrator writes the file again at the next state moment, so do not say that it
+is old. With any other lock line, say "the handoff file is old", and that `WORKLIST.md` and `STATE.md` are right.
+"empty" and "unreadable" mean that nobody can use the file: say so. With no `handoff:` line, the setting `handoff` is
+`false`: say nothing about the file. Say nothing about a missing file when the run has not started, or when the run
+folder has no `tools/HANDOFF.md`: that run last ran on a version that wrote no handoff file. None of these lines makes
+a run unhealthy.
 
 1. `<orchestration folder>/QUEUE.md`: every run and brief, its status and its start command.
 2. For each run folder under `<orchestration folder>/<project>/`: the status column of
@@ -183,6 +192,7 @@ For each line in the overview, two to four short lines:
 - Where it is in its work (planning, building, closing), as a count: groups done out of the total.
 - Say the age of each source you used: the lock, the newest helper state, `WORKLIST.md`, the session.
 - What it does now, if a session is running.
+- The handoff file, only when "The handoff file" tells you to say that it is old, empty, unreadable or missing.
 - What it needs from the user, if anything, with the exact reply or the folder to open.
 - For a problem: the evidence, in one line.
 - A `needs-fix #N` group: the open points from `reports/<group>-verify.md`, and what the user can do: merge it as it
@@ -234,7 +244,8 @@ Read that run's `WORKLIST.md`, `DECISIONS.md`, `reports/SUMMARY.md`, `runs.jsonl
 
 1. One table: group, issues, status, pull request with its checks, session (only when the session tool exists).
 2. Parked questions first. Then the open decisions, and the choices the run took.
-3. For a problem: what the evidence is, and the smallest step to fix it.
+3. The handoff file: its age, "old" or "none", from the `handoff:` line, as "The handoff file" says. No such line: say nothing.
+4. For a problem: what the evidence is, and the smallest step to fix it.
 
 ## Never end a session from here
 

@@ -15,7 +15,7 @@ Some names are fixed text that the scripts and skills look for: the heading "Dec
 | `<orchestration folder>/README.md` | The layout of the orchestration folder. |
 | `<orchestration folder>/PLAN-CLAIM` | The planning claim: the one run that may start planners now. Written by `runstate.py plan-claim`. It exists while a run holds the claim. A file that cannot be read holds for no run, and the next `plan-claim` replaces it. |
 | `<orchestration folder>/PLAN-CLAIM.mutex` | An empty file for the operating system lock on `PLAN-CLAIM`. It stays. |
-| `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` | One run folder. |
+| `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` | One run folder. A second run with the same name on the same day gets `-2` at the end, then `-3`. |
 | `<orchestration folder>/<project>/gates/` | The gate records of the head commits that were reviewed outside a run, one `<commit>.json` for each. Written by `gate_record.py write`. |
 | `~/.config/ba-orchestration/config.yml` | The user config file (`$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is an absolute path). It names the orchestration folder, and it can hold `handoff`. Written by the setup skill. |
 | `<main checkout>/.ba-orchestration.yml` | The project config file, in `.gitignore`. It must be a plain file that git does not track: the scripts refuse a tracked file or a symbolic link. Its own orchestration folder, `handoff`, and the run rule switches, which relax hard stops in the next run's `RULES.md`. Written by the setup skill. |
@@ -207,7 +207,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 - The form is `tools/HANDOFF.md`. First the three handoff lines: what this is, what we finished, what you do next. Then the state and the pull request of each group, the steps left with their exact commands, what needs you, the hard stops, and how to take over the run. The last line is the start prompt with the full path of the run folder.
 - `WORKLIST.md` and `STATE.md` are the source. If they say something else, they are right and `HANDOFF.md` is old.
 - The setting `handoff` (default `true`) turns it off. It is valid in the user config file and in the project config file, and the project file wins. The run skill reads it at each start with `ba_config.py show`. With `false`, the orchestrator writes no `HANDOFF.md`, and it marks a file that an earlier session left as not current. If the read fails, it writes the file.
-- No script writes this file, and no script checks its content or its age. It is a rule that the orchestrator follows. The file check `plan_coverage.py` only reports one that a pull request holds.
+- No script writes this file, and no script checks its content. It is a rule that the orchestrator follows. `runstate.py status` prints one `handoff:` line: the age of the file, or `none`, `empty` or `unreadable` when nobody can use it. It adds `-> old` when `STATE.md` changed after the file. The file times decide, so a copy that does not keep them can show a wrong mark. With `handoff: false` it prints no such line. It finds the project of the run in "Start command" of `ORCHESTRATOR.md`. The file check `plan_coverage.py` only reports one that a pull request holds.
 - After a usage limit, the file `LIMIT` names the model and the reset time, not the account. So a session on another account also waits for that time before it starts a helper on the limited model.
 
 ## `LOCK` and `state/`
@@ -275,6 +275,7 @@ Only one run plans at a time. The planning claim keeps that rule when two runs s
 - `reports/<group>-triage.md`: the builder's triage file: open threads, what is fixed, what is next. Written at the end of review round 1, updated each round. A builder that continues the work starts from it.
 - `reports/RETRO.md`: in the form of `tools/RETRO.md`: what worked, what cost the most (from `runs_cost.py`), the hand-backs the orchestrator wrote, what to change next time. Its lessons also go to [LEARNINGS.md](LEARNINGS.md).
 - `reports/RETRO.md` also counts the findings of the project's own reviewer for each pull request. It takes them from the "Project reviewer" lines in each builder's report.
+- `reports/RETRO.md` also counts the review findings that asked for a missing test, for each group. The builder brief asks for these tests before the hand-back, so the count shows if that works.
 - `reports/RETRO.md` also names each comment, reply, label and review request from the account of the run, on the pull requests of the run, that `github-writes.jsonl` does not hold.
 
 ## `returns/`

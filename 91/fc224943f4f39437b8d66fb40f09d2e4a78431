@@ -1,0 +1,31 @@
+CHANGELOG.md
+  s_f2f3cc653d2b1e::t_cb15d455ef33ef 9,12
+plugins/ba-orchestration/docs/FILES.md
+  s_f2f3cc653d2b1e::t_cbd874e6d63452 53,149,352
+plugins/ba-orchestration/skills/ba-orchestration-gate/SKILL.md
+  s_f2f3cc653d2b1e::t_4c69536f605e89 63-65,99-100,157-164,185-188
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_f2f3cc653d2b1e::t_3f9b4db8b0c054 80,129-130
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_f2f3cc653d2b1e::t_077d01eef95498 69,117-118
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_f2f3cc653d2b1e::t_373106c30039a6 35-42,203-205
+tests/test_gate_wiring.py
+  s_f2f3cc653d2b1e::t_c2a064e1661266 92-93,105-107,133
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "91fc224943f4f39437b8d66fb40f09d2e4a78431",
+  "prompts": {},
+  "sessions": {
+    "s_f2f3cc653d2b1e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2938eb52-909a-4351-a182-2c6aa85aea60",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

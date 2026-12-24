@@ -86,6 +86,12 @@ class TempRunMixin:
         return [json.loads(text) for text in path.read_text().splitlines() if text.strip()]
 
 
+LATER = dict(ended_at="2026-01-15T16:00:00Z", fix_rounds=3, skills=[], tools_used=["cubic"])
+SKIPS = [{"tool": "ce-code-review", "reason": handback.SUBAGENT_REASON},
+         {"tool": "fit-review", "reason": handback.SUBAGENT_REASON},
+         {"tool": "cubic-loop", "reason": handback.CUBIC_FIRST_RETURN_REASON}]
+
+
 class HandbackTest(TempRunMixin, unittest.TestCase):
     def test_valid_fixtures_pass(self):
         for role in ROLES:
@@ -187,6 +193,150 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertIn("the builder has not run cubic-loop yet", pending.stderr)
         self.assertFalse((folder / "runs.jsonl").exists())
 
+    def test_a_later_record_keeps_the_reviews_an_earlier_line_holds_as_used(self):
+        folder = self.make_run()
+        self.record_valid(folder)
+        path = self.returns_file(folder, tools_skipped=SKIPS, **LATER)
+        text = path.read_text()
+        later = run("record", folder, path, "--helper-id", "a1b2c3")
+        self.assertEqual(later.returncode, 0, later.stderr)
+        self.assertEqual(len(self.lines(folder)), 2)
+        line = self.lines(folder)[1]
+        self.assertEqual(line["tools_skipped"], [])
+        self.assertEqual(line["tools_used"], ["cubic", "ce-code-review", "fit-review", "cubic-loop"])
+        self.assertIn("kept ce-code-review, fit-review, cubic-loop as used", later.stderr)
+        self.assertIn('helper id "a1b2c3", head %s' % json.dumps(self.lines(folder)[0]["head"]), later.stderr)
+        self.assertEqual(path.read_text(), text)
+        path = self.returns_file(folder, partial=True, tools_skipped=SKIPS,
+                                 **dict(LATER, ended_at="2026-01-15T17:00:00Z"))
+        partial = run("record", folder, path, "--helper-id", "a1b2c3")
+        self.assertEqual(partial.returncode, 0, partial.stderr)
+        self.assertEqual(len(self.lines(folder)), 3)
+        self.assertEqual(self.lines(folder)[2]["tools_skipped"], SKIPS)
+        self.assertNotIn("kept", partial.stderr)
+
+    def test_a_later_record_with_no_earlier_line_is_still_refused(self):
+        empty, other = self.make_run(), self.make_run()
+        first = run("record", other, self.returns_file(other, group="B"), "--helper-id", "a1b2c3")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        for folder, count in ((empty, 0), (other, 1)):
+            path = self.returns_file(folder, tools_skipped=SKIPS, **LATER)
+            result = run("record", folder, path, "--helper-id", "a1b2c3")
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("for the orchestrator", result.stderr)
+            self.assertEqual(len(self.lines(folder)), count)
+
+    def test_a_line_of_another_helper_does_not_keep_the_reviews(self):
+        folder = self.make_run()
+        self.record_valid(folder)
+        path = self.returns_file(folder, tools_skipped=SKIPS, **LATER)
+        other = run("record", folder, path, "--helper-id", "d4e5f6")
+        self.assertEqual(other.returncode, 1)
+        self.assertIn("for the orchestrator", other.stderr)
+        self.assertEqual(len(self.lines(folder)), 1)
+        no_id = run("record", folder, path)
+        self.assertEqual(no_id.returncode, 0, no_id.stderr)
+        self.assertEqual(self.lines(folder)[1]["tools_skipped"], [])
+
+    def test_a_line_with_no_helper_id_keeps_the_reviews(self):
+        folder = self.make_run()
+        first = run("record", folder, self.returns_file(folder))
+        self.assertEqual(first.returncode, 0, first.stderr)
+        path = self.returns_file(folder, tools_skipped=SKIPS, **LATER)
+        result = run("record", folder, path, "--helper-id", "a1b2c3")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("helper id null", result.stderr)
+
+    def test_only_the_exact_first_return_reason_is_kept(self):
+        for reasons in (["subagent: other words"], [handback.SUBAGENT_REASON, "not installed (DECISIONS.md)"]):
+            with self.subTest(reasons=reasons):
+                folder = self.make_run()
+                self.record_valid(folder)
+                skips = [{"tool": "ce-code-review", "reason": reason} for reason in reasons]
+                path = self.returns_file(folder, tools_skipped=skips,
+                                         **dict(LATER, tools_used=["fit-review", "cubic-loop"]))
+                result = run("record", folder, path, "--helper-id", "a1b2c3")
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(len(self.lines(folder)), 1)
+
+    def test_kept_reviews_have_one_entry_each_in_a_fixed_order(self):
+        folder = self.make_run()
+        self.record_valid(folder)
+        path = self.returns_file(folder, tools_skipped=SKIPS[::-1] + SKIPS[:1], **LATER)
+        result = run("record", folder, path, "--helper-id", "a1b2c3")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        line = self.lines(folder)[1]
+        self.assertEqual(line["tools_used"], ["cubic", "ce-code-review", "fit-review", "cubic-loop"])
+        self.assertEqual(line["tools_skipped"], [])
+
+    def test_the_rule_text_agrees_with_the_kept_reviews(self):
+        templates = P / "skills" / "ba-orchestration-prepare" / "references" / "templates"
+        for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
+            text = (templates / name).read_text(encoding="utf-8")
+            for words in ("the same helper id, or one of the two has none",
+                          "A new builder of the group is not this case: `record` refuses its record.",
+                          'Step 3 refuses the record while a "subagent:" skip is left that the exception above does not cover.',
+                          "this holds only when `prs` of the line names each pull request of the group with its "
+                          "current head. If it does not, leave the group at `pr-open #N` and go to step 2.",
+                          'copy the brief to `briefs/<group>-verifier-2.md` and replace each "Pull request:" line there.'):
+                self.assertIn(words, text, name)
+            self.assertNotIn("replace all of these lines", text, name)
+        rules = (templates / "RULES.md").read_text(encoding="utf-8")
+        for words in ("write `fix_rounds` as 0, not null, when no fix round ran",
+                      "an earlier line of your group from the same helper holds",
+                      '...<head commit of the highest>" --jq .behind_by` prints 0 for each lower one',
+                      '`gh api "repos/<repository>/compare/<base of the lowest>...<head commit of the highest>" '
+                      '-H "Accept: application/vnd.github.diff" > '
+                      '"${TMPDIR:-/tmp}/<project>-<run folder>-<group>-all.diff"`',
+                      '`cat "<diff 1>" "<diff 2>" > "<that file>"`'):
+            self.assertIn(words, rules)
+
+    def test_a_group_is_merged_only_when_each_of_its_pull_requests_is(self):
+        templates = P / "skills" / "ba-orchestration-prepare" / "references" / "templates"
+        text = (templates / "ORCHESTRATOR.integration-branch.md").read_text(encoding="utf-8")
+        self.assertIn("The group is `merged` only when every one of its pull requests prints `MERGED`.", text)
+        self.assertIn("`gh pr edit <N> --base <integration branch>`", text)
+        for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
+            text = (templates / name).read_text(encoding="utf-8")
+            self.assertIn("a group's pull request (each one, for a group with more than one) is merged", text)
+
+    def test_a_waived_review_stays_skipped_on_a_later_record(self):
+        folder = self.make_run()
+        self.record_valid(folder)
+        waived = [{"tool": "fit-review", "reason": "not installed (DECISIONS.md)"}]
+        path = self.returns_file(folder, **dict(LATER, tools_used=["ce-code-review", "cubic-loop"],
+                                                tools_skipped=waived))
+        result = run("record", folder, path, "--helper-id", "a1b2c3")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        line = self.lines(folder)[1]
+        self.assertEqual(line["tools_skipped"], waived)
+        self.assertNotIn("fit-review", line["tools_used"])
+        self.assertNotIn("kept", result.stderr)
+
+    def test_a_fix_round_record_with_the_old_ended_at_keeps_the_reviews(self):
+        folder = self.make_run()
+        first = run("record", folder, self.returns_file(folder, fix_rounds=0), "--helper-id", "a1b2c3")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        path = self.returns_file(folder, fix_rounds=1, skills=[], tools_used=["cubic"], tools_skipped=SKIPS)
+        result = run("record", folder, path, "--helper-id", "a1b2c3")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(self.lines(folder)), 2)
+        line = self.lines(folder)[1]
+        self.assertEqual(line["fix_rounds"], 1)
+        self.assertEqual(line["tools_used"], ["cubic", "ce-code-review", "fit-review", "cubic-loop"])
+
+    def test_a_review_named_only_in_skills_is_not_kept(self):
+        folder = self.make_run()
+        path = self.returns_file(folder, partial=True, ended_at="2026-01-15T09:00:00Z", tools_used=[],
+                                 skills=["ce-code-review", "fit-review", "cubic-loop"], tools_skipped=SKIPS)
+        first = run("record", folder, path, "--helper-id", "a1b2c3")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        path = self.returns_file(folder, tools_skipped=SKIPS, **LATER)
+        result = run("record", folder, path, "--helper-id", "a1b2c3")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("for the orchestrator", result.stderr)
+        self.assertEqual(len(self.lines(folder)), 1)
+
     def test_an_older_recorded_line_is_still_already_recorded(self):
         folder = self.make_run()
         old = dict(load("builder-valid-1"), skills=[], tools_used=["ce-code-review", "fit-review"])
@@ -233,6 +383,24 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         line = json.loads((folder / "runs.jsonl").read_text().splitlines()[0])
         self.assertEqual(list(line)[5:8], ["skills", "tools_used", "pr"])
         self.assertIn("fit-review", line["tools_used"])
+
+    def test_record_reads_the_earlier_reviews_under_the_runs_lock(self):
+        folder = self.make_run()
+        path = self.returns_file(folder)
+        depths = []
+        real = handback.keep_lens_state
+
+        def spy(record, runs_path):
+            depths.append(getattr(handback._runs_lock_depth, "n", 0))
+            return real(record, runs_path)
+
+        handback.keep_lens_state = spy
+        self.addCleanup(setattr, handback, "keep_lens_state", real)
+        code, message = handback.cmd_record(argparse.Namespace(
+            run_folder=str(folder), record=str(path), context_tokens=None, tool_uses=None,
+            duration_ms=None, helper_id="h1", plan=None, gate_model=None, gate_effort=None))
+        self.assertEqual(code, 0, message)
+        self.assertEqual(depths, [1])
 
     def test_record_holds_the_runs_lock_across_the_duplicate_check(self):
         folder = self.make_run()
@@ -318,6 +486,24 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
                       handback.check_record(dict(good, head=None))[1])
         errors = handback.check_record(dict(good, result="needs-fix"))[1]
         self.assertTrue(any(e.startswith('record.result: must be "verified"') for e in errors), errors)
+
+    def test_verifier_record_can_list_each_pull_request(self):
+        good = load("verifier-valid-1")
+        first, second = {"pr": good["pr"], "head": good["head"]}, {"pr": 2, "head": "1b2c3d4"}
+        for prs in ([first, second], [first]):
+            self.assertEqual(handback.check_record(dict(good, prs=prs))[1], [])
+        for prs, wanted in (
+                ([], "record.prs: must name each pull request that was checked, or be left out"),
+                ([second, first], "record.prs[0]: must repeat record.pr and record.head"),
+                ([first, second, dict(second, head="2c3d4e5")],
+                 "record.prs[2].pr: pull request #2 is named twice"),
+                ([first, {"pr": 2, "head": "XYZ"}], 'record.prs[1].head: must look like "0a1b2c3"')):
+            self.assertIn(wanted, handback.check_record(dict(good, prs=prs))[1])
+        for prs, start in (([first, {"pr": 2}], "record.prs[1].head:"),
+                           ([first, {"pr": 0, "head": "1b2c3d4"}], "record.prs[1].pr:"),
+                           ([first, dict(second, title="x")], "record.prs[1].title:")):
+            errors = handback.check_record(dict(good, prs=prs))[1]
+            self.assertTrue(any(e.startswith(start) for e in errors), errors)
 
     def assert_needs_fix_cause(self, record, cause):
         errors = handback.check_record(record)[1]
@@ -457,6 +643,17 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         order = list(handback.load_schema("verifier")["properties"])
         self.assertEqual(list(lines[0]), [k for k in order if k in lines[0]])
 
+    def test_record_a_verifier_hand_back_with_two_pull_requests(self):
+        folder = self.make_run()
+        prs = [{"pr": 1, "head": "0a1b2c3"}, {"pr": 2, "head": "1b2c3d4"}]
+        result = run("record", folder, self.returns_file(folder, "verifier-valid-1", prs=prs))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        line = self.lines(folder)[0]
+        self.assertEqual(line["prs"], prs)
+        order = list(handback.load_schema("verifier")["properties"])
+        self.assertEqual(list(line), [k for k in order if k in line])
+        self.assertEqual(list(line).index("prs"), list(line).index("head") + 1)
+
     def test_check_command(self):
         good = run("check", RETURNS / "builder-valid-1.json")
         self.assertEqual(good.returncode, 0, good.stderr)
@@ -498,6 +695,41 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         third = self.record_valid(folder, helper_id=None)
         self.assertEqual(third.returncode, 0)
         self.assertEqual(len(self.lines(folder)), 1)
+
+    def test_a_fix_round_record_with_the_old_ended_at_adds_a_line(self):
+        folder = self.make_run()
+        first = run("record", folder, self.returns_file(folder, fix_rounds=0), "--helper-id", "a1b2c3")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        path = self.returns_file(folder, fix_rounds=1, head="9f8e7d6")
+        second = run("record", folder, path, "--helper-id", "a1b2c3")
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertFalse(second.stdout.startswith("already recorded"), second.stdout)
+        lines = self.lines(folder)
+        self.assertEqual([(line["fix_rounds"], line["head"]) for line in lines], [(0, "0a1b2c3"), (1, "9f8e7d6")])
+        again = run("record", folder, path, "--helper-id", "a1b2c3")
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertTrue(again.stdout.startswith("already recorded"), again.stdout)
+        self.assertEqual(self.lines(folder), lines)
+
+    def test_a_record_with_the_old_ended_at_and_no_higher_fix_rounds_is_the_same(self):
+        folder = self.make_run()
+        self.record_valid(folder)
+        for changes in (dict(fix_rounds=2, head="9f8e7d6"), dict(fix_rounds=1)):
+            result = run("record", folder, self.returns_file(folder, **changes), "--helper-id", "a1b2c3")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue(result.stdout.startswith("already recorded"), result.stdout)
+            self.assertEqual(len(self.lines(folder)), 1)
+
+    def test_recorded_state_needs_two_integers_to_see_a_later_round(self):
+        runs = self.make_run() / "runs.jsonl"
+        key = {"group": "A", "role": "builder", "ended_at": "2026-01-15T12:00:00Z"}
+        for old, new, wanted in ((None, 1, "same"), (0, None, "same"), (0, True, "same"), (0, 1, "new")):
+            runs.write_text(json.dumps(dict(key, fix_rounds=old)) + "\n")
+            self.assertEqual(handback.recorded_state(runs, dict(key, fix_rounds=new))[0], wanted, (old, new))
+        runs.write_text(json.dumps(dict(key, fix_rounds=0, helper_id="a1b2c3")) + "\n")
+        for new, wanted in ((1, "new"), (0, "earlier-helper")):
+            record = dict(key, fix_rounds=new, helper_id="zz9")
+            self.assertEqual(handback.recorded_state(runs, record)[0], wanted, new)
 
     def test_record_finds_the_record_of_an_earlier_helper(self):
         folder = self.make_run()
@@ -634,6 +866,18 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertEqual(line["items_closed"], [])
         self.assertEqual(line["parked_choices"], [])
         self.assertEqual((line["tools_used"], line["tools_skipped"]), ([], []))
+
+    def test_record_missing_always_says_the_orchestrator_wrote_the_line(self):
+        folder = self.make_run()
+        builder = ["--tool-used", "ce-code-review", "--tool-used", "fit-review", "--tool-used", "cubic-loop",
+                   "--gate-model", "Fable 5.2", "--gate-effort", "high", "--pr", "12", "--complete"]
+        for role, flags in (("planner", ["--plan-path", "/x/A-plan.md"]), ("builder", builder),
+                            ("verifier", ["--pr", "1"])):
+            result = run("record-missing", folder, "--group", "A", "--role", role, "--model", "Opus 5.5",
+                         "--effort", "medium", "--outcome", "no record", *flags)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([(line["role"], line["written_by"]) for line in self.lines(folder)],
+                         [(role, "orchestrator") for role in ("planner", "builder", "verifier")])
 
     def test_plan_ready(self):
         report = PLANS / "finished-validate-report.md"

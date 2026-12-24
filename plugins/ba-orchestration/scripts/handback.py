@@ -212,10 +212,51 @@ def cubic_loop_pending(record):
                for row in record.get("tools_skipped", []))
 
 
+def keep_lens_state(record, runs_path):
+    """Keep a review as used when an earlier line of the same builder holds it in tools_used.
+
+    A later hand-back (a resume, a fix round) sometimes gives a first-return reason again. The review
+    ran, so the line says used. A line of another helper does not count: a new builder can hold code that
+    no review saw. A line or a record with no helper id counts. A review skipped for another reason (a
+    DECISIONS.md waiver) stays skipped. A partial record is left as it is. Changes the record in place and
+    returns each kept review with the latest line that holds it. The returns file is not changed.
+    """
+    waiting = lenses_left_to_run(record) + (["cubic-loop"] if cubic_loop_pending(record) else [])
+    if not waiting:
+        return {}
+    other_reason = {tool_name(row["tool"]) for row in record["tools_skipped"]
+                    if row["reason"].strip().lower() not in (SUBAGENT_REASON, CUBIC_FIRST_RETURN_REASON)}
+    holders = {}
+    for line in read_lines(runs_path):
+        new, old = record.get("helper_id"), line.get("helper_id")
+        same_helper = not new or not old or new == old
+        if (line.get("group"), line.get("role")) == (record.get("group"), "builder") and same_helper:
+            holders.update((tool_name(name), line) for name in line.get("tools_used") or [] if isinstance(name, str))
+    kept = {lens: holders[lens] for lens in REVIEW_LENSES
+            if lens in waiting and lens in holders and lens not in other_reason}
+    if kept:
+        used = record.get("tools_used", [])
+        have = {tool_name(name) for name in used}
+        record["tools_skipped"] = [row for row in record["tools_skipped"] if tool_name(row["tool"]) not in kept]
+        record["tools_used"] = used + [lens for lens in kept if lens not in have]
+    return kept
+
+
 def verifier_rule_errors(record):
     errors = []
     if not record["partial"] and record["head"] is None:
         errors.append("record.head: must name the commit that was checked")
+    prs = record.get("prs")
+    if prs is not None:
+        if not prs:
+            errors.append("record.prs: must name each pull request that was checked, or be left out")
+        elif (prs[0]["pr"], prs[0]["head"]) != (record["pr"], record["head"]):
+            errors.append("record.prs[0]: must repeat record.pr and record.head")
+        seen = set()
+        for index, row in enumerate(prs):
+            if row["pr"] in seen:
+                errors.append("record.prs[%d].pr: pull request #%d is named twice" % (index, row["pr"]))
+            seen.add(row["pr"])
     for index, row in enumerate(record["units"]):
         if row["status"] in ("done", "partly") and not (row["evidence"] or "").strip():
             errors.append('record.units[%d].evidence: must quote a line of the diff when the status is "%s"'
@@ -347,17 +388,27 @@ def read_lines(runs_path):
             yield value
 
 
+def later_fix_round(record, line):
+    """True when the record counts more fix rounds than the line: a later hand-back that kept its ended_at."""
+    new, old = record.get("fix_rounds"), line.get("fix_rounds")
+    return TYPES["integer"](new) and TYPES["integer"](old) and new > old
+
+
 def recorded_state(runs_path, record):
     """Return (state, old_helper_id). state is "new", "same" or "earlier-helper".
 
     A line with the same group, role and ended_at is the same hand-back record. It is the record of an
     earlier helper when this call names a helper id and the line holds another id or none.
     When this call names no helper id, the two cannot be told apart, and the line counts as the same.
+    A line with the same ended_at and a lower fix_rounds is an earlier hand-back, not this one. This holds
+    for any helper id.
     """
     for line in read_lines(runs_path):
         if (line.get("group"), line.get("role"), line.get("ended_at")) != (
                 record.get("group"), record.get("role"), record.get("ended_at")):
             continue
+        if later_fix_round(record, line):
+            continue  # a fix-round hand-back that kept its ended_at: this line is an earlier hand-back
         old_id = line.get("helper_id")
         new_id = record.get("helper_id")
         if new_id is not None and old_id != new_id:
@@ -619,22 +670,23 @@ def cmd_record(args):
         if isinstance(record, dict) and recorded_state(runs, record)[0] == "same":
             return 0, "already recorded: %s %s %s" % (record.get("group"), record.get("role"), record.get("ended_at"))
         return 1, _errors_message(path, errors, USE_MISSING)
-    left = lenses_left_to_run(record)
-    if left:
-        return 1, ("%s: the builder left %s for the orchestrator (reason \"subagent: ...\"). Run %s yourself at "
-                   "the top level on the head commit, then send the findings to the builder: it applies them and "
-                   "runs cubic-loop in its own worktree. Move %s from tools_skipped to tools_used in this file, "
-                   "and record again." % (path, ", ".join(left), " and ".join(left),
-                                          "them" if len(left) > 1 else "it"))
-    if cubic_loop_pending(record):
-        return 1, ("%s: the builder has not run cubic-loop yet (reason \"%s\"). Resume the builder to apply the "
-                   "findings and run cubic-loop in its worktree, move cubic-loop to tools_used in this file, and "
-                   "record again." % (path, CUBIC_FIRST_RETURN_REASON))
-    wanted = "%s-%s.json" % (record["group"], record["role"])
-    if path.name != wanted:
-        return 1, ("%s: the record says group %s, role %s, so its file must be named %s. %s"
-                   % (path, record["group"], record["role"], wanted, USE_MISSING))
     with runs_lock(runs):
+        kept = keep_lens_state(record, runs)
+        left = lenses_left_to_run(record)
+        if left:
+            return 1, ("%s: the builder left %s for the orchestrator (reason \"subagent: ...\"). Run %s yourself at "
+                       "the top level on the head commit, then send the findings to the builder: it applies them and "
+                       "runs cubic-loop in its own worktree. Move %s from tools_skipped to tools_used in this file, "
+                       "and record again." % (path, ", ".join(left), " and ".join(left),
+                                              "them" if len(left) > 1 else "it"))
+        if cubic_loop_pending(record):
+            return 1, ("%s: the builder has not run cubic-loop yet (reason \"%s\"). Resume the builder to apply the "
+                       "findings and run cubic-loop in its worktree, move cubic-loop to tools_used in this file, and "
+                       "record again." % (path, CUBIC_FIRST_RETURN_REASON))
+        wanted = "%s-%s.json" % (record["group"], record["role"])
+        if path.name != wanted:
+            return 1, ("%s: the record says group %s, role %s, so its file must be named %s. %s"
+                       % (path, record["group"], record["role"], wanted, USE_MISSING))
         state, old_id = recorded_state(runs, record)
         if state == "same":
             return 0, "already recorded: %s %s %s" % (record["group"], record["role"], record["ended_at"])
@@ -643,6 +695,11 @@ def cmd_record(args):
                        "Use record-missing." % (path, old_id or "no helper id", record["ended_at"]))
         line = line_for(record, load_schema(role))
         append_line(runs, line)
+        if kept:
+            holders = dict.fromkeys("helper id %s, head %s" % tuple(json.dumps(old.get(key)) for key in ("helper_id", "head"))
+                                    for old in kept.values())
+            print("note: kept %s as used, from an earlier builder line of group %s (%s). The returns file is "
+                  "not changed." % (", ".join(kept), record["group"], "; ".join(holders)), file=sys.stderr)
     return 0, line
 
 

@@ -85,7 +85,7 @@ The run then tells each helper to record that review in `tools_skipped`, with yo
 `/ce-code-review` and `/fit-review` start their own reviewer agents, and a helper subagent cannot start agents. So the orchestrator runs these two reviews itself, at the top level, on the builder's head commit.
 
 - The builder lists them in `tools_skipped` with the reason "subagent: the orchestrator runs it".
-- The orchestrator moves both names to `tools_used` in the builder's record before it records the hand-back. `handback.py record` refuses the record until it does.
+- The orchestrator moves both names to `tools_used` in the builder's record before it records the hand-back. `handback.py record` refuses the record until it does. On a later finished hand-back of that builder, `record` keeps a review as used when an earlier line of the group from the same helper (or when one of the two has no helper id) holds it in `tools_used` and the record gives the first-return reason again.
 - A builder that runs as its own side session can run them itself.
 
 The fix is item 5 of [issue #5](https://github.com/davidteren/better_agentic_skills/issues/5).

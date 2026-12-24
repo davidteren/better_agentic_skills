@@ -15,7 +15,7 @@ Some names are fixed text that the scripts and skills look for: the heading "Dec
 | `<orchestration folder>/README.md` | The layout of the orchestration folder. |
 | `<orchestration folder>/PLAN-CLAIM` | The planning claim: the one run that may start planners now. Written by `runstate.py plan-claim`. It exists while a run holds the claim. A file that cannot be read holds for no run, and the next `plan-claim` replaces it. |
 | `<orchestration folder>/PLAN-CLAIM.mutex` | An empty file for the operating system lock on `PLAN-CLAIM`. It stays. |
-| `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` | One run folder. |
+| `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` | One run folder. A second run with the same name on the same day gets `-2` at the end, then `-3`. |
 | `<orchestration folder>/<project>/gates/` | The gate records of the head commits that were reviewed outside a run, one `<commit>.json` for each. Written by `gate_record.py write`. |
 | `~/.config/ba-orchestration/config.yml` | The user config file (`$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is an absolute path). It names the orchestration folder, and it can hold `handoff`. Written by the setup skill. |
 | `<main checkout>/.ba-orchestration.yml` | The project config file, in `.gitignore`. It must be a plain file that git does not track: the scripts refuse a tracked file or a symbolic link. Its own orchestration folder, `handoff`, and the run rule switches, which relax hard stops in the next run's `RULES.md`. Written by the setup skill. |

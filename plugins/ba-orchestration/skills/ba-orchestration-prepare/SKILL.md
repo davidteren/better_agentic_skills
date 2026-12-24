@@ -160,6 +160,12 @@ line. Do not use context retrieval or read the working files.
    hold only letters, digits, `.`, `_` and `-`, so the commands work without quotes. In both names, replace
    each other character with `-` (example: `Billing cleanup` becomes `Billing-cleanup`). Do not ask the user for
    this.
+   - **Check the folder name before you write any file of the run.** If a file or a folder with that name exists, keep it
+     as it is: write nothing in it, and do not move or delete it. Add `-2` to the new name. If that name exists
+     too, use `-3`, and so on, until the name is free. Do not ask. Say it in one line: "The run folder `<name>`
+     exists, so this run is `<name>-2`." Use the new name in every file of the run, in the `QUEUE.md` row and in
+     the start command. If the check itself fails (for example the folder cannot be read), stop and say why.
+     Never write into a folder that you did not make.
    - Fill the templates in `references/templates/`: `README.md`, `WORKLIST.md`, `RULES.md`, `DECISIONS.md`, and
      `ORCHESTRATOR.main-branch.md` or `ORCHESTRATOR.integration-branch.md` (save it as `ORCHESTRATOR.md`). In
      integration-branch mode, add `RULES.integration-branch-additions.md` to `RULES.md`, and add the branch setup

@@ -2,6 +2,12 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.24 (24 Dec 2026)
+
+Prepare and state fixes (issues #69, #98 and #79).
+
+- The prepare skill checks if the run folder exists before it writes any file of the run (issue #69). If it does, the old folder stays as it is, and the new run gets `-2`, then `-3`, at the end of its name. The skill says so in one line and does not ask.
+
 ## 0.8.23 (23 Dec 2026)
 
 A run now records each process that it starts, and its close-out stops only those (part of issue #59).

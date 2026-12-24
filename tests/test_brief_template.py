@@ -48,6 +48,20 @@ class BriefTemplateTest(unittest.TestCase):
                      "## How much effort a group gets"):
             self.assertIn(part, text)
 
+    def test_prepare_skill_keeps_an_existing_run_folder(self):
+        text = " ".join((P / "skills" / "ba-orchestration-prepare" / "SKILL.md").read_text().split())
+        step = text.split("7. **Write the run folder**")[1].split("8. **Add the row**")[0]
+        rule = step.split("**Check the folder name before you write any file of the run.**")[1].split(" - ")[0]
+        for part in ("If a file or a folder with that name exists, keep it as it is",
+                     "write nothing in it, and do not move or delete it",
+                     "Add `-2` to the new name. If that name exists too, use `-3`, and so on, until the name is free.",
+                     "Do not ask. Say it in one line:",
+                     "Use the new name in every file of the run, in the `QUEUE.md` row and in the start command.",
+                     "If the check itself fails (for example the folder cannot be read), stop and say why."):
+            self.assertIn(part, rule, part)
+        # The check comes before the first file is filled.
+        self.assertLess(step.index("Check the folder name"), step.index("Fill the templates in"))
+
     def test_retro_asks_for_the_vague_brief(self):
         self.assertIn("Which brief was too vague? Quote it.", (T / "RETRO.md").read_text())
 

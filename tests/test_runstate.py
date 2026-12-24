@@ -658,6 +658,12 @@ class HandoffStatusTest(RunMixin, unittest.TestCase):
         (self.folder / "HANDOFF.md").mkdir()
         self.assertEqual(self.lines(), ["handoff: unreadable (%s)" % (self.folder / "HANDOFF.md")])
 
+    @unittest.skipIf(os.geteuid() == 0, "root reads every file")
+    def test_a_file_with_no_read_permission_is_unreadable(self):
+        self.write("HANDOFF.md", minutes(-12))
+        (self.folder / "HANDOFF.md").chmod(0)
+        self.assertEqual(self.lines(), ["handoff: unreadable (%s)" % (self.folder / "HANDOFF.md")])
+
     def test_the_setting_false_prints_no_line(self):
         for mode in ("main", "integration"):
             with self.subTest(mode=mode):

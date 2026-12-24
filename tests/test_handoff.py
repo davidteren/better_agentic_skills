@@ -85,7 +85,8 @@ class RulesTest(unittest.TestCase):
 
     def test_no_state_line_after_the_last_handoff(self):
         self.assertIn("Add no line to `STATE.md` after that: `runstate.py status` shows a `HANDOFF.md` that is older than "
-                      "`STATE.md` as old. If you must add one, write `HANDOFF.md` again.", flat(RUN_SKILL))
+                      "`STATE.md` as old. If you must add one, write `HANDOFF.md` again, "
+                      "unless the setting `handoff` is `false`.", flat(RUN_SKILL))
 
     def test_the_status_skill_shows_the_handoff_file(self):
         text = flat(STATUS_SKILL)
@@ -113,7 +114,8 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(rules[0], rules[1])
         for phrase in ("tools/HANDOFF.md", "first the three handoff lines, last the start prompt", SHOW,
                        "then the release of the lock", "you do not hold the lock", "one time at each start", "With `false`, write no",
-                       "Add no line to `STATE.md` after that:", "If you must add one, write `HANDOFF.md` again."):
+                       "Add no line to `STATE.md` after that:",
+                       "If you must add one, write `HANDOFF.md` again, unless the setting `handoff` is `false`."):
             self.assertIn(phrase, rules[0])
 
 

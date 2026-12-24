@@ -299,7 +299,7 @@ older version, whose `ORCHESTRATOR.md` does not name the file.
    step in this file or in `ORCHESTRATOR.md` says to write the stop block and release the lock, write
    `HANDOFF.md` between the two, also when the step does not name the file. Add no line to `STATE.md` after that:
    `runstate.py status` shows a `HANDOFF.md` that is older than `STATE.md` as old. If you must add one, write
-   `HANDOFF.md` again.
+   `HANDOFF.md` again, unless the setting `handoff` is `false`.
 6. If a heartbeat says that you do not hold the lock, do not write `HANDOFF.md`. The session that holds the lock
    writes it.
 

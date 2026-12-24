@@ -6,9 +6,9 @@ Changes to the `ba-orchestration` plugin, newest first. The version is the one i
 
 Prepare and state fixes (issues #69, #98 and #79).
 
-- The prepare skill checks if the run folder exists before it writes any file of the run (issue #69). If it does, the old folder stays as it is, and the new run gets `-2`, then `-3`, at the end of its name. The skill says so in one line and does not ask. A row of the old folder in `QUEUE.md` stays, and the new row names the old folder.
+- The prepare skill makes the run folder with a plain `mkdir` before it writes any file of the run (issue #69). If the name exists, the old folder stays as it is, and the new run gets `-2`, then `-3`, at the end of its name. The skill says so in one line and does not ask. A row of the old folder in `QUEUE.md` stays, and the new row names the old folder.
 - The builder brief asks for the tests that reviewers most often find missing (issue #98): for each rule of the code that the builder adds or changes, a test that fails when that rule breaks, and the error path and the empty case, before it hands back. The retro counts the review findings that asked for a missing test, so the runs can be compared.
-- `runstate.py status` prints a `handoff:` line (issue #79): the age of `HANDOFF.md`, or that there is none. It adds `-> old: STATE.md changed after it` when `STATE.md` changed after the file. With the setting `handoff: false` there is no such line. The status skill shows the same. The run skill adds no `STATE.md` line after the last `HANDOFF.md`, so a finished run does not look old. The run pane does not show the line.
+- `runstate.py status` prints a `handoff:` line (issue #79): the age of `HANDOFF.md`, or that it is missing, empty or unreadable. It adds `-> old: STATE.md changed after it` when `STATE.md` changed after the file. With the setting `handoff: false` there is no such line. The status skill shows the same. The run skill adds no `STATE.md` line after the last `HANDOFF.md`, so a finished run does not look old. The run pane does not show the line.
 
 ## 0.8.23 (23 Dec 2026)
 

@@ -660,6 +660,7 @@ def handoff_lines(run, now):
         handoff = path.stat()
         if not path.is_file():
             return ["handoff: unreadable (%s)" % path]
+        path.open("rb").close()  # stat() works on a file that nobody can read
     except FileNotFoundError:
         return ["handoff: none (no HANDOFF.md)"]
     except OSError:

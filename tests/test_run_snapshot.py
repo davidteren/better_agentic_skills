@@ -210,6 +210,20 @@ class RunSnapshotTest(unittest.TestCase):
         self.assertEqual(len(problems), 1, problems)
         self.assertIn("A builder skipped gr-verify", problems[0])
 
+    def test_a_skipped_stage_skill_is_a_problem(self):
+        folder = self.temp()
+        run = self.make_run(folder)
+        (run / "run-config.yml").write_text("review_lenses: gr-verify\nstage_plan: gr-spec\nstage_build: gr-build\n"
+                                            "stage_verify: gr-check\n", encoding="utf-8")
+        self.write_record(run, group="A", role="planner", tools_skipped=[{"tool": "gr-build", "reason": "no use"}])
+        self.assertEqual(self.only_run(folder)["problems"], [])
+        skills = {"planner": "gr-spec", "builder": "gr-build", "verifier": "gr-check"}
+        for role, name in skills.items():
+            self.write_record(run, group="B", role=role, tools_skipped=[
+                {"tool": "/green:" + name, "reason": "subagent: a private reason"}])
+        self.assertEqual(self.only_run(folder)["problems"],
+                         ["B %s skipped the stage skill %s." % pair for pair in skills.items()])
+
     def test_a_bad_run_config_is_one_problem(self):
         folder = self.temp()
         run = self.make_run(folder)

@@ -689,6 +689,27 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertNotIn("cubic-loop", result.stderr)
         self.assertFalse((folder / "runs.jsonl").exists())
 
+    def test_a_later_record_keeps_a_lens_of_the_run_as_used(self):
+        folder = self.run_with_lenses("gr-verify")
+        first = run("record", folder, self.returns_file(folder, skills=[], tools_used=["gr-verify"]),
+                    "--helper-id", "a1b2c3")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        path = self.returns_file(folder, tools_skipped=[{"tool": "gr-verify", "reason": handback.SUBAGENT_REASON}],
+                                 **LATER)
+        later = run("record", folder, path, "--helper-id", "a1b2c3")
+        self.assertEqual(later.returncode, 0, later.stderr)
+        self.assertIn("kept gr-verify as used", later.stderr)
+        self.assertEqual(len(self.lines(folder)), 2)
+        self.assertIn("gr-verify", self.lines(folder)[1]["tools_used"])
+        self.assertEqual(self.lines(folder)[1]["tools_skipped"], [])
+
+    def test_a_run_with_no_cubic_loop_does_not_wait_for_it(self):
+        folder = self.run_with_lenses("gr-verify")
+        path = self.returns_file(folder, skills=[], tools_used=["gr-verify"], tools_skipped=[
+            {"tool": "cubic-loop", "reason": handback.CUBIC_FIRST_RETURN_REASON}])
+        result = run("record", folder, path)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_a_run_folder_with_no_run_config_uses_the_default_lenses(self):
         folder = self.make_run()
         self.assertFalse((folder / "run-config.yml").exists())

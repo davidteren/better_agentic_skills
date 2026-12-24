@@ -189,6 +189,20 @@ def has_skill(skill, claude_dir, cwd, plugin_paths):
     return any((place / skill / "SKILL.md").is_file() for place in places)
 
 
+def way_out(name, settings, settings_path):
+    """Say how to take a skill out of the settings, as the second way on next to an install."""
+    if settings[ba_config.LENSES_KEY] != (name,):
+        return "take %s out of %s" % (name, settings_path)
+    # It is the only lens. The review_lenses line cannot be empty, and run-config.yml cannot go without the line.
+    if Path(settings_path).name == ba_config.RUN_CONFIG_FILE:
+        text = "put the default lenses in the review_lenses line of %s (%s)" \
+               % (settings_path, ", ".join(ba_config.DEFAULT_REVIEW_LENSES))
+    else:
+        text = "remove the review_lenses line from %s to use the default lenses" % settings_path
+    stages = [key for key in ba_config.STAGE_KEYS if settings[key] == name]
+    return text + "".join(", and remove its %s line" % key for key in stages)
+
+
 def skill_entries(settings, settings_path):
     """Return one entry for each skill that the settings name and DEPENDENCIES does not cover.
 
@@ -203,7 +217,8 @@ def skill_entries(settings, settings_path):
             uses.setdefault(settings[key], []).append("the stage skill of %s" % key)
     return [{"name": name, "level": REQUIRED, "gives": " and ".join(gives), "skill": name,
              "stage": name in stage_skills,
-             "install": "the plugin or the skill that gives /%s, or take %s out of %s" % (name, name, settings_path)}
+             "install": "the plugin or the skill that gives /%s, or %s"
+                        % (name, way_out(name, settings, settings_path))}
             for name, gives in uses.items()]
 
 
@@ -268,9 +283,12 @@ def report(results, warnings=(), not_needed=(), settings_path=""):
     if missing_required:
         stage = " A stage skill cannot be skipped: install %s, or take its line out of %s." \
                 % (", ".join(missing_stage), settings_path) if missing_stage else ""
+        waivable = [name for name in missing_required if name not in missing_stage]
+        waiver = " To go on without %s, the owner lists it under \"Skipped review lenses\" in the run's " \
+                 "DECISIONS.md, with a reason." \
+                 % (" or ".join(waivable) if missing_stage else "one") if waivable else ""
         lines.append("Not ready: missing %s. Install or enable each one, start a new session, and run the check "
-                     "again. To go on without one, the owner lists it under \"Skipped review lenses\" in the "
-                     "run's DECISIONS.md, with a reason.%s" % (", ".join(missing_required), stage))
+                     "again.%s%s" % (", ".join(missing_required), waiver, stage))
         return 1, "\n".join(lines)
     if warnings:
         lines.append("Not ready: a config file cannot be read, so a plugin that is turned off may look found. "

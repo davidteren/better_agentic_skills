@@ -98,7 +98,7 @@ class CheckDepsTest(unittest.TestCase):
                      "https://cubic.dev/install", "claude mcp add-json auggie"):
             self.assertIn(text, result.stdout)
         self.assertIn("Not ready: missing compound-engineering, expectation-fit, cubic, cubic-loop.", result.stdout)
-        self.assertIn("Skipped review lenses", result.stdout)
+        self.assertIn('To go on without one, the owner lists it under "Skipped review lenses"', result.stdout)
 
     def test_missing_plugin_fails(self):
         fake = self.fake()
@@ -298,7 +298,8 @@ class CheckDepsTest(unittest.TestCase):
         result = fake.run("--run", str(folder))
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("missing: gr-verify (required, gives the review lens `/gr-verify`)", result.stdout)
-        self.assertIn("  install: the plugin or the skill that gives /gr-verify, or take gr-verify out of %s\n"
+        self.assertIn("  install: the plugin or the skill that gives /gr-verify, or put the default lenses in the "
+                      "review_lenses line of %s (ce-code-review, fit-review, cubic-loop)\n"
                       % (folder / "run-config.yml"), result.stdout)
         self.assertNotIn(".ba-orchestration.yml", result.stdout)
         self.assertNotIn("A stage skill cannot be skipped", result.stdout)
@@ -321,16 +322,33 @@ class CheckDepsTest(unittest.TestCase):
         for name in ("expectation-fit", "cubic", "cubic-loop"):
             self.assertIn("not needed: %s (" % name, result.stdout)
 
+    def test_one_of_two_lenses_can_be_taken_out(self):
+        fake = self.fake()
+        folder = self.run_folder(fake, "review_lenses: gr-verify, cubic-loop\n")
+        self.assertIn("or take gr-verify out of %s\n" % (folder / "run-config.yml"),
+                      fake.run("--run", str(folder)).stdout)
+
+    def test_the_waiver_names_only_the_items_that_can_be_waived(self):
+        fake = self.fake()
+        fake.everything()
+        folder = self.run_folder(fake, "review_lenses: gr-verify, gr-check\nstage_build: gr-build\n")
+        result = fake.run("--run", str(folder))
+        self.assertIn('To go on without gr-verify or gr-check, the owner lists it under "Skipped review lenses"',
+                      result.stdout)
+        self.assertIn("A stage skill cannot be skipped: install gr-build, ", result.stdout)
+
     def test_a_missing_stage_skill_cannot_be_skipped(self):
         fake = self.fake()
         fake.everything()
-        folder = self.run_folder(fake, "stage_build: gr-build\n")
+        folder = self.run_folder(fake, "review_lenses: ce-code-review, fit-review, cubic-loop\n"
+                                       "stage_build: gr-build\n")
         result = fake.run("--run", str(folder))
         self.assertEqual(result.returncode, 1)
         self.assertIn("missing: gr-build (required, gives the stage skill of stage_build)", result.stdout)
         self.assertIn("A stage skill cannot be skipped: install gr-build, or take its line out of %s."
                       % (folder / "run-config.yml"), result.stdout)
         self.assertNotIn("not needed:", result.stdout)
+        self.assertNotIn("To go on without", result.stdout)
 
     def test_a_skill_with_two_uses_gives_one_line(self):
         fake = self.fake()
@@ -338,6 +356,8 @@ class CheckDepsTest(unittest.TestCase):
         lines = [line for line in result.stdout.splitlines() if line.startswith("missing:")]
         self.assertEqual(lines, ["missing: gr-verify (required, gives the review lens `/gr-verify` and the stage "
                                  "skill of stage_verify)"])
+        self.assertIn("(ce-code-review, fit-review, cubic-loop), and remove its stage_verify line\n", result.stdout)
+        self.assertNotIn("To go on without", result.stdout)
 
     def test_the_project_file_sets_the_lenses_outside_a_run(self):
         fake = self.fake()
@@ -346,7 +366,7 @@ class CheckDepsTest(unittest.TestCase):
         path.write_text("review_lenses: gr-verify\n", encoding="utf-8")
         result = fake.run()
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("or take gr-verify out of %s\n" % path, result.stdout)
+        self.assertIn("or remove the review_lenses line from %s to use the default lenses\n" % path, result.stdout)
         self.assertIn("not needed: expectation-fit", result.stdout)
 
     def assert_config_error(self, result, text):
@@ -372,7 +392,7 @@ class CheckDepsTest(unittest.TestCase):
         path.parent.mkdir()
         path.write_text("handoff: maybe\n", encoding="utf-8")
         self.assert_config_error(fake.run(), "%s:1:" % path)
-        folder = self.run_folder(fake, "")
+        folder = self.run_folder(fake, "review_lenses: ce-code-review, fit-review, cubic-loop\n")
         self.assertEqual(fake.run("--run", str(folder)).returncode, 0)
 
     def test_wrong_use_exits_2(self):

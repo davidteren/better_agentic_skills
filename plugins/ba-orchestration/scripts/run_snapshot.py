@@ -54,6 +54,8 @@ STEPS = {
     "plan-no-go": "stopped", "blocked": "stopped", "parked": "stopped", "skipped": "stopped", "waiting": "stopped",
 }
 QUIET_MOMENTS = ("done", "stopped")
+# The stage whose skill does the main work of a helper. The orchestrator calls the skill of stage_open_pr itself.
+STAGE_OF_ROLE = {"planner": "stage_plan", "builder": "stage_build", "verifier": "stage_verify"}
 
 
 class RunError(Exception):
@@ -189,11 +191,14 @@ def budget_caps(worklist_text, group_count):
     return caps, run_cap
 
 
-def tool_names(record):
-    """Return the tools a record skipped, leaving out the planned 'subagent:' skips the orchestrator runs itself."""
+def tool_names(record, planned=False):
+    """Return the tools a record skipped.
+
+    It leaves out the planned 'subagent:' skips, which the orchestrator runs itself, unless planned is True.
+    """
     names = []
     for row in record.get("tools_skipped") or []:
-        if isinstance(row, dict) and str(row.get("reason", "")).strip().lower().startswith("subagent:"):
+        if not planned and isinstance(row, dict) and str(row.get("reason", "")).strip().lower().startswith("subagent:"):
             continue
         tool = row.get("tool") if isinstance(row, dict) else row
         if isinstance(tool, str):
@@ -237,15 +242,21 @@ def snapshot_run(run, queue_row, now):
         newest[(record.get("group"), record.get("role"))] = record
     skipped_text = "\n".join(section(decisions_text, "Skipped review lenses")).lower()
     try:
-        required = ba_config.required_tools(ba_config.settings_of_run(run)[ba_config.LENSES_KEY])
+        settings = ba_config.settings_of_run(run)
+        required = ba_config.required_tools(settings[ba_config.LENSES_KEY])
     except ba_config.ConfigError as error:
-        required = ()  # the lenses are unknown, so no skipped lens can be judged
+        settings, required = {}, ()  # the settings are unknown, so no skipped skill can be judged
         problems.append("run-config.yml cannot be read: %s" % error)
     for record in records:
         for name in tool_names(record):
             if name in required and name not in skipped_text:
                 problems.append("%s %s skipped %s, and DECISIONS.md does not list it under Skipped review lenses."
                                 % (record.get("group"), record.get("role"), name))
+        stage_skill = settings.get(STAGE_OF_ROLE.get(record.get("role")))
+        # The orchestrator runs only a review lens for a helper, so a "subagent:" reason does not cover a stage skill.
+        if stage_skill and stage_skill in tool_names(record, planned=stage_skill not in required):
+            problems.append("%s %s skipped the stage skill %s."
+                            % (record.get("group"), record.get("role"), stage_skill))
     if bad_lines:
         problems.append("runs.jsonl has unreadable lines: %s." % ", ".join(str(n) for n in bad_lines))
 

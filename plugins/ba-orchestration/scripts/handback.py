@@ -225,7 +225,7 @@ def cubic_loop_pending(record, lenses=ba_config.DEFAULT_REVIEW_LENSES):
         return False
     if record.get("role") != "builder" or record.get("partial") or record.get("written_by") != "helper":
         return False
-    return any(tool_name(row["tool"]) == "cubic-loop"
+    return any(tool_name(row["tool"]) == ba_config.BUILDER_LENS
                and row["reason"].strip().lower() == CUBIC_FIRST_RETURN_REASON
                for row in record.get("tools_skipped", []))
 
@@ -239,7 +239,9 @@ def keep_lens_state(record, runs_path, lenses=ba_config.DEFAULT_REVIEW_LENSES):
     DECISIONS.md waiver) stays skipped. A partial record is left as it is. Changes the record in place and
     returns each kept review with the latest line that holds it. The returns file is not changed.
     """
-    waiting = lenses_left_to_run(record, lenses) + (["cubic-loop"] if cubic_loop_pending(record, lenses) else [])
+    waiting = lenses_left_to_run(record, lenses)
+    if cubic_loop_pending(record, lenses):
+        waiting.append(ba_config.BUILDER_LENS)
     if not waiting:
         return {}
     other_reason = {tool_name(row["tool"]) for row in record["tools_skipped"]
@@ -740,8 +742,9 @@ def lenses_hint(lenses):
     """Say where each lens of the run runs, for the record-missing refusal."""
     judging = " and ".join(ba_config.judging_lenses(lenses))
     if not judging:
-        return "cubic-loop in its worktree"
-    builder = ", cubic-loop in its worktree after the findings" if ba_config.BUILDER_LENS in lenses else ""
+        return "%s in its worktree" % ba_config.BUILDER_LENS
+    builder = ", %s in its worktree after the findings" % ba_config.BUILDER_LENS \
+        if ba_config.BUILDER_LENS in lenses else ""
     return "%s on the builder's pushed head%s" % (judging, builder)
 
 

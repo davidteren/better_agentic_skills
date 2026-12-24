@@ -154,6 +154,7 @@ class ParseTest(unittest.TestCase):
         not_a_name = "is not a skill name. Write the bare name in lower case"
         cases = [
             ("review_lenses: [gr-verify]\n", "no brackets"),
+            ("review_lenses: ce-code-review gr-verify\n", "takes names with commas between them"),
             ("review_lenses: a,, b\n", "empty name"),
             ("review_lenses: a, b,\n", "empty name"),
             ("review_lenses: a, b, a\n", "names 'a' twice"),
@@ -413,16 +414,47 @@ class CommandTest(ConfigTestCase):
     def test_write_run(self):
         run = self.run_folder()
         path = run / "run-config.yml"
-        self.project_file("review_lenses: gr-verify, cubic-loop\nstage_plan: gr-spec\n")
+        stages = ["stage_plan: gr-spec", "stage_build: gr-build", "stage_verify: gr-check", "stage_open_pr: gr-docs"]
+        self.project_file("\n".join(["review_lenses: gr-verify, cubic-loop"] + stages) + "\n")
         code, out, _err = self.main("write-run", "--cwd", str(self.repo), "--run", str(run))
         self.assertEqual((code, out), (0, "written: %s\n" % path))
         lines = [line for line in path.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
-        self.assertEqual(lines, ["review_lenses: gr-verify, cubic-loop", "stage_plan: gr-spec"])
+        self.assertEqual(lines, ["review_lenses: gr-verify, cubic-loop"] + stages)
         self.assertEqual(ba_config.settings_of_run(run), ba_config.settings_of_project(self.repo))
-        self.project_file("review_lenses: other\n")
         code, out, _err = self.main("write-run", "--cwd", str(self.repo), "--run", str(run))
         self.assertEqual((code, out), (0, "kept: %s exists\n" % path))
-        self.assertEqual(ba_config.settings_of_run(run)["review_lenses"], ("gr-verify", "cubic-loop"))
+
+    def test_write_run_says_which_project_settings_a_kept_file_does_not_hold(self):
+        run = self.run_folder()
+        path = run / "run-config.yml"
+        text = "review_lenses: gr-verify, cubic-loop\nstage_plan: gr-spec\nstage_verify: gr-check\n"
+        path.write_text(text, encoding="utf-8")
+        self.project_file("review_lenses: other, cubic-loop\nstage_build: gr-build\nstage_verify: gr-check\n")
+        code, out, _err = self.main("write-run", "--cwd", str(self.repo), "--run", str(run))
+        self.assertEqual((code, out), (0, (
+            "kept: %s exists\n"
+            "Not applied: the project file now gives review_lenses: other, cubic-loop and stage_plan: built-in and "
+            "stage_build: gr-build. This run keeps %s. To use the new values, edit that file, or remove it and run "
+            "write-run again.\n") % (path, path)))
+        self.assertEqual(path.read_text(encoding="utf-8"), text)
+
+    def test_a_run_config_with_no_lenses_line_is_not_valid(self):
+        run = self.run_folder()
+        path = run / "run-config.yml"
+        for text in ("", "# only a comment\n", "stage_plan: gr-spec\n"):
+            path.write_text(text, encoding="utf-8")
+            for command in (("write-run", "--cwd", str(self.repo)), ("run-settings",)):
+                with self.subTest(text=text, command=command[0]):
+                    code, out, err = self.main(*command, "--run", str(run))
+                    self.assertEqual((code, out), (1, ""))
+                    self.assertIn("%s: the file has no review_lenses line" % path, err)
+            self.assertEqual(path.read_text(encoding="utf-8"), text)
+
+    def test_a_run_config_that_is_a_broken_link_is_not_valid(self):
+        run = self.run_folder()
+        (run / "run-config.yml").symlink_to(run / "gone.yml")
+        with self.assertRaises(ba_config.ConfigError):
+            ba_config.settings_of_run(run)
 
     def test_write_run_writes_the_default_list(self):
         run = self.run_folder()

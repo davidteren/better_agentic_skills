@@ -27,7 +27,7 @@ the gate of a run must run (default: ce-code-review, fit-review, cubic-loop). `s
 that stage (default: the built-in steps). The prepare skill freezes the five values of a run
 into run-config.yml in the run folder (write-run). The scripts of the run read that file, so
 a later change of the project file does not change a run. A run folder with no run-config.yml
-uses the defaults.
+uses the defaults. A run-config.yml with no review_lenses line is not valid.
 
 The files use a small part of YAML: one `key: value` per line, comments with `#`,
 `true` or `false`, and strings with or without quotes. No nesting and no lists.
@@ -43,7 +43,8 @@ The files use a small part of YAML: one `key: value` per line, comments with `#`
                                            and QUEUE.md (never overwrites)
   ba_config.py write-run [--cwd DIR] --run DIR
                                            write run-config.yml in the run folder from the
-                                           project's settings (never overwrites)
+                                           project's settings (never overwrites; it names the
+                                           project settings that a kept file does not hold)
   ba_config.py run-settings (--run DIR | --cwd DIR)
                                            print the review lenses and the stage skills of a
                                            run, or of a project outside a run
@@ -203,6 +204,9 @@ def _skills(value, key, path, number):
         return _skill_name(value, path, number)
     if value.startswith("["):
         raise ConfigError(path, number, "'review_lenses' takes names with commas and no brackets, for example: "
+                                        "review_lenses: ce-code-review, gr-verify")
+    if any(len(part.split()) > 1 for part in value.split(",")):
+        raise ConfigError(path, number, "'review_lenses' takes names with commas between them, for example: "
                                         "review_lenses: ce-code-review, gr-verify")
     names = []
     for name in (part.strip() for part in value.split(",")):
@@ -367,11 +371,17 @@ def settings_of_run(run):
     """Return the settings of one run, in the form of settings_of_project.
 
     They come from run-config.yml in the run folder. An older run folder has no such file: it gives the
-    defaults.
+    defaults. A file with no review_lenses line is an error, because write_run always writes that line. A file
+    that was cut short must not turn a run to the defaults.
     """
+    path = run_config_path(run)
+    values = read_file(path, RUN_KEYS)
+    if LENSES_KEY not in values and os.path.lexists(path):
+        raise ConfigError(path, 0, "the file has no review_lenses line. Write the review lenses of the run in it. "
+                                   "The default is: %s: %s" % (LENSES_KEY, ", ".join(DEFAULT_REVIEW_LENSES)))
     settings = dict.fromkeys(STAGE_KEYS)
     settings[LENSES_KEY] = DEFAULT_REVIEW_LENSES
-    settings.update(read_file(run_config_path(run), RUN_KEYS))
+    settings.update(values)
     return settings
 
 
@@ -385,7 +395,7 @@ def write_run(cwd, run):
     lines = ["# The review lenses and the stage skills of this run. "
              'Written by "ba_config.py write-run" when the run was',
              "# prepared, from the project file .ba-orchestration.yml. The scripts of the run read this file.",
-             "# To change a value for this run, edit this file before the run starts.",
+             "# To change a value for this run, edit this file before the run starts. Keep the review_lenses line.",
              "%s: %s" % (LENSES_KEY, ", ".join(settings[LENSES_KEY]))]
     lines += ["%s: %s" % (key, settings[key]) for key in STAGE_KEYS if settings[key]]
     try:
@@ -393,6 +403,17 @@ def write_run(cwd, run):
     except FileExistsError:
         return path, False
     return path, True
+
+
+def not_applied(cwd, run):
+    """Say which project settings a kept run-config.yml does not hold, or return None when both agree."""
+    kept, wanted = settings_of_run(run), settings_of_project(cwd)
+    changed = ["%s: %s" % (key, ", ".join(wanted[key]) if key == LENSES_KEY else wanted[key] or BUILT_IN)
+               for key in (LENSES_KEY,) + STAGE_KEYS if kept[key] != wanted[key]]
+    if not changed:
+        return None
+    return ("Not applied: the project file now gives %s. This run keeps %s. To use the new values, edit that file, "
+            "or remove it and run write-run again." % (" and ".join(changed), run_config_path(run)))
 
 
 def _template(name):
@@ -519,7 +540,10 @@ def main(argv=None):
             print("Wrote the user file: %s" % path)
         elif args.command == "write-run":
             path, wrote = write_run(args.cwd, args.run)
+            note = None if wrote else not_applied(args.cwd, args.run)
             print("written: %s" % path if wrote else "kept: %s exists" % path)
+            if note:
+                print(note)
         elif args.command == "run-settings":
             run_settings(args.run, args.cwd)
         else:

@@ -19,7 +19,7 @@ Built as the skill `/ba-orchestration-learn` and the script `learn.py` ([issue #
 - Why: a finding that reviewers catch twice should not need a third catch. Fewer findings mean fewer fix rounds, which are a large part of the cost of a run.
 - Safety: the run only proposes. It writes the proposals to a "Proposed improvements" section in `reports/SUMMARY.md`. The owner accepts each one, and it lands as a normal pull request. A proposal never weakens a guard or a hard stop.
 - Reuse: an accepted project lesson goes to `/ce-compound`. The skill never runs `/fit-from-pr-learnings`, because that skill cannot run unattended. The owner can run it.
-- Still open: a count of the themes over projects and computers.
+- Still open: a count of the themes over projects and computers, and a pull request with more than 50 pages of one list ([issue #122](https://github.com/davidteren/better_agentic_skills/issues/122)).
 
 ## Evals
 

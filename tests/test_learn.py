@@ -188,6 +188,21 @@ class CollectTest(LearnCase):
         self.sort()
         self.assertFalse(self.regrouped()[0]["run:file-outside-plan"]["propose"])  # one pull request is one time
 
+    def test_a_new_row_order_in_a_second_record_gives_no_second_item(self):
+        path = self.run_folder / "returns" / "A-verifier.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        record["units"] = [{"unit": "the secret export", "status": "partly"}, {"unit": "U1", "status": "done"}]
+        with (self.run_folder / "runs.jsonl").open("a", encoding="utf-8") as file:
+            file.write(json.dumps(record) + "\n")
+        record["units"] = record["units"][::-1] + [{"unit": "API2", "status": "not done"}, {"status": "not done"}]
+        path.write_text(json.dumps(record), encoding="utf-8")
+        call("collect", "--run", self.run_folder)
+        found = [item for item in self.items() if item["theme"] == "run:unit-not-done"]
+        self.assertEqual([item["text"] for item in found], [
+            "Unit in row 1 of the record is partly done.", "Unit in row 3 of the record is not done.",
+            "Unit in row 4 of the record is not done."])
+        self.assertNotRegex(json.dumps(found), "secret|API2")
+
     def test_a_verifier_line_of_the_log_counts_after_the_return_file_is_written_again(self):
         path = self.run_folder / "returns" / "A-verifier.json"
         record = json.loads(path.read_text(encoding="utf-8"))

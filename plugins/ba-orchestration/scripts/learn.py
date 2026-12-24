@@ -108,7 +108,7 @@ STATES = ("open", "accepted", "rejected", "posted")
 THEME = re.compile(r"(?:run:)?[a-z0-9]+(?:-[a-z0-9]+)*")
 REPO = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
 # A unit id of a plan, such as U2. Another text in "unit" of a verifier record can be a text of the project.
-UNIT_ID = re.compile(r"[A-Za-z]{0,3}[0-9]{1,4}[a-z]?")
+UNIT_ID = re.compile(r"U?[0-9]{1,3}[a-z]?")
 # shortcut: 50 pages for each list of a pull request and for the comments of one thread; a larger one stays "cut:".
 # Raise it when a real pull request gives that line (issue 122).
 PAGES = 50
@@ -430,9 +430,10 @@ def verifier_items(run):
         facts = []
         for row, unit in enumerate(record.get("units") or [], 1):
             if isinstance(unit, dict) and unit.get("status") != "done":
-                name = unit.get("unit")
-                name = name if isinstance(name, str) and UNIT_ID.fullmatch(name) else "in row %d of the record" % row
-                facts.append(("run:unit-not-done", name,
+                row_name, key = "in row %d of the record" % row, unit.get("unit")
+                key = key if isinstance(key, str) and key.strip() else row_name
+                name = key if UNIT_ID.fullmatch(key) else row_name
+                facts.append(("run:unit-not-done", key,
                               "Unit %s is %s." % (name, "partly done" if unit.get("status") == "partly" else "not done")))
         # A file that the pull request names ("noted") is no lesson.
         outside = [entry for entry in record.get("out_of_scope") or [] if isinstance(entry, str) or not entry.get("noted")]
@@ -441,8 +442,9 @@ def verifier_items(run):
                                            ("run:unchecked-claim", record.get("unchecked_claims"), "claim", "not checked")):
             if entries:
                 facts.append((theme, "count", "%s %s." % (count(len(entries), word), rest)))
-        # The id holds the unit or the word "count", not the sentence. So a second record of a group (a fix round)
-        # with another status or count is the same item, and the first record that is read gives the sentence.
+        # The id is a hash of the unit as the record names it or of the word "count", not of the sentence. So a second
+        # record of a group (a fix round) with another status, count or row order is the same item, and the first
+        # record that is read gives the sentence.
         for theme, key, text in facts:
             found.append({"id": item_id("verifier", record.get("group"), theme, key), "source": "verifier",
                           "group": record.get("group"), "pr": record.get("pr"), "text": text,

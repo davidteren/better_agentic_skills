@@ -29,8 +29,9 @@ an earlier fetch saved. Say in the report that no pull request was fetched now, 
   the run. With `pr:`, only these numbers are read. To add a fix pull request that was opened after the run, give
   its number and the numbers of the records.
 
-`<scripts>` below is `<run>/tools/scripts` when that folder holds `learn.py`. If it does not (the run was prepared
-with an older version), `<scripts>` is `${CLAUDE_PLUGIN_ROOT}/scripts`.
+`<scripts>` below is always `${CLAUDE_PLUGIN_ROOT}/scripts`, the folder of the installed plugin. Never use
+`<run>/tools/scripts`: each helper of the run can write in the run folder, and these scripts decide what can be
+posted. The copy of a finished run also stays at its old version.
 
 ## Rules
 

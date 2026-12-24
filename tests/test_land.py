@@ -166,10 +166,12 @@ class Base(unittest.TestCase):
         return self.land(*args)
 
     def status(self, number, *more):
-        return self.land("status", "--run", self.p.run, "--checkout", self.p.work, "--pr", number, *more)
+        return self.land("status", "--run", self.p.run, "--repo", REPO, "--checkout", self.p.work, "--pr", number,
+                         *more)
 
-    def verify(self, number):
-        return self.land("verify", "--run", self.p.run, "--checkout", self.p.work, "--pr", number)
+    def verify(self, number, *more):
+        return self.land("verify", "--run", self.p.run, "--repo", REPO, "--checkout", self.p.work, "--pr", number,
+                         *more)
 
     def stack(self):
         """#1 on main, #2 on the branch of #1."""
@@ -712,6 +714,24 @@ class StatusTests(Base):
         self.assertEqual(code, 2)
         self.assertIn("GitHub gave no commit for the branch main of %s" % REPO, err)
 
+    def test_a_plan_with_another_repository_or_main_branch_stops_status_and_verify(self):
+        self.one()
+        for call in (self.status, self.verify):
+            code, out, err = call(1, "--repo", "/a/folder")
+            self.assertEqual((code, out), (2, ""))
+            self.assertIn("--repo is <owner>/<name> on GitHub", err)
+        path = self.p.run / "land" / "plan.json"
+        plan = json.loads(path.read_text(encoding="utf-8"))
+        for changed, reason in (
+                ({"repo": "example/other"}, "--repo is %s and the plan has the repository example/other." % REPO),
+                ({"main": "feat/a"}, "--main is main and the plan has the main branch feat/a.")):
+            path.write_text(json.dumps({**plan, **changed}), encoding="utf-8")
+            for call in (self.status, self.verify):
+                with self.subTest(changed=changed, call=call.__name__):
+                    code, out, err = call(1)
+                    self.assertEqual((code, out), (2, ""))
+                    self.assertIn(reason, err)
+
     def test_a_main_branch_that_is_not_the_one_of_the_plan_exits_2(self):
         self.one()
         code, out, err = self.status(1, "--main", "other")
@@ -719,14 +739,8 @@ class StatusTests(Base):
         self.assertEqual(out, "")
         self.assertIn("--main is other and the plan has the main branch main.", err)
         self.assertEqual(self.status(1, "--main", "main")[0], 0)
-        path = self.p.run / "land" / "plan.json"
-        plan = json.loads(path.read_text(encoding="utf-8"))
-        path.write_text(json.dumps({**plan, "main": "feat/a"}), encoding="utf-8")
-        code, _, err = self.status(1)
-        self.assertEqual(code, 2)
-        self.assertIn("--main is main and the plan has the main branch feat/a.", err)
 
-    def test_a_time_that_is_no_real_time_exits_2(self):
+    def test_a_value_that_is_not_a_time_exits_2(self):
         head = self.one()
         seen = self.p.run / "land" / "seen.json"
         with mock.patch.object(land, "SETTLE_SECONDS", 180):
@@ -913,7 +927,7 @@ class StatusTests(Base):
 
     def test_a_folder_that_is_no_checkout_or_no_run_exits_2(self):
         self.one()
-        code, _, err = self.land("status", "--run", self.p.run, "--checkout", self.p.run, "--pr", 1)
+        code, _, err = self.land("status", "--run", self.p.run, "--repo", REPO, "--checkout", self.p.run, "--pr", 1)
         self.assertEqual(code, 2)
         self.assertIn("not a git checkout", err)
         (self.p.run / "WORKLIST.md").unlink()

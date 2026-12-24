@@ -146,8 +146,8 @@ merged, do only steps 9 and 10: `verify` changes nothing, and step 10 asks befor
    still fails after one fix attempt, when the same refusal of step 6 comes back after one fix attempt, or when a
    check still waits after 30 minutes.
 6. **Check.** Run
-   `python3 '<scripts>/land.py' status --run '<run>' --checkout '<checkout>' --pr <N> --main '<main>'`. It fetches
-   in the checkout and changes nothing on GitHub. Read the exit code and the last line:
+   `python3 '<scripts>/land.py' status --run '<run>' --repo '<repo>' --checkout '<checkout>' --pr <N> --main '<main>'`.
+   It fetches in the checkout and changes nothing on GitHub. Read the exit code and the last line:
    - Exit 0 and `merged: #<N> at <commit>`: it is merged already. Do not ask. Go to step 9. If this session ran
      the merge command for `<N>` and logged no merge, log it first (rule 10).
    - Exit 0 and `ready: #<N> at <commit>`: go to step 7.
@@ -177,9 +177,9 @@ merged, do only steps 9 and 10: `verify` changes nothing, and step 10 asks befor
 7. **Ask.** After a `ready:` line, show the owner: the number, the title and the URL, the full head commit of the
    `ready:` line, and the lines `checks:`, `threads:`, `gate:` and each `note:` of that call. A note with "resolved
    review threads that do not end with a reply of this account" names resolved threads whose last comment is not a
-   reply from this account (somebody else wrote it, or the thread has one comment only). Read each one. If one holds a
-   finding with no answer, answer it on that thread yourself (a fix or a reply, as step 5 says), then go back to
-   step 6. A note with "has no review on its head" names review bots that wrote a review on a pull request of the plan
+   reply from this account (somebody else wrote it, the reply of this account is not submitted yet, or the thread has
+   one comment only). Read each one. If one holds a finding with no answer, answer it on that thread yourself (a fix or
+   a reply, as step 5 says), then go back to step 6. A note with "has no review on its head" names review bots that wrote a review on a pull request of the plan
    and none on this head commit. A bot can still be at work, or it has nothing to say. Do not wait for it. The owner
    decides. Then ask:
    "Merge #<N> at <commit> into <main> with a merge commit, and then remove the local worktree <worktree> and the
@@ -198,8 +198,9 @@ merged, do only steps 9 and 10: `verify` changes nothing, and step 10 asks befor
    - Exit 0 or 1 with another line: `<N>` is not merged. When the error of `gh` says that the head commit changed,
      the yes has ended (rule 2): go back to step 6. For each other error or state, stop, show the error of `gh` and
      the lines of `status`, and tell the owner.
-9. **Verify.** Run `python3 '<scripts>/land.py' verify --run '<run>' --checkout '<checkout>' --pr <N>`. It checks that
-   the merge is a merge commit on `<main>`, and that each commit that a comment, a reply or a review of this account
+9. **Verify.** Run
+   `python3 '<scripts>/land.py' verify --run '<run>' --repo '<repo>' --checkout '<checkout>' --pr <N> --main '<main>'`.
+   It checks that the merge is a merge commit on `<main>`, and that each commit that a comment, a reply or a review of this account
    names is on `<main>`. Show the owner each `note:` line. A note says that `status` did not check the merged commits
    together: `<main>` moved between `status` and the merge, or the merge was made without this skill. GitHub pins only
    the head commit of a merge. The repository setting "Require branches to be up to date before merging" closes that

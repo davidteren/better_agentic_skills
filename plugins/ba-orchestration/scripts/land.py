@@ -5,12 +5,12 @@ This script changes nothing on GitHub. The land skill (ba-orchestration-land) ma
 of its own, and it merges only on the owner's yes in that session.
 
   land.py plan   --run DIR --repo OWNER/NAME --pr N [--pr N ...] [--main BRANCH]
-  land.py status --run DIR --checkout DIR --pr N [--main BRANCH] [--allow-missing-gate-record]
-  land.py verify --run DIR --checkout DIR --pr N
+  land.py status --run DIR --repo OWNER/NAME --checkout DIR --pr N [--main BRANCH] [--allow-missing-gate-record]
+  land.py verify --run DIR --repo OWNER/NAME --checkout DIR --pr N [--main BRANCH]
 
 --repo is the repository on GitHub. --checkout is a local checkout of it (a worktree is fine). --main is the branch
-that the pull requests land on (default: main). Give `status` the --main of `plan`: it stops when the plan names
-another branch, because each helper of a run can write land/plan.json.
+that the pull requests land on (default: main). Give `status` and `verify` the --repo and the --main of `plan`: they
+stop when the plan names another one, because each helper of a run can write land/plan.json.
 
 plan    Read each pull request and check the order of the --pr values, which is the merge order. A pull request
         whose base is the branch of another one in the list must come after that one. A base that is not the main
@@ -226,11 +226,15 @@ def below_chain(by_number, entry):
     return chain
 
 
+def check_repo(repo):
+    if not REPO.fullmatch(repo):
+        raise Stop("--repo is <owner>/<name> on GitHub, not a folder: %s. The local folder is --checkout." % repo)
+
+
 def plan(run, repo, numbers, main):
     path = run / "land" / "plan.json"
     path.unlink(missing_ok=True)
-    if not REPO.fullmatch(repo):
-        raise Stop("--repo is <owner>/<name> on GitHub, not a folder: %s. The local folder is --checkout." % repo)
+    check_repo(repo)
     if not BRANCH.fullmatch(main):
         raise Stop("the main branch %r has a character that is not safe in a command" % main)
     if len(set(numbers)) != len(numbers):
@@ -321,7 +325,8 @@ def plan(run, repo, numbers, main):
     return 0
 
 
-def read_plan(run, checkout, number):
+def read_plan(run, checkout, number, repo, main):
+    check_repo(repo)
     path = run / "land" / "plan.json"
     if not path.is_file():
         raise Stop("no plan: run `land.py plan` first (%s)" % path)
@@ -333,6 +338,12 @@ def read_plan(run, checkout, number):
             raise ValueError
     except (ValueError, KeyError, TypeError):
         raise Stop("cannot read %s. Run `land.py plan` again: it writes a new one." % path)
+    for flag, name, given in ("--repo", "repository", repo), ("--main", "main branch", main):
+        planned = data[flag[2:]]
+        if planned != given:
+            raise Stop("%s is %s and the plan has the %s %s. Give the %s that `plan` got. If that is %s, "
+                       "land/plan.json was changed after `plan`: run `land.py plan` again."
+                       % (flag, given, name, planned, flag, given))
     if number not in numbers:
         raise Stop("#%d is not in the plan. Run `land.py plan` again with it." % number)
     index = numbers.index(number)
@@ -462,13 +473,8 @@ def threads(repo, number):
             raise Stop("GitHub gave no next page of the review threads for #%d" % number)
 
 
-def status(run, checkout, number, main, allow_missing_gate_record):
-    data, index, entry = read_plan(run, checkout, number)
-    if data["main"] != main:
-        raise Stop("--main is %s and the plan has the main branch %s. Give status the --main that `plan` got. If "
-                   "that is %s, land/plan.json was changed after `plan`: run `land.py plan` again."
-                   % (main, data["main"], main))
-    repo = data["repo"]
+def status(run, checkout, number, repo, main, allow_missing_gate_record):
+    data, index, entry = read_plan(run, checkout, number, repo, main)
     main_ref = "refs/remotes/origin/%s" % main
     for earlier in data["order"][:index]:
         now = view(repo, earlier["number"], "state,baseRefName")
@@ -498,15 +504,15 @@ def status(run, checkout, number, main, allow_missing_gate_record):
     local = git_out(checkout, "rev-parse", "--verify", "refs/remotes/origin/%s^{commit}" % pr["headRefName"])
     if local != head:
         raise Stop("origin/%s is %s here and %s on GitHub. The branch moved a moment ago, or origin of --checkout "
-                   "is not the repository of the plan." % (pr["headRefName"], local, head))
+                   "is not %s." % (pr["headRefName"], local, head, repo))
     answer = gh_json(["api", "repos/%s/git/ref/heads/%s" % (repo, main)])
     on_github = (answer.get("object") or {}).get("sha") if isinstance(answer, dict) else None
     if not on_github:
         raise Stop("GitHub gave no commit for the branch %s of %s" % (main, repo))
     if on_github != main_commit:
         raise Stop("origin/%s is %s here and %s on GitHub. The branch moved a moment ago, or origin of --checkout "
-                   "is not the repository of the plan. Run status again. If it stops again, give a --checkout "
-                   "whose origin is that repository." % (main, main_commit, on_github))
+                   "is not %s. Run status again. If it stops again, give a --checkout whose origin is that "
+                   "repository." % (main, main_commit, on_github, repo))
     problems, notes = [], []
     if head != entry["head"]:
         notes.append("the head of #%d changed since the plan: %s then, %s now." % (number, entry["head"], head))
@@ -607,9 +613,8 @@ def own_comments(repo, number):
     return [(url, body or "") for author, url, body in rows if author == login]
 
 
-def verify(run, checkout, number):
-    data, _, _ = read_plan(run, checkout, number)
-    repo, main = data["repo"], data["main"]
+def verify(run, checkout, number, repo, main):
+    read_plan(run, checkout, number, repo, main)
     main_ref = "refs/remotes/origin/%s" % main
     pr = view(repo, number, "state,baseRefName,mergeCommit")
     if pr["state"] != "MERGED":
@@ -670,15 +675,14 @@ def main(argv=None):
     for name in ("plan", "status", "verify"):
         command = commands.add_parser(name)
         command.add_argument("--run", required=True, type=Path)
+        command.add_argument("--repo", required=True)
+        command.add_argument("--main", default="main")
         if name == "plan":
-            command.add_argument("--repo", required=True)
             command.add_argument("--pr", type=int, action="append", required=True)
-            command.add_argument("--main", default="main")
         else:
             command.add_argument("--checkout", required=True, type=Path)
             command.add_argument("--pr", type=int, required=True)
         if name == "status":
-            command.add_argument("--main", default="main")
             command.add_argument("--allow-missing-gate-record", action="store_true")
     args = parser.parse_args(argv)
     try:
@@ -689,8 +693,8 @@ def main(argv=None):
             return plan(args.run, args.repo, args.pr, args.main)
         checkout = args.checkout.expanduser().resolve()
         if args.command == "status":
-            return status(args.run, checkout, args.pr, args.main, args.allow_missing_gate_record)
-        return verify(args.run, checkout, args.pr)
+            return status(args.run, checkout, args.pr, args.repo, args.main, args.allow_missing_gate_record)
+        return verify(args.run, checkout, args.pr, args.repo, args.main)
     except (Stop, github_writes.GitDidNotRun) as stop:
         return fail(str(stop))
     except OSError as error:

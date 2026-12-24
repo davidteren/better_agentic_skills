@@ -100,8 +100,8 @@ class LandSkillTest(unittest.TestCase):
         text = flat(SKILL)
         for command in (
             "python3 '<scripts>/land.py' plan --run '<run>' --repo '<repo>' --main '<main>' --pr <N1> --pr <N2>",
-            "python3 '<scripts>/land.py' status --run '<run>' --checkout '<checkout>' --pr <N> --main '<main>'",
-            "python3 '<scripts>/land.py' verify --run '<run>' --checkout '<checkout>' --pr <N>",
+            "python3 '<scripts>/land.py' status --run '<run>' --repo '<repo>' --checkout '<checkout>' --pr <N> --main '<main>'",
+            "python3 '<scripts>/land.py' verify --run '<run>' --repo '<repo>' --checkout '<checkout>' --pr <N> --main '<main>'",
             "gh pr edit <N> --repo '<repo>' --base '<main>'",
             "gh pr update-branch <N> --repo '<repo>'",
             "python3 '<scripts>/github_writes.py' log --run '<run>' --helper land --kind <kind>",

@@ -8,7 +8,7 @@ Changes to the `ba-orchestration` plugin, newest first. The version is the one i
 
 - `status` reads the commit of the main branch from GitHub and stops (exit 2) when `origin` of the checkout has another one (issue #94). Before, a checkout whose `origin` is a fork or a mirror with an older main branch could pass.
 - A value in `land/seen.json` that is not a whole number above 0 stops `plan` and `status` with exit 2 (issue #94). Before, `true` or `0` ended the 3-minute wait.
-- `status` has `--main` (default `main`) and stops with exit 2 when `land/plan.json` names another main branch (issue #94). The land skill gives it in each call. A caller that lands on another branch than `main` must give it too.
+- `status` and `verify` have `--repo` (required) and `--main` (default `main`), and they stop with exit 2 when `land/plan.json` names another repository or another main branch (issue #94). The land skill gives both in each call. Another caller must add `--repo`, and also `--main` when it lands on another branch than `main`.
 - A review thread with one comment has no answer, also when the account of the session wrote that comment (issue #91). `status` refuses it. Before, a thread that the owner opened counted as answered.
 - A resolved review thread that does not end with a reply of the account of the session gives a `note:` line with the URL of each such thread (issue #94). It is not a refusal.
 - `status` gives a `note:` line that names each bot that wrote a review on this pull request or on an earlier one of the plan, and none on the head commit (issue #90). It is not a refusal: a bot can also have nothing to say. It costs one more read from GitHub for each pull request of the plan up to this one.

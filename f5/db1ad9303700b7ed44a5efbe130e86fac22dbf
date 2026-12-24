@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_556a4db95b2d7b::t_a661b4dfccc99a 21-25
+plugins/ba-orchestration/README.md
+  s_556a4db95b2d7b::t_c2fd5aada624e1 26,32-33,187
+plugins/ba-orchestration/docs/FILES.md
+  s_556a4db95b2d7b::t_bf7b020ba74f1e 21,46,253-254,382
+tests/test_plan_dir.py
+  s_556a4db95b2d7b::t_9dd40bfcb992a5 130-140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f5db1ad9303700b7ed44a5efbe130e86fac22dbf",
+  "prompts": {},
+  "sessions": {
+    "s_556a4db95b2d7b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2a3593c6-9056-4675-8384-b58073884a99",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

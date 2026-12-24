@@ -11,7 +11,7 @@ A project can name its own review lenses and one skill for each stage of a run. 
 - `check_deps.py`, `handback.py`, `gate_record.py` and the run pane read the lens list from there. `ba_config.py` holds the one default list. A run with `review_lenses: gr-verify` needs no cubic and no expectation-fit.
 - `check_deps.py` takes `--run`, checks each lens and stage skill of your own as an installed skill, and prints `not needed:` for an item that no lens and no stage skill uses. A missing stage skill cannot be skipped. A stage skill `cubic-loop` also needs the cubic command.
 - `check_deps.py` finds the skills, the settings and the MCP servers of the project also from a folder below the top of the checkout.
-- A builder that runs as its own session also opens the pull request with the skill of `stage_open_pr`.
+- A builder that runs as its own session also opens the pull request with the skill of `stage_open_pr`, when the run has one.
 - The run pane shows a problem when a helper skipped the stage skill of its role.
 - `write-run` never changes an existing `run-config.yml`. It prints a `Not applied:` line when the project settings differ from that file. A `run-config.yml` with no `review_lenses` line is not valid.
 - `check_deps.py` and `gate_record.py` now read the ba-orchestration config files. A config file that is not valid, or a project file that git tracks, gives exit 2 with an `error:` line that names the file.

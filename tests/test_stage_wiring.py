@@ -69,6 +69,7 @@ class StageWiringTest(unittest.TestCase):
                 "The same holds for each group when `run-settings` prints `plan check: second opinion`",
                 "to `tools_used` in your record when it is a lens of this run",
                 "Put each lens of this run (by default `ce-code-review`, `fit-review` and `cubic-loop`) in `tools_used`",
+                "Add a missing part to the body yourself", "that its body has every part that builder rule 6",
                 "names that skill in `tools_skipped` or in neither list", "each judging lens of the run ran on",
                 "the builder's call before its first return writes it",
                 "replace the old line, or remove it when `run-settings` prints `built-in`"]
@@ -98,7 +99,7 @@ class StageWiringTest(unittest.TestCase):
         text = RULES.read_text(encoding="utf-8")
         self.assert_holds("RULES.md", section(text, HEADING), [
             "The stage skill of a helper never opens", "a builder that runs as its own session",
-            "Do not call the skill a second time",
+            "Do not call the skill a second time", "Add a missing part to the body yourself",
             "makes the builder call of rule 5 before its first return"])
         rule_6 = re.search(r"^6\. \*\*Open the pull request\*\*.*$", text, re.M).group(0)
         self.assertIn("\"Skill for the pull request\"", rule_6)

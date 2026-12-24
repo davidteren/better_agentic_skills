@@ -70,6 +70,7 @@ class StageWiringTest(unittest.TestCase):
                 "to `tools_used` in your record when it is a lens of this run",
                 "Put each lens of this run (by default `ce-code-review`, `fit-review` and `cubic-loop`) in `tools_used`",
                 "names that skill in `tools_skipped` or in neither list", "each judging lens of the run ran on",
+                "the builder's call before its first return writes it",
                 "replace the old line, or remove it when `run-settings` prints `built-in`"]
             self.assert_holds(path.name, text, words)
             # One line differs in the two files for another reason: its number, and the rebase of an integration branch.
@@ -97,7 +98,8 @@ class StageWiringTest(unittest.TestCase):
         text = RULES.read_text(encoding="utf-8")
         self.assert_holds("RULES.md", section(text, HEADING), [
             "The stage skill of a helper never opens", "a builder that runs as its own session",
-            "Do not call the skill a second time"])
+            "Do not call the skill a second time",
+            "makes the builder call of rule 5 before its first return"])
         rule_6 = re.search(r"^6\. \*\*Open the pull request\*\*.*$", text, re.M).group(0)
         self.assertIn("\"Skill for the pull request\"", rule_6)
 

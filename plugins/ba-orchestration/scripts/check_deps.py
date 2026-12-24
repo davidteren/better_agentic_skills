@@ -319,7 +319,7 @@ def report(results, warnings=(), not_needed=(), settings_path=""):
     lines += ["not needed: %s (its lens %s is not in review_lenses)" % (dep["name"], dep["lens"])
               for dep in not_needed]
     if missing_required:
-        stage = " A stage skill cannot be skipped: install %s, or take its line out of %s." \
+        stage = " A stage skill cannot be skipped: install %s, or take the stage line that needs it out of %s." \
                 % (", ".join(missing_stage), settings_path) if missing_stage else ""
         waivable = [name for name in missing_required if name not in missing_stage]
         waiver = " To go on without %s, the owner lists it under \"Skipped review lenses\" in the run's " \

@@ -1,6 +1,6 @@
 ---
 name: ba-orchestration-gate
-description: Run the review gate on one head commit and write the gate record. Give it a worktree or a branch, and a base branch. It runs the review lenses in their fixed order, writes one report, and writes a record that says which lenses looked at the commit and which findings are open. The record check then passes only when a record names the head commit, each lens ran or is skipped with a reason, one lens or more ran, and no P0 or P1 finding is open. Use when the user says "run the gate", "run the review gate", "gate this branch", "review before the pull request", or "/ba-orchestration-gate". With the default `lenses:all`, `/cubic-loop` fixes what it finds and commits, so the head can move and the record names the new head. An orchestrated run calls it before each pull request.
+description: Run the review gate on one head commit and write the gate record. Give it a worktree or a branch, and a base branch. It runs the review lenses in their fixed order, writes one report, and writes a record that says which lenses looked at the commit and which findings are open. The record check then passes only when a record names the head commit, each lens ran or is skipped with a reason, one lens or more ran on that commit, and no P0 or P1 finding is open. Use when the user says "run the gate", "run the review gate", "gate this branch", "review before the pull request", or "/ba-orchestration-gate". With the default `lenses:all`, `/cubic-loop` fixes what it finds and commits, so the head can move and the record names the new head. An orchestrated run calls it before each pull request.
 ---
 
 # Review gate
@@ -33,8 +33,8 @@ When a config file cannot be read, the items are not known: the gate stops (step
 - `lenses:all` (default), `lenses:judging` or `lenses:cubic-loop`. `judging` is the two judging lenses,
   `/ce-code-review` and `/fit-review`. Use `judging` and `cubic-loop` when two sessions share one gate (see "In an
   orchestrated run").
-- `run:<run folder>`: optional, the full path of the run folder. The gate is part of an orchestrated run. The
-  records go to `gates/` in that run folder, and the scripts come from `tools/scripts/` in that run folder.
+- `run:<run folder>`: optional, the full path of the run folder. The gate is part of an orchestrated run. The records
+  go to `gates/` in that run folder. The scripts still come from the installed plugin.
 - `report:<path>`: optional. Where the report goes: a path outside the repository and outside each of its worktrees
   (`git worktree list`). Stop when it is inside one. Default: the `report` field of the record that step 2 finds
   (the record of the head, else the record of `<since>`), so a later call adds to the same report. With no such
@@ -55,9 +55,13 @@ When a config file cannot be read, the items are not known: the gate stops (step
 
 ## Steps
 
-`<scripts>` is `<run folder>/tools/scripts` when `run:` is given, else `${CLAUDE_PLUGIN_ROOT}/scripts`. `<place>` is
-`--run "<run folder>"` when `run:` is given, else nothing: the script then takes the folder from the config files
-(`<orchestration folder>/<project>/gates`).
+`<scripts>` is always `${CLAUDE_PLUGIN_ROOT}/scripts`, the folder of the installed plugin, also when `run:` is given.
+Never use `<run folder>/tools/scripts`: each helper of the run can write in the run folder, and these scripts decide
+if a pull request opens. `<place>` is `--run "<run folder>"` when `run:` is given, else nothing: the script then takes
+the folder from the config files (`<orchestration folder>/<project>/gates`).
+
+First look at this text. If it shows the words `${CLAUDE_PLUGIN_ROOT}` with the dollar sign, the harness did not fill
+them: the skill is not loaded from the plugin. Stop, say so, and write no record.
 
 1. **The head.** Go to the worktree. `git status --porcelain` must print nothing. If it prints a line, stop and
    say so: a review of work that is not committed names no commit. Read the head: `git rev-parse HEAD`.
@@ -92,7 +96,8 @@ When a config file cannot be read, the items are not known: the gate stops (step
    - In these three cases, give the reason in the report and in the reply. With `lenses:all` or `lenses:judging`, add:
      "So the lenses reviewed the whole branch." With `lenses:cubic-loop`, never say that this is a full gate. Add:
      "`/cubic-loop` looked at the whole branch. The judging lenses did not look at the new commits. A top-level
-     session must run the gate with `mode:full lenses:judging` on this head."
+     session must run the gate with `mode:full lenses:judging` on this head." With `run:`, the rule in the
+     `ORCHESTRATOR.md` of the run decides if it does.
    - In `mode:new-commits`, when no lens of `lenses:` has something to review, say "nothing new to review" and go
      to step 8. Write nothing, with one exception: when the report now gives the reason why an open finding is not
      valid, add that to the report and write the record with the new `--open` counts and with no `--ran` and no
@@ -146,12 +151,17 @@ When a config file cannot be read, the items are not known: the gate stops (step
    at the start when that head has a record now (step 2 found one, or the first write of step 5 made one). Else
    it is `<since>` of step 2. With no such commit, add no `--since`. Exit 1 or 2: the gate
    has not passed. Give the line that the script printed.
-8. **Check and reply.** Run the check of step 2 again, with `--base`. Reply with: `passed` or each `refused:` line, each
-   `skipped:` line, each `note:` line (a lens that looked at another commit), the open counts, the report path,
+8. **Check and reply.** Run the check of step 2 again, with `--base`. Reply with: `passed` or each `refused:` line,
+   each `skipped:` line, each `note:` line (a lens that looked at another commit), the open counts, the report path,
    the record path, and the model and effort. When the check refuses for open findings, the session that owns the
-   commits fixes the P0 and P1 findings, commits, and runs the gate again with `mode:new-commits`. With `lenses:judging`, change nothing: give the findings to the session
-   that owns the commits. There the line "the record has no entry for the lens cubic-loop" is expected, because
-   the other session adds that lens.
+   commits fixes the P0 and P1 findings, commits, and runs the gate again with `mode:new-commits`. With
+   `lenses:judging`, change nothing: give the findings to the session that owns the commits. There the line "the record
+   has no entry for the lens cubic-loop" is expected, because the other session adds that lens.
+
+   When the check refuses with "no lens looked at this commit", each review in the record is of an earlier commit, and
+   a lens must run on this head. In an orchestrated run, a builder that runs as a subagent pushes the head and returns:
+   the orchestrator makes the judging call again. Outside a run, run the gate again on this head at the top level of a
+   session, with a lens that is not skipped.
 
 ## In an orchestrated run
 
@@ -168,6 +178,17 @@ call in full.
    holds the commit that the lens looked at.
 3. Before each later push of fixes, the builder makes the later-commit call (the same call with `mode:new-commits`). Then
    it pushes the head that the record names.
+4. The orchestrator runs the record check before it opens the pull request, and again when the builder returns with the
+   pull request open. When no lens looked at the pushed head, or when the commits after the judging reviews are large
+   (the limit of step 3), it makes the judging call a second time. "When a helper hands back" in the `ORCHESTRATOR.md`
+   of the run holds that rule. With `lenses:cubic-loop`, the limit of step 3 only makes that lens review the whole
+   branch: the orchestrator's rule decides if the judging reviews run again. If `ORCHESTRATOR.md` has no bullet "The
+   judging reviews, a second time", the run was prepared before 0.8.25: run no second judging call, and follow its own
+   rules for a check that refuses. Its rules name `tools/scripts/gate_record.py`: run the check with
+   `<scripts>/gate_record.py` in its place. When no lens looked at the pushed head of such a run, write in
+   `reports/SUMMARY.md`: "run the gate at the top level on <head> with base:<base branch> lenses:judging
+   run:<run folder>". Add `skip:<lens>=<reason>` to that text for a judging lens that `DECISIONS.md` waives. When it
+   waives both, name no gate call: write that the owner must take back one waiver first.
 
 ## The check before a pull request
 
@@ -175,9 +196,9 @@ call in full.
 python3 "<scripts>/gate_record.py" check --repo "<worktree>" <place> --base "<base>" [--commit <commit>]
 ```
 
-- Exit 0: a record names the commit, it holds each lens as ran or as skipped with a reason, one lens or more ran,
-  each review starts at the base or at an earlier commit of it, and no P0 or P1 finding is open. `<base>` is the base
-  of the pull request, also when it changed after the review.
+- Exit 0: a record names the commit, it holds each lens as ran or as skipped with a reason, one lens or more ran on
+  that commit, each review starts at the base or at an earlier commit of it, and no P0 or P1 finding is open. `<base>`
+  is the base of the pull request, also when it changed after the review.
 - Exit 1: refused. Each `refused:` line gives one reason. Open no pull request.
 - Exit 2: the check did not do its work. Open no pull request.
 

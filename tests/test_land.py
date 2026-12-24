@@ -525,6 +525,24 @@ class StatusTests(Base):
         self.assertEqual(code, 0, out + err)
         self.assertIn("gate: pass %s" % second, out)
 
+    def test_the_real_gate_script_refuses_a_head_that_no_lens_looked_at(self):
+        # Issue #85: the judging lenses ran on the first commit, a fix followed, and cubic-loop is waived.
+        first = self.p.branch("feat/a", "main", "a.txt")
+        fix = self.p.commit("a.txt", "a fix that no lens looked at")
+        self.p.push("feat/a")
+        self.p.pr(1, "feat/a")
+        self.assertEqual(self.plan(1)[0], 0)
+        shared = ["--repo", str(self.p.work), "--run", str(self.p.run), "--base", "main", "--open", "0,0,0,0",
+                  "--model", "Model A", "--effort", "high", "--report", "gate.md"]
+        for more in (["--head", first, "--mode", "full", "--ran", "ce-code-review=0,0,0,0", "--ran", "fit-review=0,0,0,0"],
+                     ["--head", fix, "--since", first, "--mode", "new-commits", "--skipped", "cubic-loop=waived"]):
+            code, out, err = REAL_SCRIPT("gate_record.py", ["write"] + shared + more)
+            self.assertEqual(code, 0, out + err)
+        self.p.gates = None
+        code, out, _ = self.status(1)
+        self.assertEqual(code, 1)
+        self.assertIn("no lens looked at this commit", out)
+
     def test_an_update_with_a_conflict_needs_a_gate_record_of_its_own(self):
         self.one()
         self.main_moves("a.txt")

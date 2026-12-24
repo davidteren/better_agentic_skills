@@ -2,6 +2,15 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.25 (24 Dec 2026)
+
+The gate record check refuses a commit when its record names no review of that commit (issues #85 and #83).
+
+- `gate_record.py check` refuses (exit 1) when no lens that ran looked at the checked commit (issue #85). Before, it passed and printed only `note:` lines. A record that holds only reviews of earlier commits now needs a review of its own commit. This is the case when a fix followed the judging reviews and the review of the new commits is waived. A record that passed with 0.8.24 can now be refused. To pass that head, run the gate skill on it at the top level of a session, with a lens that is not skipped. For a head of a run, give `run:<run folder>` and `base:<base branch>`: without `run:`, the record goes to another folder and the check of the run does not find it.
+- The gate skill and the record check of a run use the scripts of the installed plugin, also with `run:` (issue #85). The copy in `tools/scripts/` of the run folder is not used for the gate, because each helper of the run can write there. The run rules name the folder as `<plugin scripts>`. The land skill no longer names a stop for a run folder with no gate script.
+- The orchestrator runs the two judging reviews a second time in two cases (issue #83): no lens looked at the pushed head, or the commits after the judging reviews are large (a new code file, more than about 50 lines of code, or a public contract change). A review that `DECISIONS.md` waives does not run again, and there is no second time when both are waived. The second case counts one time for each group. It looks for both cases before it opens the pull request, and again when the builder returns with the pull request open.
+- A run that was prepared before 0.8.25 keeps its own `ORCHESTRATOR.md` and `RULES.md`. Its rules still name the copy in `tools/scripts/` for the record check. The run skill tells the orchestrator to use the script of the installed plugin in its place. Its orchestrator has no rule for a second judging run. When its check refuses with "no lens looked at this commit", run the gate skill on that head at the top level of a session, with `run:<run folder>`, `base:<base branch>`, `lenses:judging` and the `skip:` of a waived review.
+
 ## 0.8.24 (24 Dec 2026)
 
 Prepare and state fixes (issues #69, #98 and #79).

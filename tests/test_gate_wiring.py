@@ -80,12 +80,89 @@ class GateWiringTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertIn("`/%s`" % name, requires)
 
+    def test_the_orchestrator_runs_the_judging_reviews_a_second_time(self):
+        # Issues #83 and #85. The refusal words come from gate_record.py, the size limit from the gate skill.
+        words = "no lens looked at this commit"
+        limit = ("add a code file, change more than about 50 lines of code, or change a public contract "
+                 "(a skill name, a file format, a schema field)")
+        self.assertIn(words, (PLUGIN / "scripts" / "gate_record.py").read_text(encoding="utf-8"))
+        self.assertIn(limit, flat(GATE))
+        self.assertIn("it makes the judging call a second time", flat(GATE))
+        self.assertIn("run the judging call a second time", flat(RUN))
+        for path in (GATE, RUN):  # A run that was prepared before 0.8.25 has no such bullet.
+            self.assertIn("the run was prepared before 0.8.25: run no second judging call", flat(path), path.name)
+        for path in ORCHESTRATORS:
+            with self.subTest(path=path.name):
+                text = flat(path)
+                self.assertIn("**The judging reviews, a second time.**", text)
+                self.assertIn('each `refused:` line has the words "%s". Only a review clears that line' % words, text)
+                self.assertIn("first look for the large fix round of the next bullet, then open the pull request", text)
+                self.assertIn("Exit 2, a check that then still refuses, or no fix round left", text)
+                self.assertIn("log --no-merges --stat --summary", text)
+                self.assertIn('has the words "%s", send no line to the builder' % words, text)
+                self.assertIn(limit, text)
+                self.assertIn("This case counts one time for each group", text)
+                self.assertIn("reviewed by the builder's lens only", text)
+                self.assertIn("second judging run on <head>, <n> findings left for David", text)
+                self.assertIn("run the gate at the top level on <head> with base:<base branch> lenses:judging run:", text)
+                self.assertIn("run the judging call of builder rule 5 again on the pushed head", text)
+                self.assertIn("do not run the judging call a third time", text)
+
+    def test_every_copy_of_the_check_rule_asks_for_a_lens_on_that_commit(self):
+        # Issue #85: a record that holds only reviews of earlier commits does not pass.
+        copies = [ROOT / "README.md", PLUGIN / "README.md", PLUGIN / "docs" / "FILES.md",
+                  PLUGIN / "scripts" / "gate_record.py", GATE, RULES]
+        for path in copies:
+            with self.subTest(path=path.name):
+                text = flat(path)
+                self.assertIn("one lens or more ran on that commit", text)
+                self.assertNotRegex(text, r"one lens or more ran(?! on that commit)")
+
     def test_the_templates_give_the_run_folder_as_a_full_path(self):
         long_form = "<orchestration folder>/<project>/<run folder>"
         self.assertIn("run:" + long_form, flat(RULES))
         for path in [RULES] + ORCHESTRATORS:
-            self.assertIn(long_form + "/tools/scripts/gate_record.py", flat(path), path.name)
+            # Each record check, not only one command of the file.
+            runs = re.findall(r'gate_record\.py" check [^`]*?--run "([^"]*)"', flat(path))
+            self.assertEqual(set(runs), {long_form}, path.name)
             self.assertNotIn("run:<run folder>", flat(path), path.name)
+
+    def test_the_gate_scripts_never_come_from_the_run_folder(self):
+        # Issue #85: each helper of a run can write in tools/scripts of the run folder.
+        self.assertIn("`<scripts>` is always `${CLAUDE_PLUGIN_ROOT}/scripts`, the folder of the installed plugin, "
+                      "also when `run:` is given. Never use `<run folder>/tools/scripts`", flat(GATE))
+        self.assertNotIn("the scripts come from `tools/scripts/`", flat(GATE))
+        self.assertIn("If it shows the words `${CLAUDE_PLUGIN_ROOT}` with the dollar sign", flat(GATE))
+        for path in [RULES] + ORCHESTRATORS:
+            with self.subTest(path=path.name):
+                text = flat(path)
+                self.assertIn('python3 "<plugin scripts>/gate_record.py" check', text)
+                self.assertNotIn("tools/scripts/gate_record.py", text)
+                self.assertIn("`<plugin scripts>` is the `scripts` folder of the installed plugin", text)
+        self.assertIn("`<plugin scripts>` in the run rules is `${CLAUDE_PLUGIN_ROOT}/scripts`", flat(RUN))
+
+    def test_a_run_of_before_0_8_25_does_not_check_with_the_copy(self):
+        self.assertIn("run the record check with `${CLAUDE_PLUGIN_ROOT}/scripts/gate_record.py` in its place", flat(RUN))
+        self.assertIn("run the check with `<scripts>/gate_record.py` in its place", flat(GATE))
+
+    def test_a_gate_run_for_the_owner_names_the_judging_lenses(self):
+        # The default lenses:all runs /cubic-loop, also when the run waives it.
+        for path in [GATE] + ORCHESTRATORS:
+            with self.subTest(path=path.name):
+                calls = re.findall(r'run the gate at the top level on <head> with ([^"]*)"', flat(path))
+                self.assertEqual(len(calls), 1)
+                self.assertIn("base:<base branch> lenses:judging run:", calls[0])
+
+    def test_the_orchestrator_checks_the_new_head_and_the_new_base(self):
+        for path in ORCHESTRATORS:
+            with self.subTest(path=path.name):
+                text = flat(path)
+                self.assertIn("After its push, run the fetch again and then the check", text)
+                self.assertIn("Run the fetch and the record check again: when the builder pushed", text)
+                self.assertIn("A review that `DECISIONS.md` waives does not have to run for this. The commits", text)
+                second = text.split("**The judging reviews, a second time.**", 1)[1]
+                self.assertIn("does not start at the base (the base moved), run the judging call again first", second)
+                self.assertIn("with `--patch` in place of `--stat --summary`", second)
 
     def test_the_record_check_looks_at_the_pushed_commit_and_the_base(self):
         # The full refspecs: a clone of one branch has no origin/<other branch> after a plain fetch.

@@ -33,9 +33,14 @@ rule 5 in `RULES.md` gives each call in full. That skill holds the lenses and th
 Do not run `/cubic-loop` yourself: it edits and commits, and the builder owns every commit. Send the findings
 back. The builder applies them in its worktree, runs the builder call of rule 5 there, and returns.
 The commits that apply the findings are reviewed by `/cubic-loop` only. Then run the record check,
-`gate_record.py check`, as "When a helper hands back" in `ORCHESTRATOR.md` says. No pull request opens until that
-check exits 0. If `RULES.md` in the run folder does not name `/ba-orchestration-gate`, the run was prepared with an
-older version: follow its own rules, and run no record check.
+`gate_record.py check`, as "When a helper hands back" in `ORCHESTRATOR.md` says. When the check says that no lens looked
+at the pushed head, or when the commits after the judging reviews are large, run the judging call a second time: the
+bullet "The judging reviews, a second time" in that section says when. If `ORCHESTRATOR.md` has no bullet with that
+name, the run was prepared before 0.8.25: run no second judging call, and follow its own rules for a check that refuses.
+When no lens looked at the pushed head of such a run, write in `reports/SUMMARY.md`:
+"run the gate at the top level on <head> with run:<run folder>".
+No pull request opens until that check exits 0. If `RULES.md` in the run folder does not name
+`/ba-orchestration-gate`, the run was prepared with an older version: follow its own rules, and run no record check.
 You open the pull request, then switch this session back to the model and effort that check 3 set (the one in
 "Start command", or one tier below the strongest at `medium` when it names none). If the session tools are
 missing and this session is already the strongest model at `high`, run the reviews that are not waived here. The terminal line
@@ -195,8 +200,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/runstate.py" acquire "<run folder>" --ses
 
 ## The run tools
 
-Helpers read plain files in the run folder. So copy the plugin's scripts and schemas into the run folder at each
-start, also on a resume:
+The rule files of a run are plain files and cannot hold the plugin path. So copy the plugin's scripts and schemas into
+the run folder at each start, also on a resume. One exception: a helper gets the gate scripts from the gate skill that it
+loads.
 
 ```
 mkdir -p "<run folder>/tools"
@@ -210,7 +216,11 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/H
   the prepare skill does not copy it.
 - `tools/HANDOFF.md` is the form for `HANDOFF.md` ("The handoff"). The orchestrator fills it during the run, so
   the prepare skill does not copy it.
-- Every rule in the run folder calls a script by its full path: `python3 <run folder>/tools/scripts/<name>.py`.
+- Every rule in the run folder calls a script by its full path: `python3 <run folder>/tools/scripts/<name>.py`. One
+  exception: the record check of the review gate runs `gate_record.py` from the installed plugin, because each helper
+  of the run can write in `tools/scripts/`. `<plugin scripts>` in the run rules is `${CLAUDE_PLUGIN_ROOT}/scripts`.
+  This holds for each run. The rules of a run that was prepared before 0.8.25 name the copy
+  `tools/scripts/gate_record.py`: run the record check with `${CLAUDE_PLUGIN_ROOT}/scripts/gate_record.py` in its place.
 - When a helper hands back, follow "When a helper hands back" in `ORCHESTRATOR.md`: check the record, then make
   the `runs.jsonl` line, then change `WORKLIST.md`.
 - If `ORCHESTRATOR.md` has no such section, the run was prepared with an older version: let each helper add its

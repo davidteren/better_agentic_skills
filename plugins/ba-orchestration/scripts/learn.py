@@ -19,9 +19,12 @@ and the exit code is then 2.
 
 collect writes learn/items.jsonl new, one lesson item on each line, from "What to change next run"
 in reports/RETRO.md, from the verifier records (the lines of runs.jsonl and returns/*-verifier.json)
-and from the saved pull requests. The same fact in two records is one item. It gives each
-item an id that stays the same, and it sets the theme of the facts that it knows (a "run:" key).
-It prints the theme keys that this run and the other runs use, so that the sort can use them again.
+and from the saved pull requests. The same fact in two records is one item. An item from a verifier
+record holds a fixed sentence with a count or a unit id: the note of the verifier stays in the
+record. A second record of a group (a fix round) gives no second item for the same unit or the same
+kind of count. It gives each item an id that stays the same, and it sets the theme of the facts that
+it knows (a "run:" key). It prints the theme keys that this run and the other runs use, so that the
+sort can use them again.
 
 group reads the items and learn/themes.json (written by a model: {"<id>": {"theme": "<key>",
 "scope": "plugin" or "project"}}; the theme "none" means no lesson), of this run and of each
@@ -104,6 +107,8 @@ SCOPES = ("plugin", "project")
 STATES = ("open", "accepted", "rejected", "posted")
 THEME = re.compile(r"(?:run:)?[a-z0-9]+(?:-[a-z0-9]+)*")
 REPO = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
+# A unit id of a plan, such as U2. Another text in "unit" of a verifier record can be a text of the project.
+UNIT_ID = re.compile(r"[A-Za-z]{0,3}[0-9]{1,4}[a-z]?")
 # shortcut: 100 threads, comments, reviews and commits of a pull request; add pages when a "cut:" line shows up.
 QUERY = """query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
@@ -352,22 +357,26 @@ def verifier_items(run):
             continue
         if not is_file and record.get("role") != "verifier":
             continue
+        # A verifier item has the scope "plugin", so its text is a fixed sentence with counts and a unit id only.
+        # The evidence, the file names and the claims stay in the record: they are text of the project (issue 88).
         facts = []
-        for unit in record.get("units") or []:
+        for row, unit in enumerate(record.get("units") or [], 1):
             if isinstance(unit, dict) and unit.get("status") != "done":
-                facts.append(("run:unit-not-done", "%s %s: %s" % (unit.get("unit"), unit.get("status"), unit.get("evidence"))))
-        for entry in record.get("out_of_scope") or []:
-            if isinstance(entry, str):
-                facts.append(("run:file-outside-plan", entry))
-            elif not entry.get("noted"):  # a file that the pull request names is no lesson
-                facts.append(("run:file-outside-plan", "%s: %s" % (entry.get("file"), entry.get("evidence"))))
-        facts += [("run:hard-stop", entry) for entry in record.get("hard_stops") or []]
-        claims = record.get("unchecked_claims") or []
-        if claims:
-            facts.append(("run:unchecked-claim", "%s not checked. The first one: %s" % (count(len(claims), "claim"), claims[0])))
-        for theme, entry in facts:
-            text = short(entry if isinstance(entry, str) else json.dumps(entry, ensure_ascii=False))
-            found.append({"id": item_id("verifier", record.get("group"), theme, text), "source": "verifier",
+                name = unit.get("unit")
+                name = name if isinstance(name, str) and UNIT_ID.fullmatch(name) else "in row %d of the record" % row
+                facts.append(("run:unit-not-done", name,
+                              "Unit %s is %s." % (name, "partly done" if unit.get("status") == "partly" else "not done")))
+        # A file that the pull request names ("noted") is no lesson.
+        outside = [entry for entry in record.get("out_of_scope") or [] if isinstance(entry, str) or not entry.get("noted")]
+        for theme, entries, word, rest in (("run:file-outside-plan", outside, "file", "changed that the plan does not name"),
+                                           ("run:hard-stop", record.get("hard_stops"), "hard stop", "broken"),
+                                           ("run:unchecked-claim", record.get("unchecked_claims"), "claim", "not checked")):
+            if entries:
+                facts.append((theme, "count", "%s %s." % (count(len(entries), word), rest)))
+        # The id holds the unit or the word "count", not the sentence. So a second record of a group (a fix round)
+        # with another status or count is the same item, and the first record that is read gives the sentence.
+        for theme, key, text in facts:
+            found.append({"id": item_id("verifier", record.get("group"), theme, key), "source": "verifier",
                           "group": record.get("group"), "pr": record.get("pr"), "text": text,
                           "theme": theme, "scope": "plugin"})
     return found, skipped

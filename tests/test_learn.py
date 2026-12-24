@@ -133,9 +133,60 @@ class CollectTest(LearnCase):
         path.write_text(json.dumps(record), encoding="utf-8")
         call("collect", "--run", self.run_folder)
         texts = {item["text"]: item["theme"] for item in self.items() if item["source"] == "verifier"}
-        self.assertEqual(texts.get("lib/extra.py: not in the plan"), "run:file-outside-plan")
-        self.assertIn("A push to the main branch.", texts)
-        self.assertFalse([text for text in texts if "export_test" in text])
+        self.assertEqual(texts, {"Unit U2 is partly done.": "run:unit-not-done",
+                                 "1 file changed that the plan does not name.": "run:file-outside-plan",
+                                 "1 hard stop broken.": "run:hard-stop",
+                                 "2 claims not checked.": "run:unchecked-claim"})
+
+    def test_no_text_of_a_verifier_record_is_in_a_plugin_item(self):
+        # Issue 88: a verifier item has the scope "plugin", and a plugin lesson can go to a public repository.
+        path = self.run_folder / "returns" / "A-verifier.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        record["units"] = [
+            {"unit": "U1", "status": "done", "evidence": "secret line one"},
+            {"unit": "U2", "status": "partly", "evidence": "secret line two"},
+            {"unit": "the secret export", "status": "not done", "evidence": None},
+            {"unit": "U10b", "status": "not done", "evidence": "secret line three"}]
+        record["out_of_scope"] = ["lib/secret_a.py",
+                                  {"file": "lib/secret_b.py", "noted": False, "evidence": "secret reason"},
+                                  {"file": "lib/secret_c.py", "noted": True, "evidence": "secret note"}]
+        record["hard_stops"] = ["A secret push.", "A secret release."]
+        record["unchecked_claims"] = ["The secret is faster."]
+        path.write_text(json.dumps(record), encoding="utf-8")
+        self.assertEqual(call("collect", "--run", self.run_folder)[0], 0)
+        found = [item for item in self.items() if item["source"] == "verifier"]
+        self.assertEqual([(item["scope"], item["text"]) for item in found], [
+            ("plugin", "Unit U2 is partly done."),
+            ("plugin", "Unit in row 3 of the record is not done."),
+            ("plugin", "Unit U10b is not done."),
+            ("plugin", "2 files changed that the plan does not name."),
+            ("plugin", "2 hard stops broken."),
+            ("plugin", "1 claim not checked.")])
+        self.assertNotIn("secret", json.dumps(found))
+        self.assertEqual(len({item["id"] for item in found}), 6)
+        self.sort()
+        samples = {key: theme["sample"] for key, theme in self.regrouped()[0].items() if key.startswith("run:")}
+        self.assertNotIn("secret", json.dumps(samples))
+        self.assertTrue(self.regrouped()[0]["run:unit-not-done"]["propose"])  # three units of one pull request
+        self.assertFalse(self.regrouped()[0]["run:file-outside-plan"]["propose"])  # one pull request is one time
+
+    def test_a_second_record_of_a_group_is_no_second_item(self):
+        # A fix round: the line of the log holds the first check, and the return file holds the last one.
+        path = self.run_folder / "returns" / "A-verifier.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        record["units"][1]["status"] = "not done"
+        record["out_of_scope"] = ["lib/a.py", "lib/b.py"]
+        with (self.run_folder / "runs.jsonl").open("a", encoding="utf-8") as file:
+            file.write(json.dumps(record) + "\n")
+        record["units"][1]["status"] = "partly"
+        record["out_of_scope"] = ["lib/a.py"]
+        path.write_text(json.dumps(record), encoding="utf-8")
+        call("collect", "--run", self.run_folder)
+        texts = [item["text"] for item in self.items() if item["source"] == "verifier"]
+        self.assertEqual(texts, ["Unit U2 is not done.", "2 files changed that the plan does not name.",
+                                 "2 claims not checked."])  # the first record that is read gives the sentence
+        self.sort()
+        self.assertFalse(self.regrouped()[0]["run:file-outside-plan"]["propose"])  # one pull request is one time
 
     def test_a_verifier_line_of_the_log_counts_after_the_return_file_is_written_again(self):
         path = self.run_folder / "returns" / "A-verifier.json"
@@ -148,7 +199,7 @@ class CollectTest(LearnCase):
             self.assertIn("skipped: line 2 of runs.jsonl is not a JSON object", err)
             return [item["text"] for item in self.items() if item["theme"] == "run:unit-not-done"]
 
-        text = "U2 partly: The test of the export is not there."
+        text = "Unit U2 is partly done."
         self.assertEqual(missing_units(), [text])  # the same fact in both records is one item
         record["units"][1]["status"] = "done"
         path.write_text(json.dumps(record), encoding="utf-8")

@@ -203,11 +203,12 @@ def _plan_dir(value, quoted, path, number):
                                         "('%s')." % value)
     folder = value[:-1] if value.endswith("/") else value
     parts = folder.split("/")
-    if any(char in value for char in ";&|<>(){}!"):
-        raise ConfigError(path, number, "'plan_dir' must not hold a shell sign: ; & | < > ( ) { } or ! ('%s')." % value)
+    if any(char in value for char in "#;&|<>(){}!"):
+        raise ConfigError(path, number, "'plan_dir' must not hold a shell sign: # ; & | < > ( ) { } or ! "
+                                        "('%s')." % value)
     # ":" at the start and "*", "?" and "[" are pathspec signs for the "git add" of the builder.
-    if (value[0] in "/~-:" or any(char in value for char in "*?[") or parts[0].lower() == ".git"
-            or any(part in ("", ".", "..") for part in parts)):
+    if (value[0] in "/~-:" or any(char in value for char in "*?[")
+            or any(part.lower() in ("", ".", "..", ".git") for part in parts)):
         raise ConfigError(path, number, "'plan_dir' must be a folder inside the repository, relative to its root, "
                                         "for example docs/plans ('%s')" % value)
     if folder.lower() == "none":

@@ -98,6 +98,7 @@ class OrchestratorTextTest(unittest.TestCase):
         path = TEMPLATES / "ORCHESTRATOR.integration-branch.md"
         self.assertIn('This planner has no row. Start it on the model and effort of the "Plan" cell of the first group',
                       section(path, "Phase 1: plan"))
+        self.assertIn('its fallback is the "Plan fallback" cell of the same group', section(path, "Phase 1: plan"))
         text = section(path, "How helpers run")
         for words in ("the planner for the merge order, which has no row",
                       "The planner for the merge order has no row: put the note in the row of the group",

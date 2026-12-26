@@ -111,7 +111,7 @@ Status values:
 | `plan-no-go` | The plan says do not build. | Report it in the summary. |
 | `parked` | The plan holds a choice that cannot be undone. The question is in "Parked" in `DECISIONS.md`. | David answers; a new start sets `plan-go` or `skipped`. |
 | `building` | A builder works on it. | Wait for the builder. |
-| `pr-open #N` | The pull request is open and not merged. | The verify step. Then the merge. With "final, not verified" in the row: you read the pull request, then merge it or have it verified again. |
+| `pr-open #N` | The pull request is open and not merged. | The verify step. Then the merge. With "final, not verified" in the row: you read the pull request, then merge it or have it verified again. With "not verified: model <model> refused" in the row: change the model that the row note names, then start the run again. |
 | `verified #N` | A verifier checked the pull request against the plan: the diff holds every unit, and no hard stop is broken. It did not run the tests. | The merge: by you, or by the orchestrator on an integration branch. |
 | `needs-fix #N` | The verifier found a unit that is not done, a file outside the plan with no reason, or a broken hard stop. | The builder fixes it once, then a second verify. With "final" in the row: you read the verify report, then merge it as it is or have it fixed. |
 | `merged` | Merged into the run's base branch. | Nothing. |

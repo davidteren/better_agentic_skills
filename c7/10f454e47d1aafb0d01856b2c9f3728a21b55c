@@ -1,0 +1,21 @@
+plugins/ba-orchestration/scripts/ba_config.py
+  s_556a4db95b2d7b::t_9097a46ce13fa2 206-208
+tests/test_ba_config.py
+  s_556a4db95b2d7b::t_b02e89437f7766 196-197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c710f454e47d1aafb0d01856b2c9f3728a21b55c",
+  "prompts": {},
+  "sessions": {
+    "s_556a4db95b2d7b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2a3593c6-9056-4675-8384-b58073884a99",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

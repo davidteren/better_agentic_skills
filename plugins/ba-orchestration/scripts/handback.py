@@ -262,6 +262,9 @@ def keep_lens_state(record, runs_path, lenses=ba_config.DEFAULT_REVIEW_LENSES):
     return kept
 
 
+PLAN_COPY_CAUSES = {"differs": "differs from the plan", "missing": "is missing from the diff"}
+
+
 def verifier_rule_errors(record):
     errors = []
     if not record["partial"] and record["head"] is None:
@@ -285,9 +288,14 @@ def verifier_rule_errors(record):
         if row["noted"] and not (row["evidence"] or "").strip():
             errors.append("record.out_of_scope[%d].evidence: must quote the reason from the report when noted "
                           "is true" % index)
+    copy = record.get("plan_copy")
+    if copy is not None and copy["noted"] and not (copy["evidence"] or "").strip():
+        errors.append("record.plan_copy.evidence: must quote the reason from the report when noted is true")
     causes = ['unit %s is "%s"' % (row["unit"], row["status"]) for row in record["units"] if row["status"] != "done"]
     causes += ["%s is outside the plan with no reason" % row["file"] for row in record["out_of_scope"] if not row["noted"]]
     causes += ["hard stop: %s" % text for text in record["hard_stops"]]
+    if copy is not None and copy["state"] in PLAN_COPY_CAUSES and not copy["noted"]:
+        causes.append("the plan copy %s %s, with no reason" % (copy["path"], PLAN_COPY_CAUSES[copy["state"]]))
     if not record["units"]:
         causes.append("no unit was checked")
     result = record["result"]

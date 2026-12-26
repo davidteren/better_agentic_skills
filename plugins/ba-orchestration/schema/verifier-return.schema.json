@@ -218,6 +218,44 @@
         }
       }
     },
+    "plan_copy": {
+      "description": "The copy of the plan in the repository, when the brief names one. Left out when it names none.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "state",
+        "noted",
+        "evidence"
+      ],
+      "properties": {
+        "path": {
+          "description": "The path of the plan copy in the repository.",
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "description": "What the file check printed for the copy.",
+          "enum": [
+            "same",
+            "differs",
+            "missing",
+            "not compared"
+          ]
+        },
+        "noted": {
+          "description": "true when the builder's report gives a reason for a copy that differs or is missing.",
+          "type": "boolean"
+        },
+        "evidence": {
+          "description": "The reason from the builder's report, quoted, or null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
     "hard_stops": {
       "description": "Each broken hard stop, one text each. Empty when there is none.",
       "type": "array",

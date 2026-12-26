@@ -16,8 +16,9 @@ runs still show. No orchestration folder gives no runs and no errors.
 
 "needs_you" lists only what stops a run or waits on the owner: a blocked, parked or
 plan-no-go group, each unanswered row in "Parked" of DECISIONS.md, a final PR
-that is not verified, and a queue row that says needs David. The "## Open (David)" items of DECISIONS.md go to
-"open_decisions": the run goes on with its default for each.
+that is not verified, and a queue row that says needs owner. The "## Open (owner)" items of DECISIONS.md go to
+"open_decisions": the run goes on with its default for each. The readers also accept the words of versions
+before 0.9.0 (the LEGACY_ constants).
 
 It writes nothing. Exit codes: 0 the snapshot is printed. 2 wrong use or a
 config file that is not valid, with the reason on stderr.
@@ -38,8 +39,20 @@ import runstate
 
 SCHEMA_VERSION = 1
 NOTE_LIMIT = 200
-# Longest first, so "needs david" never matches as something shorter.
-QUEUE_WORDS = {"needs david": "needs David", "waiting": "waiting", "running": "running", "done": "done"}
+# Words written by plugin versions before 0.9.0. The readers still accept them.
+LEGACY_QUEUE_WORD = "needs david"
+LEGACY_OPEN_HEADING = "Open (David)"
+LEGACY_PARKED_HEADING = "Parked (the run waits for David)"
+LEGACY_ANSWER_COLUMN = "david's answer"
+
+# Fixed words. They never hold the name of a person. The first entry of each tuple is the one the templates write.
+NEEDS_OWNER = "needs owner"
+OPEN_HEADINGS = ("Open (owner)", LEGACY_OPEN_HEADING)
+PARKED_HEADINGS = ("Parked (the run waits for the owner)", LEGACY_PARKED_HEADING)
+ANSWER_COLUMNS = ("owner's answer", LEGACY_ANSWER_COLUMN)
+# No key is the start of another key, so the order of the keys does not matter.
+QUEUE_WORDS = {NEEDS_OWNER: NEEDS_OWNER, "needs-owner": NEEDS_OWNER, "needs the owner": NEEDS_OWNER,
+               LEGACY_QUEUE_WORD: NEEDS_OWNER, "waiting": "waiting", "running": "running", "done": "done"}
 # The defaults of docs/FILES.md. A run's own Budget table in WORKLIST.md wins.
 DEFAULT_CAPS = {"planner": 200000, "builder": 250000, "verifier": 60000}
 RUN_CAP_FACTOR = 1.5
@@ -130,13 +143,17 @@ def read_queue(folder):
 
 
 def unanswered_parked(text):
-    """Return (question, group) for each "Parked" row whose answer cell is empty."""
+    """Return (question, group) for each "Parked" row whose answer cell is empty, under each heading form."""
+    return [row for title in PARKED_HEADINGS for row in _unanswered_rows(section(text, title))]
+
+
+def _unanswered_rows(lines):
     out, header = [], None
-    for cells in table_rows(section(text, "Parked (the run waits for David)")):
+    for cells in table_rows(lines):
         low = [cell.lower() for cell in cells]
         if header is None:
             if "question" in low and "group" in low:
-                answer = low.index("david's answer") if "david's answer" in low else len(cells) - 1
+                answer = next((low.index(name) for name in ANSWER_COLUMNS if name in low), len(cells) - 1)
                 header = (low.index("group"), low.index("question"), answer, len(cells))
             continue
         if len(cells) < header[3]:
@@ -152,9 +169,12 @@ def unanswered_parked(text):
 
 
 def open_decisions(text):
-    """Return (text, group) for each table row or list item under '## Open (David)'."""
+    """Return (text, group) for each table row or list item under '## Open (owner)' or the older heading."""
+    return [item for title in OPEN_HEADINGS for item in _open_items(section(text, title))]
+
+
+def _open_items(lines):
     out, header = [], None
-    lines = section(text, "Open (David)")
     for line in lines:
         item = re.match(r"\s*(?:[-*]|\d+\.)\s+(.*)", line)
         if item and not item.group(1).startswith("<"):
@@ -320,8 +340,8 @@ def snapshot_run(run, queue_row, now):
     # The run goes on with the planner's pick for each open decision, so they never stop it and are not needs_you.
     # A finished run took every default, so it lists none.
     decisions = [] if closed else [{"text": text, "group": group} for text, group in open_decisions(decisions_text)]
-    if queue == "needs David":
-        needs_you.append({"kind": "queue", "text": queue_note or "The queue says needs David.", "group": None})
+    if queue == NEEDS_OWNER:
+        needs_you.append({"kind": "queue", "text": queue_note or "The queue says needs owner.", "group": None})
 
     used = sum(runs_cost.number(r, "context_tokens") or 0 for r in records)
     if used > run_cap:

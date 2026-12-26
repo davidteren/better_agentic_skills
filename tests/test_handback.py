@@ -999,9 +999,9 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertIn("not a JSON object", result.stderr)
 
     def test_heading_must_match_exactly(self):
-        self.assertTrue(handback._has_heading(["## Decisions for David"], "Decisions for David"))
-        self.assertTrue(handback._has_heading(["### decisions for david  "], "Decisions for David"))
-        self.assertFalse(handback._has_heading(["## Not Decisions for David"], "Decisions for David"))
+        self.assertTrue(handback._has_heading(["## Limits left open"], "Limits left open"))
+        self.assertTrue(handback._has_heading(["### limits left OPEN  "], "Limits left open"))
+        self.assertFalse(handback._has_heading(["## Not Limits left open"], "Limits left open"))
 
     def test_record_missing_is_safe_to_repeat_with_a_helper_id(self):
         folder = self.make_run()
@@ -1068,12 +1068,26 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertIn("Passes means the plan is complete, not that it is a go: a `no-go` verdict still sets "
                       "`plan-no-go`.", worklist)
 
+    def test_plan_ready_reads_the_decisions_heading(self):
+        report = PLANS / "finished-validate-report.md"
+        text = (PLANS / "finished-plan.md").read_text()
+        self.assertIn("## Decisions for the owner\n", text)
+        plan = self.make_run() / "plan.md"
+        # The heading of versions before 0.9.0 still passes.
+        plan.write_text(text.replace("## Decisions for the owner", "## Decisions for David"))
+        older = run("plan-ready", plan, "--validate-report", report)
+        self.assertEqual((older.returncode, older.stdout.strip()), (0, "ready: go without #104"))
+        plan.write_text(text.replace("## Decisions for the owner", "## Decisions"))
+        missing = run("plan-ready", plan, "--validate-report", report)
+        self.assertEqual(missing.returncode, 1)
+        self.assertIn('not ready: no section "Decisions for the owner"', missing.stderr)
+
     def test_plan_ready_needs_the_units_and_files_table(self):
         report = PLANS / "finished-validate-report.md"
         folder = self.make_run()
         text = (PLANS / "finished-plan.md").read_text()
         table_start = text.index("## Units and files")
-        table_end = text.index("## Decisions for David")
+        table_end = text.index("## Decisions for the owner")
         no_table = folder / "no-table.md"
         no_table.write_text(text[:table_start] + text[table_end:])
         one = run("plan-ready", no_table, "--validate-report", report)

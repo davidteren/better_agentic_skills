@@ -12,7 +12,7 @@ Round once, at the end.
 |---|---|---|
 | U1 | #101 | `lib/billing.py`, `tests/test_billing.py` |
 
-## Decisions for David
+## Decisions for the owner
 
 | # | Choice | Taken | Other option |
 |---|---|---|---|

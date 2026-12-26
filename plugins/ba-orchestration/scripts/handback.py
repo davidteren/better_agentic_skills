@@ -27,7 +27,7 @@ Commands:
       --pr and takes no --complete; its line gets the result "unknown".
   handback.py plan-ready <plan.md> [--validate-report <path>]
       Say whether a plan is complete, and print its verdict. A read. Complete means:
-      a verdict, a "Planned by:" line, "Decisions for David", "Limits left open",
+      a verdict, a "Planned by:" line, "Decisions for the owner", "Limits left open",
       a "Units and files" table with a file for each unit, and a second opinion.
 
 Exit codes: 0 done, or the answer is yes. 1 the answer is no (a bad record,
@@ -522,6 +522,11 @@ def plan_verdict_text(plan_text):
     return None
 
 
+DECISIONS_HEADING = "Decisions for the owner"
+# Written by plugin versions before 0.9.0. The plan check still accepts it.
+LEGACY_DECISIONS_HEADING = "Decisions for David"
+
+
 def _has_heading(lines, title):
     """True when a Markdown heading is exactly the title (any level, any case)."""
     return any(line.lstrip().startswith("#") and line.strip().lstrip("#").strip().lower() == title.lower()
@@ -553,8 +558,8 @@ def plan_ready(plan_path, validate_report):
                        'go without <item>, or no-go)')
     if not any(line.startswith("Planned by:") for line in lines):
         missing.append('no "Planned by:" line')
-    if not _has_heading(lines, "Decisions for David"):
-        missing.append('no section "Decisions for David"')
+    if not any(_has_heading(lines, title) for title in (DECISIONS_HEADING, LEGACY_DECISIONS_HEADING)):
+        missing.append('no section "%s"' % DECISIONS_HEADING)
     if not _has_heading(lines, "Limits left open"):
         missing.append('no section "Limits left open"')
     plan_coverage, fault = load_plan_coverage()

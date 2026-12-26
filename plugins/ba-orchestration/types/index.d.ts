@@ -26,14 +26,14 @@ export type Group = {
 // Only what stops a run or waits on the owner.
 export type NeedsYou = { kind: 'blocked' | 'parked' | 'unverified' | 'queue'; text: string; group: string | null }
 
-// An "## Open (David)" item of DECISIONS.md. The run goes on with its default, so it never stops the run.
+// An "## Open (owner)" item of DECISIONS.md. The run goes on with its default, so it never stops the run.
 export type OpenDecision = { text: string; group: string | null }
 
 export type Run = {
   project: string
   run: string
   path: string
-  queue: 'waiting' | 'running' | 'needs David' | 'done' | null
+  queue: 'waiting' | 'running' | 'needs owner' | 'done' | null
   queue_note: string | null
   lock: { state: 'none' | 'fresh' | 'stale' | 'unreadable'; last_sign_of_life: string | null; source: string | null }
   health: 'healthy' | 'problem' | 'needs-you' | 'done'

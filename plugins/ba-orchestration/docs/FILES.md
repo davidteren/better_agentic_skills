@@ -157,7 +157,7 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 
 **Rules for a verifier:**
 
-- With a fresh context, read only the verifier's part of `RULES.md` (one command in the brief prints it), the plan's "Units and files" table and unit sections, the diff and the output of the file check. If a unit points to another section, read that section too. If the plan has no such table, or a unit has no heading, read the whole plan. Search the builder's report only for a file outside the plan, and for the path of the plan copy when the project sets `plan_dir`.
+- With a fresh context, read only the verifier's part of `RULES.md` (one command in the brief prints it), the plan's "Units and files" table and unit sections, the diff and the output of the file check. If a unit points to another section, read that section too. If the plan has no such table, or a unit has no heading, read the whole plan. Search the builder's report only for a file outside the plan, and for the path of the plan copy when the verifier brief names one.
 - Run the file check `plan_coverage.py`.
 - Give each plan unit `done`, `partly` or `not done`, with a quoted line of the diff.
 - List the files outside the plan and the broken hard stops. Change nothing.
@@ -268,7 +268,7 @@ Only one run plans at a time. The planning claim keeps that rule when two runs s
 
 - `reports/<group>.md`: the builder's details: commits, gate results, findings and fixes, a "Deferred" list (each deferred finding with its reason and its tracking item), deviations from the plan. A file outside the plan stands there with its full path and its reason on one line.
 - `reports/<group>.md` also holds "Servers started", a "Local gate version" line for each service whose local gate ran against another version than CI, and one "Project reviewer" line for each reviewer of the project.
-- `reports/<group>-verify.md`: the verifier's report. It holds the verifier's model, the head commit, the result, and one line per unit with the quoted line. It also holds the files outside the plan, the state of the plan copy (when the project sets `plan_dir`), the hard stops, and the claims it could not check. A second verify replaces it.
+- `reports/<group>-verify.md`: the verifier's report. It holds the verifier's model, the head commit, the result, and one line per unit with the quoted line. It also holds the files outside the plan, the state of the plan copy (when the verifier brief names one), the hard stops, and the claims it could not check. A second verify replaces it.
 - `reports/<group>-gate.md`: the gate report. The gate skill writes it, one section for each call. It holds the range, the result of each lens, and the open findings.
 - `reports/<group>-fit-validate-plan.md`: the plan validation report from `/fit-validate-plan mode:agent`.
 - `/fit-plan-assist` writes no report unless the planner asks it to. The planner may note that it ran in the plan or the hand-back.
@@ -380,7 +380,7 @@ One JSON object per line, one line per helper hand-back. `handback.py record` or
 | `review_findings`, `fix_rounds` | integer or null | planner and builder only | Review findings, and fix rounds after the pull request opened. |
 | `result` | text | verifier only | `verified`, `needs-fix`, or `unknown` when the verifier stopped early. |
 | `units`, `out_of_scope` | list | verifier only | Each plan unit with `done`, `partly` or `not done` and a quoted line. Each changed file outside the plan, with `noted` and the quoted reason when the builder's report gives one. |
-| `plan_copy` | object | verifier only, optional | The copy of the plan in the repository: `path`, `state` (`same`, `differs`, `missing` or `not compared`), `noted` and the quoted reason. Left out when the project sets no `plan_dir` (the verifier brief then says `none`). |
+| `plan_copy` | object | verifier only, optional | The copy of the plan in the repository: `path`, `state` (`same`, `differs`, `missing` or `not compared`), `noted` and the quoted reason. Left out when the verifier brief names no plan copy (it says `none`). |
 | `hard_stops`, `unchecked_claims` | list of text | verifier only | Broken hard stops, and claims of the report that the diff cannot show. |
 | `outcome` | text | helper | One short line on how the work ended. |
 | `partial` | true or false | helper | `true` when the helper stopped before its work was complete. |

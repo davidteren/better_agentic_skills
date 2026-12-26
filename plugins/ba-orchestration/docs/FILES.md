@@ -122,7 +122,7 @@ Status values:
 
 - **Why each model:** one line per group on why it gets that model. Run-wide rules also go here, for example "Codex gives the second opinion on each plan".
 - **Steps for the setup group:** a numbered list a middle model can follow.
-- **Budget:** a cap in context tokens for one planner (200,000), one builder (250,000), one verifier (60,000) and the whole run. The default for the whole run is (planners x 200,000 + builders x 250,000) x 1.5. The table also says what the orchestrator does when a cap is passed. A row "The reviews of one group" (250,000) measures the reviewer agents of the top-level reviews: it is a measure, not a stop.
+- **Budget:** a cap in context tokens for one planner (200,000), one builder (250,000), one verifier (60,000) and the whole run. The default for the whole run is (planners x 200,000 + builders x 250,000) x 1.5. The table also says what the orchestrator does when a cap is passed. The cap of one verifier is the same for a group with more than one pull request, until a run measures such a group. A row "The reviews of one group" (250,000) measures the reviewer agents of the top-level reviews: it is a measure, not a stop.
 - **Notes for each group:** facts a planner needs that are not in the issues.
 - **Files that more than one group changes**, and the safe pairs that may build at the same time.
 - **Not in this run:** the items left out, and why.
@@ -160,6 +160,7 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 - Give each plan unit `done`, `partly` or `not done`, with a quoted line of the diff.
 - List the files outside the plan and the broken hard stops. Change nothing.
 - Write the report and the hand-back record.
+- For a group with more than one pull request: one read that fails makes the result `unknown`, each unit gets one status for the whole group, and `verified` needs `prs` to name each pull request with its head commit.
 
 **Merge rules** (integration-branch mode only, and only when you allowed agent merges for this run): merge one pull request at a time, with a merge commit and never a squash, so each item keeps its commit. Merge only when the review gate, the checks, a reply on each thread and the labels are done, and the group is `verified #N` or got no planner. Merge the main branch forward with a merge commit, never a squash. Never merge the integration branch into the main branch.
 
@@ -264,7 +265,7 @@ Only one run plans at a time. The planning claim keeps that rule when two runs s
 
 - `reports/<group>.md`: the builder's details: commits, gate results, findings and fixes, a "Deferred" list (each deferred finding with its reason and its tracking item), deviations from the plan. A file outside the plan stands there with its full path and its reason on one line.
 - `reports/<group>.md` also holds "Servers started", a "Local gate version" line for each service whose local gate ran against another version than CI, and one "Project reviewer" line for each reviewer of the project.
-- `reports/<group>-verify.md`: the verifier's report. It holds the verifier's model, the head commit, the result, and one line per unit with the quoted line. It also holds the files outside the plan, the hard stops, and the claims it could not check. A second verify replaces it.
+- `reports/<group>-verify.md`: the verifier's report. It holds the verifier's model, the head commit, the result, and one line per unit with the quoted line. For a group with more than one pull request, it also holds one line for each pull request with its head commit, and one line that says how the diff file was made. It also holds the files outside the plan, the hard stops, and the claims it could not check. A second verify replaces it.
 - `reports/<group>-gate.md`: the gate report. The gate skill writes it, one section for each call. It holds the range, the result of each lens, and the open findings.
 - `reports/<group>-fit-validate-plan.md`: the plan validation report from `/fit-validate-plan mode:agent`.
 - `/fit-plan-assist` writes no report unless the planner asks it to. The planner may note that it ran in the plan or the hand-back.

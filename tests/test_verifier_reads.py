@@ -196,5 +196,36 @@ class BudgetTextTest(unittest.TestCase):
         self.assertIn('"The reviews of one group"', skill)
 
 
+class MoreThanOnePullRequestTest(unittest.TestCase):
+    def test_the_numbered_rules_name_the_case(self):
+        rules = section(read(TEMPLATES / "RULES.md"), "Rules for a verifier")
+        for number, words in (
+                (1, "With more than one pull request, this holds for each of them: one command that fails makes "
+                    "the whole result `unknown`."),
+                (4, "give one status per unit, not one per pull request"),
+                (6, "check the labels of each, and start the `hard_stops` text for a label with the number of its "
+                    "pull request"),
+                (8, "`verified` also needs `prs` to name each pull request of your brief"),
+                (9, 'one line "Pull request #<number>, head <commit>" for each pull request'),
+                (9, '"Diff: whole stack" or "Diff: joined"')):
+            self.assertIn(words, rule(rules, number), number)
+        self.assertIn("You check one pull request against its plan.", rules)
+
+    def test_the_budget_row_and_the_retro_name_the_case(self):
+        budget = section(read(TEMPLATES / "WORKLIST.md"), "Budget")
+        row = [line for line in budget.splitlines() if line.startswith("| One verifier |")]
+        self.assertEqual(len(row), 1)
+        self.assertIn("A group with more than one pull request has this same cap until a run measures such a group",
+                      row[0])
+        self.assertIn('"m changed lines in k pull requests"', read(TEMPLATES / "RETRO.md"))
+
+    def test_the_docs_name_the_case(self):
+        files = read(PLUGIN / "docs" / "FILES.md")
+        for words in ("The cap of one verifier is the same for a group with more than one pull request",
+                      "each unit gets one status for the whole group",
+                      "one line for each pull request with its head commit"):
+            self.assertIn(words, files)
+
+
 if __name__ == "__main__":
     unittest.main()

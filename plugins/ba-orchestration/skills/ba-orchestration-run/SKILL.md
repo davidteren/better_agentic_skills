@@ -88,7 +88,8 @@ Check 4 only warns. A stale checkout does not stop a run.
        stays there, because the whole session is the run." Then continue. The one exception is the review
        gate ("Review gate" above): the session switches to the strongest model at `high` for the two judging
        reviews, then back to the model and effort this check set.
-     - They differ, and the tool refuses the switch: stop.
+     - They differ, and the tool refuses the switch: stop. Say: "To run this run on another model, change the
+       sentence "Model for the orchestrator session" in `ORCHESTRATOR.md`."
    - **The tool is not there** (a terminal, an editor, any place outside the desktop app). This check does not
      stop the run. Follow "Outside the desktop app".
 
@@ -239,7 +240,8 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/H
 2. Do the steps of "Every start, in order": the lock, the queue row, the tools, the state, then read
    `ORCHESTRATOR.md` and the files it names. The order is written there once.
 3. Run it to the end. Treat this as the user's words: "This is my go-ahead. Do not stop to ask me anything."
-4. Follow the file's own rules for helpers: planners and builders get the model and effort in `WORKLIST.md`.
+4. Follow the file's own rules for helpers: planners, builders and verifiers get the model and effort that
+   `WORKLIST.md` names.
    The orchestrator session plans nothing and builds nothing itself.
 5. The file's hard stops win over this skill. A hard stop is never a question: skip that action, note it, continue.
 6. At the close, a helper may draft the text of `reports/SUMMARY.md` and `reports/RETRO.md` and return it in its
@@ -248,11 +250,13 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/H
 
 ## Say and record the model
 
-- When you start a helper, say one line: "<group>: planning on <model> at <effort>" or "<group>: building on
-  <model> at <effort>".
+- When you start a helper, say one line: "<group>: planning on <model> at <effort>", "<group>: building on
+  <model> at <effort>" or "<group>: verifying on <model> at <effort>".
 - Each plan starts with a line "Planned by: <model>, effort <effort>, <date>". Each report and each pull request
   body has a line "Built by: <model>, effort <effort>". Put this in the helper's brief.
 - Add a "Models used" table to `reports/SUMMARY.md`: group, planned by, built by, reviewed by.
+- If a call refuses a model, say "<group>: model <model> refused for the <role>" and follow "How helpers run" in
+  `ORCHESTRATOR.md`: no helper starts on another model.
 
 ## The queue
 

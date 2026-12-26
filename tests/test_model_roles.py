@@ -15,6 +15,8 @@ PLUGIN = ROOT / "plugins" / "ba-orchestration"
 SKILLS = PLUGIN / "skills"
 TEMPLATES = SKILLS / "ba-orchestration-prepare" / "references" / "templates"
 PREPARE = SKILLS / "ba-orchestration-prepare" / "SKILL.md"
+RUN = SKILLS / "ba-orchestration-run" / "SKILL.md"
+ORCHESTRATORS = ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md")
 TABLE_HEADER = ("| Order | Group | Items | Plan file (in `plans/`) | Plan: model and effort | Build: model and effort "
                 "| Plan fallback | Status |")
 
@@ -22,6 +24,14 @@ TABLE_HEADER = ("| Order | Group | Items | Plan file (in `plans/`) | Plan: model
 def read(path):
     """Return the text of a file on one line: the skill files wrap their sentences."""
     return " ".join(path.read_text(encoding="utf-8").split())
+
+
+def section(path, heading):
+    """Return the text of one "## " section of a file, on one line."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    start = lines.index("## " + heading) + 1
+    end = next((n for n in range(start, len(lines)) if lines[n].startswith("## ")), len(lines))
+    return " ".join(" ".join(lines[start:end]).split())
 
 
 class PrepareTextTest(unittest.TestCase):
@@ -47,6 +57,52 @@ class PrepareTextTest(unittest.TestCase):
     def test_the_verifier_brief_names_the_verifier_model(self):
         self.assertIn("Model and effort for this helper: <verifier model>, `medium`.",
                       read(TEMPLATES / "BRIEF.verifier.md"))
+
+
+class OrchestratorTextTest(unittest.TestCase):
+    def assert_section(self, heading, present, absent=()):
+        for name in ORCHESTRATORS:
+            text = section(TEMPLATES / name, heading)
+            for words in present:
+                with self.subTest(file=name, words=words):
+                    self.assertIn(words, text)
+            for words in absent:
+                with self.subTest(file=name, absent=words):
+                    self.assertNotIn(words, text)
+
+    def test_planners_take_the_model_of_the_worklist(self):
+        self.assert_section("Phase 1: plan", ['Each planner runs on the model and effort in its "Plan" column'],
+                            absent=["Every planner runs on"])
+        self.assert_section("The no-questions rule", ["unless `WORKLIST.md` names another model."])
+
+    def test_each_start_uses_the_worklist_and_a_refused_model_blocks(self):
+        self.assert_section("How helpers run", [
+            "Two starts take another model",
+            'Make the line "Model and effort for this helper" of the brief say the same model and effort',
+            "Never start a helper on another model without a sign",
+            "model <model> refused: <group> <role>: <message>",
+            "the one status that the row had before you started the helper",
+            "(not verified: model <model> refused)",
+            "This state is not final",
+            "A usage limit is not a refusal"])
+
+    def test_the_verifier_takes_the_model_of_the_worklist(self):
+        self.assert_section("Verify step", [
+            'on the model and effort of the line "Verifier model and effort" in `WORKLIST.md`',
+            "If the file has no such line, use the middle tier at `medium`",
+            "verify on the strongest model"], absent=["agent: the middle tier at `medium`"])
+
+    def test_the_default_tier_stays(self):
+        for name in ORCHESTRATORS:
+            self.assertIn("strongest model at `high`", read(TEMPLATES / name), name)
+
+    def test_the_run_skill_names_the_three_roles(self):
+        text = read(RUN)
+        for words in ("planners, builders and verifiers get the model and effort that `WORKLIST.md` names",
+                      "verifying on <model> at <effort>", "model <model> refused for the <role>",
+                      "no helper starts on another model",
+                      'change the sentence "Model for the orchestrator session" in `ORCHESTRATOR.md`'):
+            self.assertIn(words, text)
 
 
 if __name__ == "__main__":

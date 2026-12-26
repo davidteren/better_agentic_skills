@@ -23,6 +23,7 @@ It also prints the four `model_` keys. A change to them applies to the next run 
 - **A file exists:** do not rewrite it. Say its path and its values. If the user wants a change, name the file
   and the line to edit, and let the user edit it (or edit it yourself when the user asks). A change to the run rule
   switches applies to the next run you prepare. A change to `handoff` applies at the next start of a run.
+  A change to `owner_name` applies to the next run you prepare.
 
 ## 2. Explain the orchestration folder
 
@@ -116,6 +117,8 @@ its `install:` or `enable:` line, and each `warning:` line. A missing item does 
   its own folder. Finish it in place, or prepare it again in the new folder.
 - Setup does not ask about `handoff` (default `true`, valid in both files). To turn `HANDOFF.md` off, put the line
   `handoff: false` in a config file. The templates say more.
+- Setup does not ask about `owner_name` (default "the owner", valid in both files). To put a name into the text of
+  a run, the person adds a line such as `owner_name: Sam` to a config file by hand.
 - Setup does not ask about `plan_dir` (no default, valid in the project file only). To keep a copy of each plan in
   the repository, put a line such as `plan_dir: docs/plans` in the project file. The builder commits the copy in the
   pull request of the group, so everyone who can read the repository can read the plan. The builder adds the file

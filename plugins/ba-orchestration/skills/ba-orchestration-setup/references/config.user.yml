@@ -20,6 +20,11 @@ orchestration_folder: <orchestration folder>
 # start of a run.
 # handoff: false
 
+# The name of the person who owns the runs. The prepare skill writes it into the text of each run it
+# prepares, for example "Sam merges". With no owner_name, the text says "the owner". Status words that
+# scripts read never hold the name. A change applies to the next run you prepare.
+# owner_name: Sam
+
 # Models for the helpers of a run. Each key takes one alias: fable, opus, sonnet or haiku.
 # A key that is not set keeps the choice of the prepare skill: the strongest model plans,
 # one tier lower builds, the middle tier verifies, and one tier below the strongest runs

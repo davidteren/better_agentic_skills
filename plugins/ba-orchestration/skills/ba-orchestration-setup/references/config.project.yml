@@ -18,6 +18,11 @@
 # a run that you prepared earlier.
 # handoff: false
 
+# The name of the person who owns the runs. The prepare skill writes it into the text of each run it
+# prepares, for example "Sam merges". With no owner_name, the text says "the owner". Status words that
+# scripts read never hold the name. A change applies to the next run you prepare.
+# owner_name: Sam
+
 # A folder in this repository for a copy of each group's plan, relative to the repository root.
 # With it, the builder commits the plan as <plan_dir>/<run folder>-<group>-plan.md in the pull
 # request of the group, and the run folder keeps a pointer to it. Everyone who can read the

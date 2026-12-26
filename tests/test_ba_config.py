@@ -156,6 +156,30 @@ class ParseTest(unittest.TestCase):
                     ba_config.parse(bad, "f.yml", keys)
                 self.assertIn("takes true or false with no quotes", str(caught.exception))
 
+    def test_owner_name_keeps_spaces_and_an_apostrophe(self):
+        for keys in (ba_config.USER_KEYS, ba_config.PROJECT_KEYS):
+            for text in ("owner_name: Mary-Ann O'Neil\n", 'owner_name: "Mary-Ann O\'Neil"\n'):
+                self.assertEqual(ba_config.parse(text, "f.yml", keys), {"owner_name": "Mary-Ann O'Neil"})
+
+    def test_owner_name_accepts_names_of_other_scripts(self):
+        for value in ("O\u2019Neil", "\u0928\u0940\u0932", "J\u00fcrgen Jr.", "\u738b\u82b3", "x" * 40):
+            self.assertEqual(self.parse("owner_name: %s\n" % value), {"owner_name": value})
+        self.assertEqual(self.parse('owner_name: "true"\n'), {"owner_name": "true"})
+
+    def test_owner_name_refuses_bad_values(self):
+        length = "'owner_name' must have 1 to 40 characters."
+        cases = [("", length), ('""', length), ('"  "', length), ("x" * 41, length),
+                 ("a|b", "'owner_name' cannot hold '|'. Use 1 to 40 characters"),
+                 ("<x>", "cannot hold '<'"), ("a_b", "cannot hold '_'"), ("a`b", "cannot hold '`'"),
+                 ("Sam (x)", "cannot hold '('"),
+                 ("-Sam", "must start with a letter or a digit, not '-'"),
+                 ("true", "'owner_name' takes a name, not true"), ("false", "'owner_name' takes a name, not false")]
+        for value, part in cases:
+            with self.subTest(value=value):
+                with self.assertRaises(ba_config.ConfigError) as caught:
+                    self.parse("owner_name: %s\n" % value)
+                self.assertTrue(str(caught.exception).startswith("f.yml:1: "), str(caught.exception))
+                self.assertIn(part, str(caught.exception))
 
     def test_review_lenses(self):
         cases = [("review_lenses: gr-verify\n", ("gr-verify",)),
@@ -364,6 +388,18 @@ class LoadTest(ConfigTestCase):
         self.project_file("handoff: false\n")
         self.assertEqual(ba_config.load(self.repo)["handoff"], (False, "project"))
 
+    def test_owner_name_defaults_to_the_owner(self):
+        self.assertEqual(ba_config.load(self.repo)["owner_name"], ("the owner", "default"))
+
+    def test_owner_name_from_the_user_file(self):
+        self.user_file("owner_name: Sam\n")
+        self.assertEqual(ba_config.load(self.repo)["owner_name"], ("Sam", "user"))
+
+    def test_owner_name_project_file_wins(self):
+        self.user_file("owner_name: Sam\n")
+        self.project_file("owner_name: Kim\n")
+        self.assertEqual(ba_config.load(self.repo)["owner_name"], ("Kim", "project"))
+
     def test_a_tracked_project_file_is_refused(self):
         self.project_file("allow_push_main: true\n")
         git("-C", str(self.repo), "add", "-f", ".ba-orchestration.yml")
@@ -441,6 +477,19 @@ class CommandTest(ConfigTestCase):
         self.project_file("plan_dir: docs/plans\n")
         _code, out, _err = self.main("show", "--cwd", str(self.repo))
         self.assertIn("\nplan_dir: docs/plans (project). " + use, out)
+
+    def test_show_prints_the_owner_name(self):
+        _code, out, _err = self.main("show", "--cwd", str(self.repo))
+        line = next(line for line in out.splitlines() if line.startswith("owner_name:"))
+        self.assertTrue(line.startswith("owner_name: the owner (default). The prepare skill writes this name"), line)
+        self.assertIn("add the line owner_name:", line)
+        self.assertEqual(line.count(" ("), 1)
+        self.project_file("owner_name: Sam\n")
+        _code, out, _err = self.main("show", "--cwd", str(self.repo))
+        line = next(line for line in out.splitlines() if line.startswith("owner_name:"))
+        self.assertTrue(line.startswith("owner_name: Sam (project). The prepare skill writes this name"), line)
+        self.assertNotIn("add the line owner_name:", line)
+        self.assertEqual(line.count(" ("), 1)
 
     def test_show_the_models(self):
         self.user_file("model_verifier: haiku\n")
@@ -720,6 +769,13 @@ class CommandTest(ConfigTestCase):
         live = ba_config.parse(text.replace("<skill>", "gr-x"), "project", ba_config.PROJECT_KEYS)
         self.assertEqual(live["review_lenses"], ba_config.DEFAULT_REVIEW_LENSES)
         self.assertEqual([live[key] for key in ba_config.STAGE_KEYS], ["gr-x"] * 4)
+
+    def test_templates_hold_the_owner_name_example(self):
+        for name, keys in (("config.user.yml", ba_config.USER_KEYS), ("config.project.yml", ba_config.PROJECT_KEYS)):
+            text = (ba_config.SETUP_REFERENCES / name).read_text(encoding="utf-8")
+            self.assertIn("\n# owner_name: Sam\n", text, name)
+            live = text.replace("<orchestration folder>", "~/x").replace("\n# owner_name: ", "\nowner_name: ")
+            self.assertEqual(ba_config.parse(live, name, keys)["owner_name"], "Sam")
 
     def test_init_folder(self):
         self.user_file("orchestration_folder: %s\n" % (self.base / "orch"))

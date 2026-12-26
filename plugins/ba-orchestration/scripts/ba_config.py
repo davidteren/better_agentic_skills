@@ -5,7 +5,7 @@ Two files, both optional:
 
 - The user file: $XDG_CONFIG_HOME/ba-orchestration/config.yml, or
   ~/.config/ba-orchestration/config.yml. It holds the default orchestration folder, and
-  it can hold handoff and the model keys.
+  it can hold handoff, owner_name and the model keys.
 - The project file: .ba-orchestration.yml in the root of the project's main checkout
   (the folder that holds the .git folder). It holds overrides for that project and the
   run rule switches. Each switch relaxes one hard stop in the RULES.md of the next run.
@@ -20,6 +20,10 @@ defaults. With no file, the folder is ~/Projects/orchestration and every hard st
 `handoff` (true or false, default true) is valid in both files. When true, the orchestrator
 of a run keeps HANDOFF.md in the run folder current, so a new session can finish the run from
 the files alone. The run skill reads it at each start of a run.
+
+`owner_name` (default "the owner") is valid in both files. It is the name of the person who owns the
+runs. The prepare skill writes it into the text of a run when it prepares the run. The words that
+scripts read never hold it.
 
 `model_planner`, `model_builder`, `model_verifier` and `model_orchestrator` are valid in both files.
 Each names the model of one role: fable, opus, sonnet or haiku. They have no default: a key that is
@@ -68,6 +72,7 @@ import os
 import re
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 
 USER_FILE = Path("ba-orchestration") / "config.yml"
@@ -89,6 +94,11 @@ RULE_SWITCHES = {
 FOLDER_KEY = "orchestration_folder"
 # Not a run rule switch: it is valid in both files, it defaults to true, and the run reads it at each start.
 HANDOFF_KEY = "handoff"
+# Not a run rule switch: it is valid in both files, and the prepare skill reads it when it prepares a run.
+OWNER_KEY = "owner_name"
+DEFAULT_OWNER = "the owner"
+OWNER_MAX = 40
+OWNER_EXTRA = " .'\u2019-"  # what a name can hold besides letters, digits and combining marks
 # A model for each role. Valid in both files. No default: a key that is not set
 # keeps the choice of the prepare skill. The values are the aliases an Agent call takes.
 MODEL_KEYS = ("model_planner", "model_builder", "model_verifier", "model_orchestrator")
@@ -98,8 +108,9 @@ PLAN_DIR_KEY = "plan_dir"
 LENSES_KEY = "review_lenses"
 STAGE_KEYS = ("stage_plan", "stage_build", "stage_verify", "stage_open_pr")
 RUN_KEYS = {LENSES_KEY} | set(STAGE_KEYS)  # write-run freezes these into the run folder
-USER_KEYS = {FOLDER_KEY, HANDOFF_KEY} | set(MODEL_KEYS)
-PROJECT_KEYS = {FOLDER_KEY, HANDOFF_KEY, PLAN_DIR_KEY} | RUN_KEYS | set(RULE_SWITCHES) | set(MODEL_KEYS)
+USER_KEYS = {FOLDER_KEY, HANDOFF_KEY, OWNER_KEY} | set(MODEL_KEYS)
+PROJECT_KEYS = ({FOLDER_KEY, HANDOFF_KEY, OWNER_KEY, PLAN_DIR_KEY} | RUN_KEYS | set(RULE_SWITCHES)
+                | set(MODEL_KEYS))
 
 # The one list of the default lens names. Every other script reads it from here.
 DEFAULT_REVIEW_LENSES = ("ce-code-review", "fit-review", "cubic-loop")
@@ -184,6 +195,8 @@ def _value(text, key, path, number):
         value, quoted = text.split(" #", 1)[0].strip(), False
     if key in RUN_KEYS:
         return _skills(value, key, path, number)
+    if key == OWNER_KEY:
+        return _owner_name(value.strip(), quoted, path, number)
     if not value:
         raise ConfigError(path, number, "the key '%s' has no value" % key)
     if key in MODEL_KEYS:
@@ -205,6 +218,29 @@ def _value(text, key, path, number):
         raise ConfigError(path, number, "'%s' must not hold a space, a quote, a backslash, $ or a backtick ('%s'). "
                                         "Run commands use the path as it is, with no quotes." % (key, value))
     return value
+
+
+def _owner_name(value, quoted, path, number):
+    """Read the value of owner_name: a short name that is safe in a Markdown table and in text for agents."""
+    if not quoted and value in ("true", "false"):
+        raise ConfigError(path, number, "'owner_name' takes a name, not %s" % value)
+    problem = _owner_name_error(value)
+    if problem:
+        raise ConfigError(path, number, problem)
+    return value
+
+
+def _owner_name_error(value):
+    """Return what is wrong with a name, or None when it is good."""
+    if not 1 <= len(value) <= OWNER_MAX:
+        return "'owner_name' must have 1 to %d characters." % OWNER_MAX
+    for char in value:
+        if not (char.isalnum() or char in OWNER_EXTRA or unicodedata.category(char).startswith("M")):
+            return ("'owner_name' cannot hold '%s'. Use 1 to %d characters: letters, digits, spaces, dots, "
+                    "apostrophes and hyphens. Start with a letter or a digit." % (char, OWNER_MAX))
+    if not value[0].isalnum():
+        return "'owner_name' must start with a letter or a digit, not '%s'." % value[0]
+    return None
 
 
 def _plan_dir(value, quoted, path, number):
@@ -347,6 +383,7 @@ def load(cwd):
     settings = {FOLDER_KEY: (DEFAULT_FOLDER, "default")}
     settings.update({key: (False, "default") for key in RULE_SWITCHES})
     settings[HANDOFF_KEY] = (True, "default")
+    settings[OWNER_KEY] = (DEFAULT_OWNER, "default")
     settings.update({key: (None, "default") for key in MODEL_KEYS})
     settings[PLAN_DIR_KEY] = ("", "default")
     settings[LENSES_KEY] = (DEFAULT_REVIEW_LENSES, "default")
@@ -647,14 +684,20 @@ def show(cwd):
     project = project_path(cwd)
     print("Project file: %s" % (("%s%s" % (project, "" if project.is_file() else " (none)")) if project
                                 else "(not in a main checkout)"))
-    for key in ([FOLDER_KEY, HANDOFF_KEY, PLAN_DIR_KEY, LENSES_KEY] + list(STAGE_KEYS) + list(MODEL_KEYS)
-                + list(RULE_SWITCHES)):
+    for key in ([FOLDER_KEY, HANDOFF_KEY, OWNER_KEY, PLAN_DIR_KEY, LENSES_KEY] + list(STAGE_KEYS)
+                + list(MODEL_KEYS) + list(RULE_SWITCHES)):
         value, source = settings[key]
         shown = str(value).lower() if isinstance(value, bool) else value
         about = " When true, RULES.md relaxes the hard stop: %s." % RULE_SWITCHES[key] if key in RULE_SWITCHES else ""
         if key == HANDOFF_KEY:
             about = (" When true, the orchestrator keeps HANDOFF.md in the run folder current. "
                      "A change applies at the next start of a run.")
+        elif key == OWNER_KEY:
+            about = (" The prepare skill writes this name into the files of a run. "
+                     "A change applies to the next run you prepare.")
+            if source == "default":
+                about += (" To use your name, add the line owner_name: <your name> to the user file or the "
+                          "project file.")
         elif key == PLAN_DIR_KEY:
             shown = value or "not set"
             about = (" When set, the builder commits a copy of each group's plan to this folder of the repository. "

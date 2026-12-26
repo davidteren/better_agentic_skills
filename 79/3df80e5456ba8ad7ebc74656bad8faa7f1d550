@@ -1,0 +1,19 @@
+plugins/ba-orchestration/docs/FILES.md
+  s_8425369621a799::t_84b7ed2b3c8c77 160,271,383
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "793df80e5456ba8ad7ebc74656bad8faa7f1d550",
+  "prompts": {},
+  "sessions": {
+    "s_8425369621a799": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-ada117955fb03ad88",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

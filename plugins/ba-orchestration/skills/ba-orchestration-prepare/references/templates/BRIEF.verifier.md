@@ -20,7 +20,7 @@ Check the pull request of this group against its plan. Say for each plan unit if
 
 - The plan: `<orchestration folder>/<project>/<run folder>/plans/<group>-plan.md`. Read only its "Units and files" table and the section of each unit (verifier rule 1; the whole plan in the cases that rule names).
 - The pull request: the last line of this file gives its number and head commit. A group with more than one pull request has one such line for each: see the first paragraph of "Rules for a verifier" in `RULES.md`. Repository: `<owner and repository>`.
-- The builder's report: `<orchestration folder>/<project>/<run folder>/reports/<group>.md`. Do not read it as a whole. Search it only for a file outside the plan (verifier rule 5).
+- The builder's report: `<orchestration folder>/<project>/<run folder>/reports/<group>.md`. Do not read it as a whole. Search it only for a file outside the plan (verifier rule 5) and, if a plan copy is named below, for the path of that copy (verifier rule 3).
 - The file check: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/plan_coverage.py <orchestration folder>/<project>/<run folder>/plans/<group>-plan.md <the diff file> --run-name <run folder>` (verifier rule 3 in `RULES.md`).
 - Plan copy in the repository: `none`. If this names a path, add `--plan-copy <that path>` to the file check and write `plan_copy` in your record (verifier rule 3 in `RULES.md`).
 

@@ -157,7 +157,7 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 
 **Rules for a verifier:**
 
-- With a fresh context, read only the verifier's part of `RULES.md` (one command in the brief prints it), the plan's "Units and files" table and unit sections, the diff and the output of the file check. If a unit points to another section, read that section too. If the plan has no such table, or a unit has no heading, read the whole plan. Search the builder's report only for a file outside the plan.
+- With a fresh context, read only the verifier's part of `RULES.md` (one command in the brief prints it), the plan's "Units and files" table and unit sections, the diff and the output of the file check. If a unit points to another section, read that section too. If the plan has no such table, or a unit has no heading, read the whole plan. Search the builder's report only for a file outside the plan, and for the path of the plan copy when the run has a plan folder.
 - Run the file check `plan_coverage.py`.
 - Give each plan unit `done`, `partly` or `not done`, with a quoted line of the diff.
 - List the files outside the plan and the broken hard stops. Change nothing.
@@ -169,7 +169,7 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 
 **Project review rules and reviewer:** the review rule files of the project and its hosted reviewer. The builder and the orchestrator read the rule files before a local review. The builder starts a hosted reviewer only when it is marked "free", after the pull request is open, and it writes the result or "no answer" in its report. A run never starts a paid bot. A reviewer that runs in the repository is one of the review steps of builder rule 5. The prepare skill fills the section.
 
-**Hard stops:** a run never merges into or pushes to the main branch. It never tags, releases, force-pushes or creates a label. It never commits the run folder, and it never stops to ask. The full list is in [the plugin README](../README.md#hard-stops).
+**Hard stops:** a run never merges into or pushes to the main branch. It never tags, releases, force-pushes or creates a label. It never commits the run folder (the one exception is the plan copy, when the project sets `plan_dir`), and it never stops to ask. The full list is in [the plugin README](../README.md#hard-stops).
 
 ## `DECISIONS.md`
 

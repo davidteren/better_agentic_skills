@@ -159,6 +159,19 @@ line. Do not use context retrieval or read the working files.
    add the note "verify on the strongest model" to its notes in `WORKLIST.md`. Fill the "Plan fallback" column:
    `wait` for a risky group, the model one tier below the strongest for a low-risk group, and `-` for a group with
    no planner.
+
+   Then apply the config. `ba_config.py show` printed one line for each `model_` key. A key with the source `user` or
+   `project` wins over the tier rules of this step, for every group: write the value of `model_planner` as the model
+   of each "Plan" cell (a group with "none" keeps "none"), and the value of `model_builder` as the model of each
+   "Build" cell. Write the alias as the config has it (`opus`), not a version name. The effort rules do not change.
+   In "Why each model", write "from config (`model_planner`, project file)" for such a cell, with the key and the
+   file that apply. A key that `show` printed as `not set (default)` changes nothing. When the "Plan fallback" cell
+   would name the same model as the "Plan" cell, write `wait`.
+
+   Write the line "Verifier model and effort" below the table of `WORKLIST.md`: the value of `model_verifier`, else
+   the middle-tier model, at `medium`. When `model_verifier` is set, do not add the note "verify on the strongest
+   model" to any group: the key applies to every group. A person who wants the stronger verifier for one group writes
+   that note in its row. In "Why each model", name each group that would have got the note.
 7. **Write the run folder** `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` with `README.md`,
    `WORKLIST.md`, `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `returns/`, `briefs/` and
    `run-config.yml` (the lenses and stage skills of this run). The date is today.
@@ -176,7 +189,8 @@ line. Do not use context retrieval or read the working files.
      (take the shared files from "Files that more than one group changes"), and the stop rule (take the cap from
      the "Budget" table). A brief keeps no angle-bracket word.
    - Write `briefs/<group>-verifier.md` from `references/templates/BRIEF.verifier.md` for each group that gets a
-     planner. Fill every angle-bracket word.
+     planner. Fill every angle-bracket word. Its model line names the model and effort of the line "Verifier model
+     and effort" in `WORKLIST.md`.
    - Take the gate commands, the review steps, the labels and the bots from the project's own rules.
    - Fill "Local services" in `RULES.md` from the CI services of step 1: one line for each service, or "CI runs
      no service.", or "CI services: not known, <why>". Keep the section also when each version matches, so that
@@ -206,6 +220,10 @@ line. Do not use context retrieval or read the working files.
      for Opus 5.5; also `sonnet`, `fable`, `haiku`). The terminal line starts on that model at `high`, because a
      terminal session cannot switch models for the review gate. The alias starts the newest model of that family.
      To pin one version, write its full model name.
+     In the sentence "Model for the orchestrator session", write the value of `model_orchestrator` when `show`
+     printed it with the source `user` or `project`. Else write the model one tier below the strongest.
+     `model_orchestrator` does not change the terminal line: that line keeps the strongest model, because a terminal
+     session cannot change its model for the two judging reviews.
    - Fill the "Budget" table in `WORKLIST.md`: 200,000 context tokens for a planner, 250,000 for a builder and
      60,000 for a verifier, unless the project's rules give other values. The whole run gets
      (planners x 200,000 + builders x 250,000) x 1.5. The row "The reviews of one group" gets 250,000
@@ -255,7 +273,8 @@ line. Do not use context retrieval or read the working files.
    - A code-mapping helper's brief repeats the checkout choice. When the choice was to read only from the remote,
      the brief says to use `git grep` and `git show` on `<main ref>` and not context retrieval or the working
      files.
-8. **Add the row** to `<orchestration folder>/QUEUE.md`, with the status `waiting`.
+8. **Add the row** to `<orchestration folder>/QUEUE.md`, with the status `waiting`. "Session model and effort" names
+   the same orchestrator model as "Start command".
 9. **Do not start the run.**
 
 ## How much effort a group gets
@@ -272,7 +291,8 @@ Use this table in steps 4 to 6. The numbers come from the author's first runs in
 ## Output
 
 1. One line: the run folder and how many items are in how many groups.
-2. A short table: group, items, plan model, build model.
+2. A short table: group, items, plan model, build model. Below the table, write the verifier model and the
+   orchestrator model, and name each `model_` key that came from the config with its file.
 3. What is left out, and why. When `run-config.yml` holds other lenses than the default, or a stage skill, say them
    in one line.
 4. The open decisions and their defaults, as a count with the file path.

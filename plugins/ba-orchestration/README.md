@@ -268,8 +268,9 @@ Nobody has run these checks in a real session yet. They need a model session wit
 3. **The `model_` keys in a real run.** Put `model_planner: opus` in `.ba-orchestration.yml`, prepare a run, and check that each "Plan" cell of `WORKLIST.md` says `opus, high`.
    - Start the run and check that the planner line in `runs.jsonl` has `"model": "opus"`.
    - The tests check the config reader and the rule text only.
-4. **A refused model.** Set a `model_` key to a model that your account cannot use, and start a run.
+4. **A refused model.** Set `model_planner` or `model_builder` to a model that your account cannot use, and start a run.
    - Check that the group gets `blocked` with the line in `STATE.md`, and that no helper starts on another model.
+   - With `model_verifier`, check that the row says `pr-open #N (not verified: model <model> refused)`.
 5. **`model_orchestrator` in the desktop app.** Set `model_orchestrator: opus`, prepare a run and start it.
    - Check that the model check of the run skill takes the alias `opus` from "Start command".
 

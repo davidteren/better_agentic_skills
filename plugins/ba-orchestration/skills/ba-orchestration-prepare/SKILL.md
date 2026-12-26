@@ -245,8 +245,9 @@ line. Do not use context retrieval or read the working files.
      each verifier brief to "Plan copy in the repository: `<folder>/<run folder>-<group>-plan.md`.". Each text is in
      its file one time. Add one line to `DECISIONS.md` under "Made": "Plan copy: the builder commits each group's
      plan to `<folder>/` in the repository (`plan_dir`)." Then run `git -C <project folder> check-ignore -v --
-     "<folder>/x.md"`. If it prints a line, add to that entry: "Git ignores this folder (<the printed line>). The
-     builder adds the copy with `git add -f`." A change of `plan_dir` applies to the next run you prepare.
+     "<folder>/x.md"`. If it prints a line whose pattern does not start with `!`, add to that entry: "Git ignores
+     this folder (<the printed line>). The builder adds the copy with `git add -f`." A change of `plan_dir` applies
+     to the next run you prepare.
    - Put each open question in `DECISIONS.md` with a default, so the run does not need an answer.
    - If code-mapping helpers wrote maps, copy every file in `.prepare-scratch/maps/` into the run folder under
      `maps/`, then delete `<orchestration folder>/<project>/.prepare-scratch/maps/`. A later prepare must not

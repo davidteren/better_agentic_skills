@@ -55,7 +55,8 @@ class PlanDirTest(unittest.TestCase):
 
     def test_the_builder_rule_names_the_copy_and_the_pointer(self):
         text = self.copy_rule()
-        for phrase in ("**Plan copy.** Plan folder in the repository: `none`.",
+        for phrase in ("**Plan copy.** Plan folder in the repository: `none`. If no folder is named there, this rule "
+                       "asks for no copy.",
                        'cp "<orchestration folder>/<project>/<run folder>/plans/<group>-plan.md" '
                        '"<worktree>/<plan folder>/<run folder>-<group>-plan.md"',
                        "add -f --", "Do not edit the copy", "do not pass `--no-verify`",
@@ -79,13 +80,15 @@ class PlanDirTest(unittest.TestCase):
                       "builder rule 3, when that rule names a plan folder.", section("Hard stops"))
 
     def test_the_planner_rule_warns_about_the_copy(self):
-        self.assertIn("write no secret, no personal data and no home folder path in it",
-                      rule("Rules for a planner", 5))
+        for phrase in ('Read the "Plan copy" part of builder rule 3 (Rules for a builder). If it names a plan folder',
+                       "write no secret, no personal data and no home folder path in it"):
+            self.assertIn(phrase, rule("Rules for a planner", 5))
 
     def test_the_verifier_adds_the_option_and_the_record_field(self):
         text = rule("Rules for a verifier", 3)
         for phrase in ("--plan-copy", "`plan_copy`", "`same`", "`differs`", "`missing`", "`not compared`",
                        'If the check prints no "plan copy:" line', "A line that only names the file is no reason",
+                       'add "the plan copy <path> was not compared with the plan" to `open_questions`',
                        "a line of the plan is no evidence for a unit"):
             self.assertIn(phrase, text)
         self.assertIn("no plan copy is `differs` or `missing` with no reason", rule("Rules for a verifier", 8))
@@ -107,7 +110,8 @@ class PlanDirTest(unittest.TestCase):
     def test_the_prepare_skill_fills_only_a_set_folder(self):
         text = flat(PREPARE_SKILL)
         for phrase in ("Plan folder: read the `plan_dir:` line", "If it says `not set`, change nothing",
-                       "Plan folder in the repository: `<folder>`.", "check-ignore -v"):
+                       "Plan folder in the repository: `<folder>`.", "check-ignore -v",
+                       "a line whose pattern does not start with `!`"):
             self.assertIn(phrase, text)
 
     def test_the_setup_skill_names_the_key(self):
@@ -132,7 +136,8 @@ class PlanDirTest(unittest.TestCase):
         self.assertIn("The one exception is the copy of a group's plan, when the project sets `plan_dir`.", readme)
         self.assertIn("It can also hold `plan_dir`", readme)
         files = flat(PLUGIN / "docs" / "FILES.md")
-        for phrase in ("`plans/<group>-plan-pointer.md`", "--plan-copy", "| `plan_copy` | object |"):
+        for phrase in ("`plans/<group>-plan-pointer.md`", "--plan-copy", "| `plan_copy` | object |",
+                       "With no `plan_dir`, the run's rules do not ask for a copy.", "the state of the plan copy"):
             self.assertIn(phrase, files)
         changelog = flat(ROOT / "CHANGELOG.md")
         for phrase in ("`plan_dir`", "`--plan-copy PATH`", "`plan_copy`"):

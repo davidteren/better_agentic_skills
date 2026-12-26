@@ -252,6 +252,7 @@ Only one run plans at a time. The planning claim keeps that rule when two runs s
 - A planner may leave side files here, for example a trial patch.
 - With `plan_dir` in the project config file, the builder commits an unchanged copy of the plan to `<plan_dir>/<run folder>-<group>-plan.md` in the repository, as its first commit. The plan here stays the one that the gate and the verify step read. The file check compares the copy with it (`plan_coverage.py --plan-copy`).
 - `plans/<group>-plan-pointer.md`: one line with the path of that copy and its branch. The builder writes it after the first push. No tool reads it.
+- With no `plan_dir`, the run's rules do not ask for a copy. If the project's own rules ask for plans in the repository, the builder copies it there and gives the reason in its report.
 
 ## `briefs/`
 
@@ -267,7 +268,7 @@ Only one run plans at a time. The planning claim keeps that rule when two runs s
 
 - `reports/<group>.md`: the builder's details: commits, gate results, findings and fixes, a "Deferred" list (each deferred finding with its reason and its tracking item), deviations from the plan. A file outside the plan stands there with its full path and its reason on one line.
 - `reports/<group>.md` also holds "Servers started", a "Local gate version" line for each service whose local gate ran against another version than CI, and one "Project reviewer" line for each reviewer of the project.
-- `reports/<group>-verify.md`: the verifier's report. It holds the verifier's model, the head commit, the result, and one line per unit with the quoted line. It also holds the files outside the plan, the hard stops, and the claims it could not check. A second verify replaces it.
+- `reports/<group>-verify.md`: the verifier's report. It holds the verifier's model, the head commit, the result, and one line per unit with the quoted line. It also holds the files outside the plan, the state of the plan copy (when the run has a plan folder), the hard stops, and the claims it could not check. A second verify replaces it.
 - `reports/<group>-gate.md`: the gate report. The gate skill writes it, one section for each call. It holds the range, the result of each lens, and the open findings.
 - `reports/<group>-fit-validate-plan.md`: the plan validation report from `/fit-validate-plan mode:agent`.
 - `/fit-plan-assist` writes no report unless the planner asks it to. The planner may note that it ran in the plan or the hand-back.

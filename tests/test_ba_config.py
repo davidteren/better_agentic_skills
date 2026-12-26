@@ -3,6 +3,7 @@
 import contextlib
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -16,6 +17,7 @@ from script_loader import SCRIPTS  # noqa: E402
 
 sys.path.insert(0, str(SCRIPTS))
 import ba_config  # noqa: E402
+from test_agent_files import MODELS  # noqa: E402
 
 
 def git(*args):
@@ -71,6 +73,25 @@ class ParseTest(unittest.TestCase):
     def test_quoted_strings(self):
         self.assertEqual(self.parse('orchestration_folder: "/a/#c"\n'), {"orchestration_folder": "/a/#c"})
         self.assertEqual(self.parse("orchestration_folder: '~/x' # c\n"), {"orchestration_folder": "~/x"})
+
+    def test_model_keys_take_an_alias_in_both_files(self):
+        for keys in (ba_config.USER_KEYS, ba_config.PROJECT_KEYS):
+            for key in ba_config.MODEL_KEYS:
+                for alias in ba_config.MODEL_ALIASES:
+                    with self.subTest(key=key, alias=alias):
+                        self.assertEqual(ba_config.parse("%s: %s\n" % (key, alias), "f", keys), {key: alias})
+        self.assertEqual(self.parse('model_planner: "opus"\n'), {"model_planner": "opus"})
+
+    def test_model_key_refuses_other_values(self):
+        for value in ("Opus", '"Opus 5.5"', "inherit", "true", "gpt", "claude-opus-5-5"):
+            with self.subTest(value=value), self.assertRaises(ba_config.ConfigError) as caught:
+                self.parse("model_planner: %s\n" % value)
+            self.assertIn("'model_planner' takes one of fable, opus, sonnet, haiku", str(caught.exception))
+        with self.assertRaises(ba_config.ConfigError):
+            self.parse("model_planner:\n")
+
+    def test_model_aliases_match_the_agent_files(self):
+        self.assertEqual(set(ba_config.MODEL_ALIASES), MODELS)
 
     def test_empty_file(self):
         self.assertEqual(self.parse(""), {})
@@ -302,6 +323,16 @@ class LoadTest(ConfigTestCase):
                          {"review_lenses": ("gr-verify",), "stage_plan": "gr-spec", "stage_build": None,
                           "stage_verify": None, "stage_open_pr": None})
 
+    def test_the_model_keys_come_from_both_files(self):
+        for key in ba_config.MODEL_KEYS:
+            self.assertEqual(ba_config.load(self.repo)[key], (None, "default"))
+        self.user_file("model_planner: sonnet\n")
+        self.assertEqual(ba_config.load(self.repo)["model_planner"], ("sonnet", "user"))
+        self.project_file("model_planner: opus\n")
+        settings = ba_config.load(self.repo)
+        self.assertEqual(settings["model_planner"], ("opus", "project"))
+        self.assertEqual(settings["model_builder"], (None, "default"))
+
     def test_the_project_file_sets_the_plan_folder(self):
         self.project_file("plan_dir: docs/plans\n")
         self.assertEqual(ba_config.load(self.repo)["plan_dir"], ("docs/plans", "project"))
@@ -402,12 +433,25 @@ class CommandTest(ConfigTestCase):
         self.assertIn("next start of a run", out)
         self.assertIn("(none)", out)  # no user file
         self.assertIn("next run", out)
+        for key in ba_config.MODEL_KEYS:
+            self.assertIn("\n%s: not set (default).\n" % key, out)
         use = ("When set, the builder commits a copy of each group's plan to this folder of the repository. "
                "A change applies to the next run you prepare.\n")
         self.assertIn("\nplan_dir: not set (default). " + use, out)
         self.project_file("plan_dir: docs/plans\n")
         _code, out, _err = self.main("show", "--cwd", str(self.repo))
         self.assertIn("\nplan_dir: docs/plans (project). " + use, out)
+
+    def test_show_the_models(self):
+        self.user_file("model_verifier: haiku\n")
+        self.project_file("model_planner: opus\n")
+        _code, out, _err = self.main("show", "--cwd", str(self.repo))
+        self.assertIn("\nmodel_planner: opus (project).\n", out)
+        self.assertIn("\nmodel_verifier: haiku (user).\n", out)
+        switches = list(ba_config.RULE_SWITCHES)
+        self.assertLess(out.index("\nstage_open_pr:"), out.index("\nmodel_planner:"))
+        self.assertLess(out.index("\nmodel_orchestrator:"), out.index("\n%s:" % switches[0]))
+        self.assertLess(out.index("\n%s:" % switches[-1]), out.index("\nThe prepare skill writes the model_ keys"))
 
     def test_show_the_default_lenses_and_stages(self):
         _code, out, _err = self.main("show", "--cwd", str(self.repo))
@@ -659,6 +703,10 @@ class CommandTest(ConfigTestCase):
             self.assertIn("\n# handoff: false\n", text, name)
             live = text.replace("<orchestration folder>", "~/x").replace("\n# handoff: false\n", "\nhandoff: false\n")
             self.assertIs(ba_config.parse(live, name, keys)["handoff"], False)
+            for key in ba_config.MODEL_KEYS:
+                live, count = re.subn(r"(?m)^# (?=%s: )" % key, "", text.replace("<orchestration folder>", "~/x"))
+                self.assertEqual(count, 1, (name, key))
+                self.assertIn(ba_config.parse(live, name, keys)[key], ba_config.MODEL_ALIASES)
         self.assertNotIn("plan_dir", user)
         text = (ba_config.SETUP_REFERENCES / "config.project.yml").read_text(encoding="utf-8")
         live = text.replace("\n# plan_dir: docs/plans\n", "\nplan_dir: docs/plans\n")

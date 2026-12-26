@@ -39,6 +39,21 @@
 # stage_verify: <skill>
 # stage_open_pr: <skill>
 
+# Models for the helpers of a run. Each key takes one alias: fable, opus, sonnet or haiku.
+# A key that is not set keeps the choice of the prepare skill: the strongest model plans,
+# one tier lower builds, the middle tier verifies, and one tier below the strongest runs
+# the orchestrator session. A key that is set applies to every group of the next run you
+# prepare. With model_verifier set, no group gets the note "verify on the strongest model".
+# The prepare skill writes the models into the run folder. To change a model for one run,
+# change it there: the "Plan" and "Build" cells and the line "Verifier model and effort"
+# in WORKLIST.md, and the sentence "Model for the orchestrator session" in ORCHESTRATOR.md.
+# model_orchestrator does not change the terminal line, which stays on the strongest model.
+# Both files can hold these keys. The project file wins.
+# model_planner: opus
+# model_builder: opus
+# model_verifier: sonnet
+# model_orchestrator: opus
+
 # Run rule switches.
 # Every run has hard stops in its RULES.md. Agents follow them as rules. Nothing blocks
 # them technically. Set a switch to true to relax that one hard stop for runs in this

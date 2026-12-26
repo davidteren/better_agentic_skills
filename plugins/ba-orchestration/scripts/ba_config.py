@@ -5,7 +5,7 @@ Two files, both optional:
 
 - The user file: $XDG_CONFIG_HOME/ba-orchestration/config.yml, or
   ~/.config/ba-orchestration/config.yml. It holds the default orchestration folder, and
-  it can hold handoff.
+  it can hold handoff and the model keys.
 - The project file: .ba-orchestration.yml in the root of the project's main checkout
   (the folder that holds the .git folder). It holds overrides for that project and the
   run rule switches. Each switch relaxes one hard stop in the RULES.md of the next run.
@@ -20,6 +20,10 @@ defaults. With no file, the folder is ~/Projects/orchestration and every hard st
 `handoff` (true or false, default true) is valid in both files. When true, the orchestrator
 of a run keeps HANDOFF.md in the run folder current, so a new session can finish the run from
 the files alone. The run skill reads it at each start of a run.
+
+`model_planner`, `model_builder`, `model_verifier` and `model_orchestrator` are valid in both files.
+Each names the model of one role: fable, opus, sonnet or haiku. They have no default: a key that is
+not set keeps the choice of the prepare skill. The prepare skill reads them when a run is prepared.
 
 `plan_dir` names a folder inside the repository, for a copy of each group's plan. It is valid in
 the project file only and has no default. The prepare skill reads it when a run is prepared.
@@ -85,13 +89,17 @@ RULE_SWITCHES = {
 FOLDER_KEY = "orchestration_folder"
 # Not a run rule switch: it is valid in both files, it defaults to true, and the run reads it at each start.
 HANDOFF_KEY = "handoff"
+# A model for each role. Valid in both files. No default: a key that is not set
+# keeps the choice of the prepare skill. The values are the aliases an Agent call takes.
+MODEL_KEYS = ("model_planner", "model_builder", "model_verifier", "model_orchestrator")
+MODEL_ALIASES = ("fable", "opus", "sonnet", "haiku")
 # Valid in the project file only, with no default. The prepare skill reads it when it writes a run.
 PLAN_DIR_KEY = "plan_dir"
 LENSES_KEY = "review_lenses"
 STAGE_KEYS = ("stage_plan", "stage_build", "stage_verify", "stage_open_pr")
 RUN_KEYS = {LENSES_KEY} | set(STAGE_KEYS)  # write-run freezes these into the run folder
-USER_KEYS = {FOLDER_KEY, HANDOFF_KEY}
-PROJECT_KEYS = {FOLDER_KEY, HANDOFF_KEY, PLAN_DIR_KEY} | RUN_KEYS | set(RULE_SWITCHES)
+USER_KEYS = {FOLDER_KEY, HANDOFF_KEY} | set(MODEL_KEYS)
+PROJECT_KEYS = {FOLDER_KEY, HANDOFF_KEY, PLAN_DIR_KEY} | RUN_KEYS | set(RULE_SWITCHES) | set(MODEL_KEYS)
 
 # The one list of the default lens names. Every other script reads it from here.
 DEFAULT_REVIEW_LENSES = ("ce-code-review", "fit-review", "cubic-loop")
@@ -178,6 +186,11 @@ def _value(text, key, path, number):
         return _skills(value, key, path, number)
     if not value:
         raise ConfigError(path, number, "the key '%s' has no value" % key)
+    if key in MODEL_KEYS:
+        if value not in MODEL_ALIASES:
+            raise ConfigError(path, number, "'%s' takes one of %s (lower case), not '%s'"
+                              % (key, ", ".join(MODEL_ALIASES), value))
+        return value
     if key == PLAN_DIR_KEY:
         return _plan_dir(value, quoted, path, number)
     if key in RULE_SWITCHES or key == HANDOFF_KEY:
@@ -334,6 +347,7 @@ def load(cwd):
     settings = {FOLDER_KEY: (DEFAULT_FOLDER, "default")}
     settings.update({key: (False, "default") for key in RULE_SWITCHES})
     settings[HANDOFF_KEY] = (True, "default")
+    settings.update({key: (None, "default") for key in MODEL_KEYS})
     settings[PLAN_DIR_KEY] = ("", "default")
     settings[LENSES_KEY] = (DEFAULT_REVIEW_LENSES, "default")
     settings.update({key: (None, "default") for key in STAGE_KEYS})
@@ -633,7 +647,8 @@ def show(cwd):
     project = project_path(cwd)
     print("Project file: %s" % (("%s%s" % (project, "" if project.is_file() else " (none)")) if project
                                 else "(not in a main checkout)"))
-    for key in [FOLDER_KEY, HANDOFF_KEY, PLAN_DIR_KEY, LENSES_KEY] + list(STAGE_KEYS) + list(RULE_SWITCHES):
+    for key in ([FOLDER_KEY, HANDOFF_KEY, PLAN_DIR_KEY, LENSES_KEY] + list(STAGE_KEYS) + list(MODEL_KEYS)
+                + list(RULE_SWITCHES)):
         value, source = settings[key]
         shown = str(value).lower() if isinstance(value, bool) else value
         about = " When true, RULES.md relaxes the hard stop: %s." % RULE_SWITCHES[key] if key in RULE_SWITCHES else ""
@@ -648,9 +663,14 @@ def show(cwd):
             shown, about = ", ".join(value), _about_lenses(value)
         elif key in STAGE_KEYS:
             shown, about = value or BUILT_IN, STAGE_USE[key] if value else ""
+        elif key in MODEL_KEYS:
+            shown = value or "not set"
         print("%s: %s (%s).%s" % (key, shown, source, about))
     print("The prepare skill writes the switches into the run's RULES.md. "
           "A change to a switch applies to the next run you prepare.\n"
+          "The prepare skill writes the model_ keys into the run's WORKLIST.md and its start command. "
+          "A key that is not set keeps the prepare skill's own choice. "
+          "A change applies to the next run you prepare.\n"
           "Nothing blocks the hard stops technically. To enforce the branch stops (push, force-push, merge),\n"
           "use GitHub branch protection or a ruleset. Tags need a tag ruleset. Releases and labels have no such control.")
 

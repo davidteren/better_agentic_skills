@@ -301,6 +301,14 @@ class RunSnapshotTest(unittest.TestCase):
         self.assertEqual([(n["kind"], n["group"]) for n in result["needs_you"]], [("unverified", "A")])
         self.assertEqual(result["groups"][0]["word"], "needs-fix")
 
+    def test_a_refused_verifier_model_needs_the_owner(self):
+        folder = self.temp()
+        self.make_run(folder, "| 1 | A x | #1 | pr-open #3 (not verified: model opus refused) |\n"
+                              "| 2 | B x | #2 | pr-open #4 |")
+        result = self.only_run(folder)
+        self.assertEqual([(n["kind"], n["group"]) for n in result["needs_you"]], [("unverified", "A")])
+        self.assertEqual(result["health"], "needs-you")
+
     def test_writes_nothing(self):
         folder = self.temp()
         run = self.make_run(folder)

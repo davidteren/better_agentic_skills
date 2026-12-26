@@ -129,8 +129,9 @@ A run **has a problem** only when there is evidence:
 When you are not sure, say "quiet" and give the times. Do not guess.
 
 A `verified #N` group waits for the merge. It is not a problem. A group that needs a fix or is not verified is not
-a problem while the run is running. When the run has ended with a row that says "final", the run needs the user: mark
-it `YOU`.
+a problem while the run is running. When the run has ended with a row that says "final", or with a row that says
+"not verified: model <model> refused", the run needs the user: mark it `YOU`. For a refused model, say the way back
+that the note in the row gives.
 
 A run that waits for the usage limit is not a problem. Its `QUEUE.md` row says `waiting (limit until <date>)`, and
 `runstate.py status` prints a `limit:` line that ends with `-> wait` while the limit holds. Read the lock first. A

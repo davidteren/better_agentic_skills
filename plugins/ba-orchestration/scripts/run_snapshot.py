@@ -310,7 +310,7 @@ def snapshot_run(run, queue_row, now):
             needs_you.append({"kind": "blocked", "text": cut("%s %s" % (group_id, status)), "group": group_id})
         elif word == "parked":
             needs_you.append({"kind": "parked", "text": cut("%s %s" % (group_id, status)), "group": group_id})
-        elif "final, not verified" in low or (word == "needs-fix" and "final" in low):
+        elif "final, not verified" in low or "not verified: model" in low or (word == "needs-fix" and "final" in low):
             needs_you.append({"kind": "unverified", "text": cut("%s %s" % (group_id, status)), "group": group_id})
 
     for question, group in unanswered_parked(decisions_text):

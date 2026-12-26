@@ -92,6 +92,16 @@ class OrchestratorTextTest(unittest.TestCase):
             "If the file has no such line, use the middle tier at `medium`",
             "verify on the strongest model"], absent=["agent: the middle tier at `medium`"])
 
+    def test_a_refused_verifier_model_needs_the_owner_at_the_close(self):
+        for name in ORCHESTRATORS:
+            text = read(TEMPLATES / name)
+            for words in ("needs David (<v> verifier model refused: change the line",
+                          "`blocked: review-loop` or `pr-open #N (not verified: model <model> refused)`,"):
+                with self.subTest(file=name, words=words):
+                    self.assertIn(words, text)
+        self.assertIn('"not verified: model <model> refused", the run needs the user',
+                      read(SKILLS / "ba-orchestration-status" / "SKILL.md"))
+
     def test_the_default_tier_stays(self):
         for name in ORCHESTRATORS:
             self.assertIn("strongest model at `high`", read(TEMPLATES / name), name)

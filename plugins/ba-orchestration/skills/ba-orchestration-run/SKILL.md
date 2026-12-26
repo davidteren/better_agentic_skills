@@ -266,7 +266,7 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/H
 2. At the end: set the row to `done` or `needs David`, with a few words on why. A run that ends with a group that
    needs a fix or is not verified sets `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`.
    A group whose verifier model was refused has its own text, and `<m>` does not count it: `needs David (<v> verifier
-   model refused: change the line "Verifier model and effort" in WORKLIST.md, then start the run again)`. Put more
+   model refused: do what the note in its row of WORKLIST.md says, then start the run again)`. Put more
    than one text inside the same brackets, with a semicolon between them.
 3. In the last message: list every row that can start now (status `waiting`, and its "Start after" condition
    is true), with its start command. Do not start it yourself.

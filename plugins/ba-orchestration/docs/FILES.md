@@ -98,7 +98,7 @@ The one status table. If it is not in this file, the run does not know it.
 | Plan file | The plan path, or "none" when the issue already states the fix. |
 | Plan: model and effort | For example `Fable 5.2, high`, or the alias from the config, for example `opus, high`. |
 | Build: model and effort | For example `Opus 5.5, medium`, or the alias from the config, for example `opus, medium`. |
-| Plan fallback | The model that plans the group at `high` when the usage limit stops the strongest model. `wait`: the group waits for the reset. `-`: the group has no planner. |
+| Plan fallback | The model that plans the group at `high` when the usage limit stops the model of the "Plan" cell. `wait`: the group waits for the reset. `-`: the group has no planner. |
 | Status | One of the values below, plus a short note and a time. |
 
 Status values:
@@ -451,7 +451,7 @@ The run skill writes these status texts:
 - `needs David (dependency check failed)`: `check_deps.py` did not run.
 - `needs David (dependency check: config file unreadable)`: a settings file cannot be read.
 - `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`: the run ended with groups that are not verified.
-- `needs David (<v> verifier model refused: change the line "Verifier model and effort" in WORKLIST.md, then start the run again)`: the run ended with groups whose verifier could not start on its model.
+- `needs David (<v> verifier model refused: do what the note in its row of WORKLIST.md says, then start the run again)`: the run ended with groups whose verifier could not start on its model.
 - `needs David (<p> parked: answer in DECISIONS.md, then start the run again)`: the run ended with a parked group or a parked question.
 - `needs David (processes left: read reports/SUMMARY.md)`: `resources.py close` ended with exit code 1 at the end of the run: a process is left or unknown. After exit code 2 the row says `needs David (processes not checked: read reports/SUMMARY.md)`. The exception is a session that does not hold the lock: it does not write the row.
 - `needs David (could not merge a group with a merge commit: read reports/SUMMARY.md, then start the run again)`: a run with an integration branch could not merge a group with a merge commit. It built no more groups.

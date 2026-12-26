@@ -80,7 +80,7 @@ class OrchestratorTextTest(unittest.TestCase):
 
     def test_each_start_uses_the_worklist_and_a_refused_model_blocks(self):
         self.assert_section("How helpers run", [
-            "Two starts take another model",
+            "starts take another model, also from `WORKLIST.md`",
             'Make the line "Model and effort for this helper" of the brief say the model in the words of `WORKLIST.md`',
             "For a cell that holds a model name, pass the alias of its family.",
             'change the "<cell>" cell of this row, set the status to <status>, then start the run again',
@@ -93,6 +93,12 @@ class OrchestratorTextTest(unittest.TestCase):
             "(not verified: model <model> refused)",
             "This state is not final",
             "A usage limit is not a refusal"])
+
+    def test_the_merge_order_planner_takes_a_model_of_the_worklist(self):
+        path = TEMPLATES / "ORCHESTRATOR.integration-branch.md"
+        self.assertIn('This planner has no row. Start it on the model and effort of the "Plan" cell of the first group',
+                      section(path, "Phase 1: plan"))
+        self.assertIn("the planner for the merge order, which has no row", section(path, "How helpers run"))
 
     def test_the_verifier_takes_the_model_of_the_worklist(self):
         self.assert_section("Verify step", [

@@ -9,6 +9,11 @@ file that the plan does not name, and each run-folder file. It writes nothing.
 It reads file names only: it never says that a unit is done. A verifier reads
 the diff next.
 
+A plan path can hold a placeholder for digits: a run of two or more N (NNNN),
+YYYYMMDDHHMMSS, YYYYMMDD or YYYY-MM-DD, with no letter or digit next to it. It
+covers a changed path that has the same number of digits (0 to 9) in that place.
+Every other part of a path is an exact match.
+
 --run-name is the name of the run folder, for example 2026-01-15-billing-fixes.
 A changed path with that name as one of its parts is a run-folder file. So is a
 path the plan does not name whose first part is a run-folder folder (plans/,
@@ -36,6 +41,7 @@ RUN_ONLY_NAMES = ("ORCHESTRATOR.md", "WORKLIST.md", "runs.jsonl", "STATE.md", "L
                   "github-writes.jsonl", "HANDOFF.md")
 RUN_ONLY_FOLDERS = ("plans", "reports", "returns", "state", "briefs")
 LAST_LINE = "This check reads file names only. It cannot say that a unit is done. Read the diff next."
+PLACEHOLDER = re.compile(r"(?<![A-Za-z0-9])(?:N{2,}|YYYYMMDDHHMMSS|YYYYMMDD|YYYY-MM-DD)(?![A-Za-z0-9])")
 
 
 def plan_units(plan_text):
@@ -121,8 +127,23 @@ def changed_files(diff_text):
     return sorted(files)
 
 
+def placeholder_pattern(plan_path):
+    """Return a pattern for a plan path that holds a digit placeholder (NNNN, YYYYMMDD ...), else None."""
+    parts, last = [], 0
+    for match in PLACEHOLDER.finditer(plan_path):
+        parts.append(re.escape(plan_path[last:match.start()]))
+        parts.append("".join("[0-9]" if char.isalpha() else re.escape(char) for char in match.group(0)))
+        last = match.end()
+    if not parts:
+        return None
+    return re.compile("".join(parts) + re.escape(plan_path[last:]) + r"(?:/.*)?\Z", re.S)
+
+
 def covers(plan_path, changed):
-    return changed == plan_path or changed.startswith(plan_path.rstrip("/") + "/")
+    if changed == plan_path or changed.startswith(plan_path.rstrip("/") + "/"):
+        return True
+    pattern = placeholder_pattern(plan_path.rstrip("/"))
+    return bool(pattern and pattern.match(changed))
 
 
 def coverage(units, changed, run_name=None):

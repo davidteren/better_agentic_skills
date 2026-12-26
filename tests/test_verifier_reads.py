@@ -152,6 +152,13 @@ class VerifierReadsTest(unittest.TestCase):
         self.assertIn("Write the full path of the file and the reason on one line",
                       rule(section(self.rules, "Rules for a builder"), 11))
 
+    def test_the_rules_name_the_digit_placeholder(self):
+        rules = read(TEMPLATES / "RULES.md")
+        self.assertIn("stands for that many digits", rule(section(rules, "Rules for a planner"), 5))
+        self.assertIn("names the changed file that has digits in that place",
+                      rule(section(rules, "Rules for a verifier"), 5))
+        self.assertIn("a digit placeholder such as `NNNN` or `YYYYMMDDHHMMSS`", read(PLUGIN / "docs" / "FILES.md"))
+
 
 class FolderNamesTest(unittest.TestCase):
     def test_folder_names_need_no_quotes(self):

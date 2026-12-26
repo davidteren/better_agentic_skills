@@ -245,7 +245,7 @@ Only one run plans at a time. The planning claim keeps that rule when two runs s
 - One plan per group: `plans/<group>-plan.md`, in the repository's plan form. The verify step calls the plan by this name.
 - It starts with "Planned by: <model>, effort <effort>, <date>".
 - It holds the units in commit order, the files and functions, and the tests to write. It also holds "Decisions for David", "Limits left open", the second opinion (for example Codex), and the verdict.
-- It ends its file list with "Units and files", one table that the verify step reads.
+- It ends its file list with "Units and files", one table that the verify step reads. A path there can hold a digit placeholder such as `NNNN` or `YYYYMMDDHHMMSS`: the file check matches it with that many digits.
 - Each unit has its own heading that holds its unit id. The verifier reads only that table and those sections.
 - A planner may leave side files here, for example a trial patch.
 - The run's rules do not ask the builder to copy the plan into the repository. If the project's own rules ask for plans in the repository (for example in `docs/plans/`), the builder copies it there.

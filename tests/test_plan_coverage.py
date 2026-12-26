@@ -131,6 +131,52 @@ class PlanCoverageTest(unittest.TestCase):
         for unit in ("U1", "U2", "U3", "U4"):
             self.assertEqual(rows[unit], "not done")
 
+    def test_a_digit_placeholder_covers_the_same_number_of_digits(self):
+        for plan_path, changed, wanted in (
+                ("docs/decisions/NNNN-x.md", "docs/decisions/0084-x.md", True),
+                ("docs/decisions/NNNN-x.md", "docs/decisions/0084-y.md", False),
+                ("docs/decisions/NNNN-x.md", "docs/decisions/84-x.md", False),
+                ("docs/decisions/NNNN-x.md", "docs/decisions/00845-x.md", False),
+                ("docs/decisions/NNNN-x.md", "docs/decisions/abcd-x.md", False),
+                ("docs/decisions/NNNN-x.md", "docs/decisions/NNNN-x.md", True),
+                ("docs/decisions/NNNN-x.md", "docs/decisions/\u0660\u0660\u0668\u0664-x.md", False),
+                ("docs/decisions/NNNN-x.md", "docs/decisions/0084-x.md\n", False),
+                ("db/migrate/YYYYMMDDHHMMSS_add_x.rb", "db/migrate/20261224101500_add_x.rb", True),
+                ("db/migrate/YYYYMMDDHHMMSS_add_x.rb", "db/migrate/2026122410150_add_x.rb", False),
+                ("notes/YYYY-MM-DD-run.md", "notes/2026-12-24-run.md", True),
+                ("notes/YYYYMMDD-run.md", "notes/20261224-run.md", True),
+                ("docs/adr/ADR-NNN.md", "docs/adr/ADR-007.md", True),
+                ("docs/NN/", "docs/07/a.md", True),
+                ("docs/NN/", "docs/077/a.md", False),
+                ("a.b/NNNN.md", "aXb/0001.md", False),
+                ("a/N-x.md", "a/1-x.md", False),
+                ("README.md", "READ12.md", False),
+                ("docs/NOTES.md", "docs/12345.md", False),
+                ("CONNECT.md", "CO12ECT.md", False)):
+            self.assertEqual(pc.covers(plan_path, changed), wanted, (plan_path, changed))
+
+    def test_a_placeholder_path_is_no_out_of_scope_change(self):
+        units = [("U1", ["docs/decisions/NNNN-x.md"])]
+        result = pc.coverage(units, ["docs/decisions/0084-x.md"])
+        self.assertEqual(result["units"][0]["status"], "files changed")
+        self.assertEqual(result["out_of_scope"], [])
+        result = pc.coverage(units, ["docs/decisions/0084-y.md"])
+        self.assertEqual(result["units"][0]["status"], "not done")
+        self.assertEqual(result["units"][0]["missing"], ["docs/decisions/NNNN-x.md"])
+        self.assertEqual(result["out_of_scope"], ["docs/decisions/0084-y.md"])
+
+    def test_the_command_passes_a_plan_with_a_placeholder(self):
+        folder = self.temp()
+        plan = folder / "plan.md"
+        plan.write_text("# Plan\n\n## Units and files\n\n| Unit | Item | Files |\n|---|---|---|\n"
+                        "| U1 | #1 | `docs/decisions/NNNN-x.md` |\n")
+        diff = folder / "pr.diff"
+        diff.write_text("diff --git a/docs/decisions/0084-x.md b/docs/decisions/0084-x.md\n"
+                        "new file mode 100644\n--- /dev/null\n+++ b/docs/decisions/0084-x.md\n@@ -0,0 +1 @@\n+x\n")
+        result = run(plan, diff)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("out of scope change", result.stdout)
+
     def test_out_of_scope_and_run_files(self):
         changed = ["myapp/export.py", "WORKLIST.md", "notes/2026-02-01-sample/x.md", "myapp/invoice.py"]
         result = pc.coverage(units_of(), changed, RUN_NAME)

@@ -58,7 +58,7 @@ class PlanDirTest(unittest.TestCase):
         text = self.copy_rule()
         for phrase in ("**Plan copy.** Plan folder in the repository: `none`. If no folder is named there, this rule "
                        "asks for no copy.",
-                       'test ! -L "<worktree>/<plan folder>/<run folder>-<group>-plan.md" && '
+                       '[ ! -L "<worktree>/$part" ] || exit 1',
                        'cp "<orchestration folder>/<project>/<run folder>/plans/<group>-plan.md" '
                        '"<worktree>/<plan folder>/<run folder>-<group>-plan.md"',
                        "add -f --", "Do not edit the copy", "do not pass `--no-verify`",
@@ -70,7 +70,7 @@ class PlanDirTest(unittest.TestCase):
         self.assertLess(rules.index(text), rules.index("\n4. **Local gate"))
 
     def test_the_copy_command_stops_at_a_link(self):
-        command = next(part for part in self.copy_rule().split("`") if part.startswith("mkdir -p "))
+        command = next(part for part in self.copy_rule().split("`") if "mkdir -p " in part)
         for name in ("plain", "linked folder", "linked parent", "linked file"):
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 base = Path(folder)
@@ -96,7 +96,7 @@ class PlanDirTest(unittest.TestCase):
                     text = text.replace(slot, str(value))
                 result = subprocess.run(["sh", "-c", text], capture_output=True, text=True)
                 self.assertEqual(result.returncode == 0, name == "plain", result.stderr)
-                self.assertEqual([path for path in outside.rglob("*") if path.is_file()], [])
+                self.assertEqual(list(outside.iterdir()), [])
                 if name == "plain":
                     self.assertEqual((tree / "docs/plans/run-A-plan.md").read_text(encoding="utf-8"), "# Plan\n")
 

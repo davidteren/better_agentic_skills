@@ -166,7 +166,7 @@ line. Do not use context retrieval or read the working files.
    "Build" cell. Write the alias as the config has it (`opus`), not a version name. The effort rules do not change.
    In "Why each model", write "from config (`model_planner`, project file)" for such a cell, with the key and the
    file that apply. A key that `show` printed as `not set (default)` changes nothing. When the "Plan fallback" cell
-   would name the same model as the "Plan" cell, write `wait`.
+   would name the same model as the "Plan" cell, or a stronger one, write `wait`.
 
    Write the line "Verifier model and effort" below the table of `WORKLIST.md`: the value of `model_verifier`, else
    the middle-tier model, at `medium`. When `model_verifier` is set, do not add the note "verify on the strongest

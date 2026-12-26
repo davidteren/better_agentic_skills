@@ -38,7 +38,7 @@ class PrepareTextTest(unittest.TestCase):
     def test_the_prepare_skill_applies_the_config(self):
         text = read(PREPARE)
         for words in ("wins over the tier rules of this step", "Verifier model and effort",
-                      "does not change the terminal line", "not a version name",
+                      "does not change the terminal line", "not a version name", "or a stronger one, write `wait`",
                       'do not add the note "verify on the strongest model" to any group'):
             self.assertIn(words, text)
 
@@ -98,7 +98,11 @@ class OrchestratorTextTest(unittest.TestCase):
         path = TEMPLATES / "ORCHESTRATOR.integration-branch.md"
         self.assertIn('This planner has no row. Start it on the model and effort of the "Plan" cell of the first group',
                       section(path, "Phase 1: plan"))
-        self.assertIn("the planner for the merge order, which has no row", section(path, "How helpers run"))
+        text = section(path, "How helpers run")
+        for words in ("the planner for the merge order, which has no row",
+                      "The planner for the merge order has no row: put the note in the row of the group",
+                      "(`waiting`, with its condition, when the row said `waiting`)"):
+            self.assertIn(words, text)
 
     def test_the_verifier_takes_the_model_of_the_worklist(self):
         self.assert_section("Verify step", [

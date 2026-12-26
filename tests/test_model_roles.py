@@ -131,6 +131,7 @@ class OrchestratorTextTest(unittest.TestCase):
         for words in ("planners, builders and verifiers get the model and effort that `WORKLIST.md` names",
                       "verifying on <model> at <effort>", "model <model> refused for the <role>",
                       "no helper starts on another model",
+                      "A group whose verifier model was refused has its own text, and `<m>` does not count it",
                       'change the sentence "Model for the orchestrator session" in `ORCHESTRATOR.md`'):
             self.assertIn(words, text)
 

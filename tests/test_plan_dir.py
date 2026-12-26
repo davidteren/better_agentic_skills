@@ -143,7 +143,8 @@ class PlanDirTest(unittest.TestCase):
     def test_the_prepare_skill_fills_only_a_set_folder(self):
         text = flat(PREPARE_SKILL)
         for phrase in ("Plan folder: read the `plan_dir:` line", "If it says `not set`, change nothing",
-                       "Plan folder in the repository: `<folder>`.", "check-ignore -v",
+                       "Plan folder in the repository: `<folder>`.",
+                       'check-ignore -v -- "<folder>/<run folder>-<group>-plan.md"`',
                        "a line whose pattern does not start with `!`"):
             self.assertIn(phrase, text)
 

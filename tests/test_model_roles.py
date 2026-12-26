@@ -120,7 +120,7 @@ class OrchestratorTextTest(unittest.TestCase):
                           "`blocked: review-loop` or `pr-open #N (not verified: model <model> refused)`,"):
                 with self.subTest(file=name, words=words):
                     self.assertIn(words, text)
-        self.assertIn('"not verified: model <model> refused", the run needs the user',
+        self.assertIn('"not verified: model <model> refused" needs the user at any time',
                       read(SKILLS / "ba-orchestration-status" / "SKILL.md"))
 
     def test_the_default_tier_stays(self):

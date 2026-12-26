@@ -18,7 +18,7 @@ Every plan runs on the strongest model at `high`. Every build runs one tier lowe
 
 Planners start as the `ba-planner` agent and builders as the `ba-builder` agent of the `ba-orchestration` plugin. The model and effort in this table are passed on each call and win over the agent files. They also win over the config. A cell that you change here applies from the next helper start.
 
-Verifier model and effort: <verifier model>, `medium`. Each verifier starts as the `ba-run-verifier` agent on this model and effort. A group whose notes say "verify on the strongest model" is the exception. The prepare step writes that note for a risky group only when `model_verifier` is not set. You can add it to a row by hand.
+Verifier model and effort: <verifier model>, `medium`. Each verifier starts as the `ba-run-verifier` agent on this model and effort. A group whose notes say "verify on the strongest model" is the exception. The prepare step writes that note for a risky group only when `model_verifier` is not set. You can add it by hand to the entry of the group under "Notes for each group".
 
 ## Why each model
 

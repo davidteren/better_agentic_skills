@@ -171,7 +171,8 @@ line. Do not use context retrieval or read the working files.
    Write the line "Verifier model and effort" below the table of `WORKLIST.md`: the value of `model_verifier`, else
    the middle-tier model, at `medium`. When `model_verifier` is set, do not add the note "verify on the strongest
    model" to any group: the key applies to every group. A person who wants the stronger verifier for one group writes
-   that note in its row. In "Why each model", name each group that would have got the note.
+   that note in the entry of the group under "Notes for each group". In "Why each model", name each group that would
+   have got the note.
 7. **Write the run folder** `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` with `README.md`,
    `WORKLIST.md`, `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `returns/`, `briefs/` and
    `run-config.yml` (the lenses and stage skills of this run). The date is today.

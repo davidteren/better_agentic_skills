@@ -51,6 +51,9 @@ class PrepareTextTest(unittest.TestCase):
         text = read(TEMPLATES / "WORKLIST.md")
         self.assertIn("Verifier model and effort: <verifier model>, `medium`.", text)
         self.assertIn("They also win over the config.", text)
+        # The verify step reads the group's notes, so each file names that place for the verifier note.
+        self.assertIn('by hand to the entry of the group under "Notes for each group"', text)
+        self.assertIn('that note in the entry of the group under "Notes for each group"', read(PREPARE))
         # Scripts read this table, so the verifier model is a line and not a column.
         self.assertIn(TABLE_HEADER, (TEMPLATES / "WORKLIST.md").read_text(encoding="utf-8").splitlines())
 
@@ -78,7 +81,12 @@ class OrchestratorTextTest(unittest.TestCase):
     def test_each_start_uses_the_worklist_and_a_refused_model_blocks(self):
         self.assert_section("How helpers run", [
             "Two starts take another model",
-            'Make the line "Model and effort for this helper" of the brief say the same model and effort',
+            'Make the line "Model and effort for this helper" of the brief say the model in the words of `WORKLIST.md`',
+            "For a cell that holds a model name, pass the alias of its family.",
+            'change the "<cell>" cell of this row, set the status to <status>, then start the run again',
+            'For <cell>, write "Plan", "Build" or "Plan fallback"',
+            'If the refused model came from the line: "change the line "Verifier model and effort", then',
+            'remove the note "verify on the strongest model" from the notes of this group',
             "Never start a helper on another model without a sign",
             "model <model> refused: <group> <role>: <message>",
             "the one status that the row had before you started the helper",
@@ -96,6 +104,8 @@ class OrchestratorTextTest(unittest.TestCase):
         for name in ORCHESTRATORS:
             text = read(TEMPLATES / name)
             for words in ("needs David (<v> verifier model refused: change the line",
+                          "For a group blocked by a refused model, the action is the one in the row note",
+                          "give the way back of the row note",
                           "`blocked: review-loop` or `pr-open #N (not verified: model <model> refused)`,"):
                 with self.subTest(file=name, words=words):
                     self.assertIn(words, text)

@@ -203,7 +203,9 @@ def _plan_dir(value, quoted, path, number):
                                         "('%s')." % value)
     folder = value[:-1] if value.endswith("/") else value
     parts = folder.split("/")
-    if value[0] in "/~-" or any(part in ("", ".", "..") for part in parts) or parts[0].lower() == ".git":
+    # ":" at the start and "*", "?" and "[" are pathspec signs for the "git add" of the builder.
+    if (value[0] in "/~-:" or any(char in value for char in "*?[") or parts[0].lower() == ".git"
+            or any(part in ("", ".", "..") for part in parts)):
         raise ConfigError(path, number, "'plan_dir' must be a folder inside the repository, relative to its root, "
                                         "for example docs/plans ('%s')" % value)
     if folder.lower() == "none":

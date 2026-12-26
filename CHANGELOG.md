@@ -2,6 +2,16 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.8.28 (24 Dec 2026)
+
+`record` refuses a second hand-back that kept its `ended_at`, the file check reads a digit placeholder in a plan path, and the verifier rules name a group with more than one pull request (issues #70, #52 and #71).
+
+- `handback.py record` stops with exit 1 and writes no line when a record keeps the `ended_at` and the `fix_rounds` of a recorded line and the cost numbers of the call (`context_tokens`, `tool_uses`, `duration_ms`) differ from that line (issue #70). The message says what to do: continue if `runs.jsonl` holds a line with the numbers of the call, else write the line with `record-missing`. A record that fails the check, in such a call, now gets its errors with exit 1. Before, `record` answered "already recorded" with exit 0, and the cost of the second hand-back was lost without a sign.
+- The "already recorded" answer of `record` now ends with one sentence that says what to do when the hand-back was not recorded before (issue #70). The answer still starts with "already recorded".
+- `plan_coverage.py` reads a run of two or more `N`, `YYYYMMDDHHMMSS`, `YYYYMMDD` and `YYYY-MM-DD` in a plan path as that many digits, when no letter or digit is next to it (issue #52). Before, a plan path such as `docs/decisions/NNNN-x.md` gave a unit that was "not done" and an "out of scope change" for `docs/decisions/0084-x.md`. Every other path is an exact match, as before. The rules for a planner and for a verifier name the placeholder.
+- The rules for a verifier name a group with more than one pull request: one read that fails makes the result `unknown` with no head commit, each unit gets one status for the whole group, the labels of each pull request are checked, `verified` needs `prs` to name each one, and the report lists each pull request with its head commit (issue #71). Before, the numbered rules spoke of one pull request only.
+- The "One verifier" row of the "Budget" table and the retro name that case: the cap stays the same until a run measures such a group, and the retro gives the number of pull requests and their changed lines (issue #71).
+
 ## 0.8.27 (24 Dec 2026)
 
 The learn step keeps the note of a verifier out of a plugin lesson, and it reads a large pull request to its end (issues #88 and #86).

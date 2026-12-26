@@ -194,7 +194,8 @@ class ParseTest(unittest.TestCase):
     def test_plan_dir_refuses_a_path_outside_the_repository(self):
         for value in ("/abs/plans", "~/plans", "../plans", "docs/../plans", "./plans", "docs//plans", ".",
                       ".git/plans", ".GIT", "-plans", "none", "None", "none/", '"docs/my plans"', "true", "/", "",
-                      ":/plans", ":plans", "docs/*", "docs/pl?ns", "docs/[ab]"):
+                      ":/plans", ":plans", "docs/*", "docs/pl?ns", "docs/[ab]",
+                      "docs/a&b", "docs/a;b", "docs/plans(old)", "docs/{a,b}", "docs/a|b", "docs/a>b", "docs/a!"):
             with self.subTest(value=value), self.assertRaises(ba_config.ConfigError) as caught:
                 self.parse("plan_dir: %s\n" % value)
             self.assertIn("plan_dir", str(caught.exception))

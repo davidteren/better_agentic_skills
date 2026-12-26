@@ -307,6 +307,21 @@ class PlanCopyTest(unittest.TestCase):
                 self.assertEqual(code, 1, out)
                 self.assertIn("plan copy: missing from the diff: " + self.COPY, out)
 
+    def test_a_copy_that_is_renamed_away_is_missing(self):
+        head = "diff --git a/{0} b/{1}\nsimilarity index 100%\nrename from {0}\nrename to {1}\n"
+        code, out = self.check(head.format(self.COPY, "docs/old.md") + self.code(), "--plan-copy", self.COPY)
+        self.assertEqual(code, 1, out)
+        self.assertIn("plan copy: missing from the diff: " + self.COPY, out)
+        code, out = self.check(head.format("docs/old.md", self.COPY) + self.code(), "--plan-copy", self.COPY)
+        self.assertIn("plan copy: not compared", out)
+
+    def test_the_copy_is_no_work_of_a_unit_that_names_its_folder(self):
+        plan = self.TEXT.replace("a.py", "docs/")
+        self.assertNotEqual(plan, self.TEXT)
+        code, out = self.check(added(self.COPY, plan), "--plan-copy", self.COPY, plan=plan)
+        self.assertEqual(code, 1, out)
+        self.assertIn("not done", out)
+
     def test_a_copy_that_replaces_a_link_is_compared(self):
         head = "diff --git a/{0} b/{0}\ndeleted file mode 120000\nindex 1111111..0000000\n".format(self.COPY)
         code, out = self.check(head + added(self.COPY, self.TEXT) + self.code(), "--plan-copy", self.COPY)

@@ -144,10 +144,15 @@ def file_sections(diff_text):
     return [(lines[:start], lines[start + 1:]) for lines, start in zip(sections, starts)]
 
 
-def deletes_file(diff_text, path):
-    """Return True when each section of the diff for path deletes the file."""
+def removes_file(diff_text, path):
+    """Return True when each section of the diff for path deletes the file or renames it to another path."""
+    def removes(header):
+        return any(line.startswith("deleted file mode ")
+                   or (line.startswith("rename from ") and unquote(line[len("rename from "):]) == path)
+                   for line in header)
+
     headers = [header for header, _ in file_sections(diff_text) if path in changed_files("\n".join(header))]
-    return bool(headers) and all(any(line.startswith("deleted file mode ") for line in header) for header in headers)
+    return bool(headers) and all(removes(header) for header in headers)
 
 
 def added_file_text(diff_text, path):
@@ -170,7 +175,7 @@ def added_file_text(diff_text, path):
 
 
 def plan_copy_state(plan_text, diff_text, changed, path):
-    if path not in changed or deletes_file(diff_text, path):
+    if path not in changed or removes_file(diff_text, path):
         return "missing"
     text = added_file_text(diff_text, path)
     if text is None:
@@ -193,7 +198,8 @@ def coverage(units, changed, run_name=None, plan_copy=None):
             outside.append(path)
     rows = []
     for unit, paths in (units or []):
-        missing = [p for p in paths if not any(covers(p, c) for c in changed)]
+        # The copy is no work of a unit: it counts only for a unit that names the file itself.
+        missing = [p for p in paths if not any(covers(p, c) for c in changed if c != plan_copy or p == plan_copy)]
         if not paths:
             status = "not checked"
         elif not missing:

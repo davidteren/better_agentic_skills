@@ -86,7 +86,7 @@ Say it in the user's words: a `fresh` lock means the run is running. A `stale` l
    A folder whose name starts with `.` is not a run, and `gates/` is not one either: it holds the gate records of
    reviews outside a run. Skip both.
 3. Sessions. In the desktop app, load `mcp__ccd_session_mgmt__list_sessions` with ToolSearch and call it. Match a
-   session to a run by its title (`Orchestrator: <project> <run>`, `<project> <group>: plan` or `: build`,
+   session to a run by its title (`Orchestrator: <project> <run>`, `<project> <group>: plan`, `: build` or `: verify`,
    `ba-orchestration-run ...`) or its branch. If the session tool is missing, including when this subagent
    cannot load it, skip sources 3 and 4 and say so with the line in "With no session tool". Do not skip that
    line. The other sources give a full answer.

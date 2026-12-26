@@ -235,7 +235,8 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/H
    Then name the session `Orchestrator: <project> <run folder name>`, for example
    `Orchestrator: myapp 2026-01-15-billing-fixes`. In the desktop app, set it with the session-title tool
    (`mcp__ccd_session_mgmt__set_session_title`, load it with ToolSearch). Elsewhere, print the `/rename` command.
-   A session you start for a helper gets the name `<project> <group id>: plan` or `<project> <group id>: build`,
+   A session you start for a helper gets the name `<project> <group id>: plan`, `<project> <group id>: build`
+   or `<project> <group id>: verify`,
    for example `myapp A1: build`.
 2. Do the steps of "Every start, in order": the lock, the queue row, the tools, the state, then read
    `ORCHESTRATOR.md` and the files it names. The order is written there once.

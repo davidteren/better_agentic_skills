@@ -99,9 +99,12 @@ class OrchestratorTextTest(unittest.TestCase):
         self.assertIn('This planner has no row. Start it on the model and effort of the "Plan" cell of the first group',
                       section(path, "Phase 1: plan"))
         self.assertIn('its fallback is the "Plan fallback" cell of the same group', section(path, "Phase 1: plan"))
+        self.assertIn('When no "Plan" cell names a model, take the value of `model_planner`', section(path, "Phase 1: plan"))
         text = section(path, "How helpers run")
         for words in ("the planner for the merge order, which has no row",
-                      "The planner for the merge order has no row: put the note in the row of the group",
+                      "Only a refused planner for the merge order stops the whole run",
+                      "This planner has no row: put the note in the row of the group",
+                      "When no cell named it, set no group to `blocked`",
                       "(`waiting`, with its condition, when the row said `waiting`)"):
             self.assertIn(words, text)
 
@@ -150,7 +153,8 @@ class DocsTextTest(unittest.TestCase):
         self.assertIn("Or a helper start refused its model.", read(PLUGIN / "docs" / "FILES.md"))
         text = read(PLUGIN / "README.md")
         for words in ("the orchestrator does not pick another model itself",
-                      'no group gets the note "verify on the strongest model"',
+                      'adds the note "verify on the strongest model" to no group. You can still add it by hand.',
+                      'the "Plan", "Plan fallback" and "Build" cells',
                       "The `model_` keys in a real run."):
             self.assertIn(words, text)
         self.assertIn("The `model_` keys in the config set a model for each role", read(ROOT / "README.md"))

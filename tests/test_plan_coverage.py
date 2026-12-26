@@ -298,6 +298,27 @@ class PlanCopyTest(unittest.TestCase):
         self.assertIn("plan copy: missing from the diff: " + self.COPY, out)
         self.assertIn("file check: findings (plan copy: 1)\n", out)
 
+    def test_a_deleted_copy_is_missing(self):
+        head = "diff --git a/{0} b/{0}\ndeleted file mode 100644\nindex 1111111..0000000\n".format(self.COPY)
+        text = "--- a/%s\n+++ /dev/null\n@@ -1,2 +0,0 @@\n-# Plan\n-text\n" % self.COPY
+        for name, section in (("with text", head + text), ("empty", head)):
+            with self.subTest(name):
+                code, out = self.check(section + self.code(), "--plan-copy", self.COPY)
+                self.assertEqual(code, 1, out)
+                self.assertIn("plan copy: missing from the diff: " + self.COPY, out)
+
+    def test_a_copy_that_replaces_a_link_is_compared(self):
+        head = "diff --git a/{0} b/{0}\ndeleted file mode 120000\nindex 1111111..0000000\n".format(self.COPY)
+        code, out = self.check(head + added(self.COPY, self.TEXT) + self.code(), "--plan-copy", self.COPY)
+        self.assertEqual(code, 0, out)
+        self.assertIn("plan copy: same as the plan", out)
+
+    def test_an_empty_diff_says_nothing_about_the_copy(self):
+        code, out = self.check("", "--plan-copy", self.COPY)
+        self.assertEqual(code, 1)
+        self.assertIn("file check: not checked", out)
+        self.assertNotIn("plan copy:", out)
+
     def test_a_changed_copy_is_a_finding(self):
         diff = added(self.COPY, self.TEXT.replace("# Plan", "# The plan")) + self.code()
         code, out = self.check(diff, "--plan-copy", self.COPY)

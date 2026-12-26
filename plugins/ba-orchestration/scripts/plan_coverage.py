@@ -6,8 +6,8 @@ Usage:
 
 It reads the plan and the diff and prints one line per unit, then each changed
 file that the plan does not name, and each run-folder file. It writes nothing.
-It reads file names only: it never says that a unit is done. A verifier reads
-the diff next.
+It reads file names only, and with --plan-copy also the text of that one file:
+it never says that a unit is done. A verifier reads the diff next.
 
 --run-name is the name of the run folder, for example 2026-01-15-billing-fixes.
 A changed path with that name as one of its parts is a run-folder file. So is a
@@ -23,7 +23,9 @@ run-folder file, and one line says if its text is the same as the plan.
 Exit codes:
   0 nothing found. Units the plan names no file for are listed as
     "not checked", and the last line counts them; they do not change the code.
-  1 findings, or the whole check did not run ("file check: not checked").
+    A plan copy that was not compared is listed too, and it does not change the code.
+  1 findings (also a plan copy that is missing or differs), or the whole check
+    did not run ("file check: not checked").
   2 wrong use, or something is broken.
 
 Python 3.9 or later, standard library only.
@@ -129,21 +131,33 @@ def covers(plan_path, changed):
     return changed == plan_path or changed.startswith(plan_path.rstrip("/") + "/")
 
 
-def added_file_text(diff_text, path):
-    """Return the text of path when the diff adds it as one whole new file, else None."""
+def file_sections(diff_text):
+    """Return (header lines, lines after the first "@@" line) for each file section of the diff."""
     sections = []
     for line in diff_text.split("\n"):
         if line.startswith("diff --git "):
             sections.append([])
         if sections:
             sections[-1].append(line)
+    starts = [next((index for index, line in enumerate(lines) if line.startswith("@@")), len(lines))
+              for lines in sections]
+    return [(lines[:start], lines[start + 1:]) for lines, start in zip(sections, starts)]
+
+
+def deletes_file(diff_text, path):
+    """Return True when each section of the diff for path deletes the file."""
+    headers = [header for header, _ in file_sections(diff_text) if path in changed_files("\n".join(header))]
+    return bool(headers) and all(any(line.startswith("deleted file mode ") for line in header) for header in headers)
+
+
+def added_file_text(diff_text, path):
+    """Return the text of path when the diff adds it as one whole new file, else None."""
     found = []
-    for lines in sections:
-        start = next((index for index, line in enumerate(lines) if line.startswith("@@")), len(lines))
-        names = [line.split("\t")[0] for line in lines[:start]]
+    for header, body in file_sections(diff_text):
+        names = [line.split("\t")[0] for line in header]
         new = [unquote(name[4:]) for name in names if name.startswith("+++ ")]
         if new == ["b/" + path]:
-            found.append(("--- /dev/null" in names, lines[start + 1:]))
+            found.append(("--- /dev/null" in names, body))
     if len(found) != 1 or not found[0][0]:
         return None
     text = []
@@ -156,7 +170,7 @@ def added_file_text(diff_text, path):
 
 
 def plan_copy_state(plan_text, diff_text, changed, path):
-    if path not in changed:
+    if path not in changed or deletes_file(diff_text, path):
         return "missing"
     text = added_file_text(diff_text, path)
     if text is None:
@@ -255,7 +269,7 @@ def check(plan_path, diff_path, run_name=None, plan_copy=None):
     elif not any(paths for _, paths in units):
         why = 'the "Units and files" table names no file. Check the units by reading the plan.'
     result = coverage(None if why else units, changed, run_name, plan_copy)
-    if plan_copy is not None:
+    if plan_copy is not None and changed:
         result["plan_copy"] = (plan_copy_state(plan_text, diff_text, changed, plan_copy), plan_copy)
     code, lines = render(result, len(changed), why)
     return code, "\n".join(lines)

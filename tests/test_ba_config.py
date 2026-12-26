@@ -195,7 +195,8 @@ class ParseTest(unittest.TestCase):
         for value in ("/abs/plans", "~/plans", "../plans", "docs/../plans", "./plans", "docs//plans", ".",
                       ".git/plans", ".GIT", "-plans", "none", "None", "none/", '"docs/my plans"', "true", "/", "",
                       ":/plans", ":plans", "docs/*", "docs/pl?ns", "docs/[ab]",
-                      "docs/a&b", "docs/a;b", "docs/plans(old)", "docs/{a,b}", "docs/a|b", "docs/a>b", "docs/a!", "#plans", '"#plans"',
+                      "docs/a&b", "docs/a;b", "docs/plans(old)", "docs/{a,b}", "docs/a|b", "docs/a>b", "docs/a!",
+                      "docs/$plans", "docs/`plans`", "docs/a\\b", "#plans", '"#plans"',
                       "docs/.git", "a/.GIT/b"):
             with self.subTest(value=value), self.assertRaises(ba_config.ConfigError) as caught:
                 self.parse("plan_dir: %s\n" % value)

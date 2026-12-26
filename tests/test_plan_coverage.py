@@ -243,7 +243,7 @@ class PlanCoverageTest(unittest.TestCase):
 
 def added(path, text, last_newline=True):
     """The diff section of a new file, as git writes it."""
-    lines = text.rstrip("\n").split("\n")
+    lines = (text[:-1] if text.endswith("\n") else text).split("\n")
     return ("diff --git a/%s b/%s\nnew file mode 100644\nindex 0000000..1111111\n--- /dev/null\n+++ b/%s\n"
             "@@ -0,0 +1,%d @@\n" % (path, path, path, len(lines))
             + "".join("+%s\n" % line for line in lines)
@@ -313,7 +313,30 @@ class PlanCopyTest(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("plan copy: missing from the diff: " + self.COPY, out)
         code, out = self.check(head.format("docs/old.md", self.COPY) + self.code(), "--plan-copy", self.COPY)
+        self.assertEqual(code, 1, out)
         self.assertIn("plan copy: not compared", out)
+        self.assertIn("file check: findings (out of scope: 1", out)  # docs/old.md, not the copy
+
+    def test_the_last_section_of_joined_diffs_gives_the_state(self):
+        copy, code_file = added(self.COPY, self.TEXT), self.code()
+        gone = "diff --git a/{0} b/{0}\ndeleted file mode 100644\n--- a/{0}\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n"
+        moved = "diff --git a/{0} b/docs/old.md\nsimilarity index 100%\nrename from {0}\nrename to docs/old.md\n"
+        for name, later in (("deleted", gone), ("renamed", moved)):
+            with self.subTest(name):
+                code, out = self.check(copy + code_file + later.format(self.COPY), "--plan-copy", self.COPY)
+                self.assertEqual(code, 1, out)
+                self.assertIn("plan copy: missing from the diff: " + self.COPY, out)
+        code, out = self.check(gone.format(self.COPY) + copy + code_file, "--plan-copy", self.COPY)
+        self.assertEqual(code, 0, out)
+        self.assertIn("plan copy: same as the plan", out)
+
+    def test_an_added_empty_line_at_the_end_is_a_change(self):
+        code, out = self.check(added(self.COPY, self.TEXT + "\n") + self.code(), "--plan-copy", self.COPY)
+        self.assertEqual(code, 1, out)
+        self.assertIn("plan copy: differs from the plan", out)
+        plan = self.TEXT + "\n"
+        code, out = self.check(added(self.COPY, plan) + self.code(), "--plan-copy", self.COPY, plan=plan)
+        self.assertEqual(code, 0, out)
 
     def test_the_copy_is_no_work_of_a_unit_that_names_its_folder(self):
         plan = self.TEXT.replace("a.py", "docs/")

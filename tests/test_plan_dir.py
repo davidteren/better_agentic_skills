@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -57,6 +58,7 @@ class PlanDirTest(unittest.TestCase):
         text = self.copy_rule()
         for phrase in ("**Plan copy.** Plan folder in the repository: `none`. If no folder is named there, this rule "
                        "asks for no copy.",
+                       'test ! -L "<worktree>/<plan folder>/<run folder>-<group>-plan.md" && '
                        'cp "<orchestration folder>/<project>/<run folder>/plans/<group>-plan.md" '
                        '"<worktree>/<plan folder>/<run folder>-<group>-plan.md"',
                        "add -f --", "Do not edit the copy", "do not pass `--no-verify`",
@@ -66,6 +68,37 @@ class PlanDirTest(unittest.TestCase):
         rules = section("Rules for a builder")
         self.assertLess(rules.index("\n3. **One commit per item.**"), rules.index(text))
         self.assertLess(rules.index(text), rules.index("\n4. **Local gate"))
+
+    def test_the_copy_command_stops_at_a_link(self):
+        command = next(part for part in self.copy_rule().split("`") if part.startswith("mkdir -p "))
+        for name in ("plain", "linked folder", "linked parent", "linked file"):
+            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
+                base = Path(folder)
+                tree, outside = base / "tree", base / "outside"
+                plan = base / "orch" / "app" / "run" / "plans" / "A-plan.md"
+                for path in (tree, outside, plan.parent):
+                    path.mkdir(parents=True)
+                plan.write_text("# Plan\n", encoding="utf-8")
+                subprocess.run(["git", "init", "-q", str(tree)], check=True)
+                if name == "linked parent":
+                    (tree / "docs").symlink_to(outside)
+                else:
+                    (tree / "docs").mkdir()
+                if name == "linked folder":
+                    (tree / "docs" / "plans").symlink_to(outside)
+                if name == "linked file":
+                    (tree / "docs" / "plans").mkdir()
+                    (tree / "docs" / "plans" / "run-A-plan.md").symlink_to(outside / "x.md")
+                text = command
+                for slot, value in (("<orchestration folder>", base / "orch"), ("<project>", "app"),
+                                    ("<run folder>", "run"), ("<group>", "A"), ("<worktree>", tree),
+                                    ("<plan folder>", "docs/plans")):
+                    text = text.replace(slot, str(value))
+                result = subprocess.run(["sh", "-c", text], capture_output=True, text=True)
+                self.assertEqual(result.returncode == 0, name == "plain", result.stderr)
+                self.assertEqual([path for path in outside.rglob("*") if path.is_file()], [])
+                if name == "plain":
+                    self.assertEqual((tree / "docs/plans/run-A-plan.md").read_text(encoding="utf-8"), "# Plan\n")
 
     def test_the_templates_hold_the_safe_value(self):
         self.assertEqual(flat(RULES).count("Plan folder in the repository: `none`."), 1)

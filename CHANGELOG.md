@@ -19,7 +19,7 @@ A project can name its own review lenses and one skill for each stage of a run. 
 - `ba-run-verifier` gets the Skill tool, for a `stage_verify` skill.
 - A run that was prepared before this version has no `run-config.yml` and keeps its own `RULES.md` and `ORCHESTRATOR.md`, so it runs with the default lenses and no stage skill.
 - New project setting `plan_dir` (issue #64). With it, the builder commits a copy of each group's plan to `<plan_dir>/<run folder>-<group>-plan.md` as its first commit, and the run folder keeps a pointer in `plans/<group>-plan-pointer.md`. With no `plan_dir`, nothing changes.
-- `plan_coverage.py` has a new option `--plan-copy PATH`. The plan copy is no out of scope change and no run-folder file. The check compares the copy with the plan and reports a copy that is missing or different.
+- `plan_coverage.py` has a new option `--plan-copy PATH`. The plan copy is neither an out-of-scope change nor a run-folder file. The check compares the copy with the plan and reports a copy that is missing or different.
 - The verifier record has a new optional field `plan_copy`. A copy that is missing or different, with no reason in the builder's report, makes the result `needs-fix`.
 - The setting is read when a run is prepared. A run that was prepared before this version makes no copy.
 - The hard stop on run-folder files names this one exception.

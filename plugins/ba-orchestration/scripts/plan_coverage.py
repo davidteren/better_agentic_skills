@@ -145,14 +145,17 @@ def file_sections(diff_text):
 
 
 def removes_file(diff_text, path):
-    """Return True when each section of the diff for path deletes the file or renames it to another path."""
+    """Return True when the last section of the diff for path deletes the file or renames it to another path.
+
+    The diffs of a stack can stand in one file, the lowest first, so the last section gives the final state.
+    """
     def removes(header):
         return any(line.startswith("deleted file mode ")
                    or (line.startswith("rename from ") and unquote(line[len("rename from "):]) == path)
                    for line in header)
 
     headers = [header for header, _ in file_sections(diff_text) if path in changed_files("\n".join(header))]
-    return bool(headers) and all(removes(header) for header in headers)
+    return bool(headers) and removes(headers[-1])
 
 
 def added_file_text(diff_text, path):
@@ -180,7 +183,8 @@ def plan_copy_state(plan_text, diff_text, changed, path):
     text = added_file_text(diff_text, path)
     if text is None:
         return "not compared"
-    return "same" if text.rstrip("\n") == plan_text.rstrip("\n") else "differs"
+    # The text from the diff has no last newline, so take only that one from the plan: more empty lines count.
+    return "same" if text == re.sub(r"\n\Z", "", plan_text) else "differs"
 
 
 def coverage(units, changed, run_name=None, plan_copy=None):

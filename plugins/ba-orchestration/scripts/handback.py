@@ -394,14 +394,41 @@ def later_fix_round(record, line):
     return TYPES["integer"](new) and TYPES["integer"](old) and new > old
 
 
-def recorded_state(runs_path, record):
-    """Return (state, old_helper_id). state is "new", "same" or "earlier-helper".
+NOTICE_FIELDS = ("context_tokens", "tool_uses", "duration_ms")
+SAME_HINT = ("If you did not record this hand-back before, this file is the record of an earlier hand-back: "
+             "write the line with record-missing.")
+OTHER_NUMBERS = ("%s: runs.jsonl holds a line with this group, role and ended_at (%s), and the cost numbers of this "
+                 "call (context_tokens, tool_uses, duration_ms) differ from that line. record adds no line, so that "
+                 "one hand-back does not count two times. Check the numbers of this call against the notice of "
+                 "the helper. If runs.jsonl holds a line of this group, role and helper id with these numbers, this "
+                 "hand-back is recorded: continue. If not, the helper handed back again and kept its ended_at: "
+                 "write the line of this hand-back with record-missing, with the same number flags and the "
+                 "helper id.")
 
-    A line with the same group, role and ended_at is the same hand-back record. It is the record of an
-    earlier helper when this call names a helper id and the line holds another id or none.
+
+def other_notice(record, line):
+    """True when the call and the line both hold a number of the helper's notice, and one differs."""
+    return any(record.get(key) is not None and line.get(key) is not None and record[key] != line[key]
+               for key in NOTICE_FIELDS)
+
+
+def same_message(record):
+    return "already recorded: %s %s %s. %s" % (
+        record.get("group"), record.get("role"), record.get("ended_at"), SAME_HINT)
+
+
+def recorded_state(runs_path, record):
+    """Return (state, old_helper_id). state is "new", "same", "earlier-helper" or "other-numbers".
+
+    A line with the same group, role and ended_at is the same hand-back record, unless its fix_rounds or a
+    cost number says otherwise (see below). It is the record of an earlier helper when this call names a
+    helper id and the line holds another id or none.
     When this call names no helper id, the two cannot be told apart, and the line counts as the same.
     A line with the same ended_at and a lower fix_rounds is an earlier hand-back, not this one. This holds
     for any helper id.
+    It is "other-numbers" when the call and the line both hold a cost number of the helper's notice
+    (context_tokens, tool_uses, duration_ms) and one differs from the line with this ended_at: one hand-back
+    has one notice, so this is another hand-back that kept its ended_at.
     """
     for line in read_lines(runs_path):
         if (line.get("group"), line.get("role"), line.get("ended_at")) != (
@@ -413,6 +440,8 @@ def recorded_state(runs_path, record):
         new_id = record.get("helper_id")
         if new_id is not None and old_id != new_id:
             return "earlier-helper", old_id
+        if other_notice(record, line):
+            return "other-numbers", old_id
         return "same", old_id
     return "new", None
 
@@ -668,7 +697,7 @@ def cmd_record(args):
     if errors:
         # A line recorded under older rules stays recorded, even if today's check would refuse its file.
         if isinstance(record, dict) and recorded_state(runs, record)[0] == "same":
-            return 0, "already recorded: %s %s %s" % (record.get("group"), record.get("role"), record.get("ended_at"))
+            return 0, same_message(record)
         return 1, _errors_message(path, errors, USE_MISSING)
     with runs_lock(runs):
         kept = keep_lens_state(record, runs)
@@ -689,7 +718,9 @@ def cmd_record(args):
                        % (path, record["group"], record["role"], wanted, USE_MISSING))
         state, old_id = recorded_state(runs, record)
         if state == "same":
-            return 0, "already recorded: %s %s %s" % (record["group"], record["role"], record["ended_at"])
+            return 0, same_message(record)
+        if state == "other-numbers":
+            return 1, OTHER_NUMBERS % (path, record["ended_at"])
         if state == "earlier-helper":
             return 1, ("%s is the record of an earlier helper (%s, ended %s). This helper left no record. "
                        "Use record-missing." % (path, old_id or "no helper id", record["ended_at"]))

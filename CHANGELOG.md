@@ -23,6 +23,10 @@ A project can name its own review lenses and one skill for each stage of a run. 
 - The verifier record has a new optional field `plan_copy`. A copy that is missing or different, with no reason in the builder's report, makes the result `needs-fix`.
 - The setting is read when a run is prepared. A run that was prepared before this version makes no copy.
 - The hard stop on run-folder files names this one exception.
+- Models for each role in the config (#63): the keys `model_planner`, `model_builder`, `model_verifier` and `model_orchestrator`, valid in the user file and the project file. Each takes `fable`, `opus`, `sonnet` or `haiku`. `ba_config.py show` prints them.
+- The prepare skill writes a configured model into the "Plan" and "Build" cells of `WORKLIST.md`, into the new line "Verifier model and effort", into the briefs and into "Start command". With `model_verifier` set, no group gets the note "verify on the strongest model".
+- The orchestrator passes the model of `WORKLIST.md` on each planner, builder and verifier start, and keeps the model line of the brief equal to it, so `runs.jsonl` names the model that `WORKLIST.md` names for that start. A model that a helper start refuses stops the group with a note that names the way back. The orchestrator never picks another model itself.
+- A run that was prepared before this version keeps its own `ORCHESTRATOR.md`, and its `WORKLIST.md` has no verifier line.
 
 ## 0.8.23 (23 Dec 2026)
 

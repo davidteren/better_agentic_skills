@@ -105,5 +105,24 @@ class OrchestratorTextTest(unittest.TestCase):
             self.assertIn(words, text)
 
 
+class DocsTextTest(unittest.TestCase):
+    def test_the_docs_name_each_key(self):
+        for path in (SKILLS / "ba-orchestration-setup" / "SKILL.md", PLUGIN / "README.md",
+                     PLUGIN / "docs" / "FILES.md", ROOT / "CHANGELOG.md"):
+            text = read(path)
+            for key in ba_config.MODEL_KEYS:
+                with self.subTest(file=path.name, key=key):
+                    self.assertIn("`%s`" % key, text)
+
+    def test_the_docs_name_the_limits_and_the_way_back(self):
+        self.assertIn("Or a helper start refused its model.", read(PLUGIN / "docs" / "FILES.md"))
+        text = read(PLUGIN / "README.md")
+        for words in ("the orchestrator does not pick another model itself",
+                      'no group gets the note "verify on the strongest model"',
+                      "The `model_` keys in a real run."):
+            self.assertIn(words, text)
+        self.assertIn("The `model_` keys in the config set a model for each role", read(ROOT / "README.md"))
+
+
 if __name__ == "__main__":
     unittest.main()

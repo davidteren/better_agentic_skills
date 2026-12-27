@@ -149,6 +149,14 @@
         "minLength": 1
       }
     },
+    "parked_not_blocking": {
+      "description": "The entries of parked_choices that do not block the build, word for word. A choice that is not here blocks the build. Leave the field out when every choice blocks.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
     "review_findings": {
       "description": "The count of review findings, or null when not known. The helper fills it.",
       "type": [

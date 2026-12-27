@@ -414,7 +414,8 @@ this order:
      `state/<group>-<role>.json`, the triage file and the report first." For a planner's line, first run
      `handback.py plan-ready` on its plan. If it exits 0, and the verdict is `no-go` or the plan check does not say
      "Revise first" (phase 1 in `ORCHESTRATOR.md`), the plan is finished (step 4 of "If the usage limit stops a
-     helper" there): take its verdict, record the hand-back and pass each "(parked)" row as `--parked-choice`, then do "Parked groups", and
+     helper" there): take its verdict, record the hand-back and pass each "(parked)" row as `--parked-choice` and each
+     "(parked, does not block the build)" row as `--parked-not-blocking`, then do "Parked groups", and
      start no planner. A parked group is not set to `plan-go`. A planner's line whose group row says `plan-go`
      starts no planner.
    - At every start, read the processes of the run too: `python3 <run folder>/tools/scripts/resources.py status
@@ -426,7 +427,8 @@ this order:
      what may start, from the count of verifier lines in `runs.jsonl` and the head commit. A row that says "final"
      starts nothing.
    - A `parked` row: do item 5 of "Parked groups" in `ORCHESTRATOR.md`. The group stays `parked` until every row
-     of it in "Parked" has David's answer. Then the answers set it to `plan-go` or `skipped`. Until then, start
+     of it in "Parked" that blocks the build has David's answer. A planner's row with no "Blocks the build" cell
+     counts too: an older run has no such column. Then the answers set it to `plan-go` or `skipped`. Until then, start
      nothing for the group.
    - A group with no `helper:` line: the state files do not know this group. Take its state from `WORKLIST.md`.
      If the row says `planning`, `building`, `pr-open #N` or `needs-fix #N`, treat it as `-> continue`. A `verified #N`

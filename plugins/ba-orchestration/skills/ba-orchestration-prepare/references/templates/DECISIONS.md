@@ -9,10 +9,10 @@ No row blocks the run. The run takes the default and writes it under "Taken by t
 
 ## Parked (the run waits for David)
 
-The run does not take these defaults. A planner's row stops its group. A builder's row stops nothing: its pull request is open without that choice. Write your answer in the last cell and start the run again. Write `default` to take the default, `skip` to leave it out (for a planner's row: the group is not built), or say what to do in your own words.
+The run does not take these defaults. "Blocks the build" says `yes` when the group waits for your answer. It says `no` when the group gets its pull request without that choice. Write your answer in the last cell and start the run again. Write `default` to take the default, `skip` to leave it out (for a row with `yes`: the group is not built), or say what to do in your own words. Answer a row with `no` before the pull request of its group is merged, when your answer can change that branch. After the merge the run changes nothing for it: the summary names your answer as a step for you or as work for a new run.
 
-| Group | From | Question | Default (the recommendation) | Why it is parked | David's answer |
-|---|---|---|---|---|---|
+| Group | From | Question | Default (the recommendation) | Why it is parked | Blocks the build | David's answer |
+|---|---|---|---|---|---|---|
 
 ## Made
 

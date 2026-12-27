@@ -18,12 +18,14 @@ Commands:
   handback.py record-missing <run-folder> --group G --role planner|builder|verifier
                      --model M --effort E --outcome TEXT [--verdict V]
                      [--plan-path P] [--pr N] [--parked-choice TEXT]...
-                     [--complete] [--tool-used LENS]... [--tool-skipped LENS=REASON]...
+                     [--parked-not-blocking TEXT]... [--complete]
+                     [--tool-used LENS]... [--tool-skipped LENS=REASON]...
                      [--context-tokens N] [--tool-uses N]
                      [--duration-ms N] [--helper-id TEXT]
       Write the line for a helper that left no valid record. A complete builder
       line names each review lens with --tool-used (it ran) or --tool-skipped
-      (DECISIONS.md waives it). A verifier needs
+      (DECISIONS.md waives it). Give each parked choice of a planner once: with
+      --parked-choice (it blocks the build) or --parked-not-blocking. A verifier needs
       --pr and takes no --complete; its line gets the result "unknown".
   handback.py plan-ready <plan.md> [--validate-report <path>]
       Say whether a plan is complete, and print its verdict. A read. Complete means:
@@ -157,12 +159,21 @@ def run_of_record(path):
     return run if path.parent.name == "returns" and (run / "WORKLIST.md").is_file() else None
 
 
+def parked_errors(record):
+    """An entry that matches no parked choice would leave that choice blocking without a word."""
+    return ["record.parked_not_blocking[%d]: must repeat an entry of record.parked_choices, word for word" % index
+            for index, choice in enumerate(record.get("parked_not_blocking", []))
+            if choice not in record["parked_choices"]]
+
+
 def check_record(record, lenses=ba_config.DEFAULT_REVIEW_LENSES):
     """Return (role, errors). role is None when it is not planner, builder or verifier."""
     role = record.get("role") if isinstance(record, dict) else None
     if role not in ROLES:
         return None, ['record.role: must be "planner", "builder" or "verifier"']
     errors = check_value(record, load_schema(role))
+    if role == "planner" and not errors:
+        errors = parked_errors(record)
     if role == "verifier" and not errors:
         errors = verifier_rule_errors(record)
     if role == "builder" and not errors:
@@ -667,7 +678,7 @@ def missing_record(args, now):
     record.update({
         "files": [],
         "open_questions": [],
-        "parked_choices": list(args.parked_choice or []),
+        "parked_choices": (args.parked_choice or []) + (args.parked_not_blocking or []),
         "review_findings": None,
         "fix_rounds": None,
         "outcome": args.outcome,
@@ -675,6 +686,8 @@ def missing_record(args, now):
         "written_by": "orchestrator",
         "ended_at": now_text(now),
     })
+    if args.parked_not_blocking:
+        record["parked_not_blocking"] = args.parked_not_blocking
     return with_cost(record, args.context_tokens, args.tool_uses, args.duration_ms, args.helper_id)
 
 
@@ -810,6 +823,11 @@ def cmd_record_missing(args, now=None):
     lenses = list(args.tool_used or []) + [tool for tool, _ in skipped_pairs(args.tool_skipped)]
     if len(set(lenses)) != len(lenses):
         return 2, "record-missing: name each review lens once, in --tool-used or in --tool-skipped, not both."
+    if args.parked_not_blocking and args.role != "planner":
+        return 2, "record-missing: --parked-not-blocking is for a planner line only."
+    if set(args.parked_choice or []) & set(args.parked_not_blocking or []):
+        return 2, ("record-missing: name each parked choice once, in --parked-choice (it blocks the build) or in "
+                   "--parked-not-blocking, not both.")
     if args.role == "planner" and not args.plan_path:
         return 2, "record-missing: a planner needs --plan-path (the plan file in the run folder)."
     if args.role == "verifier" and args.pr is None:
@@ -891,6 +909,8 @@ def build_parser():
     missing.add_argument("--plan-path")
     missing.add_argument("--pr", type=int)
     missing.add_argument("--parked-choice", action="append")
+    missing.add_argument("--parked-not-blocking", action="append",
+                         help="a parked choice that does not block the build (planner; repeat for each)")
     missing.add_argument("--complete", action="store_true")
     missing.add_argument("--tool-used", action="append",
                          help="a review lens that ran for this builder (repeat for each)")

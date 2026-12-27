@@ -2,6 +2,15 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.9.8 (27 Dec 2026)
+
+A parked choice stops only the action that cannot be undone, not the whole build (issue #100).
+
+- A planner says for each parked choice if it blocks the build (issue #100). The new optional list `parked_not_blocking` in the planner record repeats each entry of `parked_choices` that does not block. A choice that is not in it blocks, so a record without the field works as before.
+- A group gets `parked` only when one parked choice or more blocks the build. Else the run builds it and opens its pull request without that choice, and the question stays in "Parked" in `DECISIONS.md` for the owner. Before, each parked choice of a planner stopped the whole group.
+- The "Parked" table has a new column "Blocks the build". An answer to a row with `no` goes to one builder on the same branch. When the answer needs no change on the branch, or the pull request is merged, the summary names it.
+- `handback.py check` refuses an entry of `parked_not_blocking` that is not in `parked_choices`. `record-missing` has a new flag `--parked-not-blocking` for a planner line.
+
 ## 0.9.7 (27 Dec 2026)
 
 The findings of the judging reviews go to files, not to the builder in a message (issue #101).

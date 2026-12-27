@@ -26,8 +26,8 @@ Then start a new Claude Code session in your project.
 - Claude does not start these skills by itself. Only you can.
 - No skill writes over a file you already have. It shows a diff and asks.
 - From Claude Code 2.1.286, Claude runs a project skill named `verify` before each commit, except for changes to docs or
-  tests only. This needs the setting `includeGitInstructions`, which is on by default. For a skill in an app folder, the session must start in or below that folder. Remove the `verify` skill
-  folder if you do not want that.
+  tests only. This needs the setting `includeGitInstructions`, which is on by default. For a skill in an app folder, the
+  session must start in or below that folder. Remove the `verify` skill folder if you do not want that.
 - In the documents, a line that starts with "Assumed:" is a guess until you confirm it.
 - In a public repository, `ba-project-principles` asks before it writes down a security weakness that is still open.
 

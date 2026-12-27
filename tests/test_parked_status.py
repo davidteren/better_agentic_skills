@@ -201,7 +201,8 @@ class NotBlockingTest(unittest.TestCase):
                        "its row has an answer that does not fit the choice as it is now",
                        "never delete or change David's words", "a `skip` was given when the row said `no`",
                        "add a new row with an empty answer", "remove the row when it has no answer",
-                       "A replaced row counts for nothing"):
+                       "A replaced row counts for nothing",
+                       'about the rows of "Parked" means only the rows that are not replaced'):
             self.assertIn(phrase, text)
 
     def test_a_group_with_two_verifier_lines_gets_no_builder_for_an_answer(self):

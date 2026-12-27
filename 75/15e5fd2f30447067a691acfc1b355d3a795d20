@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_79e3aaad9d4cba::t_1c806aa3fc8f68 82
+README.md
+  s_79e3aaad9d4cba::t_92a7cb048c8ff0 86
+plugins/ba-orchestration/skills/ba-orchestration-gate/SKILL.md
+  s_79e3aaad9d4cba::t_8022ca0b587ee6 130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7515e5fd2f30447067a691acfc1b355d3a795d20",
+  "prompts": {},
+  "sessions": {
+    "s_79e3aaad9d4cba": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40da77fb-4ef2-4800-95b1-2e3861b3abd3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -59,6 +59,16 @@ class RoutineGroupTest(unittest.TestCase):
                               'in a group that is still routine, each skip with the reason "routine group"')
         self.assert_holds(SKILLS / "ba-orchestration-run" / "SKILL.md", "but only while the group is routine")
 
+    def test_a_group_that_becomes_full_later_runs_only_what_was_left_out(self):
+        for path in ORCHESTRATORS:
+            self.assert_holds(path, "make the judging call again with `lenses:<lens>` for each judging lens that was left out",
+                              'A group that became `full` after the first run gets no "routine group" skip here.',
+                              'This group is full now: `cubic-loop` has no "routine group" skip any more.')
+        gate = SKILLS / "ba-orchestration-gate" / "SKILL.md"
+        self.assert_holds(gate, "`lenses:fit-review`, runs that lens only", "so their entries in the record stay")
+        for path in (gate, SKILLS / "ba-orchestration-run" / "SKILL.md"):  # A run of 0.11.0 has routine groups too.
+            self.assert_holds(path, 'One exception: when its `RULES.md` has the section "Routine and full groups"')
+
     def test_a_waived_routine_lens_makes_the_group_full(self):
         self.assert_holds(TEMPLATES / "RULES.md",
                           "The `routine lens:` lines name at least one judging lens, and `DECISIONS.md` "

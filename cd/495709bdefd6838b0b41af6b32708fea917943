@@ -1,0 +1,89 @@
+README.md
+  s_556a4db95b2d7b::t_1c7d4ab97973a8 69
+plugins/ba-orchestration/README.md
+  s_556a4db95b2d7b::t_d16c7f74741d9c 162-164,166-167,175-176,193
+plugins/ba-orchestration/agents/ba-builder.md
+  s_556a4db95b2d7b::t_9b0e83ea935409 21
+plugins/ba-orchestration/agents/ba-planner.md
+  s_d6042b0a9e9181::t_97b71c5aeee663 19
+plugins/ba-orchestration/docs/FILES.md
+  s_556a4db95b2d7b::t_47284ce1272174 8,112,153,179-180,183,209,250,276,443,450-457,465
+plugins/ba-orchestration/docs/LEARNINGS.md
+  s_d6042b0a9e9181::t_589318ec54f828 9
+plugins/ba-orchestration/docs/README.md
+  s_d6042b0a9e9181::t_13d550954ecc35 13,15,32
+plugins/ba-orchestration/docs/TURNS.md
+  s_d6042b0a9e9181::t_effb29bcfb8f26 7,28,78,109-110,118,122,150,152
+plugins/ba-orchestration/skills/ba-orchestration-land/SKILL.md
+  s_d6042b0a9e9181::t_11dc7c83cf9440 87
+plugins/ba-orchestration/skills/ba-orchestration-learn/SKILL.md
+  s_d6042b0a9e9181::t_877e1922bead71 166
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_556a4db95b2d7b::t_79401a190421a4 87-88,217-224,243
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/QUEUE-template.md
+  s_556a4db95b2d7b::t_7b72f981182851 6,14,16
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/BRIEF.md
+  s_556a4db95b2d7b::t_d8eb3a4f32353f 44
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/DECISIONS.md
+  s_d6042b0a9e9181::t_71ead58d97a376 3,7,10,14,24
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/HANDOFF.md
+  s_d6042b0a9e9181::t_a014dc5de59132 5,19,23,41-42,44,48
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_d6042b0a9e9181::t_7c09b84268bc21 9,33,36-37,39,41,75,100,113,133-134,167,171,174,183,224,232,235-236,241-244,247,250,252,255
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_d6042b0a9e9181::t_cee7321ba35a29 9-10,33,36-37,41,100,120-121,154,158,161,170,188,213,221,224,227,232-234,237,240,242,246
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/README.md
+  s_d6042b0a9e9181::t_e8c993247841e0 10,39,41-42
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RETRO.md
+  s_556a4db95b2d7b::t_665ce4cad3c764 51
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.integration-branch-additions.md
+  s_556a4db95b2d7b::t_970830a851d04f 8
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_d6042b0a9e9181::t_c15a28b40010ec 3-5,20,30-31,54,195,205,216
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_d6042b0a9e9181::t_8639d4249d05d1 106,114,123,128,131,136,175,222-223,269-271,357,359,416,427
+plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md
+  s_556a4db95b2d7b::t_1e26eb88ec3477 147-150,198
+tests/fixtures/limit/QUEUE.md
+  s_556a4db95b2d7b::t_6476344df909cd 6,17,19
+tests/test_handoff.py
+  s_d6042b0a9e9181::t_7accc802d1c840 47,54
+tests/test_land_wiring.py
+  s_d6042b0a9e9181::t_acd22f264f21f7 50,169
+tests/test_model_roles.py
+  s_d6042b0a9e9181::t_b3d7f65cefc016 120
+tests/test_owner_name.py
+  s_d6042b0a9e9181::t_668b78aa38c4a5 1-87
+tests/test_parked_status.py
+  s_d6042b0a9e9181::t_9262815c312ace 47,56-57,60,96,98
+tests/test_resources_wiring.py
+  s_d6042b0a9e9181::t_5fc583cf71b477 42,74-75
+tests/test_verify_step.py
+  s_d6042b0a9e9181::t_817b9594a6ac91 58
+tests/test_worktree_cleanup.py
+  s_d6042b0a9e9181::t_c480cce0c11c6d 218
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cd495709bdefd6838b0b41af6b32708fea917943",
+  "prompts": {},
+  "sessions": {
+    "s_556a4db95b2d7b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2a3593c6-9056-4675-8384-b58073884a99",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    },
+    "s_d6042b0a9e9181": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "88f8b2fe-59cb-4eee-8609-6304b8806c91",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

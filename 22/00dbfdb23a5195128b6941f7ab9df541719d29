@@ -1,0 +1,19 @@
+tests/test_handoff.py
+  s_556a4db95b2d7b::t_6dbeeb231d307c 93-94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2200dbfdb23a5195128b6941f7ab9df541719d29",
+  "prompts": {},
+  "sessions": {
+    "s_556a4db95b2d7b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2a3593c6-9056-4675-8384-b58073884a99",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+plugins/ba-orchestration/docs/FILES.md
+  s_556a4db95b2d7b::t_dee2d9ce80c334 255,271
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_556a4db95b2d7b::t_055a4cf818251c 248-250
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_556a4db95b2d7b::t_278a543ff2de8d 26,41,69
+tests/test_plan_dir.py
+  s_556a4db95b2d7b::t_f6915ec6424406 58-59,83-85,91,113-114,139-140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d94a447b767f36b31385e7a9da932be60db2dfdc",
+  "prompts": {},
+  "sessions": {
+    "s_556a4db95b2d7b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2a3593c6-9056-4675-8384-b58073884a99",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

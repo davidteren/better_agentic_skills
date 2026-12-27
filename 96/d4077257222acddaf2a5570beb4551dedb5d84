@@ -1,0 +1,21 @@
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_31125bee4a6a35::t_c0c1c28c7700b5 52,98
+tests/test_model_roles.py
+  s_31125bee4a6a35::t_96cedd946ed319 83,97-102
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "96d4077257222acddaf2a5570beb4551dedb5d84",
+  "prompts": {},
+  "sessions": {
+    "s_31125bee4a6a35": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "agent-ae3a5812f6bc7302f",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

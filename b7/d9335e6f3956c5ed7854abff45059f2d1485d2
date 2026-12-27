@@ -1,0 +1,23 @@
+plugins/ba-orchestration/docs/FILES.md
+  s_556a4db95b2d7b::t_0c42ac80c50c2a 454
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_556a4db95b2d7b::t_402d7621268958 268-270
+tests/test_model_roles.py
+  s_556a4db95b2d7b::t_fa10a6edaf5252 134
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b7d9335e6f3956c5ed7854abff45059f2d1485d2",
+  "prompts": {},
+  "sessions": {
+    "s_556a4db95b2d7b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2a3593c6-9056-4675-8384-b58073884a99",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -31,7 +31,7 @@ This is a study from [issue #114](https://github.com/davidteren/better_agentic_s
 | Review threads (land and learn) | cannot work | The scripts read the threads with GraphQL. Your own token gets the same refusal. | `scripts/land.py`: `threads`; `scripts/learn.py`: `fetch` | [GitHub proxy][proxy] |
 | Push a branch | works in the cloud | A push to a branch is allowed. The proxy also allows a push to `main`, so only the rule text and branch protection stop that. | `scripts/github_writes.py`: `check_commit` | [GitHub proxy][proxy] |
 | Start of the helpers | works in the cloud | The Agent tool starts subagents there too. The plugin's own agents need the plugin install; without it, a general helper takes the brief. | `skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md`: "How helpers run" (text, no function); `agents/ba-builder.md` | [Subagents in the cloud][sub] |
-| Model for the review gate | needs a change | The session tools that switch the model exist only in the desktop app. A cloud orchestrator must start on the review model. | `skills/ba-orchestration-run/SKILL.md`: "Outside the desktop app" (text, no function) | none found |
+| Model for the review gate | needs a change | The skill text says that the session tools that switch the model exist only in the desktop app. In a cloud session, you can type `/model` and `/effort` with a value. It is not known if the orchestrator can switch by itself, so start it on the review model. | `skills/ba-orchestration-run/SKILL.md`: "Outside the desktop app" (text, no function) | [Manage context][context] |
 | Helpers after a pause | needs a change | A deleted machine stops the helpers, and only some can resume. The state files that a new helper reads are gone too. | `scripts/runstate.py`: `write_helper`, `helper_states` | [Environment expired][expired] |
 | Run pane | needs a change | It reads the orchestration folder of the machine it runs on. It is not known if a cloud session shows it. | `hooks/register.tsx`: `register`; `scripts/run_snapshot.py`: `snapshot` | [What carries over][carry] |
 | Cost numbers | needs a change | The script reads a transcript file that you name. It is not known where a cloud session keeps that file. | `scripts/transcript_cost.py`: `read_transcript` | none found |
@@ -78,6 +78,7 @@ If every pass point holds, write the template and the step. If the trial stops o
 [web]: https://code.claude.com/docs/en/claude-code-on-the-web
 [expired]: https://code.claude.com/docs/en/claude-code-on-the-web#environment-expired
 [folder]: https://code.claude.com/docs/en/claude-code-on-the-web#use-a-folder-on-your-computer-from-a-cloud-session
+[context]: https://code.claude.com/docs/en/claude-code-on-the-web#manage-context
 [sub]: https://code.claude.com/docs/en/claude-code-on-the-web#use-subagents
 [env]: https://code.claude.com/docs/en/cloud-environments
 [carry]: https://code.claude.com/docs/en/cloud-environments#what-carries-over-from-your-setup

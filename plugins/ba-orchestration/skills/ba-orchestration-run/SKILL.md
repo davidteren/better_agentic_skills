@@ -43,8 +43,10 @@ The commits that apply the findings are reviewed by `/cubic-loop` only. Then run
 at the pushed head, or when the commits after the judging reviews are large, run the judging call a second time: the
 bullet "The judging reviews, a second time" in that section says when. If `ORCHESTRATOR.md` has no bullet with that
 name, the run was prepared before 0.11.2: run no second judging call, and follow its own rules for a check that refuses.
-When no lens looked at the pushed head of such a run, write in `reports/SUMMARY.md`:
-"run the gate at the top level on <head> with run:<run folder>".
+One exception: when its `RULES.md` has the section "Routine and full groups", the group is routine, and no lens looked at
+the pushed head, make the judging call one more time on that head, with the same `skip:`.
+When still no lens looked at the pushed head of such a run, write in `reports/SUMMARY.md`:
+"in a session on the gate model and effort, run the gate at the top level on <head> with run:<run folder>".
 No pull request opens until that check exits 0. If `RULES.md` in the run folder does not name
 `/ba-orchestration-gate`, the run was prepared with an older version: follow its own rules, and run no record check.
 You open the pull request, then switch this session back to the model and effort that check 3 set (the one in

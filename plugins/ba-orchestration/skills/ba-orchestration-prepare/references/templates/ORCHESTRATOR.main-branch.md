@@ -200,7 +200,7 @@ David merges after the run has stopped, so most merges happen when no orchestrat
 3. In Phase 3, before you write `reports/RETRO.md`, compare the log with each pull request of the run. `<account>` is the output of `gh api user --jq .login`. `<owner>/<repo>` is the repository on GitHub, and `<number>` is the number of the pull request. Run:
 
    ```sh
-   urls="$(gh api --paginate "repos/<owner>/<repo>/issues/<number>/comments" --jq '.[] | select(.user.login == "<account>") | .html_url' && gh api --paginate "repos/<owner>/<repo>/pulls/<number>/comments" --jq '.[] | select(.user.login == "<account>") | .html_url')" && printf '%s\n' "$urls" | python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/github_writes.py" unlogged --run "<orchestration folder>/<project>/<run folder>"
+   urls="$(gh api --paginate "repos/<owner>/<repo>/issues/<number>/comments" --jq '.[] | select(.user.login == "<account>") | .html_url' && gh api --paginate "repos/<owner>/<repo>/pulls/<number>/comments" --jq '.[] | select(.user.login == "<account>") | .html_url')" && printf '%s\n' "$urls" | python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/github_writes.py" unlogged --posts --run "<orchestration folder>/<project>/<run folder>"
    ```
 
    - Exit 0: the log holds each comment and each reply that the account made on the pull request. `all logged: 0` means that the account made none there. If you know of one, check `<account>` and `<number>`.
@@ -238,11 +238,11 @@ One write means one Write call that holds the whole file: `reports/SUMMARY.md` i
 **The trial merge.** After step 1 and before step 2, test the merge order in a scratch clone. The trial pushes nothing, writes nothing on GitHub and fixes nothing on a branch.
 
 - Order: take each open pull request of the run. A group with more than one names each one in its "Status" cell in `WORKLIST.md`, the lowest of the stack first. A pull request in a stack comes after the one it is based on. The rest follow the order of `WORKLIST.md`. If no pull request is open, skip the trial and write "Trial merge: not run, no open pull request".
-- Make the clone. Use the folder that `mktemp` prints as `<trial folder>` in each later command:
+- Make the clone. Use the folder that `mktemp` prints as `<trial folder>` in each later command. The clone takes the `core.sshCommand` of the checkout, if there is one. Never print that setting, and never write it in a report:
 
   ```sh
   mktemp -d "${TMPDIR:-/tmp}/trial-merge.XXXXXX"
-  git clone --config core.hooksPath=/dev/null --config user.name=trial --config user.email=trial@example.invalid --config commit.gpgsign=false "$(git -C "<project folder>" remote get-url origin)" "<trial folder>/repo"
+  ssh="$(git -C "<project folder>" config core.sshCommand)"; git clone ${ssh:+--config="core.sshCommand=$ssh"} --config core.hooksPath=/dev/null --config user.name=trial --config user.email=trial@example.invalid --config commit.gpgsign=false "$(git -C "<project folder>" remote get-url origin)" "<trial folder>/repo"
   git -C "<trial folder>/repo" remote set-url --push origin no-push
   git -C "<trial folder>/repo" checkout --detach "origin/<main branch>"
   ```
@@ -256,12 +256,12 @@ One write means one Write call that holds the whole file: `reports/SUMMARY.md` i
 In step 2, write the result under the heading "## Suggested merge order" of the summary. The land skill reads the numbered list, so keep this form:
 
 - When the trial did not run, the first line is "Trial merge: not run, <why>".
-- A numbered list in the tested order, one line for each pull request: `1. #<number> <title>`. A pull request that the trial left out comes last, with "not in the trial: <why>". When the trial did not run, give the order that you suggest.
+- A numbered list in the tested order, one line for each pull request: `1. #<number> <title>`. When the base of an open pull request (`baseRefName` of `gh pr view`) is the head branch of a pull request that is merged into `<main branch>`, the list also holds the merged one, before the open one: `1. #<number> <title>, already merged`. The land skill refuses the open one without it. The trial does not merge it again, and no "with #<numbers>" names it. A pull request that the trial left out comes last, with "not in the trial: <why>". When the trial did not run, give the order that you suggest.
 - `Conflicts:` one line for each. Start the line with `#<number> (<branch>)` of the pull request that did not merge, or with the branch name when it has no pull request. Then write what it conflicts with (a pull request, or `<main branch>`), the files, and the solution or "not solved". Or "none". When the trial did not run, write "not tested", never "none".
 - `Local gate on the merged result:` "passed, with #<numbers>", "failed: <tests>, with #<numbers>" or "not run, <why>". The numbers are the pull requests that the result holds. Add the commit of `<main branch>` that the trial used.
 - `Merge method:` a merge commit for each one, never a squash. The trial tested only merge commits.
 
-Name a conflict that is not solved, a branch that is not merged and a failed gate also in "what else needs David". In each of these cases, set this run's `QUEUE.md` row to `needs David (trial merge: read reports/SUMMARY.md)`, not to `done`. If the row says `needs David` for another reason too, put both texts inside the same brackets, with a semicolon between them.
+Name a conflict that is not solved, a branch that is not merged, a failed gate, and a trial or a gate that a failed command stopped, also in "what else needs David". In each of these cases, set this run's `QUEUE.md` row to `needs David (trial merge: read reports/SUMMARY.md)`, not to `done`. If the row says `needs David` for another reason too, put both texts inside the same brackets, with a semicolon between them.
 
 1. Check each open pull request once more for new review threads. Reply on each one. For each group whose pull request has merged, run the worktree commands above.
 2. Write `reports/SUMMARY.md`: one line per group, with the pull request, the CI state and the open threads. For each group, give the count of deferred findings and their tracking items, from "Deferred" in `reports/<group>.md`. Add "Decisions for David" (every choice the run took), the files that more than one pull request changes, and the section "## Suggested merge order" from "The trial merge". Order of the summary: first the parked groups, each with its question and its default, then what else needs David, then a passed run cap, then one line per group, then "Decisions for David".

@@ -266,6 +266,15 @@ class UnloggedTest(Base):
         clean = self.unlogged(run, URL + "\n")
         self.assertEqual((clean.returncode, clean.stdout.strip()), (0, "all logged: 1"))
 
+    def test_with_posts_the_line_of_an_edit_does_not_stand_in_for_the_post(self):
+        for kind in KINDS:
+            with self.subTest(kind=kind):
+                run = self.run_folder()
+                self.log(run, kind=kind)
+                self.assertEqual(self.unlogged(run, URL + "\n").returncode, 0)
+                posts = self.run_script("unlogged", "--run", str(run), "--posts", stdin=URL + "\n")
+                self.assertEqual(posts.returncode, 0 if kind in ("comment", "reply", "review-request") else 1)
+
     def test_a_note_with_a_unicode_line_separator_keeps_the_log_readable(self):
         run = self.run_folder()
         self.assertEqual(self.log(run, "--note", "one\u2028two").returncode, 0)
@@ -432,6 +441,22 @@ class CompareTest(Base):
         self.assertEqual(self.compare(self.page(labelled)),
                          (1, ["unlogged: label %s (documentation)" % self.ITEM], []))
 
+    def test_a_label_that_was_set_two_times_needs_two_lines(self):
+        labelled = self.event("LabeledEvent", label={"name": "bug"})
+        page = self.page(self.item(timelineItems=self.part(labelled, labelled)))
+        line = "unlogged: label %s (bug)" % self.ITEM
+        for lines, answer in ((0, (1, [line, line], [])), (1, (1, [line], [])), (2, (0, ["all logged: 2"], []))):
+            with self.subTest(lines=lines):
+                if lines:
+                    self.log(self.run_path, "--note", "bug", kind="label", target=self.ITEM)
+                self.assertEqual(self.compare(page), answer)
+
+    def test_an_item_on_two_pages_of_the_search_is_read_once(self):
+        item = self.item(timelineItems=self.part(self.event("LabeledEvent", label={"name": "bug"})))
+        self.log(self.run_path, "--note", "bug", kind="label", target=self.ITEM)
+        self.assertEqual(self.compare(self.page(item, count=2, after="next"), self.page(item, count=2)),
+                         (0, ["all logged: 1"], []))
+
     def test_a_comment_can_stand_in_the_log_as_a_reply_or_a_review_request(self):
         url = self.ITEM + "#issuecomment-1"
         page = self.page(self.item(comments=self.part(self.text(url, createdAt=self.AFTER))))
@@ -588,7 +613,7 @@ class RuleTextTest(unittest.TestCase):
     def test_both_orchestrator_forms_hold_the_same_section(self):
         main = section(TEMPLATES / "ORCHESTRATOR.main-branch.md", "GitHub writes")
         self.assertEqual(main, section(TEMPLATES / "ORCHESTRATOR.integration-branch.md", "GitHub writes"))
-        self.assertIn(self.TOOL + "unlogged " + self.RUN, main)
+        self.assertIn(self.TOOL + "unlogged --posts " + self.RUN, main)
         for words in ("issues/<number>/comments", "pulls/<number>/comments", "issues/<number>/events"):
             self.assertIn(words, main)
         self.assertIn("Match each line of the list to at most one line of `github-writes.jsonl`", main)
@@ -611,7 +636,8 @@ class RuleTextTest(unittest.TestCase):
                 self.assertIn("A `cut:` line names a list that GitHub did not give in full", text)
                 self.assertIn('the comparison did not run. Write "not compared" and the error in the retro.', text)
         rules = section(TEMPLATES / "RULES.md", "GitHub writes (every helper and the orchestrator)")
-        self.assertIn("For an edit, give the URL of the thing that changed", rules)
+        self.assertIn("For an edit, give the URL of the thing that changed: the pull request, the issue, the comment, the "
+                      "reply or the review.", rules)
         self.assertIn("The text of a review has the kind `comment`, with the URL of the review.", rules)
         retro = section(TEMPLATES / "RETRO.md", "GitHub writes")
         for words in ("on an item of this run", "On another item, where David or another session can be the writer",

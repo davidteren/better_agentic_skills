@@ -3,7 +3,7 @@
 
   github_writes.py check-commit --repo DIR --commit SHA --branch NAME
   github_writes.py log --run DIR --helper NAME --kind KIND --target URL [--commit SHA] [--note TEXT]
-  github_writes.py unlogged --run DIR < urls
+  github_writes.py unlogged --run DIR [--posts] < urls
   github_writes.py compare --run DIR --repo OWNER/NAME --since TIME
 
 check-commit tells if the commit SHA is on the branch NAME of the remote
@@ -20,7 +20,9 @@ when they are given. URL is the https URL of the thing that was written.
 unlogged reads URLs from standard input, one on each line, and prints each one
 that is not the target of a line in the log. A missing log counts as empty. A
 broken line is left out, with one "skipped:" line on standard error, so its URL
-counts as not in the log.
+counts as not in the log. With --posts, only a line of the kind comment, reply or
+review-request counts: the line of an edit holds the same URL as the post, and it
+does not show that the post was logged.
 
 compare asks GitHub (it only reads) for the writes of the account of gh in the
 repository OWNER/NAME at or after TIME, in UTC, for example
@@ -28,12 +30,12 @@ repository OWNER/NAME at or after TIME, in UTC, for example
 line of the same kind and target in the log. It covers new issues, comments and
 labels on issues, new pull requests, merges, the text of a review, and edits
 of a title or a text, one line for each edited thing. A label also needs its
-name as the note. The kinds comment, reply and review-request count as one. It
-does not cover new comments, replies, labels and review requests on a pull
-request, and also no close, reopen, removed label, changed base or resolved
-thread. A "cut:" line on standard error names a list that GitHub did not give in
-full. When no write is unlogged, the last line then says "logged, in the part
-that was read:".
+name as the note, and each time that it was set needs its own line. The kinds
+comment, reply and review-request count as one. It does not cover new comments,
+replies, labels and review requests on a pull request, and also no close,
+reopen, removed label, changed base or resolved thread. A "cut:" line on
+standard error names a list that GitHub did not give in full. When no write is
+unlogged, the last line then says "logged, in the part that was read:".
 For log, unlogged and compare, DIR must hold WORKLIST.md, as each run folder
 does.
 
@@ -56,6 +58,7 @@ import os
 import re
 import subprocess
 import sys
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -63,6 +66,7 @@ import check_checkout
 
 LOG_NAME = "github-writes.jsonl"
 KINDS = ("comment", "reply", "label", "review-request", "pull-request", "issue", "edit", "merge")
+POSTS = ("comment", "reply", "review-request")
 SHA = re.compile(r"[0-9a-fA-F]{7,40}")
 REPO = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
 # Git sets these for a hook. Each one would make "git -C DIR" read another repository than DIR.
@@ -262,11 +266,11 @@ def logged_entries(run):
     return entries
 
 
-def unlogged(run, text):
+def unlogged(run, text, posts):
     entries = logged_entries(run)
     if isinstance(entries, str):
         return fail(entries)
-    targets = {entry["target"] for entry in entries}
+    targets = {entry["target"] for entry in entries if not posts or entry.get("kind") in POSTS}
     urls = list(dict.fromkeys(line.strip() for line in text.splitlines() if line.strip()))
     missing = [url for url in urls if url not in targets]
     for url in missing:
@@ -380,17 +384,18 @@ def compare(run, repo, since):
         account = ask_gh("user", "--jq", ".login").strip()
         # A search in a repository that does not exist gives an empty list and no error. This call gives the error.
         name = ask_gh("repos/" + repo, "--jq", ".full_name").strip()
-        writes = [write for item in changed_items(name, since, cut)
-                  for write in item_writes(item, account, since, cut)]
+        # An item that changes during the search can stand on two pages.
+        items = {item["url"]: item for item in changed_items(name, since, cut)}
+        writes = [write for item in items.values() for write in item_writes(item, account, since, cut)]
     except (ValueError, KeyError, TypeError, AttributeError) as error:
         return fail("GitHub gave an answer in another form: %r" % error)
-    held = set()
+    held = Counter()
     for entry in entries:
         # A comment that answers a review or that starts one can stand in the log as another kind.
-        kind = "comment" if entry.get("kind") in ("reply", "review-request") else entry.get("kind")
-        held.add((kind, entry["target"], entry.get("note") if kind == "label" else None))
-    writes = list(dict.fromkeys(writes))
-    missing = [write for write in writes if write not in held]
+        kind = "comment" if entry.get("kind") in POSTS else entry.get("kind")
+        held[kind, entry["target"], entry.get("note") if kind == "label" else None] += 1
+    # Only a label can be there two times: it was removed and set again. Each time needs its own line.
+    missing = list((Counter(writes) - held).elements())
     for kind, url, label in missing:
         print("unlogged: %s %s%s" % (kind, url, " (%s)" % label if label else ""))
     if missing:
@@ -415,6 +420,8 @@ def build_parser():
     log.add_argument("--note", help="a label name, a reviewer name or a few words")
     missing = commands.add_parser("unlogged", help="print each URL on standard input that the log does not hold")
     missing.add_argument("--run", required=True, help="the run folder")
+    missing.add_argument("--posts", action="store_true", help="count only the lines of a comment, a reply or a review "
+                                                              "request, not the line of an edit")
     against = commands.add_parser("compare", help="print the issues, new pull requests, merges, review "
                                                  "texts and edits on GitHub that the log does not hold")
     against.add_argument("--run", required=True, help="the run folder")
@@ -440,7 +447,7 @@ def main(argv=None):
             return log_write(folder, args.helper, args.kind, args.target, args.commit, args.note)
         if args.command == "compare":
             return compare(folder, args.repo, args.since)
-        return unlogged(folder, sys.stdin.read())
+        return unlogged(folder, sys.stdin.read(), args.posts)
     except (GitDidNotRun, GhDidNotRun) as error:
         return fail(error)
     except Exception as error:  # a crash must never look like a commit that is on the remote

@@ -75,6 +75,7 @@ class OrchestratorRulesTest(unittest.TestCase):
 
 TRIAL_RULES = {
     "shared": (
+        "The clone takes the `core.sshCommand` of the checkout, if there is one. Never print that setting",
         "After step 1 and before step 2, test",
         "The trial pushes nothing, writes nothing on GitHub and fixes nothing on a branch.",
         "A pull request in a stack comes after the one it is based on.",
@@ -102,12 +103,15 @@ TRIAL_RULES = {
         '`Local gate on the merged result:` "passed, with #<numbers>"',
         "The numbers are the pull requests that the result holds.",
         "`Merge method:` a merge commit for each one, never a squash.",
-        'a failed gate also in "what else needs David". In each of these cases, set this run\'s `QUEUE.md` row to '
+        'a failed gate, and a trial or a gate that a failed command stopped, also in "what else needs David". In each of these cases, set this run\'s `QUEUE.md` row to '
         "`needs David (trial merge: read reports/SUMMARY.md)`, not to `done`.",
         'the section "## Suggested merge order" from "The trial merge".',
     ),
     "ORCHESTRATOR.main-branch.md": (
         "A numbered list in the tested order, one line for each pull request",
+        "is the head branch of a pull request that is merged into `<main branch>`, the list also holds the merged one, "
+        "before the open one: `1. #<number> <title>, already merged`.",
+        'The trial does not merge it again, and no "with #<numbers>" names it.',
         'If the trial merged no pull request, run no gate and write "not run, nothing merged".',
         'write "Trial merge: not run, no open pull request"',
     ),
@@ -116,7 +120,7 @@ TRIAL_RULES = {
         "use the result of step 1 and run no second gate.",
         "A numbered list with one line, for the pull request from `<integration branch>` into `<main branch>`",
         "Put no other pull request in this list.",
-        "When the last merge is not solved or not merged, run no gate",
+        "When the last merge is not solved or not merged, run no gate: there is no merged result",
     ),
 }
 
@@ -180,6 +184,17 @@ class TrialMergeTest(unittest.TestCase):
             with self.subTest(file=path.name):
                 text = path.read_text(encoding="utf-8").split("**The trial merge.**", 1)[1].split("\n1. ", 1)[0]
                 block = [line.strip() for line in text.split("```sh\n", 1)[1].split("```", 1)[0].strip().split("\n")]
+                # The clone takes the SSH setting of the checkout: none, then one with spaces and quotes.
+                setting = "ssh -i '/a key' -o \"BatchMode yes\""
+                for value in ("", setting):
+                    if value:
+                        git("config", "core.sshCommand", value)
+                    folder = self.run_line(block[0]).stdout.strip()
+                    done = self.run_line(block[1], {"trial folder": folder, "project folder": project})
+                    self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
+                    shown = self.run_line('git -C "%s/repo" config --local core.sshCommand' % folder)
+                    self.assertEqual((shown.returncode, shown.stdout.strip()), (0 if value else 1, value))
+                git("config", "--unset", "core.sshCommand")
                 made = self.run_line(block[0])
                 names = {"trial folder": made.stdout.strip(), "project folder": project, "main branch": "main",
                          "integration branch": "integration"}

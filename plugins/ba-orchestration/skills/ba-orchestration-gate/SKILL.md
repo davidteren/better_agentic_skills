@@ -250,8 +250,8 @@ call in full.
    same `skip:`. Its rules name `tools/scripts/gate_record.py`: run the check with
    `<scripts>/gate_record.py` in its place. When still no lens looked at the pushed head of such a run, write in
    `reports/SUMMARY.md`: "in a session on the gate model and effort, run the gate at the top level on <head> with base:<base branch> lenses:judging
-   run:<run folder>". Add `skip:<lens>=<reason>` to that text for a judging lens that `DECISIONS.md` waives or
-   that a routine group leaves out. When `DECISIONS.md` waives each judging lens, name no gate call: write that the owner must take back one waiver first.
+   run:<run folder>". Add `skip:<lens>=<reason>` to that text for a judging lens that a routine
+   group leaves out or that `DECISIONS.md` waives. When it waives each judging lens, name no gate call: write that the owner must take back one waiver first.
 
 ## The check before a pull request
 

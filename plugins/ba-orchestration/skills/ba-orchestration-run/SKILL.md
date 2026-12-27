@@ -49,7 +49,7 @@ One exception: when its `RULES.md` has the section "Routine and full groups", th
 the pushed head, make the judging call one more time on that head, with the same `skip:`.
 When still no lens looked at the pushed head of such a run, write in `reports/SUMMARY.md`:
 "in a session on the gate model and effort, run the gate at the top level on <head> with base:<base branch> lenses:judging run:<run folder>". Add
-`skip:<lens>=<reason>` to that text for a judging lens that `DECISIONS.md` waives. When it waives each judging
+`skip:<lens>=<reason>` to that text for a judging lens that a routine group leaves out or that `DECISIONS.md` waives. When it waives each judging
 lens, name no gate call: write that the owner must take back one waiver first.
 No pull request opens until that check exits 0. If `RULES.md` in the run folder does not name
 `/ba-orchestration-gate`, the run was prepared with an older version: follow its own rules, and run no record check.

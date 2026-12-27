@@ -115,6 +115,10 @@ its `install:` or `enable:` line, and each `warning:` line. A missing item does 
   its own folder. Finish it in place, or prepare it again in the new folder.
 - Setup does not ask about `handoff` (default `true`, valid in both files). To turn `HANDOFF.md` off, put the line
   `handoff: false` in a config file. The templates say more.
+- Setup does not ask about `plan_dir` (no default, valid in the project file only). To keep a copy of each plan in
+  the repository, put a line such as `plan_dir: docs/plans` in the project file. The builder commits the copy in the
+  pull request of the group, so everyone who can read the repository can read the plan. The builder adds the file
+  also when git ignores the folder. A change applies to the next run you prepare.
 - Setup does not ask about `review_lenses` and the `stage_*` keys. To set them, put the lines in the project file.
   The template has an example of each.
 - The file format and every key are in the templates: `references/config.user.yml` and

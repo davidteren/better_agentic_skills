@@ -521,6 +521,33 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assert_needs_fix_cause(dict(load("verifier-valid-1"), hard_stops=["run-folder file: WORKLIST.md"]),
                                     "hard stop: run-folder file: WORKLIST.md")
 
+    def plan_copy(self, state, noted=False, evidence=None):
+        copy = {"path": "docs/plans/R-A-plan.md", "state": state, "noted": noted, "evidence": evidence}
+        return dict(load("verifier-valid-1"), plan_copy=copy)
+
+    def test_verified_refused_for_a_plan_copy_with_no_reason(self):
+        for state, phrase in (("missing", "is missing from the diff"), ("differs", "differs from the plan")):
+            with self.subTest(state=state):
+                self.assert_needs_fix_cause(self.plan_copy(state),
+                                            "the plan copy docs/plans/R-A-plan.md %s, with no reason" % phrase)
+
+    def test_a_noted_plan_copy_is_no_cause(self):
+        record = self.plan_copy("differs", True, "the hook wrapped the lines")
+        self.assertEqual(handback.check_record(record)[1], [])
+
+    def test_a_noted_plan_copy_needs_the_reason(self):
+        for evidence in (None, " "):
+            self.assertIn("record.plan_copy.evidence: must quote the reason from the report when noted is true",
+                          handback.check_record(self.plan_copy("differs", True, evidence))[1])
+
+    def test_a_plan_copy_that_is_the_same_or_not_compared_is_no_cause(self):
+        for state in ("same", "not compared"):
+            self.assertEqual(handback.check_record(self.plan_copy(state))[1], [], state)
+
+    def test_a_plan_copy_state_outside_the_list_is_refused(self):
+        errors = handback.check_record(self.plan_copy("unknown"))[1]
+        self.assertTrue(any(e.startswith("record.plan_copy.state:") for e in errors), errors)
+
     def test_verified_refused_with_no_unit(self):
         self.assert_needs_fix_cause(dict(load("verifier-valid-1"), units=[]), "no unit was checked")
 

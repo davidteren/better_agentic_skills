@@ -133,7 +133,8 @@ class VerifierReadsTest(unittest.TestCase):
         self.assertIn('Read only its "Units and files" table and the section of each unit (verifier rule 1;',
                       self.brief)
         self.assertIn("Do not read it as a whole", self.brief)
-        self.assertIn("Search it only for a file outside the plan (verifier rule 5).", self.brief)
+        self.assertIn("Search it only for a file outside the plan (verifier rule 5) and, if a plan copy is named below, "
+                      "for the path of that copy (verifier rule 3).", self.brief)
         self.assertIn("read only what verifier rule 1 lists", self.brief)
         self.assertIn("If the command fails or prints no heading", self.brief)
         self.assertNotIn("read only the plan, the diff and the report", self.brief)

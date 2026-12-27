@@ -1,0 +1,61 @@
+.claude-plugin/marketplace.json
+  s_79e3aaad9d4cba::t_ed5387d5050a93 12-16
+AGENTS.md
+  s_79e3aaad9d4cba::t_2aa6fc96162258 5,13-15,38-39,49
+CHANGELOG.md
+  s_79e3aaad9d4cba::t_53ba314e16d080 113-114
+README.md
+  s_79e3aaad9d4cba::t_884cd7ac7c63cd 15,21-28,42-47,50,60-61,84,92,97,104,108,130,177
+docs/index.html
+  s_79e3aaad9d4cba::t_e14ede4b9d90a2 570-572
+plugins/ba-orchestration/docs/CLOUD.md
+  s_79e3aaad9d4cba::t_73799d16786f08 1-88
+plugins/ba-orchestration/docs/FILES.md
+  s_79e3aaad9d4cba::t_52c29ba7fd73aa 17,41
+plugins/ba-orchestration/docs/README.md
+  s_79e3aaad9d4cba::t_610239ee00821e 93
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_79e3aaad9d4cba::t_01d739d68aea13 114
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_79e3aaad9d4cba::t_285d47734bb108 101
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/WORKLIST.md
+  s_79e3aaad9d4cba::t_e2688a16d19693 17
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_79e3aaad9d4cba::t_2fd381766e0be7 3,79,188-246,456,462-463
+plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md
+  s_79e3aaad9d4cba::t_82d0e75cbd3b3a 229-236
+plugins/ba-project/.claude-plugin/plugin.json
+  s_79e3aaad9d4cba::t_569ed916c9a1ab 1-9
+plugins/ba-project/CHANGELOG.md
+  s_79e3aaad9d4cba::t_752126df55fc03 1-14
+plugins/ba-project/LICENSE
+  s_79e3aaad9d4cba::t_2b4240d2f931db 1-22
+plugins/ba-project/README.md
+  s_79e3aaad9d4cba::t_eba9b77d72acfc 1-34
+plugins/ba-project/skills/ba-project-principles/SKILL.md
+  s_79e3aaad9d4cba::t_b7bf007e7397f3 1-93
+plugins/ba-project/skills/ba-project-routines/SKILL.md
+  s_79e3aaad9d4cba::t_c78c0b716066c9 1-100
+plugins/ba-project/skills/ba-project-verify/SKILL.md
+  s_79e3aaad9d4cba::t_71514d126d465c 1-112
+tests/test_plan_fallback_offer.py
+  s_79e3aaad9d4cba::t_89ec51c7877ec1 1-59
+tests/test_project_skills.py
+  s_79e3aaad9d4cba::t_9e2187b52cb75e 1-118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "514ce8071246f39fe27cc8b6b0edf0ce3f5f2957",
+  "prompts": {},
+  "sessions": {
+    "s_79e3aaad9d4cba": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40da77fb-4ef2-4800-95b1-2e3861b3abd3",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

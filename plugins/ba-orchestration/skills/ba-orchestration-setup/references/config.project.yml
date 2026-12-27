@@ -3,8 +3,8 @@
 # stays on this computer. Every git worktree of this repository reads this one file.
 #
 # This file uses a small part of YAML: one "key: value" per line, and comments that start
-# with "#". No nesting and no lists. A wrong line stops the plugin's scripts with a message
-# that names the file and the line.
+# with "#". No nesting and no lists. "review_lenses" takes names with commas on one line.
+# A wrong line stops the plugin's scripts with a message that names the file and the line.
 
 # Where this project's run folders live. Leave it commented out to use the folder from
 # your user file (~/.config/ba-orchestration/config.yml), or ~/Projects/orchestration.
@@ -17,6 +17,44 @@
 # on when your user file turns it off. A change applies at the next start of a run, also of
 # a run that you prepared earlier.
 # handoff: false
+
+# A folder in this repository for a copy of each group's plan, relative to the repository root.
+# With it, the builder commits the plan as <plan_dir>/<run folder>-<group>-plan.md in the pull
+# request of the group, and the run folder keeps a pointer to it. Everyone who can read the
+# repository can read that plan. The builder adds the file also when git ignores the folder.
+# With no plan_dir, a plan stays in the run folder only. A change applies to the next run you prepare.
+# plan_dir: docs/plans
+
+# Review lenses: the review skills that the gate of a run must run. Bare skill names, with commas.
+# This list replaces the default list. It does not add to it. cubic-loop is the lens that the builder
+# runs. Each other lens is a judging lens: the orchestrator runs it, and it only reports.
+# When fit-review is not in the list, a planner makes no Expectation Fit call.
+# A change applies to the next run you prepare.
+# review_lenses: ce-code-review, fit-review, cubic-loop
+
+# Stage skills: one skill for the main work of a stage. The run rules still hold.
+# To use the built-in steps of a stage, leave its line out.
+# stage_plan: <skill>
+# stage_build: <skill>
+# stage_verify: <skill>
+# stage_open_pr: <skill>
+
+# Models for the helpers of a run. Each key takes one alias: fable, opus, sonnet or haiku.
+# A key that is not set keeps the choice of the prepare skill: the strongest model plans,
+# one tier lower builds, the middle tier verifies, and one tier below the strongest runs
+# the orchestrator session. A key that is set applies to every group of the next run you
+# prepare that has a helper for that role. With model_verifier set, the prepare skill adds
+# the note "verify on the strongest model" to no group. You can still add it by hand.
+# The prepare skill writes the models into the run folder. To change a model for one run,
+# change it there: the "Plan", "Plan fallback" and "Build" cells and the line
+# "Verifier model and effort" in WORKLIST.md, and the sentence
+# "Model for the orchestrator session" in ORCHESTRATOR.md.
+# model_orchestrator does not change the terminal line, which stays on the strongest model.
+# Both files can hold these keys. The project file wins.
+# model_planner: opus
+# model_builder: opus
+# model_verifier: sonnet
+# model_orchestrator: opus
 
 # Run rule switches.
 # Every run has hard stops in its RULES.md. Agents follow them as rules. Nothing blocks

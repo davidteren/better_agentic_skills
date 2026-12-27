@@ -106,7 +106,8 @@ class RulesTest(unittest.TestCase):
             rules.append(found[0])
             for phrase in ("Then write `HANDOFF.md` one last time",
                            '"Run state" says complete only when a new start of the run has nothing to do, now or later.',
-                           "when a group ends as `parked`, `waiting`, `blocked` or `blocked: review-loop`",
+                           "when a group ends as `parked`, `waiting`, `blocked`, `blocked: review-loop` or "
+                           "`pr-open #N (not verified: model <model> refused)`",
                            'A group whose row says "final" does not count',
                            'start each line that must come first with "Before the next start:"'):
                 self.assertIn(phrase, flat(path), path.name)

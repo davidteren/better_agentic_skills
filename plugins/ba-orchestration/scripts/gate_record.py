@@ -16,8 +16,10 @@ The skill ba-orchestration-gate writes it. The folder is never inside the reposi
                        --open P0,P1,P2,P3 --model NAME --effort LEVEL --report PATH
   gate_record.py check --repo DIR [--run DIR | --dir DIR] [--commit SHA] [--base REF]
 
-write adds lenses to the record of the head commit (--head, or HEAD of --repo). A lens
-is ce-code-review, fit-review or cubic-loop. --ran gives the number of findings that the
+write adds lenses to the record of the head commit (--head, or HEAD of --repo). LENS is one
+of the review lenses in use. With --run they come from the run-config.yml of the run folder,
+and else from the key review_lenses in the project config file of --repo. With no such key
+they are ce-code-review, fit-review and cubic-loop (ba_config.py). --ran gives the number of findings that the
 lens reported, by priority. --skipped gives the reason why the lens did not run.
 --unfinished names a lens that started and did not finish: it gets no entry, and
 the entry that it had goes away, so check refuses until the lens runs. --open
@@ -30,7 +32,9 @@ record. Each lens entry keeps the commit that the lens looked at, and the model 
 effort of the session that ran it. --since must be an ancestor of the head, and
 its record must name the same branch. It is not used when the head has a record already.
 When the head has a record, write with no --ran and no --skipped keeps every lens entry and
-writes the new open counts. "open_by" in the record says which session gave the open counts:
+writes the new open counts. When the head has no record, such a call is refused, with one
+exception: --since is given and cubic-loop, the lens of the builder, is not in use. The new
+record then keeps the lens entries of the --since record and holds the new open counts. "open_by" in the record says which session gave the open counts:
 its model, its effort, the head and the time.
 --base must name a commit. Each lens entry that ran holds "merge_base": the commit where the
 range that the lens reviewed starts, which is the merge base of --base and the head. With
@@ -38,7 +42,7 @@ range that the lens reviewed starts, which is the merge base of --base and the h
 keeps the merge_base of that entry.
 
 check passes when a record names the commit (--commit, or HEAD of --repo), the record
-holds every lens as ran or as skipped with a reason, one lens or more ran, and no P0 and
+holds every lens in use as ran or as skipped with a reason, one lens or more ran, and no P0 and
 no P1 finding is open. It writes nothing. With --base, it also refuses when the review of a
 lens starts neither at that base nor at an earlier commit of it: the merge_base of each entry
 that ran must be the merge base of --base and the commit, or an ancestor of it. Give --base when a pull request opens: a pull
@@ -51,7 +55,7 @@ looked at another commit than the one checked, with that commit, and one
 
 Exit 0: the record was written, or the check passed. Exit 1: refused, with one
 "refused:" line for each reason. Exit 2: the command did not do its work (bad arguments,
-git failed, --base names no commit, the folder is inside the repository, a record cannot be read or written, a crash).
+git failed, --base names no commit, a ba-orchestration config file is not valid, the folder is inside the repository, a record cannot be read or written, a crash).
 Open no pull request on exit 1 or exit 2 of check.
 
 Python 3.9 or later, standard library only.
@@ -69,8 +73,6 @@ import ba_config
 import github_writes
 from github_writes import fail, refuse
 
-# The names only. The order of the lenses is in the skill ba-orchestration-gate, and nowhere else.
-LENSES = frozenset(("ce-code-review", "fit-review", "cubic-loop"))
 PRIORITIES = ("P0", "P1", "P2", "P3")
 BLOCKING = ("P0", "P1")
 MODES = ("full", "new-commits")
@@ -163,12 +165,21 @@ def counts(text, flag):
     return dict(zip(PRIORITIES, (int(part) for part in text.split(","))))
 
 
-def lens_pairs(values, flag):
+def lenses_of(args):
+    """Return the names of the review lenses in use: of the run with --run, else of the project of --repo."""
+    try:
+        settings = ba_config.settings_of_project(args.repo) if args.run is None else ba_config.settings_of_run(args.run)
+    except ba_config.ConfigError as error:
+        raise Problem(str(error))
+    return settings[ba_config.LENSES_KEY]
+
+
+def lens_pairs(values, flag, lenses):
     pairs = {}
     for value in values:
         name, mark, rest = value.partition("=")
-        if name not in LENSES or not mark or not rest.strip():
-            raise Problem("%s takes LENS=VALUE, and LENS is one of %s. Got: %s" % (flag, ", ".join(sorted(LENSES)), value))
+        if name not in lenses or not mark or not rest.strip():
+            raise Problem("%s takes LENS=VALUE, and LENS is one of %s. Got: %s" % (flag, ", ".join(sorted(lenses)), value))
         if name in pairs:
             raise Problem("%s names the lens %s two times" % (flag, name))
         pairs[name] = rest.strip()
@@ -179,19 +190,25 @@ def write(args):
     # shortcut: no lock, because the sessions of one gate write one after the other. A lost lens entry makes
     # check refuse. Add a lock when two sessions write for one commit at the same time.
     repo = args.repo
-    ran = {name: counts(text, "--ran") for name, text in lens_pairs(args.ran, "--ran").items()}
-    skipped = lens_pairs(args.skipped, "--skipped")
+    folder = records_folder(repo, args.run, args.dir)
+    in_use = lenses_of(args)
+    ran = {name: counts(text, "--ran") for name, text in lens_pairs(args.ran, "--ran", in_use).items()}
+    skipped = lens_pairs(args.skipped, "--skipped", in_use)
+    for name in args.unfinished:
+        if name not in in_use:
+            raise Problem("--unfinished takes LENS, and LENS is one of %s. Got: %s" % (", ".join(sorted(in_use)), name))
     names = list(ran) + list(skipped) + sorted(set(args.unfinished))
     twice = sorted({name for name in names if names.count(name) > 1})
     if twice:
         raise Problem("%s is in two of --ran, --skipped and --unfinished" % ", ".join(twice))
     if not args.model.strip() or not args.report.strip() or not args.base.strip():
         raise Problem("--model, --report and --base must not be empty")
-    folder = records_folder(repo, args.run, args.dir)
     head = commit_id(repo, args.head or "HEAD")
     path = folder / (head + ".json")
     record = read_record(path)
-    if not ran and not skipped and not args.unfinished and record is None:
+    # With no builder lens in use, a builder has no lens to give for the head that holds its fixes.
+    carried = bool(args.since) and ba_config.BUILDER_LENS not in in_use
+    if not ran and not skipped and not args.unfinished and record is None and not carried:
         raise Problem("give one --ran or --skipped or more. Only a record that exists takes new --open counts alone")
     branch = current_branch(repo)
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -287,6 +304,7 @@ def reaches(repo, seen, start):
 def check(args):
     repo = args.repo
     folder = records_folder(repo, args.run, args.dir)
+    in_use = lenses_of(args)
     commit = commit_id(repo, args.commit or "HEAD")
     start = merge_base(repo, args.base, commit) if args.base is not None else None
     path = folder / (commit + ".json")
@@ -300,7 +318,7 @@ def check(args):
         return code
     reasons = []
     lenses = record["lenses"]
-    for name in sorted(LENSES):
+    for name in sorted(in_use):
         entry = lenses.get(name)
         if not isinstance(entry, dict) or entry.get("result") not in ("ran", "skipped"):
             reasons.append("the record has no entry for the lens %s" % name)
@@ -311,7 +329,7 @@ def check(args):
         elif entry["result"] == "ran" and start and not reaches(repo, entry.get("merge_base"), start):
             reasons.append("the review of the lens %s does not start at %s or at an earlier commit of it. Run the gate again with mode:full"
                            % (name, args.base))
-    if not any(isinstance(lenses.get(name), dict) and lenses[name].get("result") == "ran" for name in LENSES):
+    if not any(isinstance(lenses.get(name), dict) and lenses[name].get("result") == "ran" for name in in_use):
         reasons.append("no lens ran")
     counts = {level: record["open"].get(level) for level in BLOCKING}
     still = ["%s: %s" % item for item in counts.items() if type(item[1]) is not int or item[1] != 0]
@@ -322,7 +340,7 @@ def check(args):
     if reasons:
         return 1
     print("passed: %s (%s, report %s)" % (commit, record.get("mode"), record.get("report")))
-    for name in sorted(LENSES):
+    for name in sorted(in_use):
         if lenses[name]["result"] == "skipped":
             print("skipped: %s: %s" % (name, lenses[name]["reason"]))
         elif lenses[name].get("head") != commit:
@@ -346,7 +364,7 @@ def build_parser():
     writer.add_argument("--mode", required=True, choices=MODES)
     writer.add_argument("--ran", action="append", default=[], metavar="LENS=P0,P1,P2,P3")
     writer.add_argument("--skipped", action="append", default=[], metavar="LENS=REASON")
-    writer.add_argument("--unfinished", action="append", default=[], choices=sorted(LENSES),
+    writer.add_argument("--unfinished", action="append", default=[], metavar="LENS",
                         help="a lens that started and did not finish: it gets no entry")
     writer.add_argument("--open", required=True, metavar="P0,P1,P2,P3")
     writer.add_argument("--model", required=True)

@@ -56,6 +56,7 @@ class ProjectSkillTest(unittest.TestCase):
             "name in the report the records that you added to the local database",
             "Find out if the seed adds copies when it runs twice",
             "**Stop** it from a new shell, and check that it stopped.",
+            "Use the project's own stop command only when it stops nothing else.",
             "When it differs, or the id is gone, stop nothing.",
             "Find the project's own test command and run it once.",
             "Do not load a seed again that adds copies",

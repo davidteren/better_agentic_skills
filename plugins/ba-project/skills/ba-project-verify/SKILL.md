@@ -54,11 +54,11 @@ Do this for each app, and note the exact command and what you saw:
    one path that must fail, such as a wrong input, when the app has one.
 4. **Look.** Use what fits the app: the browser for a page, the simulator for a phone app, the output and exit code for
    a command. A page that loads is not proof. Look for the text or the state that the path must give.
-5. **Stop** it from a new shell, and check that it stopped. Use the project's own stop command when there
-   is one. If not, the start step writes the process id and its start time (`ps -o lstart= -p <id>`) to a file in a
-   temporary folder, because an agent's shell forgets variables. Before the stop, read the start time of that id again.
-   When it differs, or the id is gone, stop nothing. A port or an id alone is not enough: another program can have it by
-   then.
+5. **Stop** it from a new shell, and check that it stopped. Use the project's own stop command only when it stops
+   nothing else. If not, the start step writes the process id and its start time (`ps -o lstart= -p <id>`) to a file in
+   a temporary folder, because an agent's shell forgets variables. Before the stop, read the start time of that id
+   again. When it differs, or the id is gone, stop nothing. A port or an id alone is not enough: another program can
+   have it by then.
 
 ### 3. Write the skill
 

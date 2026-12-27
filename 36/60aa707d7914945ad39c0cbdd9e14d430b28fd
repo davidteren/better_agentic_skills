@@ -1,0 +1,19 @@
+plugins/ba-orchestration/docs/CLOUD.md
+  s_d789bc62ca7e65::t_d4f0a32be50acc 3,16-17,25,28,34,47,50-58,60,66,70-71,73-74,76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3660aa707d7914945ad39c0cbdd9e14d430b28fd",
+  "prompts": {},
+  "sessions": {
+    "s_d789bc62ca7e65": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b9b50aad-6476-4321-b545-a6ec06f77dbe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

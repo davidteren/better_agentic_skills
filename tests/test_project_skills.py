@@ -9,7 +9,7 @@ PLUGIN = ROOT / "plugins" / "ba-project"
 
 
 def skill(name):
-    """The frontmatter and the body of a skill, each as one line, so a line break cannot hide a rule."""
+    """The frontmatter as written, and the body as one line, so a line break cannot hide a rule."""
     text = (PLUGIN / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
     _, head, body = text.split("---\n", 2)
     return head, " ".join(body.split())

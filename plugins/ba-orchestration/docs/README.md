@@ -90,3 +90,4 @@ The live run folders are not in a repository. This plugin does not copy them any
 - [TURNS.md](TURNS.md): a case study of one run: what happens in a turn of the orchestrator, a planner and a builder.
 - [LEARNINGS.md](LEARNINGS.md): what each run taught us, newest first.
 - [IMPROVEMENTS.md](IMPROVEMENTS.md): ideas to try, and how to test them.
+- [CLOUD.md](CLOUD.md): a study of what stops a run from working in a cloud session, and the trial to do next.

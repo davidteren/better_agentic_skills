@@ -14,6 +14,7 @@ Some names are fixed text that the scripts and skills look for: the heading "Dec
 | `<orchestration folder>/QUEUE.md` | The one list of every run and brief, on this computer. |
 | `<orchestration folder>/README.md` | The layout of the orchestration folder. |
 | `<orchestration folder>/PLAN-CLAIM` | The planning claim: the one run that may start planners now. Written by `runstate.py plan-claim`. It exists while a run holds the claim. A file that cannot be read holds for no run, and the next `plan-claim` replaces it. |
+| `<orchestration folder>/PLAN-CHECKS.md` | The plans that a fallback model wrote, for all runs, until you check or dismiss them. It exists after the first such plan. |
 | `<orchestration folder>/PLAN-CLAIM.mutex` | An empty file for the operating system lock on `PLAN-CLAIM`. It stays. |
 | `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` | One run folder. A second run with the same name on the same day gets `-2` at the end, then `-3`. |
 | `<orchestration folder>/<project>/gates/` | The gate records of the head commits that were reviewed outside a run, one `<commit>.json` for each. Written by `gate_record.py write`. |
@@ -37,6 +38,7 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 | `LOCK` | `runstate.py`, for the orchestrator. | A second start, the status skill |
 | `LOCK.mutex` | `runstate.py`. It is empty. | The operating system lock |
 | `PLAN-CLAIM` (root) | `runstate.py`, for the orchestrator that plans. | The orchestrator of every run, the status skill |
+| `PLAN-CHECKS.md` (root) | The orchestrator, one row for each run folder and group whose plan a fallback model wrote: a new plan replaces the row. You, or the session that checks the plan, set the state. | You, the orchestrator of every run, the status skill |
 | `PLAN-CLAIM.mutex` (root) | `runstate.py`. It is empty. | The operating system lock |
 | `LIMIT` | `runstate.py limit`, for the orchestrator. | The orchestrator, the status skill |
 | `state/<group>-<role>.json` | `runstate.py`, for that helper only. | The orchestrator, the status skill |

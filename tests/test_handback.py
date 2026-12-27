@@ -1116,6 +1116,11 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
             self.assertEqual(handback.check_record(dict(record, parked_not_blocking=texts))[1], [wrong % index])
         self.assertEqual(handback.check_record(dict(record, parked_choices=[], parked_not_blocking=[choice]))[1],
                          [wrong % 0])
+        double = "record.%s[1]: name each parked choice once"
+        self.assertEqual(handback.check_record(dict(record, parked_choices=[choice, choice]))[1],
+                         [double % "parked_choices"])
+        self.assertEqual(handback.check_record(dict(record, parked_not_blocking=[choice, choice]))[1],
+                         [double % "parked_not_blocking"])
         self.assertTrue(handback.check_record(dict(record, parked_not_blocking=choice))[1])
         self.assertTrue(handback.check_record(dict(load("builder-valid-1"), parked_not_blocking=[]))[1])
 

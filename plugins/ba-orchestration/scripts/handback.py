@@ -160,10 +160,15 @@ def run_of_record(path):
 
 
 def parked_errors(record):
-    """An entry that matches no parked choice would leave that choice blocking without a word."""
-    return ["record.parked_not_blocking[%d]: must repeat an entry of record.parked_choices, word for word" % index
-            for index, choice in enumerate(record.get("parked_not_blocking", []))
-            if choice not in record["parked_choices"]]
+    """An entry that matches no parked choice would leave that choice blocking. A double one counts twice."""
+    errors = ["record.parked_not_blocking[%d]: must repeat an entry of record.parked_choices, word for word" % index
+              for index, choice in enumerate(record.get("parked_not_blocking", []))
+              if choice not in record["parked_choices"]]
+    for key in ("parked_choices", "parked_not_blocking"):
+        choices = record.get(key, [])
+        errors.extend("record.%s[%d]: name each parked choice once" % (key, index)
+                      for index, choice in enumerate(choices) if choice in choices[:index])
+    return errors
 
 
 def check_record(record, lenses=ba_config.DEFAULT_REVIEW_LENSES):

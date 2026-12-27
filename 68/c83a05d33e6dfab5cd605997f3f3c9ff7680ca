@@ -1,0 +1,31 @@
+AGENTS.md
+  s_d789bc62ca7e65::t_4024c4ffbbbac3 13-15
+README.md
+  s_d789bc62ca7e65::t_4a6925409e90b5 60-61,92,104
+plugins/ba-project/README.md
+  s_d789bc62ca7e65::t_fa4d78348d4f29 29
+plugins/ba-project/skills/ba-project-principles/SKILL.md
+  s_d789bc62ca7e65::t_7b0921ab4f5f97 17,30-31,38-40,76-80,87
+plugins/ba-project/skills/ba-project-routines/SKILL.md
+  s_d789bc62ca7e65::t_cd6756d44e50c1 24,42,44,74,86-88
+plugins/ba-project/skills/ba-project-verify/SKILL.md
+  s_d789bc62ca7e65::t_841e4580d7ed5f 37-38,51-52,57-60,78,90-91,96-98,107-109
+tests/test_project_skills.py
+  s_d789bc62ca7e65::t_c6fea8224b7a02 37,59-61,80-83,103-107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "68c83a05d33e6dfab5cd605997f3f3c9ff7680ca",
+  "prompts": {},
+  "sessions": {
+    "s_d789bc62ca7e65": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b9b50aad-6476-4321-b545-a6ec06f77dbe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

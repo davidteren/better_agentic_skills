@@ -47,7 +47,7 @@ claude plugin install ba-project@better-agentic-skills
 
 ## Built for Claude Code
 
-This plugin is built for Claude Code. A run uses three things that Claude Code offers:
+`ba-orchestration` is built for Claude Code. A run uses three things that Claude Code offers:
 
 - It sets a model and an effort level for each helper.
 - It starts each helper from an agent file.
@@ -92,6 +92,7 @@ To update:
 ```sh
 claude plugin marketplace update better-agentic-skills
 claude plugin update ba-orchestration@better-agentic-skills
+claude plugin update ba-project@better-agentic-skills
 ```
 
 From 0.7.0 no hook blocks the hard stops. They are rules that agents follow. To enforce the branch stops for real (push, force-push, merge), use GitHub branch protection or a ruleset. Tags need a tag ruleset. Releases and labels have no such control. A run prepared with 0.6.0 or earlier resumes as usual: the run skill skips its run-marker steps and checks the switches against `RULES.md` at the start. The old marker file `ba-orchestration-run.json` in the folder that `git rev-parse --git-common-dir` prints is harmless; you may delete it.
@@ -102,6 +103,7 @@ To uninstall:
 
 ```sh
 claude plugin uninstall ba-orchestration@better-agentic-skills
+claude plugin uninstall ba-project@better-agentic-skills
 claude plugin marketplace remove better-agentic-skills
 ```
 

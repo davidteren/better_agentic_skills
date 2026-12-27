@@ -51,6 +51,10 @@ class ProjectSkillTest(unittest.TestCase):
             "The new skill names it and does not copy what it does.",
             "Choose 2 to 5 paths",
             "write no skill and report why",
+            "First check that its port is free. When the port is in use, do not start, check or stop anything on it",
+            "If it is in use, do not start, check or stop anything on it",
+            "name in the report the records that you added to the local database",
+            "Find out if the seed adds copies when it runs twice",
             "**Stop** it from a new shell, and check that it stopped.",
         ])
 
@@ -84,7 +88,13 @@ class ProjectSkillTest(unittest.TestCase):
             "**The fixed limits go in each prompt**, word for word.",
             "- Follow the AGENTS.md or CLAUDE.md of this project.",
             "- Open a pull request. Never merge, tag, release or force-push.",
-            "- Have at most one open pull request for this task. If the last one is still open, update it or stop.",
+            "- Start the title of your pull request with \"[<task name>]\". First look for an open pull request with that "
+            "text in its title. If there is one, update it or stop. Never have two open.",
+            "If the prompt, schedule, model, place or access changes after the yes, show it and ask again.",
+            "**Access:** the repository, and the connectors: none, unless the goal needs one.",
+            "Create it with the approved ones only.",
+            "Compare its prompt, schedule, model, place, worktree and access with what the user approved.",
+            "Name each setting that you cannot set or read, and where the user sets it.",
             "- When there is nothing to do, end with one line that says so.",
             "Write the goal and the limit in a few lines, not a list of steps.",
             "How to pause or delete each one.",

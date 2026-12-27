@@ -9,6 +9,8 @@ disable-model-invocation: true
 Write down what this project is for, how it must look and behave, and what it must protect. An agent can then make a
 choice that fits the project with no question to the owner.
 
+Requires: the GitHub command `gh`, signed in, to read issues and pull requests. Without it, go on with the files.
+
 ## Rules
 
 1. **A source for each line.** Each statement ends with its source: a file path, an issue or pull request number, or
@@ -31,8 +33,9 @@ choice that fits the project with no question to the owner.
 ### 1. Collect
 
 Read, in this order: `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/`, plans and decision records, then the issues and
-pull requests that hold a decision (`gh issue list --state all`, `gh pr list --state all`). Read code last, and only to
-fill a gap: a statement from code is "Assumed:".
+pull requests that hold a decision (`gh issue list --state all --limit 500`, `gh pr list --state all --limit 500`). Read
+code last, and only to fill a gap: a statement from code is "Assumed:". When you cannot read a source, go on and note it
+for the report. Note also a list that comes back full: it can hold more.
 
 When two sources disagree, do not choose. Write a question that names both.
 
@@ -52,13 +55,14 @@ does not say. When the old one says it all, write no new document and put the ol
 `docs/SECURITY.md` is not the page that says how to report a problem. That page is `SECURITY.md` in the root or in
 `.github/`. When it exists, the two link to each other: the link in the existing page is an addition, so rule 4
 applies. When it does not exist, GitHub shows `docs/SECURITY.md` as the security policy of the repository. Say so in
-the report, and put "How does a person report a problem?" in the open questions.
+the report, and put "How does a person report a problem?" in the open questions. When `docs/SECURITY.md` itself already
+says how to report a problem, keep it, propose the threat model under its own heading, and leave out that question.
 
 Example lines:
 
 ```markdown
 - The app is for one team, not for the public. (README.md)
-- Assumed: a signed-in user may read every note. (app/notes.py)
+- Assumed: a note stays until its author deletes it. (app/notes.py)
 
 ## Open questions
 - Who may delete a note? Nothing in the project says it.
@@ -75,7 +79,8 @@ before you change sign-in, permissions or stored data." Show the lines as a diff
 
 Tell the user:
 
-- Each document: new, linked or left alone.
+- Each document, and each link line: new, linked, left alone, or waiting for your yes.
+- Each source that you could not read, and each list that came back full.
 - The "Assumed:" lines, as one numbered list to confirm or correct.
 - The open questions, as one numbered list.
 - The weaknesses that you kept out of the files, by rule 5.

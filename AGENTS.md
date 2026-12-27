@@ -33,7 +33,7 @@ There is no install step. Scripts and tests use the Python standard library only
 | `tests/` | Checks for the manifests, the skills, the agents, the config script and the rule text |
 | `docs/` | The GitHub Pages website: one static `index.html` and a `.nojekyll` file |
 | `CHANGELOG.md` | One section per `ba-orchestration` version. `ba-project` has its own in `plugins/ba-project/` |
-| `LICENSE` | The MIT licence (a copy is in `plugins/ba-orchestration/`) |
+| `LICENSE` | The MIT licence (a copy is in each plugin folder) |
 
 ## Repo rules
 

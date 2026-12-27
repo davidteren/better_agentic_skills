@@ -2,6 +2,16 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.9.6 (27 Dec 2026)
+
+The end of a run tests its merge order in a scratch clone, and the retro finds each write on GitHub that the log does not hold (issues #99 and #74).
+
+- Phase 3 of both `ORCHESTRATOR` templates has a new step, "The trial merge" (issue #99). It merges the branches of the run in a scratch clone in the suggested order, records each conflict with its solution, and runs the full local gate once on the result. It pushes nothing and removes only its own folder. When it cannot run, the summary says why, and the close goes on. Before, each pull request was tested alone, and the owner found a conflict between two of them only while merging.
+- `reports/SUMMARY.md` has a fixed section "Suggested merge order": the tested order, the conflicts, the result of the local gate and the merge method (issue #99). The land skill takes its default order from the numbered list, and at a conflict it shows what the summary says about that pull request.
+- `github_writes.py` has a new subcommand `compare`. It reads GitHub and prints each new issue, comment or label on an issue, new pull request, merge, review text and edit from the account of the run, since the start of the run, that `github-writes.jsonl` does not hold (issue #74). It does not count the empty review that GitHub makes for a reply on a thread. When GitHub gives only a part of a list, it prints "logged, in the part that was read" and not "all logged". `unlogged` stays as it was. `land.py` now takes `run_gh` and the check of `--repo` from `github_writes.py`, with no change of behaviour.
+- The section "GitHub writes" of both `ORCHESTRATOR` templates runs `compare`, and the retro lists what it finds in two groups: on an item of the run, and on another item, where the owner or another session can be the writer (issue #74). Before, the retro looked only at comments, replies, labels and review requests on the pull requests of the run.
+- The rules for a GitHub write say which URL the log holds for an edit (the thing that changed) and for the text of a review (the review, with the kind `comment`) (issue #74).
+
 ## 0.9.5 (24 Dec 2026)
 
 `record` refuses a second hand-back that kept its `ended_at`, the file check reads a digit placeholder in a plan path, and the verifier rules name a group with more than one pull request (issues #70, #52 and #71).

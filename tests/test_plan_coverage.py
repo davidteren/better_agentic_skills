@@ -165,6 +165,15 @@ class PlanCoverageTest(unittest.TestCase):
         self.assertEqual(result["units"][0]["missing"], ["docs/decisions/NNNN-x.md"])
         self.assertEqual(result["out_of_scope"], ["docs/decisions/0084-y.md"])
 
+    def test_the_output_names_each_file_that_a_placeholder_covers(self):
+        units = [("U1", ["docs/adr/ADR-NNN.md", "a.py"]), ("U2", ["docs/adr/ADR-NNN.md", "b/NN.md"])]
+        result = pc.coverage(units, ["a.py", "b/1.md", "docs/adr/ADR-001.md", "docs/adr/ADR-002.md"])
+        lines = pc.render(result, 4)[1]
+        self.assertEqual([line for line in lines if line.startswith("placeholder ")],
+                         ["placeholder docs/adr/ADR-NNN.md: docs/adr/ADR-001.md, docs/adr/ADR-002.md"])
+        result = pc.coverage(units[:1], ["a.py", "docs/adr/ADR-001.md", "docs/adr/ADR-002.md"])
+        self.assertEqual(pc.render(result, 3)[0], 0)
+
     def test_the_command_passes_a_plan_with_a_placeholder(self):
         folder = self.temp()
         plan = folder / "plan.md"
@@ -211,11 +220,11 @@ class PlanCoverageTest(unittest.TestCase):
             {"unit": "U2", "status": "partly", "total": 2, "missing": ["tests/test_export.py"]},
             {"unit": "U3", "status": "not done", "total": 2, "missing": ["a.py", "b.py"]},
             {"unit": "U4", "status": "not checked", "total": 0, "missing": []}],
-            "out_of_scope": ["README.md"], "run_files": ["WORKLIST.md"]}
+            "placeholders": [], "out_of_scope": ["README.md"], "run_files": ["WORKLIST.md"]}
         code, lines = pc.render(result, 6)
         self.assertEqual((code, lines), (1, EXAMPLE))
         clean = {"units": [{"unit": "U1", "status": "files changed", "total": 2, "missing": []}],
-                 "out_of_scope": [], "run_files": []}
+                 "placeholders": [], "out_of_scope": [], "run_files": []}
         code, lines = pc.render(clean, 2)
         self.assertEqual((code, lines[-2:]), (0, ["file check: nothing found", pc.LAST_LINE]))
         clean["units"].append({"unit": "U2", "status": "not checked", "total": 0, "missing": []})

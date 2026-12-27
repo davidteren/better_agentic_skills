@@ -4,15 +4,17 @@
 Usage:
   plan_coverage.py <plan.md> <pull-request.diff> [--run-name NAME]
 
-It reads the plan and the diff and prints one line per unit, then each changed
-file that the plan does not name, and each run-folder file. It writes nothing.
+It reads the plan and the diff and prints one line per unit, then one line per
+placeholder path with the files it covers, then each changed file that the plan
+does not name, and each run-folder file. It writes nothing.
 It reads file names only: it never says that a unit is done. A verifier reads
 the diff next.
 
 A plan path can hold a placeholder for digits: a run of two or more N (NNNN),
 YYYYMMDDHHMMSS, YYYYMMDD or YYYY-MM-DD, with no letter or digit next to it. It
 covers a changed path that has the same number of digits (0 to 9) in that place.
-Every other part of a path is an exact match.
+Every other part of a path is an exact match. It can cover more files than the
+plan means, so its line names each one. That line is no finding.
 
 --run-name is the name of the run folder, for example 2026-01-15-billing-fixes.
 A changed path with that name as one of its parts is a run-folder file. So is a
@@ -169,7 +171,10 @@ def coverage(units, changed, run_name=None):
         else:
             status = "partly"
         rows.append({"unit": unit, "status": status, "total": len(paths), "missing": missing})
-    return {"units": rows, "out_of_scope": outside, "run_files": run_files}
+    placeholders = [(plan_path, [path for path in changed if covers(plan_path, path)])
+                    for plan_path in dict.fromkeys(planned) if PLACEHOLDER.search(plan_path)]
+    return {"units": rows, "placeholders": [pair for pair in placeholders if pair[1]],
+            "out_of_scope": outside, "run_files": run_files}
 
 
 def render(result, changed_count, why_not_checked=None):
@@ -186,6 +191,7 @@ def render(result, changed_count, why_not_checked=None):
             if row["status"] == "partly":
                 text += "; not changed: " + ", ".join(row["missing"])
             lines.append(text + ")")
+        lines.extend("placeholder %s: %s" % (path, ", ".join(files)) for path, files in result["placeholders"])
         lines.extend("out of scope change: " + path for path in result["out_of_scope"])
     lines.extend("run-folder file: " + path for path in result["run_files"])
     if why_not_checked:

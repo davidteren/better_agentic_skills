@@ -246,7 +246,7 @@ Only one run plans at a time. The planning claim keeps that rule when two runs s
 - One plan per group: `plans/<group>-plan.md`, in the repository's plan form. The verify step calls the plan by this name.
 - It starts with "Planned by: <model>, effort <effort>, <date>".
 - It holds the units in commit order, the files and functions, and the tests to write. It also holds "Decisions for David", "Limits left open", the second opinion (for example Codex), and the verdict.
-- It ends its file list with "Units and files", one table that the verify step reads. A path there can hold a digit placeholder such as `NNNN` or `YYYYMMDDHHMMSS`: the file check matches it with that many digits.
+- It ends its file list with "Units and files", one table that the verify step reads. A path there can hold a digit placeholder such as `NNNN` or `YYYYMMDDHHMMSS`: the file check matches it with that many digits, and prints one line with the files that it covers.
 - Each unit has its own heading that holds its unit id. The verifier reads only that table and those sections.
 - A planner may leave side files here, for example a trial patch.
 - The run's rules do not ask the builder to copy the plan into the repository. If the project's own rules ask for plans in the repository (for example in `docs/plans/`), the builder copies it there.
@@ -265,7 +265,7 @@ Only one run plans at a time. The planning claim keeps that rule when two runs s
 
 - `reports/<group>.md`: the builder's details: commits, gate results, findings and fixes, a "Deferred" list (each deferred finding with its reason and its tracking item), deviations from the plan. A file outside the plan stands there with its full path and its reason on one line.
 - `reports/<group>.md` also holds "Servers started", a "Local gate version" line for each service whose local gate ran against another version than CI, and one "Project reviewer" line for each reviewer of the project.
-- `reports/<group>-verify.md`: the verifier's report. It holds the verifier's model, the head commit, the result, and one line per unit with the quoted line. For a group with more than one pull request, it also holds one line for each pull request with its head commit, and one line that says how the diff file was made. It also holds the files outside the plan, the hard stops, and the claims it could not check. A second verify replaces it.
+- `reports/<group>-verify.md`: the verifier's report. It holds the verifier's model, the head commit, the result, and one line per unit with the quoted line. For a group with more than one pull request, it also holds one line for each pull request with its head commit, and one line that says how the diff file was made (whole stack, joined, from the brief, or not made). It also holds the files outside the plan, the hard stops, and the claims it could not check. A second verify replaces it.
 - `reports/<group>-gate.md`: the gate report. The gate skill writes it, one section for each call. It holds the range, the result of each lens, and the open findings.
 - `reports/<group>-fit-validate-plan.md`: the plan validation report from `/fit-validate-plan mode:agent`.
 - `/fit-plan-assist` writes no report unless the planner asks it to. The planner may note that it ran in the plan or the hand-back.

@@ -397,6 +397,8 @@ def later_fix_round(record, line):
 NOTICE_FIELDS = ("context_tokens", "tool_uses", "duration_ms")
 SAME_HINT = ("If you did not record this hand-back before, this file is the record of an earlier hand-back: "
              "write the line with record-missing.")
+NO_NUMBERS_HINT = (" This call has no number flags: if runs.jsonl holds no line for this hand-back (compare its "
+                   "outcome), run record-missing one time without --helper-id.")
 OTHER_NUMBERS = ("%s: runs.jsonl holds a line with this group, role and ended_at (%s), and the cost numbers of this "
                  "call (context_tokens, tool_uses, duration_ms) differ from that line. record adds no line, so that "
                  "one hand-back does not count two times. Check the numbers of this call against the notice of "
@@ -413,8 +415,10 @@ def other_notice(record, line):
 
 
 def same_message(record):
-    return "already recorded: %s %s %s. %s" % (
-        record.get("group"), record.get("role"), record.get("ended_at"), SAME_HINT)
+    no_numbers = all(record.get(key) is None for key in NOTICE_FIELDS)
+    return "already recorded: %s %s %s. %s%s" % (
+        record.get("group"), record.get("role"), record.get("ended_at"), SAME_HINT,
+        NO_NUMBERS_HINT if no_numbers else "")
 
 
 def recorded_state(runs_path, record):

@@ -205,9 +205,11 @@ class MoreThanOnePullRequestTest(unittest.TestCase):
                 (4, "give one status per unit, not one per pull request"),
                 (6, "check the labels of each, and start the `hard_stops` text for a label with the number of its "
                     "pull request"),
+                (5, "If the file check lists more than one file for a placeholder that stands for one file"),
                 (8, "`verified` also needs `prs` to name each pull request of your brief"),
                 (9, 'one line "Pull request #<number>, head <commit>" for each pull request'),
-                (9, '"Diff: whole stack" or "Diff: joined"')):
+                (9, '"Diff: whole stack" or "Diff: joined"'),
+                (9, '"Diff: not made" when you stopped before that, or "Diff: from the brief"')):
             self.assertIn(words, rule(rules, number), number)
         self.assertIn("You check one pull request against its plan.", rules)
 

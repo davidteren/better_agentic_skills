@@ -668,11 +668,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertIn("no such file", gone.stderr)
 
     def record_valid(self, folder, helper_id="a1b2c3"):
-        args = ["record", folder, self.returns_file(folder), "--context-tokens", "262000",
-                "--tool-uses", "140", "--duration-ms", "5400000"]
-        if helper_id:
-            args += ["--helper-id", helper_id]
-        return run(*args)
+        return self.record_numbers(folder, 262000, 140, 5400000, helper_id)
 
     def test_record_appends_one_line_in_schema_order(self):
         folder = self.make_run()
@@ -696,8 +692,8 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertEqual(third.returncode, 0)
         self.assertEqual(len(self.lines(folder)), 1)
 
-    def record_numbers(self, folder, tokens, uses, ms, helper_id="a1b2c3", **changes):
-        args = ["record", folder, self.returns_file(folder, **changes), "--context-tokens", tokens,
+    def record_numbers(self, folder, tokens, uses, ms, helper_id="a1b2c3"):
+        args = ["record", folder, self.returns_file(folder), "--context-tokens", tokens,
                 "--tool-uses", uses, "--duration-ms", ms]
         if helper_id:
             args += ["--helper-id", helper_id]
@@ -716,6 +712,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertEqual(again.returncode, 0, again.stderr)
         self.assertTrue(again.stdout.startswith("already recorded"), again.stdout)
         self.assertIn("record-missing", again.stdout)
+        self.assertNotIn("no number flags", again.stdout)
         self.assertEqual(len(self.lines(folder)), 1)
 
     def test_one_other_number_is_enough_and_no_number_is_the_same(self):
@@ -726,6 +723,8 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         none = run("record", folder, self.returns_file(folder))
         self.assertEqual(none.returncode, 0, none.stderr)
         self.assertTrue(none.stdout.startswith("already recorded"), none.stdout)
+        self.assertIn("This call has no number flags: if runs.jsonl holds no line for this hand-back (compare its "
+                      "outcome), run record-missing one time without --helper-id.", none.stdout)
         self.assertEqual(len(self.lines(folder)), 1)
 
     def test_a_line_with_no_numbers_is_the_same_for_a_call_with_numbers(self):
@@ -792,12 +791,14 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
 
     def test_the_rule_text_names_a_kept_ended_at_with_other_numbers(self):
         rules = (T / "RULES.md").read_text(encoding="utf-8")
-        self.assertIn("If such a record comes with other cost numbers than that line, `record` refuses it", rules)
+        self.assertIn("If a record that keeps the `ended_at` with no higher `fix_rounds` comes with other cost numbers "
+                      "than that line, `record` refuses it", rules)
         for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
             text = (T / name).read_text(encoding="utf-8")
             self.assertIn("If `record` says that the cost numbers of the call differ from a line with this "
                           "`ended_at`, look at `runs.jsonl` first.", text, name)
-            self.assertIn("then run it one time without the helper id", text, name)
+            self.assertIn("If `runs.jsonl` holds a line for this hand-back (compare its `outcome`), continue. "
+                          "If not, then run it one time without the helper id", text, name)
         files = (P / "docs" / "FILES.md").read_text(encoding="utf-8")
         self.assertIn("A second exception is a record that keeps the `ended_at` and the `fix_rounds`", files)
 

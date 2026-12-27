@@ -1,5 +1,10 @@
-"""Check the orchestrator's own rules: who writes the close, the builder count, the second plan check."""
+"""Check the orchestrator's own rules: who writes the close, builder count, second plan check, trial merge."""
 
+import os
+import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -66,6 +71,122 @@ class OrchestratorRulesTest(unittest.TestCase):
         self.assertIn('the verdict is `no-go` or the plan check does not say "Revise first"', section(RUN, "Every start, in order"))
         self.assertIn('If its verdict is "Revise first", run it once more on the revised plan.',
                       section(TEMPLATES / "RULES.md", "Rules for a planner"))
+
+
+TRIAL_RULES = {
+    "shared": (
+        "After step 1 and before step 2, test",
+        "The trial pushes nothing, writes nothing on GitHub and fixes nothing on a branch.",
+        "A pull request in a stack comes after the one it is based on.",
+        'merge --no-ff --no-edit "origin/<group branch>"',
+        "Solve a conflict only when both changes can stay",
+        'write "not solved", and leave out that pull request and each one that is based on it.',
+        "Run the project's full local gate once in it, after the last merge.",
+        "In this case too, remove `<trial folder>` if `mktemp` made it, and nothing else.",
+        'the first line is "Trial merge: not run, <why>".',
+        'Follow "Local services" in `RULES.md`. If it fails, write the names of the failed tests.',
+        'Then remove `<trial folder>`, and nothing else.',
+        'write "Trial merge: not run, <why>" and go on.',
+        "The trial never blocks the close.",
+        'write the result under the heading "## Suggested merge order" of the summary.',
+        "`1. #<number> <title>`",
+        "`Conflicts:` one line for each: the branch that did not merge, what it conflicts with",
+        'write "not tested", never "none".',
+        '`Local gate on the merged result:` "passed, with #<numbers>"',
+        "The numbers are the pull requests that the result holds.",
+        "`Merge method:` a merge commit for each one, never a squash.",
+        'a failed gate also in "what else needs David".',
+        'the section "## Suggested merge order" from "The trial merge".',
+    ),
+    "ORCHESTRATOR.main-branch.md": (
+        "A numbered list in the tested order, one line for each pull request",
+        'If the trial merged no pull request, run no gate and write "not run, nothing merged".',
+        'write "Trial merge: not run, no open pull request"',
+    ),
+    "ORCHESTRATOR.integration-branch.md": (
+        "Then test the last merge.",
+        "use the result of step 1 and run no second gate.",
+        "A numbered list with one line, for the pull request from `<integration branch>` into `<main branch>`",
+        "Put no other pull request in this list.",
+        "When the last merge is not solved or not merged, run no gate",
+    ),
+}
+
+
+class TrialMergeTest(unittest.TestCase):
+    """The step in Phase 3 that tests the merge order in a scratch clone."""
+
+    def test_both_templates_hold_the_step(self):
+        for path in (MAIN, INTEGRATION):
+            close = section(path, "Phase 3: close")
+            for words in TRIAL_RULES["shared"] + TRIAL_RULES[path.name]:
+                with self.subTest(file=path.name, words=words):
+                    self.assertIn(words, close)
+            after = path.read_text(encoding="utf-8").split("the learn step never blocks the close.", 1)[1]
+            self.assertIn("**The trial merge.**", after.split("\n1. ", 1)[0])
+
+    def run_line(self, line, names=()):
+        for name, value in dict(names).items():
+            line = line.replace("<%s>" % name, str(value))
+        self.assertNotIn("<", line, "a placeholder that the test does not know")
+        return subprocess.run(["sh", "-c", line], capture_output=True, text=True, env=self.env)
+
+    def test_the_commands_push_nothing_and_stop_on_a_conflict(self):
+        root = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, str(root), True)
+        (root / "tmp").mkdir()
+        self.env = {**os.environ, "TMPDIR": str(root / "tmp"), "GIT_CONFIG_GLOBAL": os.devnull,
+                    "GIT_CONFIG_SYSTEM": os.devnull}
+        project = root / "project"
+
+        def git(*args):
+            done = subprocess.run(["git", "-c", "user.name=T", "-c", "user.email=t@example.com", "-C", str(project),
+                                   *args], capture_output=True, text=True, env=self.env)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            return done.stdout
+
+        subprocess.run(["git", "init", "--quiet", "--bare", "-b", "main", str(root / "origin.git")], check=True,
+                       env=self.env)
+        subprocess.run(["git", "clone", "--quiet", str(root / "origin.git"), str(project)], check=True, env=self.env,
+                       capture_output=True)
+        git("checkout", "-B", "main")
+        for branch in ("main", "one", "two"):
+            git("checkout", "-B", branch, *([] if branch == "main" else ["main"]))
+            (project / "notes.txt").write_text(branch + "\n", encoding="utf-8")
+            git("add", "notes.txt")
+            git("commit", "-m", branch)
+            git("push", "origin", branch)
+        refs = git("ls-remote", "origin")
+
+        for path in (MAIN, INTEGRATION):
+            with self.subTest(file=path.name):
+                text = path.read_text(encoding="utf-8").split("**The trial merge.**", 1)[1].split("\n1. ", 1)[0]
+                block = [line.strip() for line in text.split("```sh\n", 1)[1].split("```", 1)[0].strip().split("\n")]
+                made = self.run_line(block[0])
+                names = {"trial folder": made.stdout.strip(), "project folder": project, "main branch": "main",
+                         "integration branch": "main"}
+                self.assertTrue(names["trial folder"].startswith(str(root / "tmp")), made.stderr)
+                for line in block[1:]:
+                    done = self.run_line(line, names)
+                    self.assertEqual(done.returncode, 0, line + "\n" + done.stderr)
+                merge = re.search(r'`(git -C "<trial folder>/repo" merge [^`]*<group branch>[^`]*)`', text).group(1)
+                files = re.search(r'`(git -C "<trial folder>/repo" diff --name-only [^`]*)`', text).group(1)
+                self.assertEqual(self.run_line(merge, {**names, "group branch": "one"}).returncode, 0)
+                self.assertNotEqual(self.run_line(merge, {**names, "group branch": "two"}).returncode, 0)
+                self.assertEqual(self.run_line(files, names).stdout, "notes.txt\n")
+                clone = 'git -C "<trial folder>/repo" '
+                self.assertEqual(self.run_line(clone + "merge --abort", names).returncode, 0)
+                if path == INTEGRATION:
+                    last = re.search(r'`(git -C "<trial folder>/repo" merge [^`]*"<commit>")`', text).group(1)
+                    commit = self.run_line(clone + "rev-parse HEAD", names).stdout.strip()
+                    self.assertEqual(self.run_line(clone + 'checkout --detach "origin/main"', names).returncode, 0)
+                    done = self.run_line(last, {**names, "commit": commit})
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                    self.assertEqual(self.run_line(clone + 'diff --quiet HEAD "origin/one"', names).returncode, 0)
+                pushed = self.run_line(clone + "push origin HEAD:refs/heads/main", names)
+                self.assertNotEqual(pushed.returncode, 0)
+                self.assertIn("no-push", pushed.stderr)
+        self.assertEqual(git("ls-remote", "origin"), refs)
 
 
 if __name__ == "__main__":

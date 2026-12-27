@@ -283,7 +283,7 @@ Only one run plans at a time. The planning claim keeps that rule when two runs s
 - `reports/RETRO.md`: in the form of `tools/RETRO.md`: what worked, what cost the most (from `runs_cost.py`), the hand-backs the orchestrator wrote, what to change next time. Its lessons also go to [LEARNINGS.md](LEARNINGS.md).
 - `reports/RETRO.md` also counts the findings of the project's own reviewer for each pull request. It takes them from the "Project reviewer" lines in each builder's report.
 - `reports/RETRO.md` also counts the review findings that asked for a missing test, for each group. The builder brief asks for these tests before the hand-back, so the count shows if that works.
-- `reports/RETRO.md` also names each comment, reply, label and review request from the account of the run, on the pull requests of the run, that `github-writes.jsonl` does not hold.
+- `reports/RETRO.md` also names each write from the account of the run on GitHub, since the start of the run, that `github-writes.jsonl` does not hold: on an item of the run, and on another item, where the owner or another session can be the writer.
 
 ## `returns/`
 
@@ -431,12 +431,13 @@ One JSON object per line, one line for each GitHub write of the run: a comment, 
 | `at` | text | When the line was written, in UTC, for example `2026-12-23T10:15:00Z`. |
 | `helper` | text | Who made the write: `<group>-<role>`, or `orchestrator`. |
 | `kind` | text | `comment`, `reply`, `label`, `review-request`, `pull-request`, `issue`, `edit` or `merge`. |
-| `target` | text | The `https://` URL of the thing that was written. For a label, a review request, an edit or a merge: the URL of the pull request or the issue. For a comment that starts a hosted reviewer: the URL of the comment. |
+| `target` | text | The `https://` URL of the thing that was written. For a label, a review request or a merge: the URL of the pull request or the issue. For an edit: the URL of the thing that changed. For the text of a review: the URL of the review. For a comment that starts a hosted reviewer: the URL of the comment. |
 | `commit` | text | Only when given: the commit that a reply names. |
 | `note` | text | Only when given: a label name, a reviewer name or a few words. |
 
 - `github_writes.py check-commit --repo <worktree> --commit <commit> --branch <branch>` runs before a comment or a reply that names a commit. It fetches that one branch from `origin`. Exit 0: the commit is on that branch of `origin`. Exit 1: refused, with a line that starts with `refused:`. Exit 2: the check did not run, or it cannot tell (a shallow clone). On exit 1 or exit 2, nobody posts a reply that names the commit. No hook runs the check: it is a rule in `RULES.md`.
 - `github_writes.py unlogged --run <run folder>` reads URLs on standard input and prints each one that is not a `target` in the file. Exit 0: the file holds them all. Exit 1: at least one is not there. A broken line of the file is left out, and a `skipped:` line on standard error names it. The orchestrator uses it for the retro, with the comments and replies that the account of the run made on each pull request.
+- `github_writes.py compare --run <run folder> --repo <owner>/<repo> --since <UTC time>` reads GitHub itself. It changes nothing there. It lists the other writes of the account since that time: new issues, comments and labels on issues, new pull requests, merges, review texts and edits. It prints `unlogged: <kind> <URL>` for each one that the file does not hold with the same kind. Exit 0: the file holds each one that was read. Exit 1: at least one is not there. Exit 2: the comparison did not run. It gives one line for each text that was edited, not one for each edit. A `cut:` line on standard error names a list that GitHub did not give in full.
 - A run that was prepared before version 0.8.17 has no "GitHub writes" section in its `RULES.md`, so it writes no such file.
 
 ## `QUEUE.md` (orchestration root)

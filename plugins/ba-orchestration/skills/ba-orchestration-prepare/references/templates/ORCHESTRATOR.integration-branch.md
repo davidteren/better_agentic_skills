@@ -225,7 +225,18 @@ Never pass `--force`. The run merges with a merge commit, so the branch commits 
    ```
 
    Match each line of the list to at most one line of `github-writes.jsonl`: one with the kind `label` for a `labeled` event, or the kind `review-request` for a `review_requested` event, the URL of that pull request as the target, and the same name as the note. When a name repeats, match by time: the `at` time of a log line is soon after the time of its event. Each line of the list that is left is a write that the log does not hold. An empty list with exit 0 means that the account made no label and no review request on that pull request. If the command fails, write "not compared" and the error in the retro.
-5. Write the result in the "GitHub writes" section of `reports/RETRO.md`. Name each write that the log does not hold. Do not edit or delete it on GitHub: David decides.
+5. Compare the other writes of the account, once for each repository that the run wrote to. `<start>` is the earliest time in `STATE.md`, in UTC and in this form: `2026-12-24T07:16:00Z`. If that time is a local time, change it to UTC. If it has no seconds, write `00`. If `STATE.md` holds no time, write "not compared, no start time" in the retro and do not run the command. Run:
+
+   ```sh
+   python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/github_writes.py" compare --run "<orchestration folder>/<project>/<run folder>" --repo "<owner>/<repo>" --since "<start>"
+   ```
+
+   It covers new issues, comments and labels on issues, new pull requests, merges, the text of a review, and edits of a title or a text.
+   - Exit 0: the log holds each write that was read.
+   - Exit 1 with `unlogged:` lines: each line is a write that the log does not hold. It can also be a write of David or of another session, because they use the same account. Put it in one of two lists in the retro: "on an item of this run" (an issue or a pull request that `WORKLIST.md`, the log or a file in `reports/` names), or "on another item".
+   - A `skipped:` line on standard error is a broken line of the log, as in item 3. A `cut:` line names a list that GitHub did not give in full, so a write can be missing. Write both in the retro.
+   - Another result: the comparison did not run. Write "not compared" and the error in the retro.
+6. Write the result in the "GitHub writes" section of `reports/RETRO.md`. Name each write that the log does not hold. Do not edit or delete it on GitHub: David decides.
 
 ## Phase 3: close
 

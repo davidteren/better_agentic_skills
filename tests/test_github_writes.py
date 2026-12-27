@@ -295,6 +295,227 @@ class UnloggedTest(Base):
         self.assertIn("cannot read github-writes.jsonl", result.stderr)
 
 
+class CompareTest(Base):
+    """compare, with the answers of gh in place of GitHub."""
+
+    ITEM = "https://github.com/example/project/issues/3"
+    PULL = "https://github.com/example/project/pull/7"
+    SINCE, BEFORE, AFTER = "2026-01-02T00:00:00Z", "2026-01-01T00:00:00Z", "2026-01-03T00:00:00Z"
+    ME, OTHER = {"login": "me"}, {"login": "other"}
+
+    def setUp(self):
+        self.script = load_script("github_writes")
+        self.run_path = self.run_folder()
+
+    @staticmethod
+    def part(*nodes, total=None):
+        return {"totalCount": len(nodes) if total is None else total, "nodes": list(nodes)}
+
+    def item(self, **values):
+        return {"__typename": "Issue", "url": self.ITEM, "createdAt": self.BEFORE, "author": self.ME,
+                "userContentEdits": self.part(), "timelineItems": self.part(), "comments": self.part(), **values}
+
+    def pull(self, **values):
+        return self.item(**{"__typename": "PullRequest", "url": self.PULL, "mergedAt": None, "mergedBy": None,
+                            "reviews": self.part(), "reviewThreads": self.part(), **values})
+
+    def text(self, url, **values):
+        return {"url": url, "createdAt": self.BEFORE, "submittedAt": self.BEFORE, "state": "COMMENTED", "body": "",
+                "author": self.ME, "lastEditedAt": None, "editor": None, **values}
+
+    def event(self, kind, **values):
+        return {"__typename": kind, "createdAt": self.AFTER, "actor": self.ME, **values}
+
+    @staticmethod
+    def page(*items, count=None, after=None):
+        return json.dumps({"data": {"search": {
+            "issueCount": len(items) if count is None else count, "nodes": list(items),
+            "pageInfo": {"hasNextPage": bool(after), "endCursor": after}}}})
+
+    def compare(self, *pages, since=SINCE, repo="Example/project"):
+        answers = [(0, "me\n", ""), (0, "example/project\n", ""),
+                   *(page if isinstance(page, tuple) else (0, page, "") for page in pages)]
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(self.script, "run_gh", side_effect=answers) as self.gh, \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = self.script.main(["compare", "--run", str(self.run_path), "--repo", repo,
+                                     "--since", since])
+        return code, out.getvalue().splitlines(), err.getvalue().splitlines()
+
+    def test_each_kind_of_write_is_named_until_the_log_holds_it(self):
+        issue = self.item(
+            createdAt=self.AFTER,
+            timelineItems=self.part(self.event("LabeledEvent", label={"name": "bug"}),
+                                    self.event("LabeledEvent", label={"name": "documentation"})),
+            comments=self.part(self.text(self.ITEM + "#issuecomment-1", createdAt=self.AFTER)))
+        pull = self.pull(
+            createdAt=self.AFTER, mergedAt=self.AFTER, mergedBy=self.ME,
+            reviews=self.part(
+                self.text(self.PULL + "#pullrequestreview-1", submittedAt=self.AFTER, body="Looks good"),
+                self.text(self.PULL + "#pullrequestreview-2", submittedAt=self.AFTER, state="APPROVED")))
+        writes = [("issue", self.ITEM, None), ("label", self.ITEM, "bug"), ("label", self.ITEM, "documentation"),
+                  ("comment", self.ITEM + "#issuecomment-1", None), ("pull-request", self.PULL, None),
+                  ("merge", self.PULL, None), ("comment", self.PULL + "#pullrequestreview-1", None),
+                  ("comment", self.PULL + "#pullrequestreview-2", None)]
+        lines = ["unlogged: %s %s%s" % (kind, url, " (%s)" % note if note else "") for kind, url, note in writes]
+        self.assertEqual(self.compare(self.page(issue, pull)), (1, lines, []))
+        for number, (kind, url, note) in enumerate(writes, 1):
+            self.assertEqual(self.log(self.run_path, *(["--note", note] if note else []), kind=kind,
+                                      target=url).returncode, 0)
+            code, out, err = self.compare(self.page(issue, pull))
+            with self.subTest(logged=number):
+                self.assertEqual((code, out, err), (1, lines[number:], []) if lines[number:]
+                                 else (0, ["all logged: 8"], []))
+
+    def test_an_edit_is_named_once_with_the_address_of_the_text(self):
+        edited = {"lastEditedAt": self.AFTER, "editor": self.ME}
+        body = self.part({"editedAt": self.AFTER, "editor": self.ME}, {"editedAt": self.AFTER, "editor": self.ME})
+        items = [
+            (self.item(userContentEdits=body, timelineItems=self.part(self.event("RenamedTitleEvent"))), self.ITEM),
+            (self.item(timelineItems=self.part(self.event("RenamedTitleEvent"))), self.ITEM),
+            (self.item(comments=self.part(self.text(self.ITEM + "#issuecomment-1", **edited))),
+             self.ITEM + "#issuecomment-1"),
+            (self.pull(comments=self.part(self.text(self.PULL + "#issuecomment-2", **edited))),
+             self.PULL + "#issuecomment-2"),
+            (self.pull(reviews=self.part(self.text(self.PULL + "#pullrequestreview-1", **edited))),
+             self.PULL + "#pullrequestreview-1"),
+            (self.pull(reviewThreads=self.part({"comments": self.part(
+                self.text(self.PULL + "#discussion_r1", **edited))})), self.PULL + "#discussion_r1"),
+        ]
+        for item, url in items:
+            with self.subTest(url=url):
+                self.assertEqual(self.compare(self.page(item)), (1, ["unlogged: edit " + url], []))
+
+    def test_what_is_no_write_of_the_account_in_the_run_is_left_out(self):
+        first_text = self.part({"editedAt": self.AFTER, "editor": self.ME})
+        items = {
+            "before the start": self.pull(
+                mergedAt=self.BEFORE, mergedBy=self.ME,
+                userContentEdits=self.part({"editedAt": "2026-01-01T12:00:00Z", "editor": self.ME}),
+                timelineItems=self.part(self.event("RenamedTitleEvent", createdAt=self.BEFORE)),
+                reviews=self.part(self.text(self.PULL + "#pullrequestreview-1", body="Text"))),
+            "another account": self.pull(
+                createdAt=self.AFTER, author=self.OTHER, mergedAt=self.AFTER, mergedBy=self.OTHER,
+                userContentEdits=self.part({"editedAt": self.AFTER, "editor": self.OTHER}),
+                timelineItems=self.part(self.event("RenamedTitleEvent", actor=self.OTHER)),
+                comments=self.part(self.text(self.PULL + "#issuecomment-1", lastEditedAt=self.AFTER,
+                                             editor=self.OTHER))),
+            "an account that is gone": self.pull(createdAt=self.AFTER, author=None),
+            "the review of a reply": self.pull(
+                reviews=self.part(self.text(self.PULL + "#pullrequestreview-2", submittedAt=self.AFTER))),
+            "a review that is not sent": self.pull(
+                reviews=self.part(self.text(self.PULL + "#pullrequestreview-3", submittedAt=None, body="Text",
+                                            state="PENDING"))),
+        }
+        for name, item in items.items():
+            with self.subTest(name):
+                self.assertEqual(self.compare(self.page(item)), (0, ["all logged: 0"], []))
+        created = self.item(createdAt=self.AFTER, author=self.OTHER, userContentEdits=first_text)
+        self.assertEqual(self.compare(self.page(created)), (0, ["all logged: 0"], []),
+                         "the entry for the text at the creation is no edit")
+
+    def test_a_write_at_the_start_time_counts(self):
+        self.assertEqual(self.compare(self.page(self.item(createdAt=self.SINCE))),
+                         (1, ["unlogged: issue " + self.ITEM], []))
+
+    def test_a_line_of_another_kind_or_label_does_not_hide_a_write(self):
+        merged = self.pull(mergedAt=self.AFTER, mergedBy=self.ME)
+        self.log(self.run_path, "--note", "bug", kind="label", target=self.PULL)
+        self.assertEqual(self.compare(self.page(merged)), (1, ["unlogged: merge " + self.PULL], []))
+        self.log(self.run_path, "--note", "bug", kind="label", target=self.ITEM)
+        labelled = self.item(timelineItems=self.part(self.event("LabeledEvent", label={"name": "documentation"})))
+        self.assertEqual(self.compare(self.page(labelled)),
+                         (1, ["unlogged: label %s (documentation)" % self.ITEM], []))
+
+    def test_a_comment_can_stand_in_the_log_as_a_reply_or_a_review_request(self):
+        url = self.ITEM + "#issuecomment-1"
+        page = self.page(self.item(comments=self.part(self.text(url, createdAt=self.AFTER))))
+        for kind in ("reply", "review-request"):
+            with self.subTest(kind=kind):
+                self.run_path = self.run_folder()
+                self.log(self.run_path, kind=kind, target=url)
+                self.assertEqual(self.compare(page), (0, ["all logged: 1"], []))
+
+    def test_every_page_of_the_search_is_read(self):
+        first = self.page(self.item(createdAt=self.AFTER), count=2, after="next")
+        second = self.page(self.pull(createdAt=self.AFTER), count=2)
+        self.assertEqual(self.compare(first, second),
+                         (1, ["unlogged: issue " + self.ITEM, "unlogged: pull-request " + self.PULL], []))
+        self.assertIn("search=repo:example/project updated:>=" + self.SINCE, self.gh.call_args_list[2].args[0])
+        self.assertNotIn("after=next", self.gh.call_args_list[2].args[0])
+        self.assertIn("after=next", self.gh.call_args_list[3].args[0])
+
+    def test_a_list_that_is_not_complete_is_named(self):
+        thread = {"comments": self.part(self.text(self.PULL + "#discussion_r1"), total=101)}
+        pull = self.pull(reviewThreads=self.part(thread, total=150), comments=self.part(total=102))
+        code, out, err = self.compare(self.page(pull, count=1200))
+        self.assertEqual((code, out), (0, ["logged, in the part that was read: 0"]))
+        self.assertEqual(sorted(err), ["cut: %s: read 0 of 102 comments" % self.PULL,
+                                       "cut: %s: read 1 of 101 comments" % self.PULL,
+                                       "cut: %s: read 1 of 150 reviewThreads" % self.PULL,
+                                       "cut: the search gave 1 of 1200 issues and pull requests"])
+
+    def test_the_count_of_events_is_the_filtered_count(self):
+        self.assertEqual(self.script.CHANGED.count("totalCount: filteredCount"), 2)
+
+    def test_no_change_since_the_start(self):
+        self.assertEqual(self.compare(self.page()), (0, ["all logged: 0"], []))
+
+    def test_a_broken_line_of_the_log_is_named(self):
+        (self.run_path / "github-writes.jsonl").write_text('{"kind": "issue"}\n', encoding="utf-8")
+        self.log(self.run_path, kind="issue", target=self.ITEM)
+        self.assertEqual(self.compare(self.page(self.item(createdAt=self.AFTER))),
+                         (0, ["all logged: 1"], ["skipped: line 1 of github-writes.jsonl is broken"]))
+
+    def test_a_comparison_that_did_not_run_exits_2(self):
+        no_access = (1, "", "gh: Not Found (HTTP 404)")
+        for name, pages, message in (
+                ("gh failed", [no_access], "error: gh api graphql failed: gh: Not Found (HTTP 404)"),
+                ("no answer", [(0, "", "")], "error: gh api graphql gave no answer"),
+                ("not JSON", ["<html>"], "error: GitHub gave an answer in another form: "),
+                ("another form", ['{"data": null}'], "error: GitHub gave an answer in another form: "),
+                ("the second page", [self.page(self.item(createdAt=self.AFTER), count=2, after="next"), no_access],
+                 "error: gh api graphql failed: ")):
+            with self.subTest(name):
+                code, out, err = self.compare(*pages)
+                self.assertEqual((code, out, len(err)), (2, [], 1))
+                self.assertTrue(err[0].startswith(message), err[0])
+
+    def test_a_repository_that_does_not_exist_exits_2(self):
+        with mock.patch.object(self.script, "run_gh", side_effect=[(0, "me\n", ""), (1, "", "gh: Not Found")]), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            code = self.script.main(["compare", "--run", str(self.run_path), "--repo", "example/none",
+                                     "--since", self.SINCE])
+        self.assertEqual((code, err.getvalue()), (2, "error: gh api repos/example/none failed: gh: Not Found\n"))
+
+    def test_a_time_with_no_zero_in_front_is_read_as_a_time(self):
+        page = self.page(self.item(createdAt="2026-01-02T08:00:00Z"))
+        self.assertEqual(self.compare(page, since="2026-01-02T7:00:00Z"), (1, ["unlogged: issue " + self.ITEM], []))
+        self.assertIn("search=repo:example/project updated:>=2026-01-02T07:00:00Z", self.gh.call_args.args[0])
+
+    def test_a_folder_as_the_repository_asks_nothing(self):
+        for repo in ("project", "~/Projects/example/project", ""):
+            with self.subTest(repo=repo):
+                code, out, err = self.compare(repo=repo)
+                self.assertEqual((code, out, self.gh.call_count), (2, [], 0))
+                self.assertIn("--repo is <owner>/<name> on GitHub, not a folder", err[0])
+
+    def test_a_time_in_another_form_asks_nothing(self):
+        for since in ("2026-01-02", "2026-01-02T00:00:00+02:00", ""):
+            with self.subTest(since=since):
+                code, out, err = self.compare(since=since)
+                self.assertEqual((code, out, self.gh.call_count), (2, [], 0))
+                self.assertIn("--since is not a UTC time", err[0])
+
+    def test_a_folder_that_is_no_run_and_a_log_that_cannot_be_read_ask_nothing(self):
+        (self.run_path / "github-writes.jsonl").mkdir()
+        code, out, err = self.compare()
+        self.assertEqual((code, out, self.gh.call_count), (2, [], 0))
+        self.assertIn("cannot read github-writes.jsonl", err[0])
+        self.run_path = self.folder()
+        self.assertEqual((self.compare()[0], self.gh.call_count), (2, 0))
+
+
 TEMPLATES = ROOT / "plugins" / "ba-orchestration" / "skills" / "ba-orchestration-prepare" / "references" / "templates"
 
 
@@ -335,6 +556,28 @@ class RuleTextTest(unittest.TestCase):
         self.assertIn("When a name repeats, match by time", main)
         self.assertIn("the kind `label` for a `labeled` event, or the kind `review-request` for a `review_requested` event", main)
         self.assertIn("Each line of the list that is left is a write that the log does not hold.", main)
+
+    def test_the_other_writes_of_the_account_are_compared(self):
+        for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
+            with self.subTest(file=name):
+                text = section(TEMPLATES / name, "GitHub writes")
+                self.assertIn(self.TOOL + "compare " + self.RUN + ' --repo "<owner>/<repo>" --since "<start>"', text)
+                self.assertIn("once for each repository that the run wrote to", text)
+                self.assertIn("`<start>` is the earliest time in `STATE.md`, in UTC", text)
+                self.assertIn('write "not compared, no start time" in the retro and do not run the command.', text)
+                self.assertIn("that `WORKLIST.md`, the log or a file in `reports/` names", text)
+                self.assertIn("Exit 0: the log holds each write that was read.", text)
+                self.assertIn('"on an item of this run"', text)
+                self.assertIn('or "on another item"', text)
+                self.assertIn("A `cut:` line names a list that GitHub did not give in full", text)
+                self.assertIn('the comparison did not run. Write "not compared" and the error in the retro.', text)
+        rules = section(TEMPLATES / "RULES.md", "GitHub writes (every helper and the orchestrator)")
+        self.assertIn("For an edit, give the URL of the thing that changed", rules)
+        self.assertIn("The text of a review has the kind `comment`, with the URL of the review.", rules)
+        retro = section(TEMPLATES / "RETRO.md", "GitHub writes")
+        for words in ("on an item of this run", "On another item, where David or another session can be the writer",
+                      "each `cut:` line", "prepared before version 0.9.6"):
+            self.assertIn(words, retro)
 
     def test_the_retro_form_names_the_log(self):
         self.assertIn("`github-writes.jsonl`", section(TEMPLATES / "RETRO.md", "GitHub writes"))

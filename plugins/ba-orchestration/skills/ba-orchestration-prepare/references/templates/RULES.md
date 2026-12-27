@@ -160,12 +160,12 @@ A GitHub write is a comment, a reply on a review thread, a label, a review reque
    python3 "<orchestration folder>/<project>/<run folder>/tools/scripts/github_writes.py" log --run "<orchestration folder>/<project>/<run folder>" --helper "<group>-<role>" --kind "<kind>" --target "<URL>"
    ```
 
-   `<kind>` is one of `comment`, `reply`, `label`, `review-request`, `pull-request`, `issue`, `edit`, `merge`. `<URL>` is the `https://` URL that GitHub gives for the new comment, reply, pull request or issue (`html_url` in an answer of `gh api`). For a label, a review request, an edit or a merge, give the URL of the pull request or the issue. The orchestrator gives `orchestrator` as the helper.
+   `<kind>` is one of `comment`, `reply`, `label`, `review-request`, `pull-request`, `issue`, `edit`, `merge`. `<URL>` is the `https://` URL that GitHub gives for the new comment, reply, pull request or issue (`html_url` in an answer of `gh api`). For a label, a review request or a merge, give the URL of the pull request or the issue. For an edit, give the URL of the thing that changed: the pull request, the issue, the comment or the reply. The text of a review has the kind `comment`, with the URL of the review. The orchestrator gives `orchestrator` as the helper.
    - Add `--commit "<commit>"` for a reply that names a commit.
    - For a label or a review request, log one line for each label and each reviewer, and add `--note "<name>"` with its name. Do this also when the command that opens the pull request or the issue sets the label or the reviewer.
    - A comment that starts a hosted reviewer has the kind `review-request`. Its target is the URL of the comment.
    - If the command exits 2, the line was not written. Read the message, correct the argument and run the command one more time. If it fails again, write the error in `open_questions` of your hand-back record and continue. The orchestrator writes the error in `STATE.md`.
-3. The file `github-writes.jsonl` in the run folder holds one line for each write. Never edit or delete a line of it. The retro compares it with the comments, the replies, the labels and the review requests on each pull request of the run.
+3. The file `github-writes.jsonl` in the run folder holds one line for each write. Never edit or delete a line of it. The retro compares it with the writes of the account on GitHub since the start of the run.
 
 ## Local services
 

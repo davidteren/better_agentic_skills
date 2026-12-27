@@ -124,7 +124,7 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - `check_deps.py`: checks the plugins and tools a run needs.
 - `check_checkout.py`: reports a checkout that is behind, on another branch, or dirty. It fetches and does not update the checkout.
 - `worktree_cleanup.py`: removes a builder worktree only when it is clean and all its commits are in the base, and lists stale ones. A squash-merged worktree is kept.
-- `github_writes.py`: checks that a commit is on the remote branch before a reply names it, and logs each GitHub write of a run to `github-writes.jsonl`.
+- `github_writes.py`: checks that a commit is on the remote branch before a reply names it, logs each GitHub write of a run to `github-writes.jsonl`, and finds the comments, issues, merges and edits that the log does not hold.
 - `ba_config.py`: reads the user and project config files, prints the orchestration folder, and writes the config templates.
 - `gate_record.py`: writes the gate record of a head commit, and checks that a record names the commit, each lens ran or is skipped with a reason, one lens or more ran on that commit, the reviews start at the base of the pull request or at an earlier commit of it (`--base`), and no P0 or P1 finding is open.
 - `learn.py`: collects the lessons of a run from the retro, the verifier records and the review threads of each pull request, groups the ones that repeat, and checks a draft for leaks before it is posted.

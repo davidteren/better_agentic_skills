@@ -72,9 +72,8 @@ import time
 from pathlib import Path
 
 import github_writes
-from github_writes import first_line, run_git
+from github_writes import REPO, first_line, run_gh, run_git
 
-REPO = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
 # The land skill puts a branch name into shell commands, and git allows "$", ";", a quote and a backtick in one.
 BRANCH = re.compile(r"(?!-)[A-Za-z0-9._/-]+")
 # A word of 7 to 40 hex characters. A letter, a digit, "_" or "-" next to it makes it part of another word.
@@ -114,17 +113,6 @@ def refuse(reason):
 
 def fail(reason):
     return github_writes.fail(one_line(reason))
-
-
-def run_gh(args):
-    """Run gh. Return (exit code, standard output, first line of the error)."""
-    try:
-        result = subprocess.run(["gh", *args], capture_output=True, timeout=120, encoding="utf-8", errors="replace")
-    except FileNotFoundError:
-        return 127, "", "gh is not on PATH"
-    except subprocess.TimeoutExpired:
-        return 124, "", "gh timed out"
-    return result.returncode, result.stdout, first_line(result)
 
 
 def run_script(name, args):

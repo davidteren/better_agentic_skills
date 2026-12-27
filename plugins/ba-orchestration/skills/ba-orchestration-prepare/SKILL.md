@@ -216,8 +216,8 @@ line. Do not use context retrieval or read the working files.
      work without quotes. If the path holds one anyway, stop and tell the user.
    - Replace every `<owner name>` in `README.md`, `RULES.md`, `DECISIONS.md` and `ORCHESTRATOR.md` with that name of
      `owner_name`. Write a name from a config file as it is, in each place. When the line says `(default)`, write
-     `The owner` where the slot starts a sentence, a list item or a table cell, and delete the line "Owner of this
-     run" from `RULES.md`. Do not put the name into a heading, a table header or a status in back-ticks: those hold
+     `The owner` where the slot starts a sentence, a list item or a table cell, and `the owner` everywhere else. Then
+     also delete the line "Owner of this run" from `RULES.md`. Do not put the name into a heading, a table header or a status in back-ticks: those hold
      fixed words that the scripts read. Leave `<owner>` in `<owner>/<repo>` as it is: the run fills it. Then search
      the run folder for `<owner name>`: no hit must be left.
    - Fill every angle-bracket word that names a choice of this project or this run: the project, the run folder,

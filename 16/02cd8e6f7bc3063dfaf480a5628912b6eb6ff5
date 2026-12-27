@@ -1,0 +1,21 @@
+plugins/ba-project/README.md
+  s_d789bc62ca7e65::t_0a75e779bf86fe 29-30
+plugins/ba-project/skills/ba-project-verify/SKILL.md
+  s_d789bc62ca7e65::t_3384ee2ce96fc7 57-60,78-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1602cd8e6f7bc3063dfaf480a5628912b6eb6ff5",
+  "prompts": {},
+  "sessions": {
+    "s_d789bc62ca7e65": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b9b50aad-6476-4321-b545-a6ec06f77dbe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

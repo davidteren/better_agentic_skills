@@ -55,9 +55,10 @@ Do this for each app, and note the exact command and what you saw:
 4. **Look.** Use what fits the app: the browser for a page, the simulator for a phone app, the output and exit code for
    a command. A page that loads is not proof. Look for the text or the state that the path must give.
 5. **Stop** it from a new shell, and check that it stopped. Use the project's own stop command when there
-   is one. If not, the start step writes the process id to a file in a temporary folder, because an agent's shell
-   forgets variables. Before the stop, check that this id is still the process that you started. A port is not enough:
-   another program can hold it by then.
+   is one. If not, the start step writes the process id and its start time (`ps -o lstart= -p <id>`) to a file in a
+   temporary folder, because an agent's shell forgets variables. Before the stop, read the start time of that id again.
+   When it differs, or the id is gone, stop nothing. A port or an id alone is not enough: another program can have it by
+   then.
 
 ### 3. Write the skill
 
@@ -75,7 +76,7 @@ Tests: run `<the project's test command>` first. This skill checks the running a
 
 ## Start
 Check that port <port> is free. If it is in use, do not start, check or stop anything on it: <use another port with
-`<option>`, or stop and say so>. Then `<command>`, from `<folder>`. <It writes its process id to
+`<option>`, or stop and say so>. Then `<command>`, from `<folder>`. <It writes its process id and start time to
 `<file in a temporary folder>`.> Ready when <sign>.
 
 ## Test data
@@ -88,8 +89,8 @@ Look with <the browser, the simulator, the command output>.
 2. <what to do>. Expect <what you saw>.
 
 ## Stop
-`<command>`, which works from a new shell. <It first checks that the process id is still this app.> Stop only what you
-started.
+`<command>`, which works from a new shell. <It stops the process only when the id still has
+the start time in the file.> Stop only what you started.
 ````
 
 Leave out a section that does not apply. Do not add `disable-model-invocation`: agents must be able to use this one.

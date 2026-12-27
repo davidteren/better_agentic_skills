@@ -210,6 +210,22 @@ class RunSnapshotTest(unittest.TestCase):
         self.assertEqual(len(problems), 1, problems)
         self.assertIn("A builder skipped gr-verify", problems[0])
 
+    def test_a_lens_that_a_routine_group_leaves_out_is_no_problem(self):
+        folder = self.temp()
+        run = self.make_run(folder)
+        config = run / "run-config.yml"
+        config.write_text("review_lenses: ce-code-review, fit-review, cubic-loop\nroutine_lenses: ce-code-review\n",
+                          encoding="utf-8")
+        self.write_record(run, group="A", role="builder", tools_skipped=[
+            {"tool": "fit-review", "reason": "routine group"}, {"tool": "cubic-loop", "reason": "routine group"}])
+        self.assertEqual(self.only_run(folder)["problems"], [])
+        # The one lens of a routine group cannot be left out, and an older run lets a group leave out none.
+        self.write_record(run, group="A", role="builder", tools_skipped=[
+            {"tool": "ce-code-review", "reason": "routine group"}])
+        self.assertIn("A builder skipped ce-code-review", " ".join(self.only_run(folder)["problems"]))
+        config.write_text("review_lenses: ce-code-review, fit-review, cubic-loop\n", encoding="utf-8")
+        self.assertIn("A builder skipped fit-review", " ".join(self.only_run(folder)["problems"]))
+
     def test_a_waiver_names_the_whole_lens(self):
         folder = self.temp()
         run = self.make_run(folder)

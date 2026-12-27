@@ -28,7 +28,8 @@ with a `tools_skipped` entry for `ce-code-review`, `fit-review`, `fit-plan-assis
 place of `ce-code-review`, `fit-review` and `cubic-loop`. `fit-plan-assist` and `fit-validate-plan` count only when
 `fit-review` is one of those lenses. Show it as a problem of that run,
 unless the run's `DECISIONS.md` lists that lens under "Skipped review lenses": then it is a known gap, say it in
-one line. When a line lists the stage skill of its role in `tools_skipped` (`stage_plan` for a planner, `stage_build`
+one line. A builder's lens with the reason "routine group" is no problem when `routine_lenses` in `run-config.yml`
+does not name it. When a line lists the stage skill of its role in `tools_skipped` (`stage_plan` for a planner, `stage_build`
 for a builder, `stage_verify` for a verifier, all in `run-config.yml`), show that as a problem too.
 
 | Dependency | Kind | Used for |

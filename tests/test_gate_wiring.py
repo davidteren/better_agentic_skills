@@ -152,8 +152,8 @@ class GateWiringTest(unittest.TestCase):
         self.assertIn(limit, flat(GATE))
         self.assertIn("it makes the judging call a second time", flat(GATE))
         self.assertIn("run the judging call a second time", flat(RUN))
-        for path in (GATE, RUN):  # A run that was prepared before 0.9.2 has no such bullet.
-            self.assertIn("the run was prepared before 0.9.2: run no second judging call", flat(path), path.name)
+        for path in (GATE, RUN):  # A run that was prepared before 0.11.2 has no such bullet.
+            self.assertIn("the run was prepared before 0.11.2: run no second judging call", flat(path), path.name)
         for path in ORCHESTRATORS:
             with self.subTest(path=path.name):
                 text = flat(path)

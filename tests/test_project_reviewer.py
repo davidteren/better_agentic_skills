@@ -73,7 +73,7 @@ class ProjectReviewerTest(unittest.TestCase):
                 new_line = "Before you run `/ce-code-review` and `/fit-review` for a builder (the next bullet)"
                 self.assertIn(new_line + ', read each file under "Review rule files" in '
                               '"Project review rules and reviewer" of `RULES.md`.', hands_back)
-                self.assertIn("Do this after the switch to the strongest model that the next bullet describes, "
+                self.assertIn("Do this after the switch to the gate model that the next bullet describes, "
                               "and only when at least one of the two reviews runs.", hands_back)
                 self.assertLess(hands_back.index("1. Read the helper's record"), hands_back.index(new_line))
                 self.assertLess(hands_back.index(new_line), hands_back.index("A finished builder record"))

@@ -123,7 +123,7 @@ A group is full when it is large (more than 400 changed lines or 10 files, witho
 - The prepare skill marks each group in `WORKLIST.md`. Change the "Review:" line of a group before the run starts to choose for yourself.
 - The orchestrator checks the mark on the real diff. It can make a routine group full, and never the other way.
 - A P0 or P1 finding makes a routine group full: `/fit-review` runs too, `/cubic-loop` reviews the fixes, and a verifier checks the pull request.
-- Known limit: when a routine group has only P2 and P3 findings, no lens reviews the commits that fix them.
+- When the builder commits a fix for a P2 or P3 finding, the orchestrator runs the judging review of the routine group a second time, on the new head. This costs one more review.
 - To run every review on every group, as before version 0.11.0, put this in `.ba-orchestration.yml`:
 
 ```yaml

@@ -180,8 +180,8 @@ line. Do not use context retrieval or read the working files.
    Then mark each group `routine` or `full`, with the rule in "Routine and full groups" of the `RULES.md` template.
    You have no diff yet, so judge from the items and the files of steps 3 to 5. When you are not sure, write `full`.
    Write it on the line "Review:" of the group under "Notes for each group", and in its builder brief. A routine
-   group runs one judging review (`routine_lenses`) and gets no verifier (`routine_verify`), unless the project file
-   says otherwise. Do not mark a group `routine` when its notes say "verify on the strongest model".
+   group runs only the lenses of `routine_lenses` (one judging review by default) and gets no verifier, unless
+   `routine_verify` is `true`. Do not mark a group `routine` when its notes say "verify on the strongest model".
 7. **Write the run folder** `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` with `README.md`,
    `WORKLIST.md`, `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `returns/`, `briefs/` and
    `run-config.yml` (the lenses and stage skills of this run). The date is today.

@@ -102,7 +102,7 @@ stage_open_pr: gr-docs
 ```
 
 - **`review_lenses`** holds bare skill names with commas on one line. The list replaces the default list (`ce-code-review`, `fit-review`, `cubic-loop`). It does not add to it.
-- **`routine_lenses`** holds the lenses of a routine group. Default: `ce-code-review`. Each name must be in `review_lenses`. With a `review_lenses` list of your own and no `routine_lenses`, each group runs that whole list.
+- **`routine_lenses`** holds the lenses of a routine group. Default: `ce-code-review`. Each name must be in `review_lenses`. `cubic-loop` alone is refused when `review_lenses` has a judging lens (any other lens). With a `review_lenses` list of your own and no `routine_lenses`, each group runs that whole list.
 - **`routine_verify`** (`true` or `false`, default `false`) says if a routine group gets a verifier.
 - `cubic-loop` is the builder's lens: the builder runs it, and it can commit fixes. Each other lens is a judging lens: the orchestrator runs it, and it only reports.
 - With no `cubic-loop` in the list, no lens reviews the commits that fix the findings. The record check passes and prints a `note:` line for each lens that looked at an earlier commit.
@@ -116,7 +116,7 @@ stage_open_pr: gr-docs
 
 ### Routine and full groups
 
-A **full** group runs every review lens and gets a verifier. A **routine** group runs one judging review (`ce-code-review`) and gets no `/fit-review`, no `/cubic-loop` and no verifier.
+A **full** group runs every review lens and gets a verifier. By default, a **routine** group runs one judging review (`ce-code-review`) and gets no `/fit-review`, no `/cubic-loop` and no verifier. `routine_lenses` and `routine_verify` change that.
 
 A group is full when it is large (more than 400 changed lines or 10 files, without tests, docs, lock files and generated files), when it touches something sensitive (security, billing, personal data, stored data, a public contract, the CI or release setup), when it is risky, or when the rule gives no clear answer. "Routine and full groups" in the `RULES.md` of a run holds the exact rule.
 

@@ -416,11 +416,16 @@ def required_tools(lenses):
 
 
 def routine_lenses(names, lenses, path):
-    """Return the lenses of a routine group, in the order of lenses. Raise ConfigError for a name that is not in lenses."""
+    """Return the lenses of a routine group, in the order of lenses. Raise ConfigError for a name that is not in
+    lenses, and for a list with no judging lens when lenses has one: the orchestrator checks the mark of a routine
+    group at its judging call, and the builder waits for that call."""
     for name in names:
         if name not in lenses:
             raise ConfigError(path, 0, "'%s' names '%s', and that is not one of the review lenses (%s)"
                               % (ROUTINE_LENSES_KEY, name, ", ".join(lenses)))
+    if judging_lenses(lenses) and not judging_lenses(names):
+        raise ConfigError(path, 0, "'%s' needs a judging lens: add one of %s"
+                          % (ROUTINE_LENSES_KEY, ", ".join(judging_lenses(lenses))))
     return tuple(name for name in lenses if name in names)
 
 
@@ -721,6 +726,7 @@ def show(cwd):
             shown, about = ", ".join(value), _about_lenses(value)
         elif key == ROUTINE_LENSES_KEY:
             shown = ", ".join(routine_of_project(settings, cwd))
+            source = settings[LENSES_KEY][1] if value is None else source  # the default follows review_lenses
             about = " The lenses of a routine group. RULES.md of a run says which group is routine."
         elif key == ROUTINE_VERIFY_KEY:
             about = " When true, a routine group gets a verifier too."

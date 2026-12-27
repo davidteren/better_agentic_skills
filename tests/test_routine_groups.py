@@ -44,6 +44,25 @@ class RoutineGroupTest(unittest.TestCase):
             self.assert_holds(path, "`pr-open #N (not verified: routine)`", "change the line to `full` with the reason",
                               "the reason \"routine group\"")
 
+    def test_a_group_that_becomes_full_runs_the_lenses_that_it_left_out(self):
+        self.assert_holds(TEMPLATES / "RULES.md", "also before the first judging call",
+                          'the reason "routine group" holds for no lens, also when the builder\'s record gives it',
+                          "A lens that `DECISIONS.md` waives stays waived")
+        for path in ORCHESTRATORS:
+            self.assert_holds(path, "change the line to `full` with the reason before the judging call",
+                              'handle each "routine group" skip of the builder\'s record as a review that waits')
+
+    def test_the_record_keeps_a_routine_skip_only_while_the_group_is_routine(self):
+        for path in ORCHESTRATORS:
+            self.assert_holds(path, "or that the group leaves out because it is still routine",
+                              'while this group is routine, each lens with the reason "routine group"."',
+                              'in a group that is still routine, each skip with the reason "routine group"')
+        self.assert_holds(SKILLS / "ba-orchestration-run" / "SKILL.md", "but only while the group is routine")
+
+    def test_a_waived_routine_lens_makes_the_group_full(self):
+        self.assert_holds(TEMPLATES / "RULES.md",
+                          "`DECISIONS.md` waives each judging lens on the `routine lens:` lines")
+
     def test_an_integration_run_can_merge_a_routine_group(self):
         words = "whose row says `not verified: routine`"
         self.assert_holds(ORCHESTRATORS[1], words)

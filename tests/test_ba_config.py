@@ -352,6 +352,18 @@ class LoadTest(ConfigTestCase):
         for command in ("show", "run-settings"):
             self.assertEqual(self.main(command, "--cwd", str(self.repo))[0], 1, command)
 
+    def test_a_routine_group_needs_a_judging_lens_when_the_run_has_one(self):
+        self.project_file("routine_lenses: cubic-loop\n")
+        with self.assertRaises(ba_config.ConfigError) as caught:
+            ba_config.settings_of_project(self.repo)
+        self.assertIn("'routine_lenses' needs a judging lens: add one of ce-code-review, fit-review", str(caught.exception))
+        self.assertEqual(self.routine("review_lenses: cubic-loop\nroutine_lenses: cubic-loop\n"), (("cubic-loop",), False))
+
+    def test_show_names_the_file_that_a_routine_list_comes_from(self):
+        self.assertIn("routine_lenses: ce-code-review (default).", self.main("show", "--cwd", str(self.repo))[1])
+        self.project_file("review_lenses: gr-verify, cubic-loop\n")
+        self.assertIn("routine_lenses: gr-verify, cubic-loop (project).", self.main("show", "--cwd", str(self.repo))[1])
+
     def test_the_routine_keys_belong_in_the_project_file(self):
         for line in ("routine_lenses: ce-code-review\n", "routine_verify: true\n"):
             self.user_file(line)

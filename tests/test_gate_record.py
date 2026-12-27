@@ -135,7 +135,9 @@ class WriteAndCheckTest(Base):
         self.assertIn("skipped: cubic-loop: routine group", passed.stdout)
         # The group becomes full: the lenses that were left out now have a real entry.
         self.write("--ran", "fit-review=0,0,0,0", "--ran", "cubic-loop=0,0,0,0", place=place)
-        self.assertNotIn("skipped:", self.check(place=place).stdout)
+        full = self.check(place=place)
+        self.assertEqual(full.returncode, 0, full.stdout + full.stderr)
+        self.assertNotIn("skipped:", full.stdout)
 
     def test_two_sessions_add_lenses_to_one_record(self):
         self.write("--ran", "ce-code-review=0,0,1,0", "--ran", "fit-review=0,0,0,0")

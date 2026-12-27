@@ -188,7 +188,9 @@ class NotBlockingTest(unittest.TestCase):
     def test_a_waiting_group_keeps_its_wait(self):
         self.assertIn("A group with the status `waiting` keeps `waiting` in both cases. When its condition is true, "
                       "item 5 sets its status", self.items()["1"])
-        self.assertIn("While its group is `waiting` for a condition that is not true, no start can use it", self.items()["5"])
+        for phrase in ("no start can use an answer to a row of that group, also when the row blocks the build",
+                       "When the condition is true, set the status in the order that the third bullet below gives"):
+            self.assertIn(phrase, self.items()["5"])
         for path in RUN_FILES:
             self.assertIn("verdict, gets `parked`, but a `waiting` group keeps `waiting`", read(path), path.name)
             self.assertIn("sets `plan-go` (a `waiting` group keeps `waiting`)", read(path), path.name)

@@ -132,8 +132,9 @@ line of `git worktree list`). Each `lens:` line names one lens. The lines are in
    file of `/fit-review` ends in `.json`. When that file exists, put `-2` (then `-3`) before the ending: never write
    over an earlier review.
    1. `/ce-code-review` on the range, with no `mode:`. Review only, no fix. It writes `report.md` in the run folder of
-      the review. Copy that file to the findings file with `cp`. Do not use `mode:agent`: its answer repeats each
-      finding in full, and that answer stays in this session.
+      the review: the absolute path that the review makes at its start, not `<run folder>` and not the current folder.
+      Copy that file to the findings file with `cp`, with both paths in full. Do not use `mode:agent`: its answer
+      repeats each finding in full, and that answer stays in this session.
    2. `/fit-review mode:agent` on the range, with `out:<findings file>`, and with `plan:<path>` when a plan is given.
       In `mode:new-commits`, also pass `prior:<path to the last report>`: the `/fit-review` file that the last gate
       report names.

@@ -1,0 +1,105 @@
+.claude-plugin/marketplace.json
+  s_79e3aaad9d4cba::t_47a957c0e54513 12-16
+AGENTS.md
+  s_79e3aaad9d4cba::t_d6713af4744421 5,13-15,38-39,49
+CHANGELOG.md
+  s_79e3aaad9d4cba::t_5b79324f712778 5,13-39,65-66
+README.md
+  s_79e3aaad9d4cba::t_7bcfd409323c76 9,15,21-28,42-47,50,60-61,66,84,92,97,104,108,130,165,177
+docs/index.html
+  s_79e3aaad9d4cba::t_0c70ccbef75683 570-572
+plugins/ba-orchestration/.claude-plugin/plugin.json
+  s_79e3aaad9d4cba::t_23f215c84e15b3 3
+plugins/ba-orchestration/README.md
+  s_79e3aaad9d4cba::t_5cc4e16f4313f1 18,32,105-106,117-133
+plugins/ba-orchestration/agents/ba-builder.md
+  s_79e3aaad9d4cba::t_64ce070167f87a 18,22
+plugins/ba-orchestration/docs/CLOUD.md
+  s_79e3aaad9d4cba::t_b849503f9613e3 1-88
+plugins/ba-orchestration/docs/FILES.md
+  s_79e3aaad9d4cba::t_c2ee9eed5cd4b2 17,21-22,41,57,74,128-129,156
+plugins/ba-orchestration/docs/README.md
+  s_79e3aaad9d4cba::t_30aec83089a714 21,31,34,41,49,93
+plugins/ba-orchestration/scripts/ba_config.py
+  s_79e3aaad9d4cba::t_8c486bd71eb372 24-28,33,36,41-46,49,100-104,110-114,120,200,211,249-253,265,267,271,273,365,369-370,418-440,442-447,472,474-476,492-493,502-508,512-516,679,688-690,712-713,727-732,742
+plugins/ba-orchestration/scripts/run_snapshot.py
+  s_79e3aaad9d4cba::t_158654729a21e3 194-196,212-221,264,266
+plugins/ba-orchestration/skills/ba-orchestration-gate/SKILL.md
+  s_79e3aaad9d4cba::t_e9409ea8f891b3 109,120,193-194
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_79e3aaad9d4cba::t_4a207439857d96 171-174,180-184,212,239-240,245,263,314
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/BRIEF.md
+  s_79e3aaad9d4cba::t_30c06372a08ae5 26,30
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/HANDOFF.md
+  s_79e3aaad9d4cba::t_718b2869592468 48
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_79e3aaad9d4cba::t_8e002fa26c1a7c 15,21,24,75,80,82,98,114,130-132,141,153
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_79e3aaad9d4cba::t_d762cbc8eeee1f 15,21,24,69,86,101,117-119,128,140
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.integration-branch-additions.md
+  s_79e3aaad9d4cba::t_759b9b02ce72f6 5
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_79e3aaad9d4cba::t_34c5f0e967ad1a 20-35,62,67,126
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/WORKLIST.md
+  s_79e3aaad9d4cba::t_d7b7add3682e7e 15,17,23-24,50
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_79e3aaad9d4cba::t_a0676ad74d02df 3,33-37,46-51,53-54,58,62-72,86,105,166-168,175,195-253,458,464-465
+plugins/ba-orchestration/skills/ba-orchestration-setup/SKILL.md
+  s_79e3aaad9d4cba::t_b071fe7d1353f8 19,123,126
+plugins/ba-orchestration/skills/ba-orchestration-setup/references/config.project.yml
+  s_79e3aaad9d4cba::t_f1ea79d9a9a133 6,35-44,62-66,72
+plugins/ba-orchestration/skills/ba-orchestration-setup/references/config.user.yml
+  s_79e3aaad9d4cba::t_25cb48e565d317 33-37,43
+plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md
+  s_79e3aaad9d4cba::t_342b59987f53bc 31-32,230-237
+plugins/ba-project/.claude-plugin/plugin.json
+  s_79e3aaad9d4cba::t_78d9adf1377cec 1-9
+plugins/ba-project/CHANGELOG.md
+  s_79e3aaad9d4cba::t_5507121efc2fe2 1-14
+plugins/ba-project/LICENSE
+  s_79e3aaad9d4cba::t_ebcfb08d442c36 1-22
+plugins/ba-project/README.md
+  s_79e3aaad9d4cba::t_22d8e4dce3dfe0 1-34
+plugins/ba-project/skills/ba-project-principles/SKILL.md
+  s_79e3aaad9d4cba::t_502c6d245de96d 1-93
+plugins/ba-project/skills/ba-project-routines/SKILL.md
+  s_79e3aaad9d4cba::t_613e4cb28dc688 1-100
+plugins/ba-project/skills/ba-project-verify/SKILL.md
+  s_79e3aaad9d4cba::t_f35a2923c7f0b7 1-112
+tests/test_ba_config.py
+  s_79e3aaad9d4cba::t_6d1f2de9126a38 323-376,380-381,389-395,497-498,560-561,602-610,633-642
+tests/test_file_agreements.py
+  s_79e3aaad9d4cba::t_e7dafcb35e7fe1 19-20
+tests/test_gate_record.py
+  s_79e3aaad9d4cba::t_68fbbbcfc849db 125-141
+tests/test_model_roles.py
+  s_79e3aaad9d4cba::t_924fd0799d8977 143-234
+tests/test_plan_fallback_offer.py
+  s_79e3aaad9d4cba::t_16c30538992a73 1-59
+tests/test_project_reviewer.py
+  s_79e3aaad9d4cba::t_ff3e6e5c45a271 76
+tests/test_project_skills.py
+  s_79e3aaad9d4cba::t_f3091dc36bddf3 1-118
+tests/test_routine_groups.py
+  s_79e3aaad9d4cba::t_dffd7dd24f427d 1-83
+tests/test_run_snapshot.py
+  s_79e3aaad9d4cba::t_e7538a3d77d6d9 213-228
+tests/test_terminal_use.py
+  s_79e3aaad9d4cba::t_1ef024c0c1e315 49,52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7ff6e89c5f3645ec21a63fb8eb706b3b82afd2d3",
+  "prompts": {},
+  "sessions": {
+    "s_79e3aaad9d4cba": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40da77fb-4ef2-4800-95b1-2e3861b3abd3",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

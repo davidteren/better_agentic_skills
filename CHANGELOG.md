@@ -2,6 +2,19 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.10.0 (27 Dec 2026)
+
+The judging reviews before a pull request run on a model that you choose, and the default is no longer the strongest model (the review-model part of issue #128).
+
+- New config key `model_gate`, valid in the user file and the project file: `fable`, `opus`, `sonnet` or `haiku`. The default is `opus`. `ba_config.py show` prints it.
+- **Changed default.** `/ce-code-review` and `/fit-review`, with the agents that they start, ran on the strongest model at `high`. They now run on `model_gate` at `high`. To keep the old behaviour, set `model_gate: fable`.
+- **Changed terminal start.** The terminal line in "Start command" started the whole run on the strongest model at `high`. It now starts on the gate model at `high`.
+- The prepare skill writes the new line "Gate model and effort" into `WORKLIST.md`. To change the gate for one run, change that line and the terminal line in `ORCHESTRATOR.md`.
+- A run that an older version prepared has no such line. The run skill then takes `model_gate` from the config, also where the `RULES.md`, `ORCHESTRATOR.md` or `HANDOFF.md` of that run says "the strongest model".
+- An older run whose session cannot switch may still judge on the model and effort of its own saved terminal line.
+- A session that cannot switch, or whose switch is refused, runs the gate only when it is on the gate model and effort already. It reads the effort from `$CLAUDE_EFFORT`. Else the group is `blocked` with the terminal line, as before.
+- Planning does not change: a planner still runs on the strongest model at `high`, unless `model_planner` names another.
+
 ## 0.9.0 (24 Dec 2026)
 
 A project can name its own review lenses and one skill for each stage of a run. With no key set, a run behaves as before (issue #61).

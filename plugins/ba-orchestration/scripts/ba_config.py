@@ -21,9 +21,11 @@ defaults. With no file, the folder is ~/Projects/orchestration and every hard st
 of a run keeps HANDOFF.md in the run folder current, so a new session can finish the run from
 the files alone. The run skill reads it at each start of a run.
 
-`model_planner`, `model_builder`, `model_verifier` and `model_orchestrator` are valid in both files.
-Each names the model of one role: fable, opus, sonnet or haiku. They have no default: a key that is
-not set keeps the choice of the prepare skill. The prepare skill reads them when a run is prepared.
+`model_planner`, `model_builder`, `model_verifier`, `model_orchestrator` and `model_gate` are valid in
+both files. Each names the model of one role: fable, opus, sonnet or haiku. The first four have no
+default: a key that is not set keeps the choice of the prepare skill. `model_gate` is the model of the
+judging reviews before a pull request, and of a run that starts in a terminal. Its default is opus.
+The prepare skill reads them when a run is prepared.
 
 `plan_dir` names a folder inside the repository, for a copy of each group's plan. It is valid in
 the project file only and has no default. The prepare skill reads it when a run is prepared.
@@ -89,9 +91,11 @@ RULE_SWITCHES = {
 FOLDER_KEY = "orchestration_folder"
 # Not a run rule switch: it is valid in both files, it defaults to true, and the run reads it at each start.
 HANDOFF_KEY = "handoff"
-# A model for each role. Valid in both files. No default: a key that is not set
-# keeps the choice of the prepare skill. The values are the aliases an Agent call takes.
-MODEL_KEYS = ("model_planner", "model_builder", "model_verifier", "model_orchestrator")
+# A model for each role. Valid in both files. A key that is not set keeps the choice of the
+# prepare skill, except model_gate, which has a default. The values are the aliases an Agent call takes.
+GATE_KEY = "model_gate"
+MODEL_KEYS = ("model_planner", "model_builder", "model_verifier", "model_orchestrator", GATE_KEY)
+DEFAULT_GATE_MODEL = "opus"  # not the strongest model: each judging review starts many agents on it
 MODEL_ALIASES = ("fable", "opus", "sonnet", "haiku")
 # Valid in the project file only, with no default. The prepare skill reads it when it writes a run.
 PLAN_DIR_KEY = "plan_dir"
@@ -348,6 +352,7 @@ def load(cwd):
     settings.update({key: (False, "default") for key in RULE_SWITCHES})
     settings[HANDOFF_KEY] = (True, "default")
     settings.update({key: (None, "default") for key in MODEL_KEYS})
+    settings[GATE_KEY] = (DEFAULT_GATE_MODEL, "default")
     settings[PLAN_DIR_KEY] = ("", "default")
     settings[LENSES_KEY] = (DEFAULT_REVIEW_LENSES, "default")
     settings.update({key: (None, "default") for key in STAGE_KEYS})
@@ -670,6 +675,7 @@ def show(cwd):
           "A change to a switch applies to the next run you prepare.\n"
           "The prepare skill writes the model_ keys into the run's WORKLIST.md and its start command. "
           "A key that is not set keeps the prepare skill's own choice. "
+          "model_gate is the model of the judging reviews and of the terminal start line. "
           "A change applies to the next run you prepare.\n"
           "Nothing blocks the hard stops technically. To enforce the branch stops (push, force-push, merge),\n"
           "use GitHub branch protection or a ruleset. Tags need a tag ruleset. Releases and labels have no such control.")

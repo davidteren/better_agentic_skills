@@ -27,6 +27,8 @@ A project can name its own review lenses and one skill for each stage of a run. 
 - The prepare skill writes a configured model into the "Plan" and "Build" cells of `WORKLIST.md`, into the new line "Verifier model and effort", into the briefs and into "Start command". With `model_verifier` set, the prepare skill adds the note "verify on the strongest model" to no group.
 - The orchestrator passes the model of `WORKLIST.md` on each planner, builder and verifier start, and keeps the model line of the brief equal to it, so `runs.jsonl` names the model that `WORKLIST.md` names for that start. A model that a helper start refuses stops the group with a note that names the way back. The orchestrator never picks another model itself.
 - A run that was prepared before this version keeps its own `ORCHESTRATOR.md`, and its `WORKLIST.md` has no verifier line.
+- When the usage of the planning model is low (80%) or out, the run asks one question at the start: plan on the model one tier lower at `high` or `xhigh`, use the planning model until it runs out, or wait. With no answer, the run keeps the planning model until it runs out. When the limit comes in the middle, the run continues on the lower model at `high`, unless you chose to wait or that model is out too. Before, a group with `wait` stopped the run.
+- Each plan of the lower model gets a row in the new file `PLAN-CHECKS.md` in the orchestration folder. Each start, the last message of a run and the status skill remind you to check it when the planning model is back.
 
 ## 0.8.23 (23 Dec 2026)
 

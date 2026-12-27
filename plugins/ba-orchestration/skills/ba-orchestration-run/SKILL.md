@@ -43,13 +43,15 @@ The commits that apply the findings are reviewed by `/cubic-loop` only. Then run
 check exits 0. If `RULES.md` in the run folder does not name `/ba-orchestration-gate`, the run was prepared with an
 older version: follow its own rules, and run no record check.
 You open the pull request, then switch this session back to the model and effort that check 3 set (the one in
-"Start command", or one tier below the strongest at `medium` when it names none). If the session tools are
-missing, or refuse the switch of the model or of the effort, judge here only when this session is on the gate model
+"Start command", or one tier below the strongest at `medium` when it names none). When only this switch back is refused, the reviews and the pull request stand: add one
+line to `STATE.md` and go on. Before the reviews: if the session tools are
+missing, or refuse the switch to the gate model or the gate effort, judge here only when this session is on the gate model
 and the gate effort already: run the reviews that are not waived. The terminal line in "Start command" starts on both
 for this reason. `echo "$CLAUDE_EFFORT"` prints the effort. When it prints nothing, take the gate effort and write "gate effort not read" in `STATE.md`. On another model or effort,
 do not judge here: record the builder's line first with `record-missing`, without `--complete`
 ("When a helper hands back", step 5), then set the group to `blocked` and write the terminal line `claude
---model <gate model alias> --effort <gate effort>`. Do not set `CLAUDE_CODE_SUBAGENT_MODEL`. Before you record, put the
+--model <gate model alias> --effort <gate effort>`. When one of the two switches went through before the other was
+refused, switch it back to what check 3 set. Do not set `CLAUDE_CODE_SUBAGENT_MODEL`. Before you record, put the
 three gate skills in `tools_used` (in a run with its own lenses: each lens of the run), set `pr`, and pass
 `--gate-model` and `--gate-effort`. Pass the same two
 flags on the builder's later hand-back, after CI. A builder that runs as its own side session runs the whole

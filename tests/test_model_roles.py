@@ -185,11 +185,41 @@ class GateModelTest(unittest.TestCase):
     def test_a_session_that_cannot_switch_needs_the_model_and_the_effort(self):
         for path in [TEMPLATES / name for name in ORCHESTRATORS] + [RUN]:
             text = " ".join(read(path).split())
-            for words in ("refuse the switch of the model or of the effort, judge here only when this session is on the "
+            for words in ("refuse the switch to the gate model or the gate effort, judge here only when this session is on the "
                           "gate model and the gate effort already", '`echo "$CLAUDE_EFFORT"` prints the effort',
                           "On another model or effort, do not judge here"):
                 with self.subTest(file=path.name, words=words):
                     self.assertIn(words, text)
+
+    def test_a_half_done_switch_is_undone(self):
+        for name in ORCHESTRATORS:
+            with self.subTest(file=name):
+                self.assertIn('switch back a model or an effort that did change to what "Start command" names',
+                              read(TEMPLATES / name))
+        self.assertIn("When one of the two switches went through before the other was refused, switch it back to what "
+                      "check 3 set.", " ".join(read(RUN).split()))
+
+    def test_a_refused_switch_back_keeps_the_reviews(self):
+        for path in [TEMPLATES / name for name in ORCHESTRATORS] + [RUN]:
+            with self.subTest(file=path.name):
+                self.assertIn("When only this switch back is refused, the reviews and the pull request stand",
+                              " ".join(read(path).split()))
+
+    def test_an_own_session_builder_that_cannot_judge_hands_back_with_no_pull_request(self):
+        text = read(PLUGIN / "agents" / "ba-builder.md")
+        self.assertIn("push and return as a subagent does, with `pr: none`", text)
+        self.assertIn("its own session and ran the reviews returns the pull request number", text)
+
+    def test_a_terminal_line_takes_the_gate_effort(self):
+        for path in (ROOT / "README.md", PLUGIN / "docs" / "FILES.md"):
+            with self.subTest(file=path.name):
+                self.assertIn("--model <gate model alias> --effort <gate effort>", read(path))
+                self.assertNotIn("--effort high", read(path))
+
+    def test_a_changed_gate_line_also_changes_the_handoff(self):
+        for name in ORCHESTRATORS + ("WORKLIST.md",):
+            with self.subTest(file=name):
+                self.assertIn("in `HANDOFF.md` when the run folder has that file", read(TEMPLATES / name))
 
     def test_the_terminal_start_checks_the_gate_model_and_not_the_saved_line(self):
         text = " ".join(read(RUN).split())

@@ -71,7 +71,7 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 The program of the run. Its sections:
 
 - **Goal:** what the run produces, and what it never does (merge to the main branch, tag, release).
-- **Start command:** the folder to start in, the model and effort of the orchestrator session (the model comes from `model_orchestrator` when that key is set), and the text to paste. The same command resumes a run. It also gives the one line for a terminal: `claude --model <gate model alias> --effort high "/ba-orchestration-run ..."`. That line starts on the gate model, because a terminal session cannot switch models for the review gate.
+- **Start command:** the folder to start in, the model and effort of the orchestrator session (the model comes from `model_orchestrator` when that key is set), and the text to paste. The same command resumes a run. It also gives the one line for a terminal: `claude --model <gate model alias> --effort <gate effort> "/ba-orchestration-run ..."`. That line starts on the gate model, because a terminal session cannot switch models for the review gate.
 - **The no-questions rule:** take the planner's recommendation and write each choice down.
 - **Phases:** 0 setup (for example, cut an integration branch), 1 plan, 2 build (and, in integration-branch mode, merge), 3 close.
 - **Briefs:** each helper's brief is a saved file in `briefs/`. Save it before you send it.
@@ -125,7 +125,7 @@ Status values:
 ### Other sections
 
 - **Verifier model and effort:** one line below the table. It names the model and effort of each verifier, for example `sonnet, medium`, from `model_verifier` when that key is set. A group whose notes say "verify on the strongest model" is the exception.
-- **Gate model and effort:** one line below the verifier line. It names the model and effort of the two judging reviews, from `model_gate`: `opus, high` when that key is not set.
+- **Gate model and effort:** one line below the verifier line. It names the model and effort of the two judging reviews, from `model_gate`: `opus, high` when that key is not set. An older run folder has no such line: the run skill then takes `model_gate` at `high` ("The gate model" in that skill).
 - **Review:** the first line of each group's notes. `routine` or `full`, with the reason. "Routine and full groups" in `RULES.md` has the rule.
 - **Why each model:** one line per group on why it gets that model. Run-wide rules also go here, for example "Codex gives the second opinion on each plan".
 - **Steps for the setup group:** a numbered list a middle model can follow.

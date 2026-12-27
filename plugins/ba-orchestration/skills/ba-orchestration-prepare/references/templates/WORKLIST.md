@@ -20,7 +20,7 @@ Planners start as the `ba-planner` agent and builders as the `ba-builder` agent 
 
 Verifier model and effort: <verifier model>, `medium`. Each verifier starts as the `ba-run-verifier` agent on this model and effort. A group whose notes say "verify on the strongest model" is the exception. The prepare step writes that note for a risky group only when `model_verifier` is not set. You can add it by hand to the entry of the group under "Notes for each group".
 
-Gate model and effort: <gate model>, `high`. The judging reviews before each pull request (`/ce-code-review` and `/fit-review`) and the agents that they start run on this model. The value comes from `model_gate` (default `opus`). To change it for this run, change this line and the terminal line in `ORCHESTRATOR.md`.
+Gate model and effort: <gate model>, `high`. The judging reviews before each pull request (`/ce-code-review` and `/fit-review`) and the agents that they start run on this model. The value comes from `model_gate` (default `opus`). To change it for this run, change this line and the terminal line in `ORCHESTRATOR.md`, and in `HANDOFF.md` when the run folder has that file.
 
 ## Why each model
 

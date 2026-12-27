@@ -64,7 +64,10 @@ only in step 10.
 
 The gate call below is `/ba-orchestration-gate` with `worktree:<worktree>`, `base:<main>` and
 `run:<run>`. Always give `run:`. Without it, the gate writes its record outside the run folder, and `status` does
-not find it.
+not find it. Add `skip:<lens>=<reason>` for each lens that the last gate record of the branch holds as skipped, with
+the reason of that entry. Leave out a "routine group" skip when the "Review:" line of the group in
+`<run>/WORKLIST.md` says `full`. The judging lenses judge on the model of this session: when it is not on the line
+"Gate model and effort" of `<run>/WORKLIST.md`, tell the owner before the gate call.
 
 The gate reads the head commit of the worktree, and `status` reads the head commit on GitHub. Before the gate call,
 run `git -C '<worktree>' pull --ff-only origin '<head branch of N>'`. If it fails, stop and tell the owner. After the

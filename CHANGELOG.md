@@ -32,6 +32,7 @@ The learn step keeps the note of a verifier out of a plugin lesson, and it reads
 - An unresolved review thread with one comment has no answer, also when the account of the session wrote that comment (issue #91). `status` refuses it. Before, a thread that the owner opened counted as answered.
 - A resolved review thread that does not end with a reply of the account of the session gives a `note:` line with the URL of each such thread (issue #94). It is not a refusal.
 - `status` gives a `note:` line that names each bot that wrote a review on this pull request or on an earlier one of the plan, and none on the head commit (issue #90). It is not a refusal: a bot can also have nothing to say. It costs one more read from GitHub for each pull request of the plan up to this one.
+- The gate call at a landing keeps the skips of the last gate record, so a routine group does not get every review again. The land skill also says when the session is not on the gate model.
 
 ## 0.11.2 (27 Dec 2026)
 
@@ -43,6 +44,7 @@ The gate record check refuses a commit when its record names no review of that c
 - In a run with its own lenses and no `cubic-loop`, the check also refuses the head with the fixes, until a judging lens looks at it. In 0.9.0 it passed with a `note:` line.
 - A run that was prepared before 0.11.2 keeps its own `ORCHESTRATOR.md` and `RULES.md`. Its rules still name the copy in `tools/scripts/` for the record check. The run skill tells the orchestrator to use the script of the installed plugin in its place. Its orchestrator has no rule for a second judging run. When its check refuses with "no lens looked at this commit", run the gate skill on that head at the top level of a session, with `run:<run folder>`, `base:<base branch>`, `lenses:judging` and the `skip:` of a waived review.
 - A routine group follows the same rule: when the builder commits a fix, the orchestrator runs `/ce-code-review` a second time on it. This closes the known limit of 0.11.0 for a run with a judging lens. It costs one more review for each such group.
+- When a routine group becomes full, only the judging reviews that were left out run: `lenses:` of the gate skill also takes the name of one judging lens. A run that 0.11.0 or 0.11.1 prepared also gets the second review for a routine group.
 
 ## 0.11.1 (27 Dec 2026)
 

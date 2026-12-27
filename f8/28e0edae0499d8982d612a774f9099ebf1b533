@@ -1,0 +1,37 @@
+CHANGELOG.md
+  s_79e3aaad9d4cba::t_3801c36ae63df9 35,47
+README.md
+  s_79e3aaad9d4cba::t_5286804e242c48 86
+plugins/ba-orchestration/README.md
+  s_79e3aaad9d4cba::t_538d4222c563a9 126
+plugins/ba-orchestration/docs/FILES.md
+  s_79e3aaad9d4cba::t_5317abd978ad71 172
+plugins/ba-orchestration/skills/ba-orchestration-gate/SKILL.md
+  s_79e3aaad9d4cba::t_48ededf1eb221b 39-41,191-192,221-227
+plugins/ba-orchestration/skills/ba-orchestration-land/SKILL.md
+  s_79e3aaad9d4cba::t_3ca86232a6b065 67-70
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_79e3aaad9d4cba::t_235d0ebcd64f8d 130,136
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_79e3aaad9d4cba::t_8535df5c95c036 117,123
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_79e3aaad9d4cba::t_2603c89cd3139e 46-49
+tests/test_routine_groups.py
+  s_79e3aaad9d4cba::t_4c35f455ddfbf3 62-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f828e0edae0499d8982d612a774f9099ebf1b533",
+  "prompts": {},
+  "sessions": {
+    "s_79e3aaad9d4cba": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "40da77fb-4ef2-4800-95b1-2e3861b3abd3",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

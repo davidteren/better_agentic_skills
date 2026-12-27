@@ -7,7 +7,7 @@ This folder is outside every repository, so any session can write to it. Always 
 
 - **What this is:** <one sentence>
 - **Where it stands:** <items> items are in <groups> groups. No plan is written and no code is built.
-- **What the owner does next:** Run `/ba-orchestration-run <project>/<run folder>` in a new session.
+- **What <owner name> does next:** Run `/ba-orchestration-run <project>/<run folder>` in a new session.
 
 ## Files in this folder
 

@@ -123,7 +123,7 @@ its `install:` or `enable:` line, and each `warning:` line. A missing item does 
 - Setup does not ask about `review_lenses` and the `stage_*` keys. To set them, put the lines in the project file.
   The template has an example of each.
 - Setup does not ask about the `model_` keys (`model_planner`, `model_builder`, `model_verifier`,
-  `model_orchestrator`; no default, valid in both files). To set one, the person adds the line to a config file by
+  `model_orchestrator`; no default) and `model_gate` (default `opus`), all valid in both files. To set one, the person adds the line to a config file by
   hand. The templates name the values and say more.
 - The file format and every key are in the templates: `references/config.user.yml` and
   `references/config.project.yml`.

@@ -325,13 +325,21 @@ class LoadTest(ConfigTestCase):
 
     def test_the_model_keys_come_from_both_files(self):
         for key in ba_config.MODEL_KEYS:
-            self.assertEqual(ba_config.load(self.repo)[key], (None, "default"))
+            want = "opus" if key == "model_gate" else None
+            self.assertEqual(ba_config.load(self.repo)[key], (want, "default"))
         self.user_file("model_planner: sonnet\n")
         self.assertEqual(ba_config.load(self.repo)["model_planner"], ("sonnet", "user"))
         self.project_file("model_planner: opus\n")
         settings = ba_config.load(self.repo)
         self.assertEqual(settings["model_planner"], ("opus", "project"))
         self.assertEqual(settings["model_builder"], (None, "default"))
+
+    def test_the_gate_model_has_a_default_and_both_files_can_set_it(self):
+        self.assertEqual(ba_config.load(self.repo)["model_gate"], ("opus", "default"))
+        self.user_file("model_gate: fable\n")  # the strongest model stays a choice
+        self.assertEqual(ba_config.load(self.repo)["model_gate"], ("fable", "user"))
+        self.project_file("model_gate: sonnet\n")
+        self.assertEqual(ba_config.load(self.repo)["model_gate"], ("sonnet", "project"))
 
     def test_the_project_file_sets_the_plan_folder(self):
         self.project_file("plan_dir: docs/plans\n")
@@ -434,7 +442,8 @@ class CommandTest(ConfigTestCase):
         self.assertIn("(none)", out)  # no user file
         self.assertIn("next run", out)
         for key in ba_config.MODEL_KEYS:
-            self.assertIn("\n%s: not set (default).\n" % key, out)
+            shown = "opus" if key == "model_gate" else "not set"
+            self.assertIn("\n%s: %s (default).\n" % (key, shown), out)
         use = ("When set, the builder commits a copy of each group's plan to this folder of the repository. "
                "A change applies to the next run you prepare.\n")
         self.assertIn("\nplan_dir: not set (default). " + use, out)

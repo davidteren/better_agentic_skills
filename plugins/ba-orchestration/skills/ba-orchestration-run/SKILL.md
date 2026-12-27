@@ -31,8 +31,8 @@ the reason "subagent: the orchestrator runs it". It lists `cubic-loop` there too
 runs after the orchestrator's findings". Its helper state for this return is `branch-pushed`, not `done`. Do
 not record that line yet. Run only the reviews that carry the subagent reason. A review that "Skipped review
 lenses" in `DECISIONS.md` waives keeps its skip and is not run. Load `mcp__ccd_session_mgmt__set_session_model`
-and `mcp__ccd_session_mgmt__set_session_effort` with ToolSearch, switch this session to the strongest model at
-`high`, and run those reviews on the builder's pushed head with the judging call of `/ba-orchestration-gate`. Builder
+and `mcp__ccd_session_mgmt__set_session_effort` with ToolSearch, switch this session to the gate model and effort
+("The gate model" below), and run those reviews on the builder's pushed head with the judging call of `/ba-orchestration-gate`. Builder
 rule 5 in `RULES.md` gives each call in full. That skill holds the lenses and their order, and it writes the gate record.
 Do not run `/cubic-loop` yourself: it edits and commits, and the builder owns every commit. Send the findings
 back. The builder applies them in its worktree, runs the builder call of rule 5 there, and returns.
@@ -42,17 +42,26 @@ check exits 0. If `RULES.md` in the run folder does not name `/ba-orchestration-
 older version: follow its own rules, and run no record check.
 You open the pull request, then switch this session back to the model and effort that check 3 set (the one in
 "Start command", or one tier below the strongest at `medium` when it names none). If the session tools are
-missing and this session is already the strongest model at `high`, run the reviews that are not waived here. The terminal line
-in "Start command" starts on that model for this reason. If the tools are missing and this session is
-cheaper, do not judge on it: record the builder's line first with `record-missing`, without `--complete`
+missing and this session is already on the gate model, run the reviews that are not waived here. The terminal line
+in "Start command" starts on that model for this reason. If the tools are missing or refuse the switch, and this
+session is on another model, do not judge on it: record the builder's line first with `record-missing`, without `--complete`
 ("When a helper hands back", step 5), then set the group to `blocked` and write the terminal line `claude
---model <strongest alias> --effort high`. Do not set `CLAUDE_CODE_SUBAGENT_MODEL`. Before you record, put the
+--model <gate model alias> --effort <gate effort>`. Do not set `CLAUDE_CODE_SUBAGENT_MODEL`. Before you record, put the
 three gate skills in `tools_used` (in a run with its own lenses: each lens of the run), set `pr`, and pass
 `--gate-model` and `--gate-effort`. Pass the same two
 flags on the builder's later hand-back, after CI. A builder that runs as its own side session runs the whole
-gate itself, on the strongest model at `high`, and then opens the pull request (with the skill of `stage_open_pr`,
+gate itself, on the gate model and effort, and then opens the pull request (with the skill of `stage_open_pr`,
 when the run has one: builder rule 6 in `RULES.md`). This is option (a) of
 davidteren/better_agentic_skills#18.
+
+**The gate model.** The line "Gate model and effort" in `WORKLIST.md` names it. The prepare skill writes the line from
+the config key `model_gate` (default `opus`), at `high`. If `WORKLIST.md` has no such line, an older version prepared
+the run: take the value on the `model_gate:` line of
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" show --cwd <repository>`, at `high`, and say it in one line. This
+wins over "the strongest model at `high`" for the two reviews, and over the model of the terminal line, in the
+`RULES.md`, `ORCHESTRATOR.md` and `HANDOFF.md` of such a run. The lenses of the two reviews inherit the session model,
+so the session model at the gate is the gate model. The gate runs on the strongest model only when the config or that
+line names it.
 
 ## Input
 
@@ -86,7 +95,7 @@ Check 4 only warns. A stale checkout does not stop a run.
        `mcp__ccd_session_mgmt__set_session_model` and `mcp__ccd_session_mgmt__set_session_effort`. Say one line:
        "Changing this session from <old model> at <old effort> to <new model> at <new effort> for the run. It
        stays there, because the whole session is the run." Then continue. The one exception is the review
-       gate ("Review gate" above): the session switches to the strongest model at `high` for the two judging
+       gate ("Review gate" above): the session switches to the gate model and effort for the two judging
        reviews, then back to the model and effort this check set.
      - They differ, and the tool refuses the switch: stop. Say: "To run this run on another model, change the
        sentence "Model for the orchestrator session" in `ORCHESTRATOR.md`."
@@ -147,9 +156,9 @@ Never fix checks 1 and 2 by yourself, and do not start another session.
 
 The session tools (`mcp__ccd_session_mgmt__*`) exist only in the desktop app. A run does not depend on them. When they are missing:
 
-1. **Do not stop for the model.** Helpers get their model and effort from their agent file or from your call. Only your own model is not pinned. A run that opens pull requests needs the review gate on the strongest model at `high`. With no session tools, start this session on that model (`claude --model <strongest alias> --effort high`). The terminal line in "Start command" does this. A cheaper session cannot switch up, so it cannot open those pull requests.
+1. **Do not stop for the model.** Helpers get their model and effort from their agent file or from your call. Only your own model is not pinned. A run that opens pull requests needs the review gate on the gate model ("The gate model"). With no session tools, the session cannot switch, so start it on that model (`claude --model <gate model alias> --effort <gate effort>`). The terminal line in "Start command" does this. A session on another model cannot run the gate, so it cannot open those pull requests.
 2. **Say what you know, in one line.** If the harness names the model of this session: "No session tools here. Running on <model>. I cannot read or change the effort." If it names none: "No session tools here. I cannot read the model or the effort of this session."
-3. **If the model is the one the terminal line in "Start command" names:** continue. **If it differs, or you do not know it:** print the terminal line from "Start command" in `ORCHESTRATOR.md`, in its own fenced block, with the words "To start on the right model next time, use this in a terminal." Then continue. Ask nothing. If the file has no terminal line (an older run folder), or its line starts below the strongest model at `high`, build it with the strongest model's alias and the effort `high`:
+3. **If the model is the one the terminal line in "Start command" names:** continue. **If it differs, or you do not know it:** print the terminal line from "Start command" in `ORCHESTRATOR.md`, in its own fenced block, with the words "To start on the right model next time, use this in a terminal." Then continue. Ask nothing. If the file has no terminal line (an older run folder), or its line names another model than the gate model, build it with the alias and the effort of the gate model:
 
 ```
 claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/<run folder>"

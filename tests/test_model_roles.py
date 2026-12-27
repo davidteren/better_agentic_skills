@@ -140,6 +140,40 @@ class OrchestratorTextTest(unittest.TestCase):
             self.assertIn(words, text)
 
 
+class GateModelTest(unittest.TestCase):
+    """The judging reviews and the terminal start take the gate model, not the strongest one (#128)."""
+
+    def test_no_file_puts_the_reviews_or_the_terminal_start_on_the_strongest_model(self):
+        files = [RUN, PREPARE, PLUGIN / "agents" / "ba-builder.md", PLUGIN / "README.md", PLUGIN / "docs" / "README.md",
+                 PLUGIN / "docs" / "FILES.md"]
+        files += [TEMPLATES / name for name in ORCHESTRATORS + ("RULES.md", "BRIEF.md", "HANDOFF.md", "WORKLIST.md")]
+        for path in files:
+            text = read(path)
+            for words in ("run on the strongest model at `high`. Do not lower", "switches to the strongest model",
+                          "switch this session to the strongest", "Switch this session to the strongest",
+                          "review gate needs the strongest", "<strongest alias>", "alias of the strongest model",
+                          "runs those two on the strongest", "two reviews on the strongest", "keeps the strongest model",
+                          "stays on the strongest model", "starts on the strongest model",
+                          "pushed head on the strongest model"):
+                with self.subTest(file=path.name, words=words):
+                    self.assertNotIn(words, text)
+
+    def test_the_run_folder_names_the_gate_model(self):
+        self.assertIn("Gate model and effort: <gate model>, `high`.", read(TEMPLATES / "WORKLIST.md"))
+        self.assertIn('Write the line "Gate model and effort" below the verifier line', read(PREPARE))
+        for path in [TEMPLATES / name for name in ORCHESTRATORS + ("RULES.md", "HANDOFF.md")] + [RUN]:
+            self.assertIn('the line "Gate model and effort" in `WORKLIST.md`'.lower(), read(path).lower(), path.name)
+
+    def test_the_terminal_line_starts_on_the_gate_model(self):
+        for name in ORCHESTRATORS:
+            self.assertIn('claude --model <gate model alias> --effort high "/ba-orchestration-run', read(TEMPLATES / name))
+
+    def test_an_older_run_folder_takes_the_gate_model_of_the_config(self):
+        text = read(RUN)
+        self.assertIn("If `WORKLIST.md` has no such line, an older version prepared the run", text)
+        self.assertIn('This wins over "the strongest model at `high`" for the two reviews', text)
+
+
 class DocsTextTest(unittest.TestCase):
     def test_the_docs_name_each_key(self):
         for path in (SKILLS / "ba-orchestration-setup" / "SKILL.md", PLUGIN / "README.md",

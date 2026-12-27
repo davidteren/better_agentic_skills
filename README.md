@@ -6,7 +6,7 @@ Website: [davidteren.github.io/better_agentic_skills](https://davidteren.github.
 
 ## What
 
-The first plugin is `ba-orchestration`. It runs a batch of work (a release, a set of issues, a stage) with one orchestrator session. The orchestrator starts planner helpers on the strongest model and builder helpers on a cheaper one. The orchestrator runs `/ce-code-review` and `/fit-review` on the strongest model, each builder then runs `/cubic-loop` in its own worktree, and the orchestrator opens the pull requests. The skill `ba-orchestration-gate` runs these reviews and writes a gate record for each head commit. In a run that this version prepares, the rules tell the orchestrator to open no pull request until the check of that record passes. No hook enforces this rule. You review and merge them.
+The first plugin is `ba-orchestration`. It runs a batch of work (a release, a set of issues, a stage) with one orchestrator session. The orchestrator starts planner helpers on the strongest model and builder helpers on a cheaper one. The orchestrator runs `/ce-code-review` and `/fit-review` on the gate model (`model_gate`, default `opus`), each builder then runs `/cubic-loop` in its own worktree, and the orchestrator opens the pull requests. The skill `ba-orchestration-gate` runs these reviews and writes a gate record for each head commit. In a run that this version prepares, the rules tell the orchestrator to open no pull request until the check of that record passes. No hook enforces this rule. You review and merge them.
 
 | Skill | What it does |
 |---|---|
@@ -63,7 +63,7 @@ This section, the setup and the first run below are for `ba-orchestration`. For 
 - **macOS or Linux.** The run lock uses a Unix file lock (`fcntl`), so Windows is not supported.
 - **Python 3.9 or later** as `python3` on your PATH. The scripts use the standard library only.
 - **git**, and the **GitHub CLI `gh`**, signed in (`gh auth login`) to the repository you run on. Builders push branches and open pull requests with `gh`.
-- **Access to the models a run uses.** The planner agent asks for `fable` (the strongest tier), the builder for `opus`, the verifier for `sonnet` and the status skill for `haiku`. The orchestrator session runs one tier below the strongest. `WORKLIST.md` can set other models for each group. The `model_` keys in the config set a model for each role for every run you prepare.
+- **Access to the models a run uses.** The planner agent asks for `fable` (the strongest tier), the builder for `opus`, the verifier for `sonnet` and the status skill for `haiku`. The orchestrator session runs one tier below the strongest. `WORKLIST.md` can set other models for each group. The `model_` keys in the config set a model for each role for every run you prepare. The judging reviews run on `opus`, unless `model_gate` names another model.
 - **Review plugins and tools.** compound-engineering, expectation-fit, cubic with `/cubic-loop`, and a context retrieval tool should be installed. See [Dependencies](#dependencies).
 
 **Cost warning.** A run uses many tokens. Planners run on your strongest model at `high`. Two runs at the same time reached a usage limit in a few hours. cubic is a paid service with its own account, and its reviews count against a paid quota.

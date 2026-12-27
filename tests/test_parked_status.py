@@ -197,7 +197,8 @@ class NotBlockingTest(unittest.TestCase):
 
     def test_a_revised_plan_updates_the_rows(self):
         text = self.items()["2"]
-        for phrase in ('set "Blocks the build" and the default in its row from the later record',
+        for phrase in ('no answer or an answer that still fits: set "Blocks the build" and the default in its row',
+                       "its row has an answer that does not fit the choice as it is now",
                        "never delete or change David's words", "a `skip` was given when the row said `no`",
                        "add a new row with an empty answer", "remove the row when it has no answer",
                        "A replaced row counts for nothing"):

@@ -180,8 +180,8 @@ A parked choice is one that the run must not take without David, because it cann
 
    A group with the status `waiting` keeps `waiting` in both cases. When its condition is true, item 5 sets its status from the plan and the rows. A `no-go` verdict wins: the group gets `plan-no-go`. In each case, you still add the rows of item 2.
 2. Add one row for each parked choice to "Parked (the run waits for David)" in `DECISIONS.md`: the group, "planner" or "builder", the question, the recommendation as the default, why it is parked, and "Blocks the build": `yes` or `no`. A builder's row always says `no`. Leave "David's answer" empty. A question that has a row gets no second row. When a later record of the planner replaces an earlier one, for example after a "Revise first", compare it with the group's planner rows by meaning, and never delete or change David's words:
-   - The same question: set "Blocks the build" and the default in its row from the later record.
-   - The row has an answer, and the answer does not fit the choice as it is now (for example the meaning changed, or a `skip` was given when the row said `no` and now it says `yes`): write "replaced" in "Why it is parked" of that row, and add a new row with an empty answer. When you are not sure that the answer fits, it does not.
+   - The same question, and its row has no answer or an answer that still fits: set "Blocks the build" and the default in its row from the later record.
+   - The same question, and its row has an answer that does not fit the choice as it is now (for example the meaning changed, or a `skip` was given when the row said `no` and now it says `yes`): change nothing in that row but "Why it is parked", where you write "replaced", and add a new row with an empty answer. When you are not sure that the answer fits, it does not.
    - The later record does not have the question: remove the row when it has no answer. Else write "replaced" in the same cell.
 
    A replaced row counts for nothing: it blocks no build, and its answer goes to no builder.

@@ -28,7 +28,8 @@ with a `tools_skipped` entry for `ce-code-review`, `fit-review`, `fit-plan-assis
 place of `ce-code-review`, `fit-review` and `cubic-loop`. `fit-plan-assist` and `fit-validate-plan` count only when
 `fit-review` is one of those lenses. Show it as a problem of that run,
 unless the run's `DECISIONS.md` lists that lens under "Skipped review lenses": then it is a known gap, say it in
-one line. When a line lists the stage skill of its role in `tools_skipped` (`stage_plan` for a planner, `stage_build`
+one line. A builder's lens with the reason "routine group" is no problem when `routine_lenses` in `run-config.yml`
+does not name it. When a line lists the stage skill of its role in `tools_skipped` (`stage_plan` for a planner, `stage_build`
 for a builder, `stage_verify` for a verifier, all in `run-config.yml`), show that as a problem too.
 
 | Dependency | Kind | Used for |
@@ -225,6 +226,14 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/worktree_cleanup.py" stale --repo "<proje
   project's runs name.
 - The script reads every worktree of the repository, so say the count and the sizes for the project. Do not
   attribute them to one run. Do not remove anything.
+
+Then, once for all projects, the plans to check. Read `<orchestration folder>/PLAN-CHECKS.md`, if it exists. For the
+rows with the state `open` whose "Check after" time has passed or is `not known`, write one line for each different
+"Check with" model: "<n> plans were
+written on a fallback model and can now be checked on <Check with>: <project> <run name> <group>, ...". Then give the
+prompt of "When the planning model is low or out", item 6, in the run skill
+(`${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-run/SKILL.md`). Say nothing about `checked` and `dismissed` rows. With
+no `open` row that is due, write nothing here.
 
 ### 4. Start commands
 

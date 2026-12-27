@@ -646,7 +646,7 @@ class RuleTextTest(unittest.TestCase):
         self.assertIn("The text of a review has the kind `comment`, with the URL of the review.", rules)
         retro = section(TEMPLATES / "RETRO.md", "GitHub writes")
         for words in ("on an item of this run", "On another item, where David or another session can be the writer",
-                      "each `cut:` line", "prepared before version 0.9.6",
+                      "each `cut:` line", "prepared before version 0.11.6",
                       'When `compare` did not run, neither of these two is "none".',
                       "Never compared: a close, a reopen"):
             self.assertIn(words, retro)

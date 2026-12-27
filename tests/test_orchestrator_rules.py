@@ -78,7 +78,11 @@ TRIAL_RULES = {
         "After step 1 and before step 2, test",
         "The trial pushes nothing, writes nothing on GitHub and fixes nothing on a branch.",
         "A pull request in a stack comes after the one it is based on.",
-        'merge --no-ff --no-edit "origin/<group branch>"',
+        "- Order: take each open pull request of the run.",
+        'names each one in its "Status" cell in `WORKLIST.md`, the lowest of the stack first.',
+        "`gh pr view <number> --repo <owner>/<repo> --json headRefName --jq .headRefName`",
+        'merge --no-ff --no-edit "origin/<head branch>"',
+        'write "not merged" and the error, leave out that pull request and each one that is based on it, and go on',
         "Solve a conflict only when both changes can stay",
         'write "not solved", and leave out that pull request and each one that is based on it.',
         "Run the project's full local gate once in it, after the last merge.",
@@ -90,12 +94,14 @@ TRIAL_RULES = {
         "The trial never blocks the close.",
         'write the result under the heading "## Suggested merge order" of the summary.',
         "`1. #<number> <title>`",
-        "`Conflicts:` one line for each: the branch that did not merge, what it conflicts with",
+        "`Conflicts:` one line for each. Start the line with `#<number> (<branch>)` of the pull request that did not "
+        "merge, or with the branch name when it has no pull request. Then write what it conflicts with",
         'write "not tested", never "none".',
         '`Local gate on the merged result:` "passed, with #<numbers>"',
         "The numbers are the pull requests that the result holds.",
         "`Merge method:` a merge commit for each one, never a squash.",
-        'a failed gate also in "what else needs David".',
+        'a failed gate also in "what else needs David". In each of these cases, set this run\'s `QUEUE.md` row to '
+        "`needs David (trial merge: read reports/SUMMARY.md)`, not to `done`.",
         'the section "## Suggested merge order" from "The trial merge".',
     ),
     "ORCHESTRATOR.main-branch.md": (
@@ -124,6 +130,11 @@ class TrialMergeTest(unittest.TestCase):
                     self.assertIn(words, close)
             after = path.read_text(encoding="utf-8").split("the learn step never blocks the close.", 1)[1]
             self.assertIn("**The trial merge.**", after.split("\n1. ", 1)[0])
+
+    def test_the_owner_merges_with_a_merge_commit(self):
+        self.assertIn("for each pull request, never a squash: the trial merge tested only merge commits",
+                      section(MAIN, "After the run (David)"))
+        self.assertIn("merge it with a merge commit.", section(INTEGRATION, "After the run (David)"))
 
     def run_line(self, line, names=()):
         for name, value in dict(names).items():
@@ -156,6 +167,11 @@ class TrialMergeTest(unittest.TestCase):
             git("add", "notes.txt")
             git("commit", "-m", branch)
             git("push", "origin", branch)
+        git("checkout", "-B", "integration", "main")
+        (project / "more.txt").write_text("more\n", encoding="utf-8")
+        git("add", "more.txt")
+        git("commit", "-m", "integration")
+        git("push", "origin", "integration")
         refs = git("ls-remote", "origin")
 
         for path in (MAIN, INTEGRATION):
@@ -164,25 +180,35 @@ class TrialMergeTest(unittest.TestCase):
                 block = [line.strip() for line in text.split("```sh\n", 1)[1].split("```", 1)[0].strip().split("\n")]
                 made = self.run_line(block[0])
                 names = {"trial folder": made.stdout.strip(), "project folder": project, "main branch": "main",
-                         "integration branch": "main"}
+                         "integration branch": "integration"}
                 self.assertTrue(names["trial folder"].startswith(str(root / "tmp")), made.stderr)
                 for line in block[1:]:
                     done = self.run_line(line, names)
                     self.assertEqual(done.returncode, 0, line + "\n" + done.stderr)
-                merge = re.search(r'`(git -C "<trial folder>/repo" merge [^`]*<group branch>[^`]*)`', text).group(1)
-                files = re.search(r'`(git -C "<trial folder>/repo" diff --name-only [^`]*)`', text).group(1)
-                self.assertEqual(self.run_line(merge, {**names, "group branch": "one"}).returncode, 0)
-                self.assertNotEqual(self.run_line(merge, {**names, "group branch": "two"}).returncode, 0)
-                self.assertEqual(self.run_line(files, names).stdout, "notes.txt\n")
                 clone = 'git -C "<trial folder>/repo" '
+
+                def commit_of(name):
+                    return self.run_line(clone + "rev-parse " + name, names).stdout.strip()
+
+                start = "origin/main" if path == MAIN else "origin/integration"
+                self.assertEqual(commit_of("HEAD"), commit_of(start))
+                merge = re.search(r'`(git -C "<trial folder>/repo" merge [^`]*<head branch>[^`]*)`', text).group(1)
+                files = re.search(r'`(git -C "<trial folder>/repo" diff --name-only [^`]*)`', text).group(1)
+                self.assertEqual(self.run_line(merge, {**names, "head branch": "one"}).returncode, 0)
+                self.assertNotEqual(self.run_line(merge, {**names, "head branch": "two"}).returncode, 0)
+                self.assertEqual(self.run_line(files, names).stdout, "notes.txt\n")
                 self.assertEqual(self.run_line(clone + "merge --abort", names).returncode, 0)
                 if path == INTEGRATION:
                     last = re.search(r'`(git -C "<trial folder>/repo" merge [^`]*"<commit>")`', text).group(1)
-                    commit = self.run_line(clone + "rev-parse HEAD", names).stdout.strip()
-                    self.assertEqual(self.run_line(clone + 'checkout --detach "origin/main"', names).returncode, 0)
-                    done = self.run_line(last, {**names, "commit": commit})
-                    self.assertEqual(done.returncode, 0, done.stderr)
-                    self.assertEqual(self.run_line(clone + 'diff --quiet HEAD "origin/one"', names).returncode, 0)
+                    switch = re.search(r'`(git -C "<trial folder>/repo" checkout --detach [^`]*)`', text).group(1)
+                    same = re.search(r'`(git -C "<trial folder>/repo" diff --quiet [^`]*)`', text).group(1)
+                    # First with the merged pull request, then as in a run with no open pull request.
+                    for commit, code in ((commit_of("HEAD"), 1), (commit_of("origin/integration"), 0)):
+                        self.assertEqual(self.run_line(switch, names).returncode, 0)
+                        self.assertEqual(commit_of("HEAD"), commit_of("origin/main"))
+                        done = self.run_line(last, {**names, "commit": commit})
+                        self.assertEqual(done.returncode, 0, done.stderr)
+                        self.assertEqual(self.run_line(same, names).returncode, code)
                 pushed = self.run_line(clone + "push origin HEAD:refs/heads/main", names)
                 self.assertNotEqual(pushed.returncode, 0)
                 self.assertIn("no-push", pushed.stderr)

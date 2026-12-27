@@ -32,7 +32,8 @@ name as the note. The kinds comment, reply and review-request count as one. It
 does not cover new comments, replies, labels and review requests on a pull
 request, and also no close, reopen, removed label, changed base or resolved
 thread. A "cut:" line on standard error names a list that GitHub did not give in
-full. The last line then says "logged, in the part that was read:".
+full. When no write is unlogged, the last line then says "logged, in the part
+that was read:".
 For log, unlogged and compare, DIR must hold WORKLIST.md, as each run folder
 does.
 
@@ -307,6 +308,8 @@ def changed_items(name, since, cut):
         if not found["pageInfo"]["hasNextPage"]:
             break
         cursor = found["pageInfo"]["endCursor"]
+        if not cursor:
+            raise GhDidNotRun("GitHub gave no cursor for the next page of the search")
     if len(items) < found["issueCount"]:
         cut("the search gave %d of %d issues and pull requests" % (len(items), found["issueCount"]))
     return items

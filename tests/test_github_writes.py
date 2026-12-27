@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -394,6 +395,10 @@ class CompareTest(Base):
                 userContentEdits=self.part({"editedAt": "2026-01-01T12:00:00Z", "editor": self.ME}),
                 timelineItems=self.part(self.event("RenamedTitleEvent", createdAt=self.BEFORE)),
                 reviews=self.part(self.text(self.PULL + "#pullrequestreview-1", body="Text"))),
+            "on an issue, before the start": self.item(
+                timelineItems=self.part(self.event("LabeledEvent", createdAt=self.BEFORE, label={"name": "bug"})),
+                comments=self.part(self.text(self.ITEM + "#issuecomment-1", lastEditedAt=self.BEFORE,
+                                             editor=self.ME))),
             "another account": self.pull(
                 createdAt=self.AFTER, author=self.OTHER, mergedAt=self.AFTER, mergedBy=self.OTHER,
                 userContentEdits=self.part({"editedAt": self.AFTER, "editor": self.OTHER}),
@@ -433,7 +438,7 @@ class CompareTest(Base):
         for kind in ("reply", "review-request"):
             with self.subTest(kind=kind):
                 self.run_path = self.run_folder()
-                self.log(self.run_path, kind=kind, target=url)
+                self.log(self.run_path, "--note", "a reviewer", kind=kind, target=url)
                 self.assertEqual(self.compare(page), (0, ["all logged: 1"], []))
 
     def test_every_page_of_the_search_is_read(self):
@@ -455,6 +460,37 @@ class CompareTest(Base):
                                        "cut: %s: read 1 of 150 reviewThreads" % self.PULL,
                                        "cut: the search gave 1 of 1200 issues and pull requests"])
 
+    def test_the_query_asks_for_each_field_that_the_comparison_reads(self):
+        def inside(text, name):
+            """Return the text in the braces after the field name, which has no alias."""
+            found = re.search(r"(?<!: )\b%s\b(?!:)[^{}]*\{" % name, text)
+            self.assertIsNotNone(found, "the query does not ask for " + name)
+            depth, end = 1, found.end()
+            while depth:
+                depth += {"{": 1, "}": -1}.get(text[end], 0)
+                end += 1
+            return text[found.end():end - 1]
+
+        edit = "url lastEditedAt editor"
+        lists = {"userContentEdits": "editedAt editor", "timelineItems": "event"}
+        query = self.script.CHANGED
+        for kind, fields, extra in (
+                ("Issue", "url createdAt author", {"comments": edit + " createdAt author"}),
+                ("PullRequest", "url createdAt author mergedAt mergedBy",
+                 {"comments": edit, "reviews": edit + " state body submittedAt author",
+                  "reviewThreads": "comments"})):
+            item = inside(query, "on " + kind)
+            for name, words in {"": fields, **lists, **extra}.items():
+                part = inside(item, name) if name else item
+                for word in words.split() + (["totalCount", "nodes"] if name else []):
+                    with self.subTest(kind=kind, part=name, field=word):
+                        self.assertRegex(part, r"\b%s\b" % word)
+            self.assertIn("RENAMED_TITLE_EVENT", item)
+            self.assertEqual("LABELED_EVENT" in item, kind == "Issue")
+        replies = inside(inside(inside(query, "on PullRequest"), "reviewThreads"), "comments")
+        for word in edit.split():
+            self.assertRegex(replies, r"\b%s\b" % word)
+
     def test_the_count_of_events_is_the_filtered_count(self):
         self.assertEqual(self.script.CHANGED.count("totalCount: filteredCount"), 2)
 
@@ -474,6 +510,9 @@ class CompareTest(Base):
                 ("no answer", [(0, "", "")], "error: gh api graphql gave no answer"),
                 ("not JSON", ["<html>"], "error: GitHub gave an answer in another form: "),
                 ("another form", ['{"data": null}'], "error: GitHub gave an answer in another form: "),
+                ("no cursor", [json.dumps({"data": {"search": {
+                    "issueCount": 2, "nodes": [], "pageInfo": {"hasNextPage": True, "endCursor": None}}}})],
+                 "error: GitHub gave no cursor for the next page of the search"),
                 ("the second page", [self.page(self.item(createdAt=self.AFTER), count=2, after="next"), no_access],
                  "error: gh api graphql failed: ")):
             with self.subTest(name):
@@ -576,7 +615,9 @@ class RuleTextTest(unittest.TestCase):
         self.assertIn("The text of a review has the kind `comment`, with the URL of the review.", rules)
         retro = section(TEMPLATES / "RETRO.md", "GitHub writes")
         for words in ("on an item of this run", "On another item, where David or another session can be the writer",
-                      "each `cut:` line", "prepared before version 0.9.6"):
+                      "each `cut:` line", "prepared before version 0.9.6",
+                      'When `compare` did not run, neither of these two is "none".',
+                      "Never compared: a close, a reopen"):
             self.assertIn(words, retro)
 
     def test_the_retro_form_names_the_log(self):

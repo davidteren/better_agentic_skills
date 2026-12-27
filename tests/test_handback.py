@@ -712,7 +712,6 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertEqual(again.returncode, 0, again.stderr)
         self.assertTrue(again.stdout.startswith("already recorded"), again.stdout)
         self.assertIn("record-missing", again.stdout)
-        self.assertNotIn("no number flags", again.stdout)
         self.assertEqual(len(self.lines(folder)), 1)
 
     def test_one_other_number_is_enough_and_no_number_is_the_same(self):
@@ -723,8 +722,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         none = run("record", folder, self.returns_file(folder))
         self.assertEqual(none.returncode, 0, none.stderr)
         self.assertTrue(none.stdout.startswith("already recorded"), none.stdout)
-        self.assertIn("This call has no number flags: if runs.jsonl holds no line for this hand-back (compare its "
-                      "outcome), run record-missing one time without --helper-id.", none.stdout)
+        self.assertIn("write the line with record-missing", none.stdout)
         self.assertEqual(len(self.lines(folder)), 1)
 
     def test_a_line_with_no_numbers_is_the_same_for_a_call_with_numbers(self):
@@ -758,7 +756,22 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         args = ["record-missing", folder, "--group", "A", "--role", "builder", "--model", "Opus 5.5",
                 "--effort", "medium", "--outcome", "second hand-back with the old ended_at"]
         guarded = run(*args, "--helper-id", "a1b2c3")
+        self.assertEqual(guarded.returncode, 0, guarded.stderr)
         self.assertIn("already recorded", guarded.stdout)
+        self.assertEqual(len(self.lines(folder)), 1)
+        self.assertEqual(run(*args).returncode, 0)
+        self.assertEqual(len(self.lines(folder)), 2)
+
+    def test_record_missing_with_the_numbers_of_an_older_line_says_that_it_wrote_nothing(self):
+        folder = self.make_run()
+        self.record_numbers(folder, 100000, 40, 600000)
+        args = ["record-missing", folder, "--group", "A", "--role", "builder", "--model", "Opus 5.5",
+                "--effort", "medium", "--outcome", "second hand-back with the same numbers",
+                "--context-tokens", 100000, "--tool-uses", 40, "--duration-ms", 600000]
+        guarded = run(*args, "--helper-id", "a1b2c3")
+        self.assertEqual(guarded.returncode, 0, guarded.stderr)
+        for words in ("already recorded", "No line was written", "one time without --helper-id"):
+            self.assertIn(words, guarded.stdout)
         self.assertEqual(len(self.lines(folder)), 1)
         self.assertEqual(run(*args).returncode, 0)
         self.assertEqual(len(self.lines(folder)), 2)
@@ -800,6 +813,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
             text = (T / name).read_text(encoding="utf-8")
             self.assertIn("If `record` says that the cost numbers of the call differ from a line with this "
                           "`ended_at`, look at `runs.jsonl` first.", text, name)
+            self.assertIn('If `record-missing` answers "already recorded", it wrote no line', text, name)
             self.assertIn("If `runs.jsonl` holds a line for this hand-back (compare its `outcome`), continue. "
                           "If not, then run it one time without the helper id", text, name)
         files = (P / "docs" / "FILES.md").read_text(encoding="utf-8")

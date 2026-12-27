@@ -397,8 +397,9 @@ def later_fix_round(record, line):
 NOTICE_FIELDS = ("context_tokens", "tool_uses", "duration_ms")
 SAME_HINT = ("If you did not record this hand-back before, this file is the record of an earlier hand-back: "
              "write the line with record-missing.")
-NO_NUMBERS_HINT = (" This call has no number flags: if runs.jsonl holds no line for this hand-back (compare its "
-                   "outcome), run record-missing one time without --helper-id.")
+MISSING_SAME = ("already recorded: %s %s %s. No line was written: runs.jsonl holds a line of this helper id with the "
+                "same number flags. If no line there is for this hand-back (compare its outcome), run "
+                "record-missing one time without --helper-id.")
 OTHER_NUMBERS = ("%s: runs.jsonl holds a line with this group, role and ended_at (%s), and the cost numbers of this "
                  "call (context_tokens, tool_uses, duration_ms) differ from that line. record adds no line, so that "
                  "one hand-back does not count two times. Check the numbers of this call against the notice of "
@@ -415,10 +416,8 @@ def other_notice(record, line):
 
 
 def same_message(record):
-    no_numbers = all(record.get(key) is None for key in NOTICE_FIELDS)
-    return "already recorded: %s %s %s. %s%s" % (
-        record.get("group"), record.get("role"), record.get("ended_at"), SAME_HINT,
-        NO_NUMBERS_HINT if no_numbers else "")
+    return "already recorded: %s %s %s. %s" % (
+        record.get("group"), record.get("role"), record.get("ended_at"), SAME_HINT)
 
 
 def recorded_state(runs_path, record):
@@ -798,7 +797,7 @@ def cmd_record_missing(args, now=None):
             for line in read_lines(runs):
                 if (line.get("group"), line.get("role"), line.get("helper_id"), line.get("context_tokens"),
                         line.get("tool_uses"), line.get("duration_ms")) == key:
-                    return 0, "already recorded: %s %s %s" % (args.group, args.role, args.helper_id)
+                    return 0, MISSING_SAME % (args.group, args.role, args.helper_id)
         line = line_for(record, load_schema(role))
         append_line(runs, line)
     return 0, line

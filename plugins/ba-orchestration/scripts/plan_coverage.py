@@ -43,7 +43,7 @@ RUN_ONLY_NAMES = ("ORCHESTRATOR.md", "WORKLIST.md", "runs.jsonl", "STATE.md", "L
                   "github-writes.jsonl", "HANDOFF.md")
 RUN_ONLY_FOLDERS = ("plans", "reports", "returns", "state", "briefs")
 LAST_LINE = "This check reads file names only. It cannot say that a unit is done. Read the diff next."
-PLACEHOLDER = re.compile(r"(?<![A-Za-z0-9])(?:N{2,}|YYYYMMDDHHMMSS|YYYYMMDD|YYYY-MM-DD)(?![A-Za-z0-9])")
+PLACEHOLDER = re.compile(r"(?<![^\W_])(?:N{2,}|YYYYMMDDHHMMSS|YYYYMMDD|YYYY-MM-DD)(?![^\W_])")
 
 
 def plan_units(plan_text):
@@ -138,13 +138,15 @@ def placeholder_pattern(plan_path):
         last = match.end()
     if not parts:
         return None
-    return re.compile("".join(parts) + re.escape(plan_path[last:]) + r"(?:/.*)?\Z", re.S)
+    rest = plan_path[last:]
+    below = r"/.+\Z" if rest.endswith("/") else r"(?:/.*)?\Z"  # a path that ends with "/" is a folder only
+    return re.compile("".join(parts) + re.escape(rest.rstrip("/")) + below, re.S)
 
 
 def covers(plan_path, changed):
     if changed == plan_path or changed.startswith(plan_path.rstrip("/") + "/"):
         return True
-    pattern = placeholder_pattern(plan_path.rstrip("/"))
+    pattern = placeholder_pattern(plan_path)
     return bool(pattern and pattern.match(changed))
 
 

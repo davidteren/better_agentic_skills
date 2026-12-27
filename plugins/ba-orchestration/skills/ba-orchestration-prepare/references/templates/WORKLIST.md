@@ -6,7 +6,7 @@ Status values: `todo`, `planning`, `plan-go`, `plan-no-go`, `parked`, `building`
 
 ## Groups, in build order
 
-One group is one branch, one worktree and one pull request.
+One group is one branch, one worktree and one pull request. If a group needs more than one pull request, name each one in its "Status" cell, for example `pr-open #12 #13`, the lowest of the stack first.
 
 | Order | Group | Items | Plan file (in `plans/`) | Plan: model and effort | Build: model and effort | Plan fallback | Status |
 |---|---|---|---|---|---|---|---|

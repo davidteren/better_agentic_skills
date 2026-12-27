@@ -220,8 +220,8 @@ line. Do not use context retrieval or read the working files.
      run" from `RULES.md`. Do not put the name into a heading, a table header or a status in back-ticks: those hold
      fixed words that the scripts read. Leave `<owner>` in `<owner>/<repo>` as it is: the run fills it. Then search
      the run folder for `<owner name>`: no hit must be left.
-   - Fill every angle-bracket word that names a choice of this project or this run: the project, the owner, the run
-     folder, the branches, the labels, the gate commands, the review steps, the project rules.
+   - Fill every angle-bracket word that names a choice of this project or this run: the project, the run folder,
+     the branches, the labels, the gate commands, the review steps, the project rules.
    - Leave every other angle-bracket word in `RULES.md` and `ORCHESTRATOR.md` as it is: it names a value that a
      helper or the orchestrator fills during the run, for example `<group>`, `<role>`, `<moment>`, `<number>` or `<plan folder>`.
      `README.md`, `WORKLIST.md`, `DECISIONS.md` and the briefs keep none.

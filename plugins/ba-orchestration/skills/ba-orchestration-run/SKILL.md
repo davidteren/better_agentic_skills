@@ -180,12 +180,14 @@ line. Note each change in `DECISIONS.md`.
 
 Planning needs the strongest model, and its usage can end before the run does. So ask the user once, at the start,
 and never stop in the middle for it. The fallback model is one tier below the strongest. This section applies only
-while the "Plan" cell of a group with no finished plan names a stronger model than the fallback. It wins over a
+while a plan is left to write (a group with no finished plan, or the merge order of an integration run) and its
+model is stronger than the fallback. It wins over a
 "Plan fallback" cell that says `wait`, over "every planner runs on the strongest model", and over `high` as the
 effort of the fallback, also in a run folder that an older version prepared.
 
 1. **Look,** after the checks and before the lock. The planning model is out when `runstate.py status` prints a
-   `limit:` line for it that ends with `-> wait`, or when `mcp__ccd_session_mgmt__get_usage` (load it with
+   `limit:` line for it that ends with `-> wait`, on this run folder or on another run folder that `QUEUE.md` names,
+   or when `mcp__ccd_session_mgmt__get_usage` (load it with
    ToolSearch) shows its own weekly window at 100%. It is low from 80%. With no such tool, only the `limit:` line
    counts. Not low and not out: ask nothing.
 2. **Ask one question** with AskUserQuestion, with the percent used and the reset time in it. Do not ask when "Made"
@@ -195,12 +197,14 @@ effort of the fallback, also in a run folder that an older version prepared.
    - "<planning model> until it runs out", then the fallback at `high` (recommended when the model is low; leave it
      out when the model is out).
    - "Wait for the reset": the "Plan fallback" cells apply as they are written.
-3. **Write the answer** after you hold the lock, as a row in "Made" of `DECISIONS.md`: "Planning fallback: <the
-   answer>". A new answer replaces the old row. If the question tool is missing, or the user gives no choice, write
-   no row and continue: the run then acts as with the third option.
+3. **Write the answer** after you hold the lock, as a row in "Made" of `DECISIONS.md`: "Planning fallback:" and one of
+   `now, high`, `now, xhigh`, `when out, high` or `wait`. A new answer replaces the old row. If the question tool is
+   missing, or the user gives no choice, remove an old `wait` row, write no row and continue: the run then acts as
+   with `when out, high`.
 4. **Use it before each planner start,** also when a limit stops a planner in the middle of the run. Unless the row
-   says `wait`: when the answer is the fallback from now on, or the planning model is out, set the "Plan" cell of
-   this group to the fallback model and the effort of the answer (else `high`). Then start the planner from that
+   says `wait`: when it says `now`, or the planning model is out, set the "Plan" cell of
+   this group to the fallback model and the effort of the row (else `high`). The planner for the merge order has no
+   row in `WORKLIST.md`: change only the model line of its brief. Then start the planner from that
    cell, with a copy of its brief that names the same model and effort. Do not ask and do not stop. When the
    fallback model is out too, the group waits for the reset. The planning claim and the rules for parked choices do
    not change.
@@ -221,10 +225,11 @@ State: `open`, `checked` or `dismissed`. Only the user, or a session that did th
 6. **Remind the user** in the first message of every start and in the last message of the run, also when the run
    stops early. Read `PLAN-CHECKS.md` for all runs. Name each `open` row whose "Check after" time has passed or is
    `not known`, and in the last message also the rows of this run that must still wait, with their time. For the rows
-   that can be checked, give this prompt to paste into a new session on the "Check with" model at `high`:
+   that can be checked, give this prompt to paste into a new session on the "Check with" model at `high`, once for each
+   different "Check with" model:
 
 ```
-Check the open plans in <orchestration folder>/PLAN-CHECKS.md whose "Check after" time has passed. For each one, read the plan, its issues and its pull request. Run /fit-validate-plan mode:agent on the plan. Write what you would change, and why, to reports/<group>-plan-check.md in its run folder. Change no code and no plan. Set the row to checked. Then tell me what needs a fix, and if the code is already merged.
+Check the open plans in <orchestration folder>/PLAN-CHECKS.md whose "Check with" is <model> and whose "Check after" time has passed or is not known. For each one, read the plan, its issues and its pull request. Run /fit-validate-plan mode:agent on the plan. Write what you would change, and why, to reports/<group>-plan-check.md in its run folder. Change no code and no plan. Set the row to checked. Then tell me what needs a fix, and if the code is already merged.
 ```
 
    The reminder is no question and stops nothing. If the user says that a plan needs no check, set its row to

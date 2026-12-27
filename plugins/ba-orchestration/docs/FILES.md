@@ -38,7 +38,7 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 | `LOCK` | `runstate.py`, for the orchestrator. | A second start, the status skill |
 | `LOCK.mutex` | `runstate.py`. It is empty. | The operating system lock |
 | `PLAN-CLAIM` (root) | `runstate.py`, for the orchestrator that plans. | The orchestrator of every run, the status skill |
-| `PLAN-CHECKS.md` (root) | The orchestrator, one row for each plan of a fallback model. You, or the session that checks the plan, set the state. | You, the orchestrator of every run, the status skill |
+| `PLAN-CHECKS.md` (root) | The orchestrator, one row for each run folder and group whose plan a fallback model wrote: a new plan replaces the row. You, or the session that checks the plan, set the state. | You, the orchestrator of every run, the status skill |
 | `PLAN-CLAIM.mutex` (root) | `runstate.py`. It is empty. | The operating system lock |
 | `LIMIT` | `runstate.py limit`, for the orchestrator. | The orchestrator, the status skill |
 | `state/<group>-<role>.json` | `runstate.py`, for that helper only. | The orchestrator, the status skill |

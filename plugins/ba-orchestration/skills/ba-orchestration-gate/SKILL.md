@@ -127,7 +127,7 @@ line of `git worktree list`). Each `lens:` line names one lens. The lines are in
    head (in a run: a lens that `DECISIONS.md` waives or that a routine group leaves out), never for a lens that the other session runs. Any other
    lens outside `lenses:` gets no entry from this call.
 5. **Run the lenses, in this order.** First run the project's author self-check, if the project's rules name one.
-   With `run:` and `lenses:judging`, do not run it: the builder ran it before its first return. It is not a lens of the
+   With `run:` and `lenses:judging` or the name of one judging lens, do not run it: the builder ran it before its first return. It is not a lens of the
    record. Write its result in the report.
    Each judging lens has one findings file, next to the gate report:
    `<report path without .md>-<first 7 characters of the head>-<lens>.md`. `<lens>` is the name of the lens. The

@@ -12,6 +12,7 @@ Changes to the `ba-orchestration` plugin, newest first. The version is the one i
 - An unresolved review thread with one comment has no answer, also when the account of the session wrote that comment (issue #91). `status` refuses it. Before, a thread that the owner opened counted as answered.
 - A resolved review thread that does not end with a reply of the account of the session gives a `note:` line with the URL of each such thread (issue #94). It is not a refusal.
 - `status` gives a `note:` line that names each bot that wrote a review on this pull request or on an earlier one of the plan, and none on the head commit (issue #90). It is not a refusal: a bot can also have nothing to say. It costs one more read from GitHub for each pull request of the plan up to this one.
+- The gate call at a landing keeps the skips of the last gate record, so a routine group does not get every review again. The land skill also says when the session is not on the gate model.
 
 ## 0.11.2 (27 Dec 2026)
 

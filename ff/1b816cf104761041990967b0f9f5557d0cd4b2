@@ -1,0 +1,19 @@
+plugins/ba-orchestration/skills/ba-orchestration-gate/SKILL.md
+  s_89c511a7f4a990::t_a0d343b30b2714 135-137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ff1b816cf104761041990967b0f9f5557d0cd4b2",
+  "prompts": {},
+  "sessions": {
+    "s_89c511a7f4a990": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bb1de969-7015-4e2a-a1ff-39007d09f591",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

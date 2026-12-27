@@ -22,6 +22,7 @@ Stage skill: <the skill of this helper's stage from `run-settings`; leave the li
 - The items: <how to read each one, for example the issue command with all comments>.
 - The code: `<project folder>`. Use context retrieval first, then exact search.
 - Notes from the worklist: <the group's notes>.
+- <Builder: "Review: routine" or "Review: full", as `WORKLIST.md` says when you start. "Routine and full groups" in `RULES.md` says which lenses a routine group leaves out.>
 - <Builder: the plan file `plans/<group>-plan.md`, or "build from the items".>
 - <Builder: the services for the local gate: "Local services" in `RULES.md`. It gives the version that CI uses, and the command, the port and the gate setting of a matching local server. Install nothing.>
 - <Builder: required reading before you build and before a local review: <the review rule files of the project, one path each, or "none">. "Project review rules and reviewer" in `RULES.md` says how to use them, and it names the hosted reviewer of the project.>

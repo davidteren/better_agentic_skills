@@ -30,7 +30,9 @@ not run `/ce-code-review` or `/fit-review` (they hang inside a helper) and lists
 the reason "subagent: the orchestrator runs it". It lists `cubic-loop` there too, with the reason "builder:
 runs after the orchestrator's findings". Its helper state for this return is `branch-pushed`, not `done`. Do
 not record that line yet. Run only the reviews that carry the subagent reason. A review that "Skipped review
-lenses" in `DECISIONS.md` waives keeps its skip and is not run. Load `mcp__ccd_session_mgmt__set_session_model`
+lenses" in `DECISIONS.md` waives keeps its skip and is not run. The same holds for a review that a routine group
+leaves out, but only while the group is routine: when it becomes full, run that review ("Routine and full groups" in
+`RULES.md`, when the run has that section). Load `mcp__ccd_session_mgmt__set_session_model`
 and `mcp__ccd_session_mgmt__set_session_effort` with ToolSearch, switch this session to the gate model and effort
 ("The gate model" below), and run those reviews on the builder's pushed head with the judging call of `/ba-orchestration-gate`. Builder
 rule 5 in `RULES.md` gives each call in full. That skill holds the lenses and their order, and it writes the gate record.

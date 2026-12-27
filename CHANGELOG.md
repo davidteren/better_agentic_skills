@@ -2,6 +2,20 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.11.0 (27 Dec 2026)
+
+A routine pull request gets one judging review, not the whole relay.
+
+- Each group of a run is `routine` or `full`. The new section "Routine and full groups" in `RULES.md` holds the rule: large, sensitive, risky or not clear means full.
+- **Changed default.** A routine group runs `/ce-code-review` only. It gets no `/fit-review`, no `/cubic-loop` and no verifier, and it ends as `pr-open #N (not verified: routine)`. A full group runs as before.
+- New project keys: `routine_lenses` (default `ce-code-review`) and `routine_verify` (default `false`). To run every review on each group, set `routine_lenses: ce-code-review, fit-review, cubic-loop` and `routine_verify: true`.
+- A project with its own `review_lenses` line keeps that whole list for every group, unless it sets `routine_lenses`.
+- `routine_lenses: cubic-loop` alone is refused when the run has a judging lens. When `DECISIONS.md` waives each judging lens of a routine group, the group is full.
+- The orchestrator checks the mark on the real diff and can make a routine group full. A P0 or P1 finding does that too: the lenses that were left out then run, `/cubic-loop` reviews the fixes, and the group gets a verifier.
+- `write-run` writes both keys into `run-config.yml`, and `run-settings` prints them. A run that an older version prepared has no such lines, so each of its groups runs every lens.
+- The run pane shows no problem for a lens that a routine group leaves out.
+- Known limit: when a routine group has only P2 and P3 findings, no lens reviews the commits that fix them (issue #103).
+
 ## 0.10.0 (27 Dec 2026)
 
 The judging reviews before a pull request run on a model that you choose, and the default is no longer the strongest model (the review-model part of issue #128).

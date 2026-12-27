@@ -106,7 +106,7 @@ line of `git worktree list`). Each `lens:` line names one lens. The lines are in
    - In `mode:new-commits`, when no lens of `lenses:` has something to review, say "nothing new to review" and go
      to step 8. Write nothing, with one exception: when the report now gives the reason why an open finding is not
      valid, add that to the report and write the record with the new `--open` counts and with no `--ran` and no
-     `--skipped`. A second exception: with `lenses:cubic-loop`, when `/cubic-loop` is not in the list and the head
+     `--skipped`. A second exception: with `lenses:cubic-loop`, when `/cubic-loop` is not in the list or is in `skip:`, and the head
      has no record, run no lens and do steps 6 and 7 with `--since` and with no `--ran`, so the head gets its record.
 4. **The lenses that can run.** Run `python3 "<scripts>/check_deps.py" --cwd "<main checkout>"` (the main checkout
    is the first line of `git worktree list`). With `run:`, add `--run "<run folder>"` to the command. A `not needed:`
@@ -117,7 +117,7 @@ line of `git worktree list`). Each `lens:` line names one lens. The lines are in
    turned off in the settings"). A line `warning: cannot read a config file`, or any exit but 0 and 1: the items
    are not known. Say the line, write no record, and stop. A lens in `skip:` does not run and gets a skipped
    entry with its reason, also when it is outside `lenses:`. Give `skip:` only for a lens that nobody runs for this
-   head (in a run: a lens that `DECISIONS.md` waives), never for a lens that the other session runs. Any other
+   head (in a run: a lens that `DECISIONS.md` waives or that a routine group leaves out), never for a lens that the other session runs. Any other
    lens outside `lenses:` gets no entry from this call.
 5. **Run the lenses, in this order.** First run the project's author self-check, if the project's rules name one.
    With `run:` and `lenses:judging`, do not run it: the builder ran it before its first return. It is not a lens of the
@@ -190,7 +190,8 @@ call in full.
    lenses:judging`). It sends the findings to the builder. With no judging lens in the run, the
    orchestrator makes no judging call.
 2. The builder applies the findings and commits. Then it makes the builder call (`mode:full lenses:cubic-loop`). It
-   adds `skip:<lens>=<reason>` for each lens that `DECISIONS.md` waives.
+   adds `skip:<lens>=<reason>` for each lens that `DECISIONS.md` waives. In a routine group, both calls add
+   `skip:<lens>=routine group` for the lenses that the group leaves out ("Routine and full groups" in `RULES.md`).
    The judging lenses did not look at the commits that apply the findings. The record says so: each lens entry
    holds the commit that the lens looked at. With no `cubic-loop` in the run, the builder call runs no lens and
    writes the record of the builder's head.

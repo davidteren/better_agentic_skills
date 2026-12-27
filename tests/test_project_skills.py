@@ -54,6 +54,24 @@ class ProjectSkillTest(unittest.TestCase):
             "**Stop** it from a new shell, and check that it stopped.",
         ])
 
+    def test_principles_rules(self):
+        self.assert_rules("ba-project-principles", [
+            "Each statement ends with its source",
+            "No source, no statement.",
+            "Start a statement with \"Assumed:\" when you worked it out",
+            "Take the mark away only when the owner confirms that line.",
+            "What you could not find becomes a question for the owner",
+            "**Never write over a file.**",
+            "Show your additions as a diff and ask.",
+            "**Link to it, do not copy it.**",
+            "When it is public, or you cannot tell, ask before you write a security weakness that is still open.",
+            "Without a yes, leave it out of every file.",
+            "About 60 lines or fewer for each document.",
+            "What is protected, from whom, what is out of scope, and which checks are not needed",
+            "When it exists, the two link to each other",
+            "Propose one line for each document in `AGENTS.md`",
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()

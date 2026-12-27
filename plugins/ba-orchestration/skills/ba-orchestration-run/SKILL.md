@@ -41,8 +41,9 @@ The commits that apply the findings are reviewed by `/cubic-loop` only. Then run
 check exits 0. If `RULES.md` in the run folder does not name `/ba-orchestration-gate`, the run was prepared with an
 older version: follow its own rules, and run no record check.
 You open the pull request, then switch this session back to the model and effort that check 3 set (the one in
-"Start command", or one tier below the strongest at `medium` when it names none). If the session tools are
-missing, or refuse the switch of the model or of the effort, judge here only when this session is on the gate model
+"Start command", or one tier below the strongest at `medium` when it names none). When only this switch back is refused, the reviews and the pull request stand: add one
+line to `STATE.md` and go on. Before the reviews: if the session tools are
+missing, or refuse the switch to the gate model or the gate effort, judge here only when this session is on the gate model
 and the gate effort already: run the reviews that are not waived. The terminal line in "Start command" starts on both
 for this reason. `echo "$CLAUDE_EFFORT"` prints the effort. When it prints nothing, take the gate effort and write "gate effort not read" in `STATE.md`. On another model or effort,
 do not judge here: record the builder's line first with `record-missing`, without `--complete`

@@ -125,7 +125,7 @@ Status values:
 ### Other sections
 
 - **Verifier model and effort:** one line below the table. It names the model and effort of each verifier, for example `sonnet, medium`, from `model_verifier` when that key is set. A group whose notes say "verify on the strongest model" is the exception.
-- **Gate model and effort:** one line below the verifier line. It names the model and effort of the two judging reviews, from `model_gate`: `opus, high` when that key is not set.
+- **Gate model and effort:** one line below the verifier line. It names the model and effort of the two judging reviews, from `model_gate`: `opus, high` when that key is not set. An older run folder has no such line: the run skill then takes `model_gate` at `high` ("The gate model" in that skill).
 - **Why each model:** one line per group on why it gets that model. Run-wide rules also go here, for example "Codex gives the second opinion on each plan".
 - **Steps for the setup group:** a numbered list a middle model can follow.
 - **Budget:** a cap in context tokens for one planner (200,000), one builder (250,000), one verifier (60,000) and the whole run. The default for the whole run is (planners x 200,000 + builders x 250,000) x 1.5. The table also says what the orchestrator does when a cap is passed. A row "The reviews of one group" (250,000) measures the reviewer agents of the top-level reviews: it is a measure, not a stop.

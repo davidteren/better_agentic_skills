@@ -447,7 +447,7 @@ One JSON object per line, one line for each GitHub write of the run: a comment, 
 | How to start | The command and the folder. |
 | Session model and effort | For the orchestrator or the session. |
 
-The reader also accepts `needs-owner`, `needs the owner` and the status word of versions before 0.9.0. It does not read a status with a name in it.
+The reader also accepts `needs-owner`, `needs the owner` and the status word of versions before 0.9.0. It does not read a status with any other name in it, for example `needs Sam`.
 
 The run skill writes these status texts:
 

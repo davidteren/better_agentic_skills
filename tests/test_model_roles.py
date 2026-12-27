@@ -117,7 +117,7 @@ class OrchestratorTextTest(unittest.TestCase):
     def test_a_refused_verifier_model_needs_the_owner_at_the_close(self):
         for name in ORCHESTRATORS:
             text = read(TEMPLATES / name)
-            for words in ("needs David (<v> verifier model refused: do what the note in its row",
+            for words in ("needs owner (<v> verifier model refused: do what the note in its row",
                           "For a group blocked by a refused model, the action is the one in the row note",
                           "give the way back of the row note",
                           "`blocked: review-loop` or `pr-open #N (not verified: model <model> refused)`,"):

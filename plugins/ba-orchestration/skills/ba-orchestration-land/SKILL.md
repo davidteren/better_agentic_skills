@@ -84,7 +84,7 @@ Both commands name the branch, because the branch of a stack can still follow th
    turn. A yes never covers a pull request that is not in the plan. A "no", or an answer that is not a clear yes,
    merges nothing: stop and report (step 12).
 3. **In an orchestrated run, never merge.** When an orchestrator or a helper calls this skill, never merge, never
-   change a base and never update a branch. Say that the owner runs this skill in a session of his own, and stop.
+   change a base and never update a branch. Say that the owner runs this skill in a separate session, and stop.
 4. **Merge only what `status` passed.** Run the merge command of step 8 only directly after a `status` call that
    ends with exit 0 and with the line `ready: #<N> at <commit>`, and only with that commit in
    `--match-head-commit`.

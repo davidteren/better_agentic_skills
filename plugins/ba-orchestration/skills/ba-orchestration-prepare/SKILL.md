@@ -84,6 +84,8 @@ Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" show --cwd <project fo
 - **No user file and no project file** (both say `(none)`): offer the setup skill once:
   "Run `/ba-orchestration-setup` first to choose the orchestration folder and this project's run rule
   switches?" On yes, run the setup skill, then come back here. On no, use the default folder.
+- Read the line that starts with `owner_name:`. The name is the text between `owner_name: ` and the first ` (`.
+  A name cannot hold `(`. The word after the name is its source. Step 7 below uses both.
 - Then run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" folder --cwd <project folder>`. The path it
   prints is the **orchestration folder**. Below it is `<orchestration folder>`.
 - Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" init-folder --cwd <project folder>`. It creates the
@@ -212,8 +214,14 @@ line. Do not use context retrieval or read the working files.
    - Replace every `<orchestration folder>` with the orchestration folder, as a full path. `ba_config.py` refuses
      a folder with a space, a tab, a quote, a backslash, `$` or a backtick (also the default one), so the commands
      work without quotes. If the path holds one anyway, stop and tell the user.
-   - Fill every angle-bracket word that names a choice of this project or this run: the project, the run folder,
-     the branches, the labels, the gate commands, the review steps, the project rules.
+   - Replace every `<owner name>` in `README.md`, `RULES.md`, `DECISIONS.md` and `ORCHESTRATOR.md` with that name of
+     `owner_name`. Write a name from a config file as it is, in each place. When the line says `(default)`, write
+     `The owner` where the slot starts a sentence, a list item or a table cell, and delete the line "Owner of this
+     run" from `RULES.md`. Do not put the name into a heading, a table header or a status in back-ticks: those hold
+     fixed words that the scripts read. Leave `<owner>` in `<owner>/<repo>` as it is: the run fills it. Then search
+     the run folder for `<owner name>`: no hit must be left.
+   - Fill every angle-bracket word that names a choice of this project or this run: the project, the owner, the run
+     folder, the branches, the labels, the gate commands, the review steps, the project rules.
    - Leave every other angle-bracket word in `RULES.md` and `ORCHESTRATOR.md` as it is: it names a value that a
      helper or the orchestrator fills during the run, for example `<group>`, `<role>`, `<moment>`, `<number>` or `<plan folder>`.
      `README.md`, `WORKLIST.md`, `DECISIONS.md` and the briefs keep none.
@@ -232,7 +240,7 @@ line. Do not use context retrieval or read the working files.
      Do not copy `RETRO.md` or `HANDOFF.md`: they are the two templates that the run
      skill copies, because the orchestrator fills them during the run.
    - Fixed rules to keep: the run never stops to ask; it takes the planner's recommendation and writes it under
-     "Decisions for David"; a helper writes details to a file and returns a few lines; each helper writes a
+     "Decisions for the owner"; a helper writes details to a file and returns a few lines; each helper writes a
      hand-back record and the orchestrator makes the `runs.jsonl` line from it; each plan and report records its
      model; the last phase writes `reports/RETRO.md`; the hard stops in the `RULES.md` template (no merge into or push to the main branch, no tag or release, no force-push, no new label, no commit of the run folder); helpers start as the
      plugin's `ba-planner`, `ba-builder` and `ba-run-verifier` agents, with the model and effort from `WORKLIST.md` on the call. Keep the Expectation

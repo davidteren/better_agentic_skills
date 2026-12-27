@@ -44,7 +44,7 @@ class ParkedStatusTest(unittest.TestCase):
         self.assertEqual(main, integration)
         text = " ".join(main.split())
         for phrase in ("set the group to `parked`", "A `no-go` verdict wins", "A builder's row stops nothing",
-                       "Continue with the other groups", "Never guess", "answer sent: <group> builder: <the question>", 'Never write "David\'s answer"'):
+                       "Continue with the other groups", "Never guess", "answer sent: <group> builder: <the question>", 'Never write "Owner\'s answer"'):
             self.assertIn(phrase, text)
 
     def test_the_summary_lists_parked_groups_first(self):
@@ -53,11 +53,11 @@ class ParkedStatusTest(unittest.TestCase):
 
     def test_the_decisions_template_has_the_parked_table(self):
         text = (TEMPLATES / "DECISIONS.md").read_text(encoding="utf-8")
-        heading = "## Parked (the run waits for David)"
-        self.assertLess(text.index("## Open (David)"), text.index(heading))
+        heading = "## Parked (the run waits for the owner)"
+        self.assertLess(text.index("## Open (owner)"), text.index(heading))
         self.assertLess(text.index(heading), text.index("## Made"))
         parked = section(TEMPLATES / "DECISIONS.md", heading)
-        for needle in ("David's answer", "`default`", "`skip`"):
+        for needle in ("Owner's answer", "`default`", "`skip`"):
             self.assertIn(needle, parked)
 
     def test_the_exception_is_named_where_the_rule_is(self):
@@ -93,9 +93,9 @@ class DecisionCountTest(unittest.TestCase):
     def test_both_run_files_set_the_outcome(self):
         for path in RUN_FILES:
             text = read(path)
-            for phrase in ("Count what David does with the choices", "A merge that the run made", "stays `not read`"):
+            for phrase in ("Count what <owner name> does with the choices", "A merge that the run made", "stays `not read`"):
                 self.assertIn(phrase, text, path.name)
-            self.assertIn('sets "Outcome" in `DECISIONS.md`', section(path, "## After the run (David)"), path.name)
+            self.assertIn('sets "Outcome" in `DECISIONS.md`', section(path, "## After the run (the owner)"), path.name)
 
 
 if __name__ == "__main__":

@@ -215,7 +215,7 @@ class WorktreeSkillTextTest(unittest.TestCase):
             self.assertIn(tool + " check" + args % base, close, name)
             self.assertNotIn("<main checkout>", text, name)
         main = (templates / "ORCHESTRATOR.main-branch.md").read_text()
-        after = main.split("## After the run (David)", 1)[1]
+        after = main.split("## After the run (the owner)", 1)[1]
         self.assertIn('"After you merge"', after)
 
 

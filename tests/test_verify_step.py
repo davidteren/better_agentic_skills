@@ -55,7 +55,7 @@ class VerifyStepTest(unittest.TestCase):
             text = read(T / name)
             self.assertIn("## Verify step", headings(text), name)
             for words in ("ba-run-verifier", "verified #N", "needs-fix #N", "Count the verifier lines",
-                          "final: David reads", "final, not verified", "not verified: no plan"):
+                          "final: the owner reads", "final, not verified", "not verified: no plan"):
                 self.assertIn(words, text, "%s: %s" % (name, words))
 
     def test_statuses(self):

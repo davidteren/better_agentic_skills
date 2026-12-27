@@ -48,7 +48,7 @@ Writes in `github-writes.jsonl`: <n>. Comments, replies, labels and review reque
 
 Choices the run took: <n>. Kept: <n>. Changed: <n>. Not read: <n>. Parked choices: <n>.
 
-- <for each changed choice: the group, what David changed, and what the change cost in rework; or "none">
+- <for each changed choice: the group, what the owner changed, and what the change cost in rework; or "none">
 
 ## What to change next run
 

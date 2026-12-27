@@ -159,10 +159,12 @@ The fix is item 5 of [issue #5](https://github.com/davidteren/better_agentic_ski
 
 Some text in a run is fixed, because the scripts and skills look for it:
 
-- The heading "Decisions for David" in a plan. `handback.py plan-ready` refuses a plan without it.
-- The queue status `needs David`.
+- The heading "Decisions for the owner" in a plan. `handback.py plan-ready` refuses a plan without it.
+- The queue status `needs owner`.
+- In `DECISIONS.md`, the headings "Open (owner)" and "Parked (the run waits for the owner)" and the column "Owner's answer".
 
-David is the author of this plugin. In this version, the text stays the same on your own runs. Read "David" there as "the person who owns the run".
+These words name no person. To put your name into the text of your runs, set `owner_name` in a config file.
+The scripts also read the fixed words of versions before 0.9.0, so an older run folder and an older queue row still work.
 
 ## Run pane
 
@@ -170,8 +172,8 @@ The plugin carries a mod: a live, read-only view of your runs beside the chat. I
 
 - **`/orch`** opens the pane "Runs" where the app places panes (in the desktop app, the side pane), or brings it forward when it is already open. A session that starts while a run is active opens the pane by itself, without taking the keyboard. The pane has one tab per run that is not done, with a health mark (`●` healthy, `▲` problem, `◆` needs you, `✓` done), and a "Done" tab for the rest.
 - **Summary:** groups merged, active helpers, the context budget with a meter, and the orchestrator lock (`fresh 12m ago` or `stale 3h ago`).
-- **Needs you:** only what stops a run or waits on you: each blocked or `plan-no-go` group, each `parked` group, each unanswered row in "Parked", each final PR that is not verified, each PR whose verifier model was refused, and a queue status of `needs David`. Copy path puts the path of the file to read on the clipboard: `DECISIONS.md` for a parked row, `QUEUE.md` for the queue, and `WORKLIST.md` otherwise.
-- **Open decisions:** the `## Open (David)` items of `DECISIONS.md`, as one collapsed card, "N open decisions (the run goes on with its default)". They never stop the run, so they do not count as needs you.
+- **Needs you:** only what stops a run or waits on you: each blocked or `plan-no-go` group, each `parked` group, each unanswered row in "Parked", each final PR that is not verified, each PR whose verifier model was refused, and a queue status of `needs owner`. Copy path puts the path of the file to read on the clipboard: `DECISIONS.md` for a parked row, `QUEUE.md` for the queue, and `WORKLIST.md` otherwise.
+- **Open decisions:** the `## Open (owner)` items of `DECISIONS.md`, as one collapsed card, "N open decisions (the run goes on with its default)". They never stop the run, so they do not count as needs you.
 - **Problems:** a stale lock while the queue says running, a silent helper, a skipped review lens, a helper or a run over its cap, an unreadable file.
 - **Groups:** one card per group in worklist order, with its status, a five-step track (plan, build, PR, verify, merged) and, opened, each helper with its model, effort, last moment and context meter.
 - **Status line:** shown only while a run is live (its queue says `running` or its lock is fresh): the run, groups merged, active helpers and the items that need you.
@@ -188,7 +190,7 @@ The `RULES.md` template of every run holds this list. Every planner, builder and
 - Never force-push, and never delete a branch or worktree you did not create.
 - Never commit the run folder or any file from it. The one exception is the copy of a group's plan, when the project sets `plan_dir`.
 - Never create a new label.
-- Never stop to ask. Take the plan's recommendation, build it, and write the choice under "Decisions for David".
+- Never stop to ask. Take the plan's recommendation, build it, and write the choice under "Decisions for the owner".
 
 These are soft rules. No hook blocks them. A helper that would need one does not do that action, notes it in its report and continues.
 

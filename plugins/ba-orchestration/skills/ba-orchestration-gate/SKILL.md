@@ -36,7 +36,9 @@ When a config file cannot be read, the items are not known: the gate stops (step
 - `lenses:all` (default), `lenses:judging` or `lenses:cubic-loop`. `judging` is the two judging lenses,
   `/ce-code-review` and `/fit-review`. Use `judging` and `cubic-loop` when two sessions share one gate (see "In an
   orchestrated run"). With a `review_lenses` list of your own, `judging` is each lens of the list but
-  `/cubic-loop`, and `cubic-loop` is `/cubic-loop` when it is in the list.
+  `/cubic-loop`, and `cubic-loop` is `/cubic-loop` when it is in the list. The name of one judging lens, for example
+  `lenses:fit-review`, runs that lens only, and each rule for `lenses:judging` holds for the call. The other lenses get
+  no `--ran` and no `--skipped`, so their entries in the record stay.
 - `run:<run folder>`: optional, the full path of the run folder. The gate is part of an orchestrated run. The records
   go to `gates/` in that run folder. The scripts still come from the installed plugin.
 - `report:<path>`: optional. Where the report goes: a path outside the repository and outside each of its worktrees
@@ -212,7 +214,8 @@ line of `git worktree list`). Each `lens:` line names one lens. The lines are in
 
    When the check refuses with "no lens looked at this commit", each review in the record is of an earlier commit, and
    a lens must run on this head. In an orchestrated run, a builder that runs as a subagent pushes the head and returns:
-   the orchestrator makes the judging call again. Outside a run, run the gate again on this head at the top level of a
+   the orchestrator makes the judging call again. With the pull request open, the builder first finishes builder rule 7
+   (CI and the review threads), and then returns. Outside a run, run the gate again on this head at the top level of a
    session, with a lens that is not skipped.
 
 ## In an orchestrated run
@@ -242,11 +245,13 @@ call in full.
    of the run holds that rule. With `lenses:cubic-loop`, the limit of step 3 only makes that lens review the whole
    branch: the orchestrator's rule decides if the judging reviews run again. If `ORCHESTRATOR.md` has no bullet "The
    judging reviews, a second time", the run was prepared before 0.11.2: run no second judging call, and follow its own
-   rules for a check that refuses. Its rules name `tools/scripts/gate_record.py`: run the check with
-   `<scripts>/gate_record.py` in its place. When no lens looked at the pushed head of such a run, write in
-   `reports/SUMMARY.md`: "run the gate at the top level on <head> with base:<base branch> lenses:judging
-   run:<run folder>". Add `skip:<lens>=<reason>` to that text for a judging lens that `DECISIONS.md` waives. When it
-   waives each judging lens, name no gate call: write that the owner must take back one waiver first.
+   rules for a check that refuses. One exception: when its `RULES.md` has the section "Routine and full groups", the
+   group is routine, and no lens looked at the pushed head, make the judging call one more time on that head, with the
+   same `skip:`. Its rules name `tools/scripts/gate_record.py`: run the check with
+   `<scripts>/gate_record.py` in its place. When still no lens looked at the pushed head of such a run, write in
+   `reports/SUMMARY.md`: "in a session on the gate model and effort, run the gate at the top level on <head> with base:<base branch> lenses:judging
+   run:<run folder>". Add `skip:<lens>=<reason>` to that text for a judging lens that `DECISIONS.md` waives or
+   that a routine group leaves out. When `DECISIONS.md` waives each judging lens, name no gate call: write that the owner must take back one waiver first.
 
 ## The check before a pull request
 

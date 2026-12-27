@@ -23,6 +23,9 @@ The run that this skill prepares calls these. "First: check the checkout, then t
 | cubic-loop | user skill, required | `/cubic-loop` in local mode |
 | Augment context retrieval | MCP server, optional | `codebase-retrieval`. Without it, use exact search (`grep`, `rg`). |
 
+With a `review_lenses` list of your own, the run needs only the items of the lenses in the list, and each
+other lens as an installed skill.
+
 The install commands are in "Requires" in the plugin's `README.md`.
 
 ## Input
@@ -65,7 +68,10 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_deps.py" --cwd <project folder>
   The user installs it, starts a new session, and prepares again. Only when the user says to go on without
   one: go on, and write a section "Skipped review lenses" in the run's `DECISIONS.md`, one line per item:
   the item, the reviews it gives (`ce-code-review`, `fit-review`, `cubic-loop`), and the user's reason. The
-  run reads that section.
+  run reads that section. A missing lens of your own goes into that section by its name. A missing stage skill
+  cannot be skipped: tell the owner to install it, or to take its line out of the project file, and stop.
+- **An `error:` line that names `.ba-orchestration.yml` or the user config file:** the config file is not valid.
+  Give the line and stop. Do not go on as for a check that did not run.
 - **Any other exit:** the check did not run, so the required items are not known. Say the message in one line
   and stop, as for exit 1. Go on only when the user says so: then write "Dependency check did not run:
   <message>" in the run's `DECISIONS.md` when you write the run folder.
@@ -153,9 +159,23 @@ line. Do not use context retrieval or read the working files.
    add the note "verify on the strongest model" to its notes in `WORKLIST.md`. Fill the "Plan fallback" column:
    `wait` for a risky group, the model one tier below the strongest for a low-risk group, and `-` for a group with
    no planner.
+
+   Then apply the config. `ba_config.py show` printed one line for each `model_` key. A key with the source `user` or
+   `project` wins over the tier rules of this step, for every group: write the value of `model_planner` as the model
+   of each "Plan" cell (a group with "none" keeps "none"), and the value of `model_builder` as the model of each
+   "Build" cell. Write the alias as the config has it (`opus`), not a version name. The effort rules do not change.
+   In "Why each model", write "from config (`model_planner`, project file)" for such a cell, with the key and the
+   file that apply. A key that `show` printed as `not set (default)` changes nothing. When the "Plan fallback" cell
+   would name the same model as the "Plan" cell, or a stronger one, write `wait`.
+
+   Write the line "Verifier model and effort" below the table of `WORKLIST.md`: the value of `model_verifier`, else
+   the middle-tier model, at `medium`. When `model_verifier` is set, do not add the note "verify on the strongest
+   model" to any group: the key applies to every group. A person who wants the stronger verifier for one group writes
+   that note in the entry of the group under "Notes for each group". In "Why each model", name each group that would
+   have got the note.
 7. **Write the run folder** `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` with `README.md`,
-   `WORKLIST.md`, `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `returns/` and `briefs/`. The date is
-   today.
+   `WORKLIST.md`, `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `returns/`, `briefs/` and
+   `run-config.yml` (the lenses and stage skills of this run). The date is today.
    The run name comes from a version, a goal or a stage. The folder names `<project>` and `<YYYY-MM-DD>-<run-name>`
    hold only letters, digits, `.`, `_` and `-`, so the commands work without quotes. In both names, replace
    each other character with `-` (example: `Billing cleanup` becomes `Billing-cleanup`). Do not ask the user for
@@ -180,7 +200,8 @@ line. Do not use context retrieval or read the working files.
      (take the shared files from "Files that more than one group changes"), and the stop rule (take the cap from
      the "Budget" table). A brief keeps no angle-bracket word.
    - Write `briefs/<group>-verifier.md` from `references/templates/BRIEF.verifier.md` for each group that gets a
-     planner. Fill every angle-bracket word.
+     planner. Fill every angle-bracket word. Its model line names the model and effort of the line "Verifier model
+     and effort" in `WORKLIST.md`.
    - Take the gate commands, the review steps, the labels and the bots from the project's own rules.
    - Fill "Local services" in `RULES.md` from the CI services of step 1: one line for each service, or "CI runs
      no service.", or "CI services: not known, <why>". Keep the section also when each version matches, so that
@@ -204,12 +225,16 @@ line. Do not use context retrieval or read the working files.
    - Fill every angle-bracket word that names a choice of this project or this run: the project, the run folder,
      the branches, the labels, the gate commands, the review steps, the project rules.
    - Leave every other angle-bracket word in `RULES.md` and `ORCHESTRATOR.md` as it is: it names a value that a
-     helper or the orchestrator fills during the run, for example `<group>`, `<role>`, `<moment>` or `<number>`.
+     helper or the orchestrator fills during the run, for example `<group>`, `<role>`, `<moment>`, `<number>` or `<plan folder>`.
      `README.md`, `WORKLIST.md`, `DECISIONS.md` and the briefs keep none.
    - In "Start command", fill `<model alias>` with the family name of the strongest model in lower case (`opus`
      for Opus 5.5; also `sonnet`, `fable`, `haiku`). The terminal line starts on that model at `high`, because a
      terminal session cannot switch models for the review gate. The alias starts the newest model of that family.
      To pin one version, write its full model name.
+     In the sentence "Model for the orchestrator session", write the value of `model_orchestrator` when `show`
+     printed it with the source `user` or `project`. Else write the model one tier below the strongest.
+     `model_orchestrator` does not change the terminal line: that line keeps the strongest model, because a terminal
+     session cannot change its model for the two judging reviews.
    - Fill the "Budget" table in `WORKLIST.md`: 200,000 context tokens for a planner, 250,000 for a builder and
      60,000 for a verifier, unless the project's rules give other values. The whole run gets
      (planners x 200,000 + builders x 250,000) x 1.5. The row "The reviews of one group" gets 250,000
@@ -236,6 +261,22 @@ line. Do not use context retrieval or read the working files.
      follow, so `RULES.md` is the only place a switch takes effect. With `allow_merge_main`, the main-branch
      workflow still leaves merges to the owner unless the run's `ORCHESTRATOR.md` says otherwise
      (davidteren/better_agentic_skills#11): say so in `DECISIONS.md`.
+   - Stage skills and review lenses: when the run folder is written, with its `WORKLIST.md`, run
+     `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" write-run --cwd <project folder> --run <run folder>`.
+     `write-run` copies them from the project file into `run-config.yml`. A later change of the project file does not
+     reach this run. On any exit but 0, stop the prepare and show the message: the run has no valid settings. On a
+     "Not applied:" line, the run folder keeps an earlier file: show the line to the user and ask which values this
+     run uses.
+   - Plan folder: read the `plan_dir:` line that `ba_config.py show` printed. If it says `not set`, change nothing:
+     builder rule 3 in `RULES.md` and each `briefs/<group>-verifier.md` keep `none`. If it names a folder
+     (`plan_dir: <folder> (project)`), change the text "Plan folder in the repository: `none`." of builder rule 3 to
+     "Plan folder in the repository: `<folder>`.", and change the text "Plan copy in the repository: `none`." of
+     each verifier brief to "Plan copy in the repository: `<folder>/<run folder>-<group>-plan.md`.". Each text is in
+     its file one time. Add one line to `DECISIONS.md` under "Made": "Plan copy: the builder commits each group's
+     plan to `<folder>/` in the repository (`plan_dir`)." Then run `git -C <project folder> check-ignore -v --
+     "<folder>/<run folder>-<group>-plan.md"` for each group. If it prints a line whose
+     pattern does not start with `!`, add to that entry: "Git ignores the copy (<the printed line>). The builder adds
+     the copy with `git add -f`." A change of `plan_dir` applies to the next run you prepare.
    - Put each open question in `DECISIONS.md` with a default, so the run does not need an answer.
    - If code-mapping helpers wrote maps, copy every file in `.prepare-scratch/maps/` into the run folder under
      `maps/`, then delete `<orchestration folder>/<project>/.prepare-scratch/maps/`. A later prepare must not
@@ -243,7 +284,8 @@ line. Do not use context retrieval or read the working files.
    - A code-mapping helper's brief repeats the checkout choice. When the choice was to read only from the remote,
      the brief says to use `git grep` and `git show` on `<main ref>` and not context retrieval or the working
      files.
-8. **Add the row** to `<orchestration folder>/QUEUE.md`, with the status `waiting`.
+8. **Add the row** to `<orchestration folder>/QUEUE.md`, with the status `waiting`. "Session model and effort" names
+   the same orchestrator model as "Start command".
 9. **Do not start the run.**
 
 ## How much effort a group gets
@@ -260,8 +302,10 @@ Use this table in steps 4 to 6. The numbers come from the author's first runs in
 ## Output
 
 1. One line: the run folder and how many items are in how many groups.
-2. A short table: group, items, plan model, build model.
-3. What is left out, and why.
+2. A short table: group, items, plan model, build model. Below the table, write the verifier model and the
+   orchestrator model, and name each `model_` key that came from the config with its file.
+3. What is left out, and why. When `run-config.yml` holds other lenses than the default, or a stage skill, say them
+   in one line.
 4. The open decisions and their defaults, as a count with the file path.
 5. The start command in its own fenced block, with the folder to run it from and the model for that session:
    `/ba-orchestration-run <project>/<run folder name>`

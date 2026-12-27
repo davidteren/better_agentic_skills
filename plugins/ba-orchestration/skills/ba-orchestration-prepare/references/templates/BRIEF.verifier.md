@@ -1,8 +1,10 @@
 # Brief: <group id and name>, verifier
 
 Run folder: `<orchestration folder>/<project>/<run folder>`. Do not open `RULES.md` there as a whole. Print your part of it first, and follow it: `awk '/^## /{p=/^## (Rules for a verifier|Helper state|Hand-back record|Hard stops)/} p||/Labels for this run:/' "<orchestration folder>/<project>/<run folder>/RULES.md"`. The command prints the line with the labels of the run and the sections "Rules for a verifier", "Helper state", "Hand-back record" and "Hard stops". If the command fails or prints no heading "Rules for a verifier", read those four sections and the labels line of `RULES.md` with a file read.
-Model and effort for this helper: <the middle tier>, `medium`. The orchestrator sets them when it starts you.
+Model and effort for this helper: <verifier model>, `medium`. The orchestrator sets them when it starts you.
 Agent file: `ba-run-verifier`.
+Stage skill: <the skill of this helper's stage from `run-settings`; leave the line out when the stage is built-in>.
+With a stage skill: call it to check the pull request against the plan. You still change nothing, and you still write the report and the record in the form of the verifier rules. Put the skill in `tools_used`.
 
 ## 1. Objective
 
@@ -18,8 +20,9 @@ Check the pull request of this group against its plan. Say for each plan unit if
 
 - The plan: `<orchestration folder>/<project>/<run folder>/plans/<group>-plan.md`. Read only its "Units and files" table and the section of each unit (verifier rule 1; the whole plan in the cases that rule names).
 - The pull request: the last line of this file gives its number and head commit. A group with more than one pull request has one such line for each: see the first paragraph of "Rules for a verifier" in `RULES.md`. Repository: `<owner and repository>`.
-- The builder's report: `<orchestration folder>/<project>/<run folder>/reports/<group>.md`. Do not read it as a whole. Search it only for a file outside the plan (verifier rule 5).
+- The builder's report: `<orchestration folder>/<project>/<run folder>/reports/<group>.md`. Do not read it as a whole. Search it only for a file outside the plan (verifier rule 5) and, if a plan copy is named below, for the path of that copy (verifier rule 3).
 - The file check: `python3 <orchestration folder>/<project>/<run folder>/tools/scripts/plan_coverage.py <orchestration folder>/<project>/<run folder>/plans/<group>-plan.md <the diff file> --run-name <run folder>` (verifier rule 3 in `RULES.md`).
+- Plan copy in the repository: `none`. If this names a path, add `--plan-copy <that path>` to the file check and write `plan_copy` in your record (verifier rule 3 in `RULES.md`).
 
 ## 4. Limits
 

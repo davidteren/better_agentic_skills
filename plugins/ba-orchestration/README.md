@@ -15,7 +15,7 @@ The basics a run needs (operating system, Python, git, gh, models) and a first-r
 
 A run sets a model and an effort level for each helper, starts helpers from agent files, and resumes them. These are Claude Code features, so the orchestrator runs only in Claude Code. The scripts and the run folder are plain Python and Markdown, and another agent can read them. See [Built for Claude Code](../../README.md#built-for-claude-code) in the root README.
 
-Do not set `CLAUDE_CODE_SUBAGENT_MODEL` to a cheaper model. The review-gate lenses follow the session that starts them, so that variable would move the judges onto the cheap model. This precedence is read from the Claude Code docs and is not tested in a run. `/ce-code-review` and `/fit-review` start the lenses themselves, so no call or agent file of this plugin sets their model. The gate's model comes from the orchestrator, which switches its session to the strongest model at `high` for the two reviews.
+Do not set `CLAUDE_CODE_SUBAGENT_MODEL` to a cheaper model. The review-gate lenses follow the session that starts them, so that variable would move the judges off the gate model. This precedence is read from the Claude Code docs and is not tested in a run. `/ce-code-review` and `/fit-review` start the lenses themselves, so no call or agent file of this plugin sets their model. The gate's model comes from the orchestrator, which switches its session to the gate model (`model_gate`, default `opus`) at `high` for the two reviews.
 
 ## Set up
 
@@ -29,7 +29,7 @@ The project file wins over the user file, and the user file wins over the defaul
 
 Both files can hold `handoff` (`true` or `false`, default `true`). With `true`, the orchestrator keeps `HANDOFF.md` in the run folder current: where the run is, the steps left, and the line to paste into a new session. A new session, also on another account, can finish a run that stopped from that file and the run folder alone. After a usage limit, that session still starts no helper on the limited model before the reset time. It can continue the work that needs no limited model. Set `handoff: false` to turn it off: the orchestrator then writes no `HANDOFF.md`, and it marks one from an earlier session as not current. Read `WORKLIST.md` and the last stop block of `STATE.md` instead. A run reads the setting at each start.
 
-Both files can also hold a model for each role: `model_planner`, `model_builder`, `model_verifier` and `model_orchestrator`. Each takes `fable`, `opus`, `sonnet` or `haiku`. The prepare skill writes the planner, builder and verifier models into the run's `WORKLIST.md`. The run passes them on each helper start, and `runs.jsonl` records them. `model_orchestrator` sets the session model that "Start command" in `ORCHESTRATOR.md` names. The terminal line stays on the strongest model. A key that is not set keeps the default tiers. A key that is set applies to every group that has a helper for that role: a group with no planner keeps "none" in its "Plan" cell. With `model_verifier` set, the prepare skill adds the note "verify on the strongest model" to no group. You can still add it by hand. To change a model for one run, change it in the run folder: the "Plan", "Plan fallback" and "Build" cells and the line "Verifier model and effort" in `WORKLIST.md`, and the sentence "Model for the orchestrator session" in `ORCHESTRATOR.md`. If a helper start refuses a model, the orchestrator does not pick another model itself. A planner or builder group becomes `blocked`, and a refused verifier leaves the group at `pr-open #N (not verified: model <model> refused)`. The note in the row names the model and the way back. If the app itself changes the model of a helper, no file shows it yet.
+Both files can also hold a model for each role: `model_planner`, `model_builder`, `model_verifier`, `model_orchestrator` and `model_gate`. Each takes `fable`, `opus`, `sonnet` or `haiku`. The prepare skill writes the planner, builder and verifier models into the run's `WORKLIST.md`. The run passes them on each helper start, and `runs.jsonl` records them. `model_orchestrator` sets the session model that "Start command" in `ORCHESTRATOR.md` names. `model_gate` sets the model of the judging reviews before each pull request, at `high`, and of the terminal line. Its default is `opus`. Set `model_gate: fable` to judge on the strongest model: each review starts many agents on it, so it uses much more of your limit. A key that is not set keeps the default tiers. A key that is set applies to every group that has a helper for that role: a group with no planner keeps "none" in its "Plan" cell. With `model_verifier` set, the prepare skill adds the note "verify on the strongest model" to no group. You can still add it by hand. To change a model for one run, change it in the run folder: the "Plan", "Plan fallback" and "Build" cells and the lines "Verifier model and effort" and "Gate model and effort" in `WORKLIST.md`, and the terminal line and the sentence "Model for the orchestrator session" in `ORCHESTRATOR.md`. If a helper start refuses a model, the orchestrator does not pick another model itself. A planner or builder group becomes `blocked`, and a refused verifier leaves the group at `pr-open #N (not verified: model <model> refused)`. The note in the row names the model and the way back. If the app itself changes the model of a helper, no file shows it yet.
 
 The project file can hold `plan_dir`, for example `plan_dir: docs/plans`. The builder then commits a copy of each group's plan to that folder, in the pull request of the group. The run folder keeps the plan and a pointer to the copy. The key has no default: with no `plan_dir`, the run's rules ask for no copy, but the project's own rules can still ask for one. Everyone who can read the repository can read the copy. The builder adds the file also when git ignores the folder. A change applies to the next run you prepare.
 
@@ -102,6 +102,8 @@ stage_open_pr: gr-docs
 ```
 
 - **`review_lenses`** holds bare skill names with commas on one line. The list replaces the default list (`ce-code-review`, `fit-review`, `cubic-loop`). It does not add to it.
+- **`routine_lenses`** holds the lenses of a routine group. Default: `ce-code-review`. Each name must be in `review_lenses`. `cubic-loop` alone is refused when `review_lenses` has a judging lens (any other lens). With a `review_lenses` list of your own and no `routine_lenses`, each group runs that whole list.
+- **`routine_verify`** (`true` or `false`, default `false`) says if a routine group gets a verifier.
 - `cubic-loop` is the builder's lens: the builder runs it, and it can commit fixes. Each other lens is a judging lens: the orchestrator runs it, and it only reports.
 - With no `cubic-loop` in the list, no lens reviews the commits that fix the findings. The record check passes and prints a `note:` line for each lens that looked at an earlier commit.
 - A lens or a stage skill must have a `SKILL.md` in your skills, in the skills of the project or in a plugin that is on. The dependency check shows a skill that is built into Claude Code as missing.
@@ -111,6 +113,23 @@ stage_open_pr: gr-docs
 - A missing lens can be skipped with a reason ("Run without a dependency"). A missing stage skill cannot be skipped: install it, or take its line out.
 - The prepare skill copies the settings into `run-config.yml` in the run folder. A later change of the project file does not reach that run.
 - `ba_config.py show` prints the lenses and the stage skills of the project. `ba_config.py run-settings --run <run folder>` prints those of a run.
+
+### Routine and full groups
+
+A **full** group runs every review lens and gets a verifier. By default, a **routine** group runs one judging review (`ce-code-review`) and gets no `/fit-review`, no `/cubic-loop` and no verifier. `routine_lenses` and `routine_verify` change that.
+
+A group is full when it is large (more than 400 changed lines or 10 files, without tests, docs, lock files and generated files), when it touches something sensitive (security, billing, personal data, stored data, a public contract, the CI or release setup), when it is risky, or when the rule gives no clear answer. "Routine and full groups" in the `RULES.md` of a run holds the exact rule.
+
+- The prepare skill marks each group in `WORKLIST.md`. Change the "Review:" line of a group before the run starts to choose for yourself.
+- The orchestrator checks the mark on the real diff. It can make a routine group full, and never the other way.
+- A P0 or P1 finding makes a routine group full: `/fit-review` runs too, `/cubic-loop` reviews the fixes, and a verifier checks the pull request.
+- Known limit: when a routine group has only P2 and P3 findings, no lens reviews the commits that fix them.
+- To run every review on every group, as before version 0.11.0, put this in `.ba-orchestration.yml`:
+
+```yaml
+routine_lenses: ce-code-review, fit-review, cubic-loop
+routine_verify: true
+```
 
 ### Known limit: two review skills hang inside a helper
 

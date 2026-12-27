@@ -15,7 +15,7 @@ All commands below call `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py"`. 
 ## 1. Show what is there now
 
 Run `ba_config.py show --cwd <project folder>`. It prints the user file, the project file, and each setting with
-its source: `project`, `user` or `default`.
+its source: `project`, `user` or `default`. It also prints the review lenses and the stage skills.
 
 - **Exit 1:** a config file is not valid. Show the message (it names the file and the line) and stop. The user
   fixes that line and runs setup again.
@@ -115,5 +115,7 @@ its `install:` or `enable:` line, and each `warning:` line. A missing item does 
   its own folder. Finish it in place, or prepare it again in the new folder.
 - Setup does not ask about `handoff` (default `true`, valid in both files). To turn `HANDOFF.md` off, put the line
   `handoff: false` in a config file. The templates say more.
+- Setup does not ask about `review_lenses` and the `stage_*` keys. To set them, put the lines in the project file.
+  The template has an example of each.
 - The file format and every key are in the templates: `references/config.user.yml` and
   `references/config.project.yml`.

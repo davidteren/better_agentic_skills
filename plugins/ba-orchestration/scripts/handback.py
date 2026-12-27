@@ -46,6 +46,8 @@ import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
+import ba_config
+
 SUPPORTED = {"$schema", "title", "description", "examples", "type", "properties", "required",
              "additionalProperties", "enum", "const", "items", "minLength", "maxLength",
              "minimum", "pattern", "dependentRequired"}
@@ -58,8 +60,6 @@ TYPES = {
     "null": lambda v: v is None,
 }
 ROLES = ("planner", "builder", "verifier")
-REVIEW_LENSES = ("ce-code-review", "fit-review", "cubic-loop")
-ORCHESTRATOR_LENSES = ("ce-code-review", "fit-review")
 GATE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 SUBAGENT_REASON = "subagent: the orchestrator runs it"
 CUBIC_FIRST_RETURN_REASON = "builder: runs after the orchestrator's findings"
@@ -144,7 +144,20 @@ def check_value(value, schema, path="record"):
     return errors
 
 
-def check_record(record):
+def lenses_of_run(run_folder):
+    """The review lenses of a run, in gate order: from its run-config.yml, else the default list."""
+    if run_folder is None:
+        return ba_config.DEFAULT_REVIEW_LENSES
+    return ba_config.gate_order(ba_config.settings_of_run(run_folder)[ba_config.LENSES_KEY])
+
+
+def run_of_record(path):
+    """The run folder of a record at <run folder>/returns/<file>, or None for a record at another place."""
+    run = path.parent.parent
+    return run if path.parent.name == "returns" and (run / "WORKLIST.md").is_file() else None
+
+
+def check_record(record, lenses=ba_config.DEFAULT_REVIEW_LENSES):
     """Return (role, errors). role is None when it is not planner, builder or verifier."""
     role = record.get("role") if isinstance(record, dict) else None
     if role not in ROLES:
@@ -153,7 +166,7 @@ def check_record(record):
     if role == "verifier" and not errors:
         errors = verifier_rule_errors(record)
     if role == "builder" and not errors:
-        errors = builder_review_errors(record)
+        errors = builder_review_errors(record, lenses)
     return role, errors
 
 
@@ -162,13 +175,13 @@ def tool_name(text):
     return text.strip().lstrip("/").rsplit(":", 1)[-1].strip().lower()
 
 
-def builder_review_errors(record):
-    """A finished builder record names each review lens as used, or as skipped with a reason.
+def builder_review_errors(record, lenses=ba_config.DEFAULT_REVIEW_LENSES):
+    """A finished builder record names each review lens of its run as used, or as skipped with a reason.
 
     A partial record (the builder stopped before the review gate) is not checked. A complete line
     that the orchestrator writes (record-missing --complete) needs the lenses too: it names them
-    with --tool-used after it ran them or saw them run. cubic-loop is the builder's own step, so
-    the subagent reason is not a reason to skip it.
+    with --tool-used after it ran them or saw them run. cubic-loop, when it is a lens of the run, is
+    the builder's own step, so the subagent reason is not a reason to skip it.
     """
     if record["partial"]:
         return []
@@ -178,20 +191,20 @@ def builder_review_errors(record):
         if row["reason"].strip():
             skipped[tool_name(row["tool"])] = row["reason"].strip().lower()
     errors = []
-    for lens in REVIEW_LENSES:
+    for lens in lenses:
         if lens not in used and lens not in skipped:
-            reason = SUBAGENT_REASON if lens in ORCHESTRATOR_LENSES else CUBIC_FIRST_RETURN_REASON
+            reason = CUBIC_FIRST_RETURN_REASON if lens == ba_config.BUILDER_LENS else SUBAGENT_REASON
             errors.append('record.tools_used: must name "%s", or record.tools_skipped must name it with a reason. '
                           'A builder that runs as a subagent writes {"tool": "%s", "reason": "%s"}'
                           % (lens, lens, reason))
-        elif lens not in ORCHESTRATOR_LENSES and lens not in used and skipped[lens].startswith("subagent:"):
+        elif lens == ba_config.BUILDER_LENS and lens not in used and skipped[lens].startswith("subagent:"):
             errors.append('record.tools_skipped: "%s" runs in the builder\'s own worktree, not in the orchestrator. '
                           'Run it, or skip it with the reason "%s" or the reason from "Skipped review lenses"'
                           % (lens, CUBIC_FIRST_RETURN_REASON))
     return errors
 
 
-def lenses_left_to_run(record):
+def lenses_left_to_run(record, lenses=ba_config.DEFAULT_REVIEW_LENSES):
     """The judging reviews a subagent builder left for the orchestrator to run (reason "subagent: ...").
 
     cubic-loop is never in this list: it edits and commits, and the builder owns every commit.
@@ -199,20 +212,25 @@ def lenses_left_to_run(record):
     if record.get("role") != "builder" or record.get("partial") or record.get("written_by") != "helper":
         return []
     return [tool_name(row["tool"]) for row in record.get("tools_skipped", [])
-            if tool_name(row["tool"]) in ORCHESTRATOR_LENSES
+            if tool_name(row["tool"]) in ba_config.judging_lenses(lenses)
             and row["reason"].strip().lower().startswith("subagent:")]
 
 
-def cubic_loop_pending(record):
-    """True when a helper builder record says cubic-loop waits for the orchestrator's findings."""
+def cubic_loop_pending(record, lenses=ba_config.DEFAULT_REVIEW_LENSES):
+    """True when a helper builder record says cubic-loop waits for the orchestrator's findings.
+
+    Always False in a run where cubic-loop is not a lens.
+    """
+    if ba_config.BUILDER_LENS not in lenses:
+        return False
     if record.get("role") != "builder" or record.get("partial") or record.get("written_by") != "helper":
         return False
-    return any(tool_name(row["tool"]) == "cubic-loop"
+    return any(tool_name(row["tool"]) == ba_config.BUILDER_LENS
                and row["reason"].strip().lower() == CUBIC_FIRST_RETURN_REASON
                for row in record.get("tools_skipped", []))
 
 
-def keep_lens_state(record, runs_path):
+def keep_lens_state(record, runs_path, lenses=ba_config.DEFAULT_REVIEW_LENSES):
     """Keep a review as used when an earlier line of the same builder holds it in tools_used.
 
     A later hand-back (a resume, a fix round) sometimes gives a first-return reason again. The review
@@ -221,7 +239,9 @@ def keep_lens_state(record, runs_path):
     DECISIONS.md waiver) stays skipped. A partial record is left as it is. Changes the record in place and
     returns each kept review with the latest line that holds it. The returns file is not changed.
     """
-    waiting = lenses_left_to_run(record) + (["cubic-loop"] if cubic_loop_pending(record) else [])
+    waiting = lenses_left_to_run(record, lenses)
+    if cubic_loop_pending(record, lenses):
+        waiting.append(ba_config.BUILDER_LENS)
     if not waiting:
         return {}
     other_reason = {tool_name(row["tool"]) for row in record["tools_skipped"]
@@ -232,7 +252,7 @@ def keep_lens_state(record, runs_path):
         same_helper = not new or not old or new == old
         if (line.get("group"), line.get("role")) == (record.get("group"), "builder") and same_helper:
             holders.update((tool_name(name), line) for name in line.get("tools_used") or [] if isinstance(name, str))
-    kept = {lens: holders[lens] for lens in REVIEW_LENSES
+    kept = {lens: holders[lens] for lens in lenses
             if lens in waiting and lens in holders and lens not in other_reason}
     if kept:
         used = record.get("tools_used", [])
@@ -637,7 +657,7 @@ def cmd_check(args):
     record, error = read_record(path)
     if error:
         return 1, error
-    role, errors = check_record(record)
+    role, errors = check_record(record, lenses_of_run(run_of_record(path)))
     if errors:
         return 1, _errors_message(path, errors)
     return 0, "ok: %s (%s)" % (path, role)
@@ -657,7 +677,8 @@ def cmd_record(args):
     gate_error = apply_gate(record, record.get("role"), args.gate_model, args.gate_effort)
     if gate_error:
         return 2, "record: %s" % gate_error
-    role, errors = check_record(record)
+    lenses = lenses_of_run(folder)
+    role, errors = check_record(record, lenses)
     if args.plan and role != "verifier":
         return 2, "record: --plan is for a verifier record only (this record is a %s)." % role
     if args.plan and not errors:
@@ -671,15 +692,19 @@ def cmd_record(args):
             return 0, "already recorded: %s %s %s" % (record.get("group"), record.get("role"), record.get("ended_at"))
         return 1, _errors_message(path, errors, USE_MISSING)
     with runs_lock(runs):
-        kept = keep_lens_state(record, runs)
-        left = lenses_left_to_run(record)
+        kept = keep_lens_state(record, runs, lenses)
+        left = lenses_left_to_run(record, lenses)
         if left:
+            builder_step = "it applies them and runs cubic-loop in its own worktree"
+            if ba_config.BUILDER_LENS not in lenses:
+                builder_step = ("it applies them, commits, and makes its builder call, which writes the gate "
+                                "record of the new head")
             return 1, ("%s: the builder left %s for the orchestrator (reason \"subagent: ...\"). Run %s yourself at "
-                       "the top level on the head commit, then send the findings to the builder: it applies them and "
-                       "runs cubic-loop in its own worktree. Move %s from tools_skipped to tools_used in this file, "
-                       "and record again." % (path, ", ".join(left), " and ".join(left),
+                       "the top level on the head commit, then send the findings to the builder: %s. "
+                       "Move %s from tools_skipped to tools_used in this file, "
+                       "and record again." % (path, ", ".join(left), " and ".join(left), builder_step,
                                               "them" if len(left) > 1 else "it"))
-        if cubic_loop_pending(record):
+        if cubic_loop_pending(record, lenses):
             return 1, ("%s: the builder has not run cubic-loop yet (reason \"%s\"). Resume the builder to apply the "
                        "findings and run cubic-loop in its worktree, move cubic-loop to tools_used in this file, and "
                        "record again." % (path, CUBIC_FIRST_RETURN_REASON))
@@ -713,6 +738,16 @@ def skipped_pairs(values):
     return pairs
 
 
+def lenses_hint(lenses):
+    """Say where each lens of the run runs, for the record-missing refusal."""
+    judging = " and ".join(ba_config.judging_lenses(lenses))
+    if not judging:
+        return "%s in its worktree" % ba_config.BUILDER_LENS
+    builder = ", %s in its worktree after the findings" % ba_config.BUILDER_LENS \
+        if ba_config.BUILDER_LENS in lenses else ""
+    return "%s on the builder's pushed head%s" % (judging, builder)
+
+
 def cmd_record_missing(args, now=None):
     folder, message = run_folder(args.run_folder)
     if message:
@@ -743,14 +778,14 @@ def cmd_record_missing(args, now=None):
     gate_error = apply_gate(record, args.role, args.gate_model, args.gate_effort)
     if gate_error:
         return 2, "record-missing: %s" % gate_error
-    role, errors = check_record(record)
+    lenses = lenses_of_run(folder)
+    role, errors = check_record(record, lenses)
     if errors:
         text = "\n".join("record-missing: %s" % error for error in errors)
         if args.role == "builder" and args.complete:
-            text += ("\nrecord-missing: add --tool-used <lens> for each review that ran (ce-code-review and "
-                     "fit-review on the builder's pushed head, cubic-loop in its worktree after the findings), "
+            text += ("\nrecord-missing: add --tool-used <lens> for each review that ran (%s), "
                      "--tool-skipped <lens>=<reason> for each review that DECISIONS.md waives, "
-                     "or leave out --complete.")
+                     "or leave out --complete." % lenses_hint(lenses))
         return 1, text
     runs = folder / "runs.jsonl"
     with runs_lock(runs):
@@ -846,6 +881,9 @@ def main(argv=None):
         code, message = COMMANDS[args.command](args)
     except SchemaError as error:
         print("error: %s. This is a fault of the tools, not of the record." % error, file=sys.stderr)
+        return 2
+    except ba_config.ConfigError as error:
+        print("error: %s. This is a fault of the run settings, not of the record." % error, file=sys.stderr)
         return 2
     except Exception as error:  # a crash must never look like exit 1
         print("error: unexpected failure in %s: %r" % (args.command, error), file=sys.stderr)

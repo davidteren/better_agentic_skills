@@ -18,7 +18,7 @@ Some names are fixed text that the scripts and skills look for: the plan heading
 
 - Fewer stops. In November 2026, 23% of the author's typed prompts were "continue" or "yes".
 - Lower cost. The strongest model plans. A cheaper model builds from the plan.
-- The same quality. Every pull request still passes the review gate: each lens of the run in a full group, and one judging review by default in a routine group.
+- The same quality. Every pull request still passes the review gate: each lens of the run that you did not waive in a full group, and one judging review by default in a routine group.
 - A record of each run, so the next one is better.
 - **Coming: a readiness check.** Before a run starts, the prepare step rates each issue: can a planner and a builder do it with high confidence, with no need to ask? An issue without enough context stays out of the run, with a list of the missing facts. A run never stops to ask, so everything must be known and decided up front. Tracked in [issue #23](https://github.com/davidteren/better_agentic_skills/issues/23).
 - **Recursive self-improvement.** At the close of a run, the learn skill (`/ba-orchestration-learn`) reads the verifier records, the retro and the review threads of each pull request. It finds the findings that repeat and proposes a lasting fix for each: a test, a lint rule, a project rule or a CI or branch-protection check. You accept or reject each proposal, and the skill posts nothing without your yes in that session. Call it one more time after the merges. The files are in "`learn/`" in [FILES.md](FILES.md).

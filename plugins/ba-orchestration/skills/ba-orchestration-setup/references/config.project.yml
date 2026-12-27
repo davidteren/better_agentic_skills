@@ -34,8 +34,8 @@
 
 # Routine groups: a small or medium pull request that touches nothing sensitive ("Routine and full
 # groups" in the RULES.md of a run has the rule). A routine group runs only the lenses of
-# routine_lenses. Each name must be in review_lenses, and one of them must be a judging lens (any lens
-# but cubic-loop), when review_lenses has one. Not set, it is ce-code-review, or the whole
+# routine_lenses. Each name must be in review_lenses. When review_lenses has a judging lens (any lens
+# but cubic-loop), routine_lenses must have one too. Not set, it is ce-code-review, or the whole
 # review_lenses list when you set that key. To run every review on each group, name them all.
 # With routine_verify: true, a routine group gets a verifier too. Every other group is full: it runs
 # all the lenses and gets a verifier. A change applies to the next run you prepare.

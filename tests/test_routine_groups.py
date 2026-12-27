@@ -61,7 +61,8 @@ class RoutineGroupTest(unittest.TestCase):
 
     def test_a_waived_routine_lens_makes_the_group_full(self):
         self.assert_holds(TEMPLATES / "RULES.md",
-                          "`DECISIONS.md` waives each judging lens on the `routine lens:` lines")
+                          "The `routine lens:` lines name at least one judging lens, and `DECISIONS.md` "
+                          "waives each judging lens on them")
 
     def test_an_integration_run_can_merge_a_routine_group(self):
         words = "whose row says `not verified: routine`"

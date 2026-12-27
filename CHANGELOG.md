@@ -20,7 +20,7 @@ A project can name its own review lenses and one skill for each stage of a run. 
 - A config value holds the owner's name, and the fixed words name no person (issue #62). The new key is `owner_name` (user file and project file, default "the owner"). The prepare skill writes it into the text of a run's files.
 - The queue status is now `needs owner`. The headings are "Decisions for the owner", "Open (owner)" and "Parked (the run waits for the owner)", and the answer column is "Owner's answer". The scripts still read the older words, so an older run folder and an older `QUEUE.md` work with no change.
 - In the run pane contract (`types/index.d.ts`), the `queue` value `needs David` is now `needs owner`.
-- An existing `QUEUE.md` keeps the older word in its status list and in rule 2. Both words mean the same and both work. To show only the new word, edit those two lines by hand.
+- An existing `QUEUE.md` keeps the older word in its status list and in rules 2 and 4. Both words mean the same and both work. To show only the new word, edit those three lines by hand.
 - A run that was prepared before this version has no `run-config.yml` and keeps its own `RULES.md` and `ORCHESTRATOR.md`, so it runs with the default lenses and no stage skill.
 - New project setting `plan_dir` (issue #64). With it, the builder commits a copy of each group's plan to `<plan_dir>/<run folder>-<group>-plan.md` as its first commit, and the run folder keeps a pointer in `plans/<group>-plan-pointer.md`. With no `plan_dir`, nothing changes.
 - `plan_coverage.py` has a new option `--plan-copy PATH`. The plan copy is neither an out-of-scope change nor a run-folder file. The check compares the copy with the plan and reports a copy that is missing or different.

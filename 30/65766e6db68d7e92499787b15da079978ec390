@@ -1,0 +1,21 @@
+plugins/ba-orchestration/scripts/handback.py
+  s_89c511a7f4a990::t_e0d6fee56b6360 436,438,448-453
+tests/test_handback.py
+  s_89c511a7f4a990::t_c37de73ee5afe2 791-793
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3065766e6db68d7e92499787b15da079978ec390",
+  "prompts": {},
+  "sessions": {
+    "s_89c511a7f4a990": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bb1de969-7015-4e2a-a1ff-39007d09f591",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

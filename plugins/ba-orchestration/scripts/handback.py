@@ -743,8 +743,8 @@ def cmd_record(args):
                 builder_step = ("the builder applies the findings, commits, and makes its builder call, which writes "
                                 "the gate record of the new head")
             return 1, ("%s: the builder left %s for the orchestrator (reason \"subagent: ...\"). Run %s yourself at "
-                       "the top level on the head commit, then send the builder the path of the gate report: "
-                       "%s. Move %s from tools_skipped to tools_used in this file, "
+                       "the top level on the head commit, then send the builder the path of the gate report. "
+                       "Then %s. Move %s from tools_skipped to tools_used in this file, "
                        "and record again." % (path, ", ".join(left), " and ".join(left), builder_step,
                                               "them" if len(left) > 1 else "it"))
         if cubic_loop_pending(record, lenses):

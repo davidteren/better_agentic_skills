@@ -129,15 +129,17 @@ line of `git worktree list`). Each `lens:` line names one lens. The lines are in
    record. Write its result in the report.
    Each judging lens has one findings file, next to the gate report:
    `<report path without .md>-<first 7 characters of the head>-<lens>.md`. `<lens>` is the name of the lens. The
-   file of `/fit-review` ends in `.json`. When that file exists, put `-2` (then `-3`) before the ending: never write
-   over an earlier review.
+   file of `/fit-review` ends in `.json`. When that file exists, put the lowest number that is not used yet (`-2`,
+   `-3` and so on) before the ending: never write over an earlier review.
    1. `/ce-code-review` on the range, with no `mode:`. Review only, no fix. It writes `report.md` in the run folder of
       the review: the absolute path that the review makes at its start, not `<run folder>` and not the current folder.
       Copy that file to the findings file with `cp`, with both paths in full. Do not use `mode:agent`: its answer
       repeats each finding in full, and that answer stays in this session.
    2. `/fit-review mode:agent` on the range, with `out:<findings file>`, and with `plan:<path>` when a plan is given.
       In `mode:new-commits`, also pass `prior:<path to the last report>`: the `/fit-review` file that the last gate
-      report names.
+      report names. Before that call, set the `status` of its findings: `fixed <sha>` for each one that a commit
+      fixed, and `declined: <reason>` for each one that the report calls not valid. Change nothing else in that file:
+      `prior:` reads only the findings with such a status.
    3. `/cubic-loop` in local mode. For new commits only, tell it to review against `<seen>` as the base. It fixes
       what it finds and commits, so the head can move.
 
@@ -166,9 +168,9 @@ line of `git worktree list`). Each `lens:` line names one lens. The lines are in
    or a `/fit-review` result with a `failed` in `coverage.lens_status`) did not run and is not skipped. Give it no
    `--ran` and no `--skipped`: give `--unfinished <lens>` in step 7. Write its error in the report, run and write
    the other lenses, and say in the reply that the gate has not passed. The check refuses until the lens runs.
-   With `lenses:judging`, the session that made this call runs it again. A result with the `status` `skipped`
-   looked at nothing: give no `--ran`, give `--skipped "<lens>=<the reason in the result>"`, and say it in the
-   reply.
+   With `lenses:judging`, do not run the lens again inside this call: the session that needs the result makes the
+   whole call again, one time. A result with the `status` `skipped` looked at nothing: give no `--ran`, give
+   `--skipped "<lens>=<the reason in the result>"`, and say it in the reply.
 6. **Count.** For each lens that ran, count its findings by priority: P0, P1, P2, P3. If a lens uses other words,
    use critical for P0, high for P1, medium for P2 and low for P3, and say so in the report. Then count the open
    findings over all lenses. A finding is open until a commit fixes it, or until the report gives the reason why
@@ -181,10 +183,8 @@ line of `git worktree list`). Each `lens:` line names one lens. The lines are in
    judging lens, the path of its findings file, or skipped with the reason, or not finished with the error and, when
    it has one, the path of its findings file, or not part of this call); a table of the open findings (priority,
    lens, file and line, the finding in one line, and the findings file of a judging lens); and the findings that are
-   fixed or not valid, with the reason. For each `/fit-review` finding that is fixed or not valid, also set its
-   `status` in its findings file to `fixed <sha>` or `declined: <reason>`, and change nothing else in that file: a
-   later `prior:` reads it. The full text of a judging finding stays in its findings file. Give an open finding of
-   `/cubic-loop` in full, because it has no other file. Then:
+   fixed or not valid, with the reason. The full text of a judging finding stays in its findings file.
+   Give an open finding of `/cubic-loop` in full, because it has no other file. Then:
 
    ```sh
    python3 "<scripts>/gate_record.py" write --repo "<worktree>" <place> --base "<base>" --mode <full or new-commits> \

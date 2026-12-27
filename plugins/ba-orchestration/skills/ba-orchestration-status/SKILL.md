@@ -24,9 +24,12 @@ Optional argument: a project name, to show that project only. The fork has no ch
 
 This skill only reads, so it needs none of these itself. The runs it reports on need them. A `runs.jsonl` line
 with a `tools_skipped` entry for `ce-code-review`, `fit-review`, `fit-plan-assist`, `fit-validate-plan` or
-`cubic-loop` means a helper skipped a required review. Show it as a problem of that run,
+`cubic-loop` means a helper skipped a required review. A run with a `run-config.yml` uses the lenses of that file in
+place of `ce-code-review`, `fit-review` and `cubic-loop`. `fit-plan-assist` and `fit-validate-plan` count only when
+`fit-review` is one of those lenses. Show it as a problem of that run,
 unless the run's `DECISIONS.md` lists that lens under "Skipped review lenses": then it is a known gap, say it in
-one line.
+one line. When a line lists the stage skill of its role in `tools_skipped` (`stage_plan` for a planner, `stage_build`
+for a builder, `stage_verify` for a verifier, all in `run-config.yml`), show that as a problem too.
 
 | Dependency | Kind | Used for |
 |---|---|---|
@@ -92,7 +95,7 @@ a run unhealthy.
    A folder whose name starts with `.` is not a run, and `gates/` is not one either: it holds the gate records of
    reviews outside a run. Skip both.
 3. Sessions. In the desktop app, load `mcp__ccd_session_mgmt__list_sessions` with ToolSearch and call it. Match a
-   session to a run by its title (`Orchestrator: <project> <run>`, `<project> <group>: plan` or `: build`,
+   session to a run by its title (`Orchestrator: <project> <run>`, `<project> <group>: plan`, `: build` or `: verify`,
    `ba-orchestration-run ...`) or its branch. If the session tool is missing, including when this subagent
    cannot load it, skip sources 3 and 4 and say so with the line in "With no session tool". Do not skip that
    line. The other sources give a full answer.
@@ -135,8 +138,9 @@ A run **has a problem** only when there is evidence:
 When you are not sure, say "quiet" and give the times. Do not guess.
 
 A `verified #N` group waits for the merge. It is not a problem. A group that needs a fix or is not verified is not
-a problem while the run is running. When the run has ended with a row that says "final", the run needs the user: mark
-it `YOU`.
+a problem while the run is running. When the run has ended with a row that says "final", the run needs the user: mark it `YOU`.
+A row that says "not verified: model <model> refused" needs the user at any time, also while the run is `running`, as
+a `blocked` group does: mark the run `YOU`, and say the way back that the note in the row gives.
 
 A run that waits for the usage limit is not a problem. Its `QUEUE.md` row says `waiting (limit until <date>)`, and
 `runstate.py status` prints a `limit:` line that ends with `-> wait` while the limit holds. Read the lock first. A

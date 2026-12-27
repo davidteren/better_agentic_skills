@@ -47,7 +47,7 @@ Other coding agents do not offer all of these. The portable part is the scripts 
 - **macOS or Linux.** The run lock uses a Unix file lock (`fcntl`), so Windows is not supported.
 - **Python 3.9 or later** as `python3` on your PATH. The scripts use the standard library only.
 - **git**, and the **GitHub CLI `gh`**, signed in (`gh auth login`) to the repository you run on. Builders push branches and open pull requests with `gh`.
-- **Access to the models a run uses.** The planner agent asks for `fable` (the strongest tier), the builder for `opus`, the verifier for `sonnet` and the status skill for `haiku`. The orchestrator session runs one tier below the strongest. `WORKLIST.md` can set other models for each group.
+- **Access to the models a run uses.** The planner agent asks for `fable` (the strongest tier), the builder for `opus`, the verifier for `sonnet` and the status skill for `haiku`. The orchestrator session runs one tier below the strongest. `WORKLIST.md` can set other models for each group. The `model_` keys in the config set a model for each role for every run you prepare.
 - **Review plugins and tools.** compound-engineering, expectation-fit, cubic with `/cubic-loop`, and a context retrieval tool should be installed. See [Dependencies](#dependencies).
 
 **Cost warning.** A run uses many tokens. Planners run on your strongest model at `high`. Two runs at the same time reached a usage limit in a few hours. cubic is a paid service with its own account, and its reviews count against a paid quota.

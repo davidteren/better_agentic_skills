@@ -31,7 +31,7 @@ class VerifyStepTest(unittest.TestCase):
         self.assertEqual(fields["model"], "sonnet")
         self.assertEqual(fields["effort"], "medium")
         self.assertTrue(fields["maxTurns"].isdigit())
-        self.assertEqual(fields["tools"], "Read, Grep, Glob, Bash, Write")
+        self.assertEqual(fields["tools"], "Read, Grep, Glob, Bash, Write, Skill")
         for words in ("Rules for a verifier", "Change nothing", "fresh context"):
             self.assertIn(words, text)
         self.assertFalse((P / "agents" / "ba-verifier.md").exists())

@@ -9,6 +9,7 @@ This plugin works on its own. It does not need `ba-orchestration`.
 |---|---|
 | `/ba-project:ba-project-verify` | Runs the app, then writes a `verify` skill for the project: how to start it, what to check, how to stop it |
 | `/ba-project:ba-project-principles` | Drafts `docs/PRODUCT.md`, `docs/DESIGN.md` and `docs/SECURITY.md` (the threat model) from what the project already says |
+| `/ba-project:ba-project-routines` | Measures the upkeep the project needs, then proposes at most three scheduled tasks. Creates one only on your typed yes for it |
 
 ## Install
 
@@ -21,6 +22,7 @@ Then start a new Claude Code session in your project.
 
 ## Good to know
 
+- `ba-project-routines` needs the GitHub command `gh`, signed in. Each run of a scheduled task counts against your usage.
 - Claude does not start these skills by itself. Only you can.
 - No skill writes over a file you already have. It shows a diff and asks.
 - From Claude Code 2.1.286, Claude runs a project skill named `verify` before each commit, except for changes to docs or

@@ -1,7 +1,7 @@
 {
   "name": "ba-project",
   "version": "0.1.0",
-  "description": "Set up a project for agents, one skill at a time. Writes a verify skill from steps that ran, and drafts the product, design and threat model documents. You start each skill by hand and review what it wrote.",
+  "description": "Set up a project for agents, one skill at a time. Writes a verify skill from steps that ran, drafts the product, design and threat model documents, and proposes scheduled maintenance tasks. You start each skill by hand and review what it wrote.",
   "author": {
     "name": "davidteren"
   },

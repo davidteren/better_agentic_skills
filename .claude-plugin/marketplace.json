@@ -13,7 +13,7 @@
     {
       "name": "ba-project",
       "source": "./plugins/ba-project",
-      "description": "Set up a project for agents, one skill at a time: a verify skill written from steps that ran, and drafts of the product, design and threat model documents."
+      "description": "Set up a project for agents, one skill at a time: a verify skill written from steps that ran, drafts of the product, design and threat model documents, and proposals for scheduled maintenance tasks."
     }
   ]
 }

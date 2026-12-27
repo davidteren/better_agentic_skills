@@ -24,6 +24,7 @@ The second plugin is `ba-project`. It sets up one project so agents can work in 
 |---|---|
 | `/ba-project:ba-project-verify` | Runs the app, then writes a `verify` skill for the project from the steps that worked. |
 | `/ba-project:ba-project-principles` | Drafts `docs/PRODUCT.md`, `docs/DESIGN.md` and `docs/SECURITY.md` (the threat model) from what the project already says. Each line names its source. |
+| `/ba-project:ba-project-routines` | Measures the upkeep the project needs, then proposes at most three scheduled tasks. It creates one only on your typed yes for that task. |
 
 ## Why
 

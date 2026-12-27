@@ -72,6 +72,24 @@ class ProjectSkillTest(unittest.TestCase):
             "Propose one line for each document in `AGENTS.md`",
         ])
 
+    def test_routines_rules(self):
+        self.assert_rules("ba-project-routines", [
+            "**No number, no proposal.**",
+            "Each proposal shows a number that you measured in this session",
+            "**At most three proposals.**",
+            "Create a task only after the user typed a yes for that task in this session",
+            "A yes for one task is not a yes for another.",
+            "List the tasks that exist first.",
+            "That is not a zero.",
+            "**The fixed limits go in each prompt**, word for word.",
+            "- Follow the AGENTS.md or CLAUDE.md of this project.",
+            "- Open a pull request. Never merge, tag, release or force-push.",
+            "- Have at most one open pull request for this task. If the last one is still open, update it or stop.",
+            "- When there is nothing to do, end with one line that says so.",
+            "Write the goal and the limit in a few lines, not a list of steps.",
+            "How to pause or delete each one.",
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -80,8 +80,10 @@ TRIAL_RULES = {
         "A pull request in a stack comes after the one it is based on.",
         "- Order: take each open pull request of the run.",
         'names each one in its "Status" cell in `WORKLIST.md`, the lowest of the stack first.',
-        "`gh pr view <number> --repo <owner>/<repo> --json headRefName --jq .headRefName`",
-        'merge --no-ff --no-edit "origin/<head branch>"',
+        "`gh pr view <number> --repo <owner>/<repo> --json headRefName,headRefOid`",
+        'merge --no-ff --no-edit "<head commit>"',
+        "A branch name or a file name can hold shell code, also inside double quotes: never put one in a command.",
+        "Then run `git add -u` and `git commit --no-edit` in the clone.",
         'write "not merged" and the error, leave out that pull request and each one that is based on it, and go on',
         "Solve a conflict only when both changes can stay",
         'write "not solved", and leave out that pull request and each one that is based on it.',
@@ -192,12 +194,21 @@ class TrialMergeTest(unittest.TestCase):
 
                 start = "origin/main" if path == MAIN else "origin/integration"
                 self.assertEqual(commit_of("HEAD"), commit_of(start))
-                merge = re.search(r'`(git -C "<trial folder>/repo" merge [^`]*<head branch>[^`]*)`', text).group(1)
+                merge = re.search(r'`(git -C "<trial folder>/repo" merge [^`]*"<head commit>")`', text).group(1)
+                one, two = commit_of("origin/one"), commit_of("origin/two")
                 files = re.search(r'`(git -C "<trial folder>/repo" diff --name-only [^`]*)`', text).group(1)
-                self.assertEqual(self.run_line(merge, {**names, "head branch": "one"}).returncode, 0)
-                self.assertNotEqual(self.run_line(merge, {**names, "head branch": "two"}).returncode, 0)
+                self.assertEqual(self.run_line(merge, {**names, "head commit": one}).returncode, 0)
+                self.assertNotEqual(self.run_line(merge, {**names, "head commit": two}).returncode, 0)
                 self.assertEqual(self.run_line(files, names).stdout, "notes.txt\n")
                 self.assertEqual(self.run_line(clone + "merge --abort", names).returncode, 0)
+                # The solution of a conflict, with no file name in a command.
+                before = commit_of("HEAD")
+                self.assertNotEqual(self.run_line(merge, {**names, "head commit": two}).returncode, 0)
+                Path(names["trial folder"], "repo", "notes.txt").write_text("one\ntwo\n", encoding="utf-8")
+                for command in ("add -u", "commit --no-edit"):
+                    self.assertEqual(self.run_line(clone + command, names).returncode, 0)
+                self.assertEqual(commit_of("HEAD^2"), two)
+                self.assertEqual(self.run_line(clone + "reset --hard " + before, names).returncode, 0)
                 if path == INTEGRATION:
                     last = re.search(r'`(git -C "<trial folder>/repo" merge [^`]*"<commit>")`', text).group(1)
                     switch = re.search(r'`(git -C "<trial folder>/repo" checkout --detach [^`]*)`', text).group(1)

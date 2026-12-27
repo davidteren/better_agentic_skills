@@ -195,7 +195,8 @@ For each line in the overview, two to four short lines:
   and what the user can do: read the pull request and merge it, or (not for "no plan") tell an agent to verify it
   again.
 - A `parked` group: the question, the default, how many questions have an answer, and how to answer: write
-  `default`, `skip` or your own words in the "Owner's answer" cell of `DECISIONS.md`, then start the run again.
+  `default`, `skip` or your own words in the last cell of the question's row under "Parked" in `DECISIONS.md`, then
+  start the run again. Name the column as that file does: "Owner's answer", or an older title in an older run.
 
 Leave out group names, issue numbers and pull request numbers, unless one is the thing the user must act on.
 

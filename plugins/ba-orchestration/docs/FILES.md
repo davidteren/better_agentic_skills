@@ -7,6 +7,8 @@ In this file, "you" is the person who owns the run: you prepare it, start it and
 
 Some names are fixed text that the scripts and skills look for: the heading "Decisions for the owner" and the queue status `needs owner`. These words name no person: to put a name into the text of a run, set `owner_name` in a config file.
 
+The setting `owner_name` (default: the owner) is valid in the user config file and in the project config file, and the project file wins. The prepare skill writes it into the text of `README.md`, `RULES.md`, `DECISIONS.md` and `ORCHESTRATOR.md` of a run. A change applies to the next run you prepare. No script reads the name in a run.
+
 ## Where the files live
 
 | Path | What |
@@ -17,8 +19,8 @@ Some names are fixed text that the scripts and skills look for: the heading "Dec
 | `<orchestration folder>/PLAN-CLAIM.mutex` | An empty file for the operating system lock on `PLAN-CLAIM`. It stays. |
 | `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` | One run folder. |
 | `<orchestration folder>/<project>/gates/` | The gate records of the head commits that were reviewed outside a run, one `<commit>.json` for each. Written by `gate_record.py write`. |
-| `~/.config/ba-orchestration/config.yml` | The user config file (`$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is an absolute path). It names the orchestration folder, and it can hold `handoff` and a model for each role (`model_planner`, `model_builder`, `model_verifier` and `model_orchestrator`). Written by the setup skill. |
-| `<main checkout>/.ba-orchestration.yml` | The project config file, in `.gitignore`. It must be a plain file that git does not track: the scripts refuse a tracked file or a symbolic link. Its own orchestration folder, `handoff`, a model for each role (`model_planner`, `model_builder`, `model_verifier` and `model_orchestrator`), `review_lenses`, the stage skills (`stage_plan`, `stage_build`, `stage_verify`, `stage_open_pr`), the run rule switches, which relax hard stops in the next run's `RULES.md`, and `plan_dir`, the folder in the repository for a copy of each plan. Written by the setup skill. |
+| `~/.config/ba-orchestration/config.yml` | The user config file (`$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is an absolute path). It names the orchestration folder, and it can hold `handoff`, `owner_name` and a model for each role (`model_planner`, `model_builder`, `model_verifier` and `model_orchestrator`). Written by the setup skill. |
+| `<main checkout>/.ba-orchestration.yml` | The project config file, in `.gitignore`. It must be a plain file that git does not track: the scripts refuse a tracked file or a symbolic link. Its own orchestration folder, `handoff`, `owner_name`, a model for each role (`model_planner`, `model_builder`, `model_verifier` and `model_orchestrator`), `review_lenses`, the stage skills (`stage_plan`, `stage_build`, `stage_verify`, `stage_open_pr`), the run rule switches, which relax hard stops in the next run's `RULES.md`, and `plan_dir`, the folder in the repository for a copy of each plan. Written by the setup skill. |
 | A copy in a record repository | Optional. A copy you make yourself, never in the project's own repository. This plugin makes no copy. |
 
 The orchestration folder is the path that `scripts/ba_config.py folder` prints: the project file's `orchestration_folder`, else the user file's, else `~/Projects/orchestration` (the default).
@@ -444,6 +446,8 @@ One JSON object per line, one line for each GitHub write of the run: a comment, 
 | Start after | The condition before it may start. |
 | How to start | The command and the folder. |
 | Session model and effort | For the orchestrator or the session. |
+
+The reader also accepts `needs-owner`, `needs the owner` and the status word of versions before 0.9.0. It does not read a status with a name in it.
 
 The run skill writes these status texts:
 

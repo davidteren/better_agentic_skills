@@ -10,6 +10,9 @@ A Claude Code plugin marketplace for the better_agentic skills that are ready to
 # test (run before you say the work is done)
 python3 -m unittest discover tests
 
+# when the ba-project plugin changed (CI cannot run this)
+claude plugin validate plugins/ba-project
+
 # when a mod changed (CI cannot run these)
 claude plugin validate plugins/ba-orchestration
 claude plugin test plugins/ba-orchestration

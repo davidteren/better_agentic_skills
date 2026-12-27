@@ -57,6 +57,8 @@ Other coding agents do not offer all of these. The portable part is the scripts 
 
 ## Before you start
 
+This section, the setup and the first run below are for `ba-orchestration`. For `ba-project` you need Claude Code with plugin support, and `gh` for two of its skills. See its [README](plugins/ba-project/README.md).
+
 - **Claude Code** with plugin support.
 - **macOS or Linux.** The run lock uses a Unix file lock (`fcntl`), so Windows is not supported.
 - **Python 3.9 or later** as `python3` on your PATH. The scripts use the standard library only.
@@ -87,7 +89,7 @@ For an example of a run folder in the middle of a run, see [`evals/orchestration
 
 ## Update and uninstall
 
-To update:
+To update, run the first line, then the line of each plugin that you installed:
 
 ```sh
 claude plugin marketplace update better-agentic-skills
@@ -99,7 +101,7 @@ From 0.7.0 no hook blocks the hard stops. They are rules that agents follow. To 
 
 Restart Claude Code to load the new version.
 
-To uninstall:
+To uninstall, run the line of each plugin that you installed. Remove the marketplace only when you want neither:
 
 ```sh
 claude plugin uninstall ba-orchestration@better-agentic-skills

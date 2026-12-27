@@ -162,7 +162,7 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - **Install commands and the check** are in "Requires" in [the plugin README](plugins/ba-orchestration/README.md#requires).
 - **Run folders** live in the orchestration folder on each computer, outside every repository. Default: `~/Projects/orchestration/`. The setup skill sets another place, and a project can set its own.
 - **No copy by default.** This plugin does not copy run folders anywhere. To keep a record in git, copy a folder yourself, or name a sync step in your own rules or the project's rules: the run skill then runs it after planning, after each pull request and when the run ends. Never copy it into the project's own repository.
-- **Desktop app or terminal.** `ba-orchestration-run` and `ba-orchestration-status` use Claude desktop session tools when they exist. Without them they still work: start a run in a terminal with `claude --model <gate model alias> --effort high "/ba-orchestration-run <project>/<run folder>"`.
+- **Desktop app or terminal.** `ba-orchestration-run` and `ba-orchestration-status` use Claude desktop session tools when they exist. Without them they still work: start a run in a terminal with `claude --model <gate model alias> --effort <gate effort> "/ba-orchestration-run <project>/<run folder>"`.
 
 ## Coming: a readiness check for each issue
 

@@ -71,7 +71,7 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 The program of the run. Its sections:
 
 - **Goal:** what the run produces, and what it never does (merge to the main branch, tag, release).
-- **Start command:** the folder to start in, the model and effort of the orchestrator session (the model comes from `model_orchestrator` when that key is set), and the text to paste. The same command resumes a run. It also gives the one line for a terminal: `claude --model <gate model alias> --effort high "/ba-orchestration-run ..."`. That line starts on the gate model, because a terminal session cannot switch models for the review gate.
+- **Start command:** the folder to start in, the model and effort of the orchestrator session (the model comes from `model_orchestrator` when that key is set), and the text to paste. The same command resumes a run. It also gives the one line for a terminal: `claude --model <gate model alias> --effort <gate effort> "/ba-orchestration-run ..."`. That line starts on the gate model, because a terminal session cannot switch models for the review gate.
 - **The no-questions rule:** take the planner's recommendation and write each choice down.
 - **Phases:** 0 setup (for example, cut an integration branch), 1 plan, 2 build (and, in integration-branch mode, merge), 3 close.
 - **Briefs:** each helper's brief is a saved file in `briefs/`. Save it before you send it.

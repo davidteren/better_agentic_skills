@@ -47,7 +47,8 @@ and the gate effort already: run the reviews that are not waived. The terminal l
 for this reason. `echo "$CLAUDE_EFFORT"` prints the effort. When it prints nothing, take the gate effort and write "gate effort not read" in `STATE.md`. On another model or effort,
 do not judge here: record the builder's line first with `record-missing`, without `--complete`
 ("When a helper hands back", step 5), then set the group to `blocked` and write the terminal line `claude
---model <gate model alias> --effort <gate effort>`. Do not set `CLAUDE_CODE_SUBAGENT_MODEL`. Before you record, put the
+--model <gate model alias> --effort <gate effort>`. When one of the two switches went through before the other was
+refused, switch it back to what check 3 set. Do not set `CLAUDE_CODE_SUBAGENT_MODEL`. Before you record, put the
 three gate skills in `tools_used` (in a run with its own lenses: each lens of the run), set `pr`, and pass
 `--gate-model` and `--gate-effort`. Pass the same two
 flags on the builder's later hand-back, after CI. A builder that runs as its own side session runs the whole

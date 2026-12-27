@@ -191,6 +191,25 @@ class GateModelTest(unittest.TestCase):
                 with self.subTest(file=path.name, words=words):
                     self.assertIn(words, text)
 
+    def test_a_half_done_switch_is_undone(self):
+        for name in ORCHESTRATORS:
+            with self.subTest(file=name):
+                self.assertIn('switch back a model or an effort that did change to what "Start command" names',
+                              read(TEMPLATES / name))
+        self.assertIn("When one of the two switches went through before the other was refused, switch it back to what "
+                      "check 3 set.", " ".join(read(RUN).split()))
+
+    def test_a_terminal_line_takes_the_gate_effort(self):
+        for path in (ROOT / "README.md", PLUGIN / "docs" / "FILES.md"):
+            with self.subTest(file=path.name):
+                self.assertIn("--model <gate model alias> --effort <gate effort>", read(path))
+                self.assertNotIn("--effort high", read(path))
+
+    def test_a_changed_gate_line_also_changes_the_handoff(self):
+        for name in ORCHESTRATORS + ("WORKLIST.md",):
+            with self.subTest(file=name):
+                self.assertIn("in `HANDOFF.md` when the run folder has that file", read(TEMPLATES / name))
+
     def test_the_terminal_start_checks_the_gate_model_and_not_the_saved_line(self):
         text = " ".join(read(RUN).split())
         self.assertIn('If the model and the effort are the gate model and effort ("The gate model"):** continue', text)

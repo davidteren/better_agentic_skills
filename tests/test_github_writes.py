@@ -454,8 +454,13 @@ class CompareTest(Base):
     def test_an_item_on_two_pages_of_the_search_is_read_once(self):
         item = self.item(timelineItems=self.part(self.event("LabeledEvent", label={"name": "bug"})))
         self.log(self.run_path, "--note", "bug", kind="label", target=self.ITEM)
-        self.assertEqual(self.compare(self.page(item, count=2, after="next"), self.page(item, count=2)),
+        self.assertEqual(self.compare(self.page(item, count=1, after="next"), self.page(item, count=1)),
                          (0, ["all logged: 1"], []))
+        # The second copy must not hide that another item is missing.
+        code, out, err = self.compare(self.page(item, count=2, after="next"), self.page(item, count=2))
+        self.assertEqual((code, len(err)), (0, 1))
+        self.assertIn("logged, in the part that was read: 1", out)
+        self.assertIn("the search gave 1 of 2 issues and pull requests", err[0])
 
     def test_a_comment_can_stand_in_the_log_as_a_reply_or_a_review_request(self):
         url = self.ITEM + "#issuecomment-1"

@@ -304,11 +304,11 @@ def ask_gh(*args):
 
 def changed_items(name, since, cut):
     """Return each issue and pull request of the repository that changed at or after since. A short list calls cut."""
-    items, cursor = [], None
+    items, cursor = {}, None  # by URL: an item that changes during the search can stand on two pages
     while True:
         args = ["graphql", "-f", "query=" + CHANGED, "-f", "search=repo:%s updated:>=%s" % (name, since)]
         found = json.loads(ask_gh(*args, *(["-f", "after=" + cursor] if cursor else [])))["data"]["search"]
-        items += found["nodes"]
+        items.update((item["url"], item) for item in found["nodes"])
         if not found["pageInfo"]["hasNextPage"]:
             break
         cursor = found["pageInfo"]["endCursor"]
@@ -316,7 +316,7 @@ def changed_items(name, since, cut):
             raise GhDidNotRun("GitHub gave no cursor for the next page of the search")
     if len(items) < found["issueCount"]:
         cut("the search gave %d of %d issues and pull requests" % (len(items), found["issueCount"]))
-    return items
+    return items.values()
 
 
 def item_writes(item, account, since, cut):
@@ -384,9 +384,8 @@ def compare(run, repo, since):
         account = ask_gh("user", "--jq", ".login").strip()
         # A search in a repository that does not exist gives an empty list and no error. This call gives the error.
         name = ask_gh("repos/" + repo, "--jq", ".full_name").strip()
-        # An item that changes during the search can stand on two pages.
-        items = {item["url"]: item for item in changed_items(name, since, cut)}
-        writes = [write for item in items.values() for write in item_writes(item, account, since, cut)]
+        writes = [write for item in changed_items(name, since, cut)
+                  for write in item_writes(item, account, since, cut)]
     except (ValueError, KeyError, TypeError, AttributeError) as error:
         return fail("GitHub gave an answer in another form: %r" % error)
     held = Counter()

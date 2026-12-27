@@ -17,8 +17,8 @@ Some names are fixed text that the scripts and skills look for: the heading "Dec
 | `<orchestration folder>/PLAN-CLAIM.mutex` | An empty file for the operating system lock on `PLAN-CLAIM`. It stays. |
 | `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` | One run folder. |
 | `<orchestration folder>/<project>/gates/` | The gate records of the head commits that were reviewed outside a run, one `<commit>.json` for each. Written by `gate_record.py write`. |
-| `~/.config/ba-orchestration/config.yml` | The user config file (`$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is an absolute path). It names the orchestration folder, and it can hold `handoff`. Written by the setup skill. |
-| `<main checkout>/.ba-orchestration.yml` | The project config file, in `.gitignore`. It must be a plain file that git does not track: the scripts refuse a tracked file or a symbolic link. Its own orchestration folder, `handoff`, `review_lenses`, the stage skills (`stage_plan`, `stage_build`, `stage_verify`, `stage_open_pr`), the run rule switches, which relax hard stops in the next run's `RULES.md`, and `plan_dir`, the folder in the repository for a copy of each plan. Written by the setup skill. |
+| `~/.config/ba-orchestration/config.yml` | The user config file (`$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is an absolute path). It names the orchestration folder, and it can hold `handoff` and a model for each role (`model_planner`, `model_builder`, `model_verifier` and `model_orchestrator`). Written by the setup skill. |
+| `<main checkout>/.ba-orchestration.yml` | The project config file, in `.gitignore`. It must be a plain file that git does not track: the scripts refuse a tracked file or a symbolic link. Its own orchestration folder, `handoff`, a model for each role (`model_planner`, `model_builder`, `model_verifier` and `model_orchestrator`), `review_lenses`, the stage skills (`stage_plan`, `stage_build`, `stage_verify`, `stage_open_pr`), the run rule switches, which relax hard stops in the next run's `RULES.md`, and `plan_dir`, the folder in the repository for a copy of each plan. Written by the setup skill. |
 | A copy in a record repository | Optional. A copy you make yourself, never in the project's own repository. This plugin makes no copy. |
 
 The orchestration folder is the path that `scripts/ba_config.py folder` prints: the project file's `orchestration_folder`, else the user file's, else `~/Projects/orchestration` (the default).
@@ -69,7 +69,7 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 The program of the run. Its sections:
 
 - **Goal:** what the run produces, and what it never does (merge to the main branch, tag, release).
-- **Start command:** the folder to start in, the model and effort of the orchestrator session, and the text to paste. The same command resumes a run. It also gives the one line for a terminal: `claude --model <model alias> --effort high "/ba-orchestration-run ..."`. That line starts on the strongest model, because a terminal session cannot switch models for the review gate.
+- **Start command:** the folder to start in, the model and effort of the orchestrator session (the model comes from `model_orchestrator` when that key is set), and the text to paste. The same command resumes a run. It also gives the one line for a terminal: `claude --model <model alias> --effort high "/ba-orchestration-run ..."`. That line starts on the strongest model, because a terminal session cannot switch models for the review gate.
 - **The no-questions rule:** take the planner's recommendation and write each choice down.
 - **Phases:** 0 setup (for example, cut an integration branch), 1 plan, 2 build (and, in integration-branch mode, merge), 3 close.
 - **Briefs:** each helper's brief is a saved file in `briefs/`. Save it before you send it.
@@ -96,9 +96,9 @@ The one status table. If it is not in this file, the run does not know it.
 | Group | An id plus a title, for example `20-A Baseline completeness`. Use this id everywhere: plans, reports, pull requests, chat. |
 | Items | The issues and pull requests in the group. |
 | Plan file | The plan path, or "none" when the issue already states the fix. |
-| Plan: model and effort | For example `Fable 5.2, high`. |
-| Build: model and effort | For example `Opus 5.5, medium`. |
-| Plan fallback | The model that plans the group at `high` when the usage limit stops the strongest model. `wait`: the group waits for the reset. `-`: the group has no planner. |
+| Plan: model and effort | For example `Fable 5.2, high`, or the alias from the config, for example `opus, high`. |
+| Build: model and effort | For example `Opus 5.5, medium`, or the alias from the config, for example `opus, medium`. |
+| Plan fallback | The model that plans the group at `high` when the usage limit stops the model of the "Plan" cell. `wait`: the group waits for the reset. `-`: the group has no planner. |
 | Status | One of the values below, plus a short note and a time. |
 
 Status values:
@@ -111,17 +111,18 @@ Status values:
 | `plan-no-go` | The plan says do not build. | Report it in the summary. |
 | `parked` | The plan holds a choice that cannot be undone. The question is in "Parked" in `DECISIONS.md`. | David answers; a new start sets `plan-go` or `skipped`. |
 | `building` | A builder works on it. | Wait for the builder. |
-| `pr-open #N` | The pull request is open and not merged. | The verify step. Then the merge. With "final, not verified" in the row: you read the pull request, then merge it or have it verified again. |
+| `pr-open #N` | The pull request is open and not merged. | The verify step. Then the merge. With "final, not verified" in the row: you read the pull request, then merge it or have it verified again. With "not verified: model <model> refused" in the row: change the model that the row note names, then start the run again. |
 | `verified #N` | A verifier checked the pull request against the plan: the diff holds every unit, and no hard stop is broken. It did not run the tests. | The merge: by you, or by the orchestrator on an integration branch. |
 | `needs-fix #N` | The verifier found a unit that is not done, a file outside the plan with no reason, or a broken hard stop. | The builder fixes it once, then a second verify. With "final" in the row: you read the verify report, then merge it as it is or have it fixed. |
 | `merged` | Merged into the run's base branch. | Nothing. |
 | `waiting` | It waits for a condition (named in the row). | Check the condition before each group. |
-| `blocked` | A helper failed twice. | You read the cause in the summary. To continue the group, fix the cause and set it back to `building`, or to `todo` when it has no plan. |
+| `blocked` | A helper failed twice. Or a helper start refused its model. | You read the cause in the summary. To continue the group, fix the cause and set it back to `building`, or to `todo` when it has no plan. For a refused model, the note in the row names the status to set. |
 | `blocked: review-loop` | Round 3 ended with a thread still open, or two rounds in a row closed none of the open threads. | You read the open threads in the summary. Answer them, or set the group back to `building` for one more round. |
 | `skipped` | Left out on purpose. | Nothing. |
 
 ### Other sections
 
+- **Verifier model and effort:** one line below the table. It names the model and effort of each verifier, for example `sonnet, medium`, from `model_verifier` when that key is set. A group whose notes say "verify on the strongest model" is the exception.
 - **Why each model:** one line per group on why it gets that model. Run-wide rules also go here, for example "Codex gives the second opinion on each plan".
 - **Steps for the setup group:** a numbered list a middle model can follow.
 - **Budget:** a cap in context tokens for one planner (200,000), one builder (250,000), one verifier (60,000) and the whole run. The default for the whole run is (planners x 200,000 + builders x 250,000) x 1.5. The table also says what the orchestrator does when a cap is passed. A row "The reviews of one group" (250,000) measures the reviewer agents of the top-level reviews: it is a measure, not a stop.
@@ -450,6 +451,7 @@ The run skill writes these status texts:
 - `needs David (dependency check failed)`: `check_deps.py` did not run.
 - `needs David (dependency check: config file unreadable)`: a settings file cannot be read.
 - `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`: the run ended with groups that are not verified.
+- `needs David (<v> verifier model refused: do what the note in its row of WORKLIST.md says, then start the run again)`: the run ended with groups whose verifier could not start on its model.
 - `needs David (<p> parked: answer in DECISIONS.md, then start the run again)`: the run ended with a parked group or a parked question.
 - `needs David (processes left: read reports/SUMMARY.md)`: `resources.py close` ended with exit code 1 at the end of the run: a process is left or unknown. After exit code 2 the row says `needs David (processes not checked: read reports/SUMMARY.md)`. The exception is a session that does not hold the lock: it does not write the row.
 - `needs David (could not merge a group with a merge commit: read reports/SUMMARY.md, then start the run again)`: a run with an integration branch could not merge a group with a merge commit. It built no more groups.
@@ -460,7 +462,7 @@ A session that ends lists every row that can start now. A session never starts a
 
 ## Run pane
 
-The run pane mod (`/orch`) reads the files above and writes none of them. `scripts/run_snapshot.py` reads `QUEUE.md`, and in each run folder `WORKLIST.md` (the groups table and the Budget table), `DECISIONS.md` ("Open (David)", "Parked (the run waits for David)" and "Skipped review lenses"), `LOCK`, `state/*.json` and `runs.jsonl`. A run folder it cannot read, such as one whose `WORKLIST.md` has no groups table, is left out and named under "Not shown". The snapshot splits what needs the owner: `needs_you` holds blocked or `plan-no-go` groups, a `parked` group, an unanswered row in "Parked", final PRs that are not verified, and a queue `needs David`; `open_decisions` holds the "Open (David)" items, which never stop a run, and is empty once the run is closed (queue `done`, or every group merged or skipped). The mod keeps one value in its own store (`~/.claude`): the keys of the notifications already sent. See "Run pane" in [the plugin README](../README.md#run-pane).
+The run pane mod (`/orch`) reads the files above and writes none of them. `scripts/run_snapshot.py` reads `QUEUE.md`, and in each run folder `WORKLIST.md` (the groups table and the Budget table), `DECISIONS.md` ("Open (David)", "Parked (the run waits for David)" and "Skipped review lenses"), `LOCK`, `state/*.json` and `runs.jsonl`. A run folder it cannot read, such as one whose `WORKLIST.md` has no groups table, is left out and named under "Not shown". The snapshot splits what needs the owner: `needs_you` holds blocked or `plan-no-go` groups, a `parked` group, an unanswered row in "Parked", final PRs that are not verified, PRs whose verifier model was refused (these are not final, but only the owner can change the model), and a queue `needs David`; `open_decisions` holds the "Open (David)" items, which never stop a run, and is empty once the run is closed (queue `done`, or every group merged or skipped). The mod keeps one value in its own store (`~/.claude`): the keys of the notifications already sent. See "Run pane" in [the plugin README](../README.md#run-pane).
 
 ## The helpers and the session files
 

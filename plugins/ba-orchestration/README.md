@@ -22,12 +22,14 @@ Do not set `CLAUDE_CODE_SUBAGENT_MODEL` to a cheaper model. The review-gate lens
 Run `/ba-orchestration-setup` once on each computer, and again in a project that needs its own settings. It asks questions, confirms, and then writes:
 
 - **The orchestration folder.** Every run folder lives here, with `QUEUE.md` at the top. A run uses many sessions in many git worktrees, and they all read and write the same files, so the folder is outside every repository. Default: `~/Projects/orchestration`. Choose another place, such as `~/Desktop/orchestration`, if you have no `~/Projects`.
-- **The user file** `~/.config/ba-orchestration/config.yml` (or `$XDG_CONFIG_HOME/ba-orchestration/config.yml`). It holds `orchestration_folder`, and it can hold `handoff`.
+- **The user file** `~/.config/ba-orchestration/config.yml` (or `$XDG_CONFIG_HOME/ba-orchestration/config.yml`). It holds `orchestration_folder`, and it can hold `handoff` and the `model_` keys.
 - **The project file** `.ba-orchestration.yml` in the root of the project's main checkout, only when you want one. It can hold its own `orchestration_folder` (that folder then has its own `QUEUE.md`, and the status skill sees it only from this project), and the run rule switches (see "Run rule switches"). It can also hold `plan_dir`, a folder in the repository where the builder commits a copy of each group's plan. The skill adds `/.ba-orchestration.yml` to the project's `.gitignore`. Every git worktree of the project reads the one file in the main checkout.
 
 The project file wins over the user file, and the user file wins over the defaults. With no file, the folder is `~/Projects/orchestration` and every hard stop applies. The prepare skill offers setup when no file exists.
 
 Both files can hold `handoff` (`true` or `false`, default `true`). With `true`, the orchestrator keeps `HANDOFF.md` in the run folder current: where the run is, the steps left, and the line to paste into a new session. A new session, also on another account, can finish a run that stopped from that file and the run folder alone. After a usage limit, that session still starts no helper on the limited model before the reset time. It can continue the work that needs no limited model. Set `handoff: false` to turn it off: the orchestrator then writes no `HANDOFF.md`, and it marks one from an earlier session as not current. Read `WORKLIST.md` and the last stop block of `STATE.md` instead. A run reads the setting at each start.
+
+Both files can also hold a model for each role: `model_planner`, `model_builder`, `model_verifier` and `model_orchestrator`. Each takes `fable`, `opus`, `sonnet` or `haiku`. The prepare skill writes the planner, builder and verifier models into the run's `WORKLIST.md`. The run passes them on each helper start, and `runs.jsonl` records them. `model_orchestrator` sets the session model that "Start command" in `ORCHESTRATOR.md` names. The terminal line stays on the strongest model. A key that is not set keeps the default tiers. A key that is set applies to every group that has a helper for that role: a group with no planner keeps "none" in its "Plan" cell. With `model_verifier` set, the prepare skill adds the note "verify on the strongest model" to no group. You can still add it by hand. To change a model for one run, change it in the run folder: the "Plan", "Plan fallback" and "Build" cells and the line "Verifier model and effort" in `WORKLIST.md`, and the sentence "Model for the orchestrator session" in `ORCHESTRATOR.md`. If a helper start refuses a model, the orchestrator does not pick another model itself. A planner or builder group becomes `blocked`, and a refused verifier leaves the group at `pr-open #N (not verified: model <model> refused)`. The note in the row names the model and the way back. If the app itself changes the model of a helper, no file shows it yet.
 
 The project file can hold `plan_dir`, for example `plan_dir: docs/plans`. The builder then commits a copy of each group's plan to that folder, in the pull request of the group. The run folder keeps the plan and a pointer to the copy. The key has no default: with no `plan_dir`, the run's rules ask for no copy, but the project's own rules can still ask for one. Everyone who can read the repository can read the copy. The builder adds the file also when git ignores the folder. A change applies to the next run you prepare.
 
@@ -168,7 +170,7 @@ The plugin carries a mod: a live, read-only view of your runs beside the chat. I
 
 - **`/orch`** opens the pane "Runs" where the app places panes (in the desktop app, the side pane), or brings it forward when it is already open. A session that starts while a run is active opens the pane by itself, without taking the keyboard. The pane has one tab per run that is not done, with a health mark (`●` healthy, `▲` problem, `◆` needs you, `✓` done), and a "Done" tab for the rest.
 - **Summary:** groups merged, active helpers, the context budget with a meter, and the orchestrator lock (`fresh 12m ago` or `stale 3h ago`).
-- **Needs you:** only what stops a run or waits on you: each blocked or `plan-no-go` group, each `parked` group, each unanswered row in "Parked", each final PR that is not verified, and a queue status of `needs David`. Copy path puts the path of the file to read on the clipboard: `DECISIONS.md` for a parked row, `QUEUE.md` for the queue, and `WORKLIST.md` otherwise.
+- **Needs you:** only what stops a run or waits on you: each blocked or `plan-no-go` group, each `parked` group, each unanswered row in "Parked", each final PR that is not verified, each PR whose verifier model was refused, and a queue status of `needs David`. Copy path puts the path of the file to read on the clipboard: `DECISIONS.md` for a parked row, `QUEUE.md` for the queue, and `WORKLIST.md` otherwise.
 - **Open decisions:** the `## Open (David)` items of `DECISIONS.md`, as one collapsed card, "N open decisions (the run goes on with its default)". They never stop the run, so they do not count as needs you.
 - **Problems:** a stale lock while the queue says running, a silent helper, a skipped review lens, a helper or a run over its cap, an unreadable file.
 - **Groups:** one card per group in worklist order, with its status, a five-step track (plan, build, PR, verify, merged) and, opened, each helper with its model, effort, last moment and context meter.
@@ -263,6 +265,14 @@ Nobody has run these checks in a real session yet. They need a model session wit
 2. **`isolation: worktree` for a builder.** Add `isolation: worktree` to a copy of `ba-builder`.
    - Note the base branch of its worktree, if it can write to the run folder, and if the worktree is removed.
    - If the base is wrong, keep the manual worktree rule.
+3. **The `model_` keys in a real run.** Put `model_planner: opus` in `.ba-orchestration.yml`, prepare a run, and check that each "Plan" cell of `WORKLIST.md` that is not "none" says `opus, high`.
+   - Start the run and check that the planner line in `runs.jsonl` has `"model": "opus"`.
+   - The tests check the config reader and the rule text only.
+4. **A refused model.** Set `model_planner` or `model_builder` to a model that your account cannot use, and start a run.
+   - Check that the group gets `blocked` with the line in `STATE.md`, and that no helper starts on another model.
+   - With `model_verifier`, check that the row says `pr-open #N (not verified: model <model> refused)`.
+5. **`model_orchestrator` in the desktop app.** Set `model_orchestrator: opus`, prepare a run and start it.
+   - Check that the model check of the run skill takes the alias `opus` from "Start command".
 
 ## Uninstall
 

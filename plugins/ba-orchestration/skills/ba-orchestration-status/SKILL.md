@@ -86,7 +86,7 @@ Say it in the user's words: a `fresh` lock means the run is running. A `stale` l
    A folder whose name starts with `.` is not a run, and `gates/` is not one either: it holds the gate records of
    reviews outside a run. Skip both.
 3. Sessions. In the desktop app, load `mcp__ccd_session_mgmt__list_sessions` with ToolSearch and call it. Match a
-   session to a run by its title (`Orchestrator: <project> <run>`, `<project> <group>: plan` or `: build`,
+   session to a run by its title (`Orchestrator: <project> <run>`, `<project> <group>: plan`, `: build` or `: verify`,
    `ba-orchestration-run ...`) or its branch. If the session tool is missing, including when this subagent
    cannot load it, skip sources 3 and 4 and say so with the line in "With no session tool". Do not skip that
    line. The other sources give a full answer.
@@ -129,8 +129,9 @@ A run **has a problem** only when there is evidence:
 When you are not sure, say "quiet" and give the times. Do not guess.
 
 A `verified #N` group waits for the merge. It is not a problem. A group that needs a fix or is not verified is not
-a problem while the run is running. When the run has ended with a row that says "final", the run needs the user: mark
-it `YOU`.
+a problem while the run is running. When the run has ended with a row that says "final", the run needs the user: mark it `YOU`.
+A row that says "not verified: model <model> refused" needs the user at any time, also while the run is `running`, as
+a `blocked` group does: mark the run `YOU`, and say the way back that the note in the row gives.
 
 A run that waits for the usage limit is not a problem. Its `QUEUE.md` row says `waiting (limit until <date>)`, and
 `runstate.py status` prints a `limit:` line that ends with `-> wait` while the limit holds. Read the lock first. A

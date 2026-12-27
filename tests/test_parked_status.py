@@ -168,6 +168,7 @@ class NotBlockingTest(unittest.TestCase):
             self.assertRegex(text, re.escape(NOT_BLOCKING_MARK) + r" (row )?as `--parked-not-blocking`", path.name)
         for path in RUN_FILES:
             self.assertEqual(read(path).count("as `--parked-not-blocking`"), 1, path.name)
+            self.assertIn("a row that does not block the build has its own", read(path), path.name)
 
     def test_the_owner_reads_what_a_new_start_does(self):
         for path in RUN_FILES:

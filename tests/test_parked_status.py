@@ -108,7 +108,7 @@ class NotBlockingTest(unittest.TestCase):
 
     def test_the_builder_rule_leaves_the_action_out(self):
         rules = " ".join(section(TEMPLATES / "RULES.md", "## What cannot be undone").split())
-        self.assertIn("A choice that the plan marks " + NOT_BLOCKING_MARK + " is not yours to take", rules)
+        self.assertIn("For a builder, a choice that the plan marks " + NOT_BLOCKING_MARK + " is not yours to take", rules)
         self.assertIn("so do not write it in `parked_choices`", rules)
 
     def test_only_a_choice_that_blocks_the_build_parks_the_group(self):
@@ -180,14 +180,44 @@ class NotBlockingTest(unittest.TestCase):
 
     def test_each_builder_text_leaves_a_listed_choice_out_of_the_record(self):
         for path in (TEMPLATES / "RULES.md", TEMPLATES / "BRIEF.md", PLUGIN / "agents" / "ba-builder.md"):
-            self.assertRegex(read(path), "A choice that the plan marks " + re.escape(NOT_BLOCKING_MARK) +
+            self.assertRegex(read(path), "[Aa] choice that the plan marks " + re.escape(NOT_BLOCKING_MARK) +
                              ", with no answer in (your|this) brief, is listed already: leave the action out, and do "
                              "not write it in `parked_choices`", path.name)
+        self.assertIn("Only for a builder: a choice that the plan marks", read(TEMPLATES / "RULES.md"))
+
+    def test_a_waiting_group_keeps_its_wait(self):
+        self.assertIn("A group with the status `waiting` keeps `waiting` in both cases. When its condition is true, "
+                      "item 5 sets its status", self.items()["1"])
+        self.assertIn("While its group is `waiting` for a condition that is not true, no start can use it", self.items()["5"])
+        for path in RUN_FILES:
+            self.assertIn("verdict, gets `parked`, but a `waiting` group keeps `waiting`", read(path), path.name)
+            self.assertIn("sets `plan-go` (a `waiting` group keeps `waiting`)", read(path), path.name)
+            self.assertIn("then each question with no answer that blocks the build of a `waiting` group", read(path),
+                          path.name)
+
+    def test_a_revised_plan_updates_the_rows(self):
+        text = self.items()["2"]
+        for phrase in ('set "Blocks the build" and the default in its row from the later record',
+                       "never delete or change David's words", "a `skip` was given when the row said `no`",
+                       "add a new row with an empty answer", "remove the row when it has no answer",
+                       "A replaced row counts for nothing"):
+            self.assertIn(phrase, text)
+
+    def test_a_group_with_two_verifier_lines_gets_no_builder_for_an_answer(self):
+        text = self.items()["5"]
+        self.assertIn('that is not "final", that has fewer than two verifier lines, and whose pull request is not '
+                      "merged", text)
+        self.assertIn("or the group has two verifier lines", text)
+        self.assertLess(text.index("or the group has two verifier lines"), text.index("start one builder on the same"))
+        for path in RUN_FILES:
+            self.assertIn("The run does not change #N again", read(path), path.name)
+        self.assertIn("when two verifiers already checked it", read(TEMPLATES / "DECISIONS.md"))
 
     def test_an_answer_is_read_before_the_run_merges(self):
         text = self.items()["5"]
         self.assertIn("right before you merge a pull request", text)
-        self.assertIn('The row of the group says "final": start no builder for it', text)
+        self.assertIn('The row of the group says "final", or the group has two verifier lines (count them as step 2 of '
+                      '"Verify step" does): start no builder for it', text)
         self.assertIn("the verify step runs on the new head", text)
         self.assertIn("Each other answer needs no new start", text)
         merge = read(RUN_FILES[1])

@@ -825,7 +825,8 @@ def cmd_record_missing(args, now=None):
         return 2, "record-missing: name each review lens once, in --tool-used or in --tool-skipped, not both."
     if args.parked_not_blocking and args.role != "planner":
         return 2, "record-missing: --parked-not-blocking is for a planner line only."
-    if set(args.parked_choice or []) & set(args.parked_not_blocking or []):
+    parked = list(args.parked_choice or []) + list(args.parked_not_blocking or [])
+    if len(set(parked)) != len(parked):
         return 2, ("record-missing: name each parked choice once, in --parked-choice (it blocks the build) or in "
                    "--parked-not-blocking, not both.")
     if args.role == "planner" and not args.plan_path:

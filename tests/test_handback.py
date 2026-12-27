@@ -1137,6 +1137,10 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
                             "--parked-not-blocking", "Drop the column")
         self.assertEqual(both.returncode, 2)
         self.assertIn("name each parked choice once", both.stderr)
+        for flag in ("--parked-choice", "--parked-not-blocking"):
+            twice = self.missing(folder, "--plan-path", "plans/C-plan.md", flag, "Drop the column", flag, "Drop the column")
+            self.assertEqual(twice.returncode, 2, flag)
+            self.assertIn("name each parked choice once", twice.stderr)
         builder = run("record-missing", folder, "--group", "C", "--role", "builder", "--model", "Opus 5.5",
                       "--effort", "medium", "--outcome", "stopped", "--parked-not-blocking", "Drop the column")
         self.assertEqual(builder.returncode, 2)

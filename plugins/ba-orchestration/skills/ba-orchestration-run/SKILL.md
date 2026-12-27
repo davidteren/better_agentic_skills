@@ -1,6 +1,6 @@
 ---
 name: ba-orchestration-run
-description: Start an orchestrated run from its ORCHESTRATOR.md. Give it the path to a run folder or to an ORCHESTRATOR.md under the orchestration folder (default ~/Projects/orchestration/). It checks that the session is new and on the orchestrator model and effort (one tier below the strongest, medium, unless the file names another), then reads the file and runs it to the end with no questions. It works in the desktop app and in a terminal. Use when the user says "run the orchestrator", "start the run", "/ba-orchestration-run <path>", or pastes a path to an ORCHESTRATOR.md.
+description: Start an orchestrated run from its ORCHESTRATOR.md. Give it the path to a run folder or to an ORCHESTRATOR.md under the orchestration folder (default ~/Projects/orchestration/). It checks that the session is new and on the orchestrator model and effort (one tier below the strongest, medium, unless the file names another), then reads the file and runs it to the end. It asks at most one question, at the start: how to plan when the usage of the planning model is low or out. It works in the desktop app and in a terminal. Use when the user says "run the orchestrator", "start the run", "/ba-orchestration-run <path>", or pastes a path to an ORCHESTRATOR.md.
 ---
 
 # ba-orchestration-run
@@ -30,9 +30,11 @@ not run `/ce-code-review` or `/fit-review` (they hang inside a helper) and lists
 the reason "subagent: the orchestrator runs it". It lists `cubic-loop` there too, with the reason "builder:
 runs after the orchestrator's findings". Its helper state for this return is `branch-pushed`, not `done`. Do
 not record that line yet. Run only the reviews that carry the subagent reason. A review that "Skipped review
-lenses" in `DECISIONS.md` waives keeps its skip and is not run. Load `mcp__ccd_session_mgmt__set_session_model`
-and `mcp__ccd_session_mgmt__set_session_effort` with ToolSearch, switch this session to the strongest model at
-`high`, and run those reviews on the builder's pushed head with the judging call of `/ba-orchestration-gate`. Builder
+lenses" in `DECISIONS.md` waives keeps its skip and is not run. The same holds for a review that a routine group
+leaves out, but only while the group is routine: when it becomes full, run that review ("Routine and full groups" in
+`RULES.md`, when the run has that section). Load `mcp__ccd_session_mgmt__set_session_model`
+and `mcp__ccd_session_mgmt__set_session_effort` with ToolSearch, switch this session to the gate model and effort
+("The gate model" below), and run those reviews on the builder's pushed head with the judging call of `/ba-orchestration-gate`. Builder
 rule 5 in `RULES.md` gives each call in full. That skill holds the lenses and their order, and it writes the gate record.
 Do not run `/cubic-loop` yourself: it edits and commits, and the builder owns every commit. Send the findings
 back. The builder applies them in its worktree, runs the builder call of rule 5 there, and returns.
@@ -40,24 +42,38 @@ The commits that apply the findings are reviewed by `/cubic-loop` only. Then run
 `gate_record.py check`, as "When a helper hands back" in `ORCHESTRATOR.md` says. When the check says that no lens looked
 at the pushed head, or when the commits after the judging reviews are large, run the judging call a second time: the
 bullet "The judging reviews, a second time" in that section says when. If `ORCHESTRATOR.md` has no bullet with that
-name, the run was prepared before 0.9.2: run no second judging call, and follow its own rules for a check that refuses.
+name, the run was prepared before 0.11.2: run no second judging call, and follow its own rules for a check that refuses.
 When no lens looked at the pushed head of such a run, write in `reports/SUMMARY.md`:
 "run the gate at the top level on <head> with run:<run folder>".
 No pull request opens until that check exits 0. If `RULES.md` in the run folder does not name
 `/ba-orchestration-gate`, the run was prepared with an older version: follow its own rules, and run no record check.
 You open the pull request, then switch this session back to the model and effort that check 3 set (the one in
-"Start command", or one tier below the strongest at `medium` when it names none). If the session tools are
-missing and this session is already the strongest model at `high`, run the reviews that are not waived here. The terminal line
-in "Start command" starts on that model for this reason. If the tools are missing and this session is
-cheaper, do not judge on it: record the builder's line first with `record-missing`, without `--complete`
+"Start command", or one tier below the strongest at `medium` when it names none). When only this switch back is refused, the reviews and the pull request stand: add one
+line to `STATE.md` and go on. Before the reviews: if the session tools are
+missing, or refuse the switch to the gate model or the gate effort, judge here only when this session is on the gate model
+and the gate effort already: run the reviews that are not waived. The terminal line in "Start command" starts on both
+for this reason. `echo "$CLAUDE_EFFORT"` prints the effort. When it prints nothing, take the gate effort and write "gate effort not read" in `STATE.md`. On another model or effort,
+do not judge here: record the builder's line first with `record-missing`, without `--complete`
 ("When a helper hands back", step 5), then set the group to `blocked` and write the terminal line `claude
---model <strongest alias> --effort high`. Do not set `CLAUDE_CODE_SUBAGENT_MODEL`. Before you record, put the
+--model <gate model alias> --effort <gate effort>`. When one of the two switches went through before the other was
+refused, switch it back to what check 3 set. Do not set `CLAUDE_CODE_SUBAGENT_MODEL`. Before you record, put the
 three gate skills in `tools_used` (in a run with its own lenses: each lens of the run), set `pr`, and pass
 `--gate-model` and `--gate-effort`. Pass the same two
 flags on the builder's later hand-back, after CI. A builder that runs as its own side session runs the whole
-gate itself, on the strongest model at `high`, and then opens the pull request (with the skill of `stage_open_pr`,
+gate itself, on the gate model and effort, and then opens the pull request (with the skill of `stage_open_pr`,
 when the run has one: builder rule 6 in `RULES.md`). This is option (a) of
 davidteren/better_agentic_skills#18.
+
+**The gate model.** The line "Gate model and effort" in `WORKLIST.md` names it. The prepare skill writes the line from
+the config key `model_gate` (default `opus`), at `high`. If `WORKLIST.md` has no such line, an older version prepared
+the run: take the value on the `model_gate:` line of
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" show --cwd <repository>`, at `high`, and say it in one line. This
+wins over "the strongest model at `high`" for the two reviews, and over the model of the terminal line, in the
+`RULES.md`, `ORCHESTRATOR.md` and `HANDOFF.md` of such a run. The lenses of the two reviews inherit the session model,
+so the session model at the gate is the gate model. The gate runs on the strongest model only when the config or that
+line names it. One exception, for a run with no such line whose session cannot switch: when this session is on the
+model and effort of that run's own terminal line, they are the gate model and effort of the session. So a run that
+was started with its saved command can still finish.
 
 ## Input
 
@@ -72,7 +88,7 @@ message on line 1, and on line 2: "Fix that file (the line the message names, if
 
 With no path: list the run folders under the orchestration folder (newest first for each project),
 and ask which one. Skip a folder whose name starts with `.`, and `gates/` (the gate records of reviews
-outside a run). This is the only question the skill may ask.
+outside a run). The only other question the skill may ask is in "When the planning model is low or out".
 
 ## Checks before the run (stop if check 0, 1, 2, 3 or 5 fails)
 
@@ -91,7 +107,7 @@ Check 4 only warns. A stale checkout does not stop a run.
        `mcp__ccd_session_mgmt__set_session_model` and `mcp__ccd_session_mgmt__set_session_effort`. Say one line:
        "Changing this session from <old model> at <old effort> to <new model> at <new effort> for the run. It
        stays there, because the whole session is the run." Then continue. The one exception is the review
-       gate ("Review gate" above): the session switches to the strongest model at `high` for the two judging
+       gate ("Review gate" above): the session switches to the gate model and effort for the two judging
        reviews, then back to the model and effort this check set.
      - They differ, and the tool refuses the switch: stop. Say: "To run this run on another model, change the
        sentence "Model for the orchestrator session" in `ORCHESTRATOR.md`."
@@ -152,16 +168,16 @@ Never fix checks 1 and 2 by yourself, and do not start another session.
 
 The session tools (`mcp__ccd_session_mgmt__*`) exist only in the desktop app. A run does not depend on them. When they are missing:
 
-1. **Do not stop for the model.** Helpers get their model and effort from their agent file or from your call. Only your own model is not pinned. A run that opens pull requests needs the review gate on the strongest model at `high`. With no session tools, start this session on that model (`claude --model <strongest alias> --effort high`). The terminal line in "Start command" does this. A cheaper session cannot switch up, so it cannot open those pull requests.
-2. **Say what you know, in one line.** If the harness names the model of this session: "No session tools here. Running on <model>. I cannot read or change the effort." If it names none: "No session tools here. I cannot read the model or the effort of this session."
-3. **If the model is the one the terminal line in "Start command" names:** continue. **If it differs, or you do not know it:** print the terminal line from "Start command" in `ORCHESTRATOR.md`, in its own fenced block, with the words "To start on the right model next time, use this in a terminal." Then continue. Ask nothing. If the file has no terminal line (an older run folder), or its line starts below the strongest model at `high`, build it with the strongest model's alias and the effort `high`:
+1. **Do not stop for the model.** Helpers get their model and effort from their agent file or from your call. Only your own model is not pinned. A run that opens pull requests needs the review gate on the gate model ("The gate model"). With no session tools, the session cannot switch, so start it on that model (`claude --model <gate model alias> --effort <gate effort>`). The terminal line in "Start command" does this. A session on another model cannot run the gate, so it cannot open those pull requests.
+2. **Say what you know, in one line.** If the harness names the model of this session: "No session tools here. Running on <model> at <effort>. I cannot change them." `echo "$CLAUDE_EFFORT"` prints the effort. When it prints nothing, say "effort not known". If the harness names no model: "No session tools here. I cannot read the model of this session."
+3. **If the model and the effort are the gate model and effort ("The gate model"):** continue. **If one differs, or you do not know the model:** say that this session cannot run the review gate, so each group will stop as `blocked` before its pull request. Print the terminal line from "Start command" in `ORCHESTRATOR.md`, in its own fenced block, with the words "To start on the right model next time, use this in a terminal." Then continue. Ask nothing. If the file has no terminal line (an older run folder), or its line names another model or effort than the gate model and effort, build it with the alias and the effort of the gate model:
 
 ```
 claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/<run folder>"
 ```
 
    The model alias is the family name in lower case (`opus` for Opus 5.5; also `sonnet`, `fable`, `haiku`), or a full model name. The effort is `low`, `medium`, `high`, `xhigh` or `max`.
-4. **Record it.** In your first `STATE.md` line, write `orchestrator model: <model>, effort unknown`, or `orchestrator model unknown`.
+4. **Record it.** In your first `STATE.md` line, write `orchestrator model: <model>, effort <effort>` (`effort unknown` when you cannot read it), or `orchestrator model unknown`.
 5. **Helpers:** start each helper as a subagent. There are no side sessions here.
 6. **A new orchestrator session** (your context is large): you cannot start one here. Write `WORKLIST.md` and the stop block. Set this run's `QUEUE.md` row to `waiting`, with the "Start after" cell "now: the orchestrator's context was full". Release the lock, print the terminal line, and end.
 
@@ -180,6 +196,65 @@ also took its switches again at each start. So at the start of such a run, run
 `needs David (config: <message>)`. Otherwise make each clause in "Hard stops" of `RULES.md` match its switch:
 relax a stop only where its switch prints `true`, and restore the stop where it prints `false`. Change no other
 line. Note each change in `DECISIONS.md`.
+
+## When the planning model is low or out
+
+Planning needs the strongest model, and its usage can end before the run does. So ask the user once, at the start,
+and never stop in the middle for it. The fallback model is one tier below the strongest. This section applies only
+while a plan is left to write (a group with no finished plan, or the merge order of an integration run) and its
+model is stronger than the fallback. It wins over a
+"Plan fallback" cell that says `wait`, over "every planner runs on the strongest model", and over `high` as the
+effort of the fallback, also in a run folder that an older version prepared.
+
+1. **Look,** after the checks and before the lock. The planning model is out when `runstate.py status` prints a
+   `limit:` line for it that ends with `-> wait`, on this run folder or on another run folder that `QUEUE.md` names,
+   or when `mcp__ccd_session_mgmt__get_usage` (load it with
+   ToolSearch) shows its own weekly window at 100%. It is low from 80%. With no such tool, only the `limit:` line
+   counts. Not low and not out: ask nothing.
+2. **Ask one question** with AskUserQuestion, with the percent used and the reset time in it. Do not ask when "Made"
+   in `DECISIONS.md` has a "Planning fallback:" row, unless that row says `wait`. The options:
+   - "<fallback model> at high" (recommended when the model is out): every plan that is left, from now on.
+   - "<fallback model> at extra high" (`xhigh`): the same, at more cost.
+   - "<planning model> until it runs out", then the fallback at `high` (recommended when the model is low; leave it
+     out when the model is out).
+   - "Wait for the reset": the "Plan fallback" cells apply as they are written.
+3. **Write the answer** after you hold the lock, as a row in "Made" of `DECISIONS.md`: "Planning fallback:" and one of
+   `now, high`, `now, xhigh`, `when out, high` or `wait`. A new answer replaces the old row. If the question tool is
+   missing, or the user gives no choice, remove an old `wait` row, write no row and continue: the run then acts as
+   with `when out, high`.
+4. **Use it before each planner start,** also when a limit stops a planner in the middle of the run. Unless the row
+   says `wait`: when it says `now`, or the planning model is out, set the "Plan" cell of
+   this group to the fallback model and the effort of the row (else `high`). The planner for the merge order has no
+   row in `WORKLIST.md`: change only the model line of its brief. Then start the planner from that
+   cell, with a copy of its brief that names the same model and effort. Do not ask and do not stop. When the
+   fallback model is out too, the group waits for the reset. The planning claim and the rules for parked choices do
+   not change.
+5. **Keep a note.** For each plan that the fallback wrote, add one row to `<orchestration folder>/PLAN-CHECKS.md`
+   when the planner hands back. If the file is missing, create it with these first lines:
+
+```
+# Plans to check on the strongest model
+
+State: `open`, `checked` or `dismissed`. Only the user, or a session that did the check for the user, closes a row.
+
+| Run folder | Group | Plan | Planned by | Check with | Check after (UTC) | State |
+|---|---|---|---|---|---|---|
+```
+
+   Use full paths. "Planned by" holds the model and the effort, "Check with" the planning model, and "Check after"
+   its reset time, or `not known`. One row for each run folder and group: a new plan replaces the row and opens it again.
+6. **Remind the user** in the first message of every start and in the last message of the run, also when the run
+   stops early. Read `PLAN-CHECKS.md` for all runs. Name each `open` row whose "Check after" time has passed or is
+   `not known`, and in the last message also the rows of this run that must still wait, with their time. For the rows
+   that can be checked, give this prompt to paste into a new session on the "Check with" model at `high`, once for each
+   different "Check with" model:
+
+```
+Check the open plans in <orchestration folder>/PLAN-CHECKS.md whose "Check with" is <model> and whose "Check after" time has passed or is not known. For each one, read the plan, its issues and its pull request. Run /fit-validate-plan mode:agent on the plan. Write what you would change, and why, to reports/<group>-plan-check.md in its run folder. Change no code and no plan. Set the row to checked. Then tell me what needs a fix, and if the code is already merged.
+```
+
+   The reminder is no question and stops nothing. If the user says that a plan needs no check, set its row to
+   `dismissed`.
 
 ## The lock
 
@@ -232,7 +307,7 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/H
 - Every rule in the run folder calls a script by its full path: `python3 <run folder>/tools/scripts/<name>.py`. One
   exception: the record check of the review gate runs `gate_record.py` from the installed plugin, because each helper
   of the run can write in `tools/scripts/`. `<plugin scripts>` in the run rules is `${CLAUDE_PLUGIN_ROOT}/scripts`.
-  This holds for each run. The rules of a run that was prepared before 0.9.2 name the copy
+  This holds for each run. The rules of a run that was prepared before 0.11.2 name the copy
   `tools/scripts/gate_record.py`: run the record check with `${CLAUDE_PLUGIN_ROOT}/scripts/gate_record.py` in its place.
 - When a helper hands back, follow "When a helper hands back" in `ORCHESTRATOR.md`: check the record, then make
   the `runs.jsonl` line, then change `WORKLIST.md`.
@@ -390,12 +465,14 @@ The same call starts and resumes a run. A resumed run also needs a new session. 
 this order:
 
 1. The checks ("Checks before the run"), including the checkout warning. A stale checkout does not stop the run.
+   Then "When the planning model is low or out", items 1, 2 and 6.
 2. The lock ("The lock").
 3. The queue row: set this run's row in `<orchestration folder>/QUEUE.md` to `running`. Add the row if it is missing.
 4. The tools ("The run tools"), then the `handoff` setting ("The handoff").
 5. The state: `python3 <run folder>/tools/scripts/runstate.py status <run folder>`.
    - A `limit:` line that ends with `-> wait`: the usage limit still holds for the model it names. Start no helper on
-     that model. Do steps 3 to 6 of "If the usage limit stops a helper" in `ORCHESTRATOR.md`. No `limit:` line means
+     that model. First do "When the planning model is low or out": it can move a planner to the fallback model. For
+     what still waits, do steps 3 to 6 of "If the usage limit stops a helper" in `ORCHESTRATOR.md`. No `limit:` line means
      no limit holds.
    - A line `limit: unreadable`: the `LIMIT` file is broken. Add one line to `STATE.md` that says so, and continue as
      if no limit holds.

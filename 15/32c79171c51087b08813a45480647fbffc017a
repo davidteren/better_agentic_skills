@@ -1,0 +1,37 @@
+README.md
+  s_89c511a7f4a990::t_283a44613597aa 127
+plugins/ba-orchestration/README.md
+  s_89c511a7f4a990::t_a20a182f815fe6 140
+plugins/ba-orchestration/docs/FILES.md
+  s_89c511a7f4a990::t_1b39327ac3e668 286,434,440
+plugins/ba-orchestration/scripts/github_writes.py
+  s_89c511a7f4a990::t_7484fba95cd94b 7,25-40,42-46,66,70-111,128-131,238-239,242,249,258,261,265-268,279-398,415-419,438-439,441
+plugins/ba-orchestration/scripts/land.py
+  s_89c511a7f4a990::t_b70366c003e2d1 75
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_89c511a7f4a990::t_2da97092e85cea 228-239
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_89c511a7f4a990::t_2d3975fc7162a0 217-228
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RETRO.md
+  s_89c511a7f4a990::t_496e3fbaa3a2ec 49
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_89c511a7f4a990::t_4e1ee8ec1a1cfa 163,168
+tests/test_github_writes.py
+  s_89c511a7f4a990::t_1a83eaf586e042 298-518,560-581
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1532c79171c51087b08813a45480647fbffc017a",
+  "prompts": {},
+  "sessions": {
+    "s_89c511a7f4a990": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bb1de969-7015-4e2a-a1ff-39007d09f591",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

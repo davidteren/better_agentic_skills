@@ -69,16 +69,22 @@ class GateWiringTest(unittest.TestCase):
     def test_each_judging_lens_writes_a_findings_file(self):
         # Issue #101: the findings go to files, and the reply gives counts and paths only.
         text = flat(GATE)
-        for part in ("`<report path without .md>-<first 7 characters of the head>-<lens>.json`",
-                     "put `-2` (then `-3`) before `.json`: never write over an earlier review",
-                     "A lens of your own list may give text and no JSON: its findings file then ends in `.md`",
+        for part in ("`<report path without .md>-<first 7 characters of the head>-<lens>.md`",
+                     "The file of `/fit-review` ends in `.json`",
+                     "put `-2` (then `-3`) before the ending: never write over an earlier review",
+                     "with the path of its findings file. Tell it to write its full result there",
+                     "tell it to change no file of the repository",
                      "check that its findings file is there. If it is not, write the full result of the lens to it "
                      "yourself",
-                     "`/ce-code-review` with `mode:agent` on the range",
+                     "`/ce-code-review` on the range, with no `mode:`. Review only, no fix. It writes `report.md`",
                      "Copy that file to the findings file",
                      "`/fit-review mode:agent` on the range, with `out:<findings file>`",
                      "the number of findings, the worst priority (`none` with no finding) and the path of its "
                      "findings file (`/cubic-loop` has none)",
+                     "a `/ce-code-review` answer that gives a reason and no report",
+                     "With `lenses:judging`, the session that made this call runs it again.",
+                     "not finished with the error and, when it has one, the path of its findings file",
+                     "set its `status` in its findings file to `fixed <sha>` or `declined: <reason>`",
                      "a result with the `status` `failed` or `degraded`, or a `/fit-review` result with a "
                      "`failed` in `coverage.lens_status`) did not run and is not skipped",
                      "A result with the `status` `skipped` looked at nothing: give no `--ran`",
@@ -103,8 +109,12 @@ class GateWiringTest(unittest.TestCase):
                 text = flat(path)
                 self.assertIn('and put no finding of the two reviews in the message: "The gate report is '
                               '`<path of the gate report>`', text)
-                self.assertIn("Never put a finding of the two reviews in the message, and do not open the findings "
-                              "files", text)
+                self.assertIn('Send the builder the message of phase 2 that starts with "The gate report is". Do not open '
+                              "the findings files", text)
+                self.assertIn('with "No judging review ran, so there is no gate report."', text)
+                self.assertIn("make the judging call again one time on the same head", text)
+                self.assertIn("When it again does not finish, send no message", text)
+                self.assertIn('"the record has no entry for the lens <judging lens>" never goes to the builder', text)
                 self.assertIn("<When you found something with the review rule files: one line for each finding", text)
                 self.assertIn('"Fix only the open P0 and P1 findings of the last section, and the lines below"', text)
                 self.assertIn("each of your own lines from the review rule files that you did not send", text)

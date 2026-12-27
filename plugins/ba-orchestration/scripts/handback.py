@@ -738,10 +738,10 @@ def cmd_record(args):
         kept = keep_lens_state(record, runs, lenses)
         left = lenses_left_to_run(record, lenses)
         if left:
-            builder_step = "it applies the findings and runs cubic-loop in its own worktree"
+            builder_step = "the builder applies the findings and runs cubic-loop in its own worktree"
             if ba_config.BUILDER_LENS not in lenses:
-                builder_step = ("it applies the findings, commits, and makes its builder call, which writes the "
-                                "gate record of the new head")
+                builder_step = ("the builder applies the findings, commits, and makes its builder call, which writes "
+                                "the gate record of the new head")
             return 1, ("%s: the builder left %s for the orchestrator (reason \"subagent: ...\"). Run %s yourself at "
                        "the top level on the head commit, then send the builder the path of the gate report: "
                        "%s. Move %s from tools_skipped to tools_used in this file, "

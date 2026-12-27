@@ -216,6 +216,13 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/worktree_cleanup.py" stale --repo "<proje
 - The script reads every worktree of the repository, so say the count and the sizes for the project. Do not
   attribute them to one run. Do not remove anything.
 
+Then, once for all projects, the plans to check. Read `<orchestration folder>/PLAN-CHECKS.md`, if it exists. For the
+rows with the state `open` whose "Check after" time has passed or is `not known`, write one line: "<n> plans were
+written on a fallback model and can now be checked on <Check with>: <project> <run name> <group>, ...". Then give the
+prompt of "When the planning model is low or out", item 6, in the run skill
+(`${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-run/SKILL.md`). Say nothing about `checked` and `dismissed` rows. With
+no `open` row that is due, write nothing here.
+
 ### 4. Start commands
 
 Only for rows that can start now: the folder to run it from, the model and effort, and the command in its own

@@ -12,7 +12,7 @@ The first plugin is `ba-orchestration`. It runs a batch of work (a release, a se
 |---|---|
 | `ba-orchestration-setup` | Chooses where run folders live, writes the config files, and sets which hard stops a project relaxes. |
 | `ba-orchestration-prepare` | Groups the work, sets the order, picks a model and effort for each group, and writes the run folder. |
-| `ba-orchestration-run` | Starts or resumes a run from its `ORCHESTRATOR.md` and runs it to the end with no questions. |
+| `ba-orchestration-run` | Starts or resumes a run from its `ORCHESTRATOR.md` and runs it to the end. It asks at most one question, at the start, when the usage of the planning model is low or out. |
 | `ba-orchestration-status` | Shows every run: healthy, problem, or needs you. |
 | `ba-orchestration-gate` | Runs the review lenses on one head commit, in their fixed order, and writes one report and the gate record. With the default lenses, `/cubic-loop` commits its fixes, and the record names the new head. |
 | `ba-orchestration-learn` | Collects the lessons of a run, groups the findings that repeat, and proposes a lasting change for each. It posts nothing without your yes in that session. |
@@ -81,7 +81,7 @@ Then it shows a summary, and on your yes it creates what is missing: the folder 
 
 1. **Prepare.** Open a Claude Code session in your project folder, on your strongest model at `high`. Run `/ba-orchestration-prepare` with a goal, for example "the issues labelled release-1.2". It writes the run folder `<orchestration folder>/<project>/<date>-<run name>/` and prints the start command. If you skipped setup, it offers it first.
 2. **Read the run folder.** `WORKLIST.md` shows the groups, their order and their models. `DECISIONS.md` shows the open questions and the defaults the run will take. Change what you do not want now, before the run starts.
-3. **Start the run in a new session.** Open a new session in the project folder, one model tier below the strongest, at `medium`. Paste the start command: `/ba-orchestration-run <project>/<run folder>`. The run asks no questions. Check on it from any folder with `/ba-orchestration-status`.
+3. **Start the run in a new session.** Open a new session in the project folder, one model tier below the strongest, at `medium`. Paste the start command: `/ba-orchestration-run <project>/<run folder>`. The run asks at most one question, at the start: how to plan when the usage of your strongest model is low or out. Check on it from any folder with `/ba-orchestration-status`.
 4. **Read the summary.** When the run ends, read `reports/SUMMARY.md` in the run folder, and its "Decisions for David" section. That section lists every choice the run took for you.
 5. **Merge.** Review the pull requests and merge them yourself, in the order the summary suggests. In a run with an integration branch where you allowed agent merges, the run merges a group into that branch only when its review gate, checks, threads and labels are done, and the verifier reports `verified #N` (or the group has no planner). Groups that stop short stay open for you. You review and merge the integration branch into your main branch. Use a merge commit for that merge, and for each pull request that closes more than one item: a squash merge drops the commit of each item.
 

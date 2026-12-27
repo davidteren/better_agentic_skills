@@ -210,11 +210,19 @@ class GateWiringTest(unittest.TestCase):
 
     def test_a_gate_run_for_the_owner_names_the_judging_lenses(self):
         # The default lenses:all runs /cubic-loop, also when the run waives it.
-        for path in [GATE] + ORCHESTRATORS:
-            with self.subTest(path=path.name):
+        for path in [GATE, RUN] + ORCHESTRATORS:
+            with self.subTest(path=path.relative_to(SKILLS)):
                 calls = re.findall(r'run the gate at the top level on <head> with ([^"]*)"', flat(path))
                 self.assertEqual(len(calls), 1)
                 self.assertIn("base:<base branch> lenses:judging run:", calls[0])
+
+    def test_the_gate_and_run_skills_name_the_waived_lenses_in_that_call(self):
+        for path in (GATE, RUN):
+            with self.subTest(path=path.relative_to(SKILLS)):
+                text = flat(path)
+                self.assertIn("Add `skip:<lens>=<reason>` to that text for a judging lens that `DECISIONS.md` waives",
+                              text)
+                self.assertIn("When it waives each judging lens, name no gate call", text)
 
     def test_the_orchestrator_checks_the_new_head_and_the_new_base(self):
         for path in ORCHESTRATORS:

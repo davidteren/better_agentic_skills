@@ -44,7 +44,9 @@ at the pushed head, or when the commits after the judging reviews are large, run
 bullet "The judging reviews, a second time" in that section says when. If `ORCHESTRATOR.md` has no bullet with that
 name, the run was prepared before 0.9.2: run no second judging call, and follow its own rules for a check that refuses.
 When no lens looked at the pushed head of such a run, write in `reports/SUMMARY.md`:
-"run the gate at the top level on <head> with run:<run folder>".
+"run the gate at the top level on <head> with base:<base branch> lenses:judging run:<run folder>". Add
+`skip:<lens>=<reason>` to that text for a judging lens that `DECISIONS.md` waives. When it waives each judging
+lens, name no gate call: write that the owner must take back one waiver first.
 No pull request opens until that check exits 0. If `RULES.md` in the run folder does not name
 `/ba-orchestration-gate`, the run was prepared with an older version: follow its own rules, and run no record check.
 You open the pull request, then switch this session back to the model and effort that check 3 set (the one in

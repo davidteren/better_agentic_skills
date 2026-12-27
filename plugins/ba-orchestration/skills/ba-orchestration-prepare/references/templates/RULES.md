@@ -199,7 +199,7 @@ The run never takes one of these choices by itself. It parks the choice and wait
 - It changes the visibility of a repository.
 - It makes a release: a tag, a published package or a deploy.
 
-A choice that a revert of the pull request undoes is not on this list: take the recommendation. A builder that meets a choice from this list that the plan did not settle does not take it. It builds the rest and writes the choice in `parked_choices` of its record. A choice that the plan marks "(parked, does not block the build)" is not yours to take: build every unit, leave the action out, and name the choice under "Decisions for David" in the pull request body as open. It has its row in "Parked" already, so do not write it in `parked_choices`. When your brief holds David's answer to it, follow the answer.
+A choice that a revert of the pull request undoes is not on this list: take the recommendation. A builder that meets a choice from this list that the plan did not settle does not take it. It builds the rest and writes the choice in `parked_choices` of its record. A choice that the plan marks "(parked, does not block the build)" is not yours to take: build every unit, leave the action out, and name the choice under "Decisions for David" in the pull request body as open, with its default and this sentence: "To change this branch with your answer, write it in the Parked table of `DECISIONS.md` of the run and start the run again before the merge." It has its row in "Parked" already, so do not write it in `parked_choices`. When your brief holds David's answer to it, follow the answer.
 
 A choice that David answered is settled. When your brief holds David's answer from "Parked" in `DECISIONS.md`, follow that answer for that choice. It does not relax a hard stop: an answer that needs one is still not done.
 
@@ -212,4 +212,4 @@ These are rules that every helper follows. Nothing blocks them technically. They
 - Never force-push, and never delete a branch or worktree you did not create.
 - Never commit the run folder or any file from it. The one exception is the plan copy of builder rule 3, when that rule names a plan folder.
 - Never create a new label.
-- Never stop to ask. Take the plan's recommendation, build it, and write the choice under "Decisions for David". The one exception is a choice from "What cannot be undone": do not take it, and write it in `parked_choices`, unless your brief holds David's answer to it. Then follow the answer.
+- Never stop to ask. Take the plan's recommendation, build it, and write the choice under "Decisions for David". The one exception is a choice from "What cannot be undone": do not take it, and write it in `parked_choices`, unless your brief holds David's answer to it. Then follow the answer. A choice that the plan marks "(parked, does not block the build)", with no answer in your brief, is listed already: leave the action out, and do not write it in `parked_choices`.

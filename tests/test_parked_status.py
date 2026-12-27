@@ -167,7 +167,7 @@ class NotBlockingTest(unittest.TestCase):
             self.assertIn('"(parked)"', text, path.name)
             self.assertRegex(text, re.escape(NOT_BLOCKING_MARK) + r" (row )?as `--parked-not-blocking`", path.name)
         for path in RUN_FILES:
-            self.assertEqual(read(path).count("as `--parked-not-blocking`"), 2, path.name)
+            self.assertEqual(read(path).count("as `--parked-not-blocking`"), 1, path.name)
 
     def test_the_owner_reads_what_a_new_start_does(self):
         for path in RUN_FILES:
@@ -176,6 +176,36 @@ class NotBlockingTest(unittest.TestCase):
             self.assertIn("A question that does not block the build already has its pull request", text, path.name)
         self.assertIn("do step 5 before you merge its pull request", read(RUN_FILES[0]))
         self.assertIn("before the pull request of its group is merged", read(TEMPLATES / "DECISIONS.md"))
+
+    def test_each_builder_text_leaves_a_listed_choice_out_of_the_record(self):
+        for path in (TEMPLATES / "RULES.md", TEMPLATES / "BRIEF.md", PLUGIN / "agents" / "ba-builder.md"):
+            self.assertRegex(read(path), "A choice that the plan marks " + re.escape(NOT_BLOCKING_MARK) +
+                             ", with no answer in (your|this) brief, is listed already: leave the action out, and do "
+                             "not write it in `parked_choices`", path.name)
+
+    def test_an_answer_is_read_before_the_run_merges(self):
+        text = self.items()["5"]
+        self.assertIn("right before you merge a pull request", text)
+        self.assertIn('The row of the group says "final": start no builder for it', text)
+        self.assertIn("the verify step runs on the new head", text)
+        self.assertIn("Each other answer needs no new start", text)
+        merge = read(RUN_FILES[1])
+        self.assertLess(merge.index('Right before the merge, read "Parked" again'),
+                        merge.index("Then merge it (`RULES.md`"))
+        self.assertIn("the run merges that one itself", merge)
+
+    def test_the_owner_is_told_about_an_open_question_before_the_merge(self):
+        for path in RUN_FILES:
+            text = read(path)
+            self.assertIn("start the run again before you merge #N", text, path.name)
+            self.assertIn('a row in "Parked" has no answer or an answer that is not used yet', text, path.name)
+        self.assertIn("start the run again before the merge", read(TEMPLATES / "RULES.md"))
+        self.assertIn("also not after `default`", read(TEMPLATES / "DECISIONS.md"))
+        self.assertIn("`needs David (<n> answers not used yet: start the run again)`", read(FILES_DOC))
+        land = read(SKILLS / "ba-orchestration-land" / "SKILL.md")
+        shown = land.index("show each row of that group with an empty answer cell")
+        self.assertLess(shown, land.index("After the merge the run does not change this branch for your answer."))
+        self.assertLess(shown, land.index('"Merge #<N> at <commit>'))
 
     def test_the_fixture_group_has_a_pull_request_and_its_question_is_listed(self):
         run = FIXTURE / "myapp" / "2026-03-01-parked"

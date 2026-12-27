@@ -172,6 +172,7 @@ class ParseTest(unittest.TestCase):
                  ("a|b", "'owner_name' cannot hold '|'. Use 1 to 40 characters"),
                  ("<x>", "cannot hold '<'"), ("a_b", "cannot hold '_'"), ("a`b", "cannot hold '`'"),
                  ("Sam (x)", "cannot hold '('"),
+                 ("Sam\u00a0Lee", "cannot hold the character U+00A0. Use 1 to 40 characters"),
                  ("-Sam", "must start with a letter or a digit, not '-'"),
                  ("true", "'owner_name' takes a name, not true"), ("false", "'owner_name' takes a name, not false")]
         for value, part in cases:

@@ -236,8 +236,10 @@ def _owner_name_error(value):
         return "'owner_name' must have 1 to %d characters." % OWNER_MAX
     for char in value:
         if not (char.isalnum() or char in OWNER_EXTRA or unicodedata.category(char).startswith("M")):
-            return ("'owner_name' cannot hold '%s'. Use 1 to %d characters: letters, digits, spaces, dots, "
-                    "apostrophes and hyphens. Start with a letter or a digit." % (char, OWNER_MAX))
+            # A no-break space or a control character looks like nothing or like a space, so name its code point.
+            shown = "'%s'" % char if char.isprintable() else "the character U+%04X" % ord(char)
+            return ("'owner_name' cannot hold %s. Use 1 to %d characters: letters, digits, spaces, dots, "
+                    "apostrophes and hyphens. Start with a letter or a digit." % (shown, OWNER_MAX))
     if not value[0].isalnum():
         return "'owner_name' must start with a letter or a digit, not '%s'." % value[0]
     return None

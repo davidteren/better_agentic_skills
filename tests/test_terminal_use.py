@@ -46,10 +46,10 @@ class TerminalUseTest(unittest.TestCase):
             self.assertIn(words, text)
 
     def test_templates_give_the_terminal_line(self):
-        line = TERMINAL_LINE.replace("<effort>", "high")
+        line = TERMINAL_LINE.replace("<effort>", "high").replace("<model alias>", "<gate model alias>")
         for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
             self.assertIn(line, section(read(T / name), "## Start command"), name)
-        self.assertIn("<model alias>", read(P / "skills" / "ba-orchestration-prepare" / "SKILL.md"))
+        self.assertIn("<gate model alias>", read(P / "skills" / "ba-orchestration-prepare" / "SKILL.md"))
 
     def test_effort_levels_match_the_schema(self):
         text = section(read(RUN_SKILL), "## Outside the desktop app")

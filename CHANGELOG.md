@@ -2,17 +2,17 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
-## 0.8.28 (24 Dec 2026)
+## 0.9.5 (24 Dec 2026)
 
 `record` refuses a second hand-back that kept its `ended_at`, the file check reads a digit placeholder in a plan path, and the verifier rules name a group with more than one pull request (issues #70, #52 and #71).
 
 - `handback.py record` stops with exit 1 and writes no line when a record keeps the `ended_at` and the `fix_rounds` of a recorded line and the cost numbers of the call (`context_tokens`, `tool_uses`, `duration_ms`) differ from that line (issue #70). The message says what to do: continue if `runs.jsonl` holds a line with the numbers of the call, else write the line with `record-missing`. A record that fails the check, in such a call, now gets its errors with exit 1. Before, `record` answered "already recorded" with exit 0, and the cost of the second hand-back was lost without a sign.
 - The "already recorded" answer of `record` now ends with one sentence that says what to do when the hand-back was not recorded before (issue #70). The "already recorded" answer of `record-missing` now says that it wrote no line, and when to run it without `--helper-id`. Both answers still start with "already recorded".
-- `plan_coverage.py` reads a run of two or more `N`, `YYYYMMDDHHMMSS`, `YYYYMMDD` and `YYYY-MM-DD` in a plan path as that many digits, when no letter or digit is next to it (issue #52). Before, a plan path such as `docs/decisions/NNNN-x.md` gave a unit that was "not done" and an "out of scope change" for `docs/decisions/0084-x.md`. A path with no placeholder matches as before: the file itself, or each file below a folder. The check prints one line for each placeholder path that covers a changed file, with those files, and the exit code does not change. The rules for a planner and for a verifier name the placeholder.
+- `plan_coverage.py` reads a run of two or more `N`, `YYYYMMDDHHMMSS`, `YYYYMMDD` and `YYYY-MM-DD` in a plan path as that many digits, when no letter or digit is next to it (issue #52). Before, a plan path such as `docs/decisions/NNNN-x.md` gave a unit that was "not done" and an "out of scope change" for `docs/decisions/0084-x.md`. A path with no placeholder matches as before: the file itself, or each file below a folder. The check prints one line for each placeholder path that covers a changed file, with those files, and the exit code does not change. That line does not name the plan copy of the run. The rules for a planner and for a verifier name the placeholder.
 - The rules for a verifier name a group with more than one pull request: a diff, a head commit or a label list that cannot be read makes the result `unknown` with no head commit, each unit gets one status for the whole group, the labels of each pull request are checked, `verified` needs `prs` to name each one, and the report lists each pull request with its head commit and says how the diff file was made (issue #71). Before, the numbered rules spoke of one pull request only.
 - The "One verifier" row of the "Budget" table and the retro name that case: the cap stays the same until a run measures such a group, and the retro gives the number of pull requests and their changed lines (issue #71).
 
-## 0.8.27 (24 Dec 2026)
+## 0.9.4 (24 Dec 2026)
 
 The learn step keeps the note of a verifier out of a plugin lesson, and it reads a large pull request to its end (issues #88 and #86).
 
@@ -22,7 +22,7 @@ The learn step keeps the note of a verifier out of a plugin lesson, and it reads
 - `fetch` stops after 50 pages of one list (5,000 entries, or 4,950 comments of one thread). Such a pull request still gets a `cut:` line, and the check refuses for the threads, the comments and the reviews (a commit list that stays short gives only the `cut:` line, as before). The `cut:` line now ends with "than fetch read; the rest is not in the file".
 - The learn skill always uses the scripts of the installed plugin, never the copy in `tools/scripts/` of the run folder. That copy is not refreshed after the end of a run, so without this rule a finished run keeps the old `fetch`. Each helper of a run can also write there, and the script decides what can be posted.
 
-## 0.8.26 (24 Dec 2026)
+## 0.9.3 (24 Dec 2026)
 
 `land.py status` checks more facts before it says "ready" (issues #94, #91 and #90).
 
@@ -33,22 +33,49 @@ The learn step keeps the note of a verifier out of a plugin lesson, and it reads
 - A resolved review thread that does not end with a reply of the account of the session gives a `note:` line with the URL of each such thread (issue #94). It is not a refusal.
 - `status` gives a `note:` line that names each bot that wrote a review on this pull request or on an earlier one of the plan, and none on the head commit (issue #90). It is not a refusal: a bot can also have nothing to say. It costs one more read from GitHub for each pull request of the plan up to this one.
 
-## 0.8.25 (24 Dec 2026)
+## 0.9.2 (24 Dec 2026)
 
 The gate record check refuses a commit when its record names no review of that commit (issues #85 and #83).
 
-- `gate_record.py check` refuses (exit 1) when no lens that ran looked at the checked commit (issue #85). Before, it passed and printed only `note:` lines. A record that holds only reviews of earlier commits now needs a review of its own commit. This is the case when a fix followed the judging reviews and the review of the new commits is waived. A record that passed with 0.8.24 can now be refused. To pass that head, run the gate skill on it at the top level of a session, with a lens that is not skipped. For a head of a run, give `run:<run folder>` and `base:<base branch>`: without `run:`, the record goes to another folder and the check of the run does not find it.
+- `gate_record.py check` refuses (exit 1) when no lens that ran looked at the checked commit (issue #85). Before, it passed and printed only `note:` lines. A record that holds only reviews of earlier commits now needs a review of its own commit. This is the case when a fix followed the judging reviews and the review of the new commits is waived. A record that passed with 0.9.1 can now be refused. To pass that head, run the gate skill on it at the top level of a session, with a lens that is not skipped. For a head of a run, give `run:<run folder>` and `base:<base branch>`: without `run:`, the record goes to another folder and the check of the run does not find it.
 - The gate skill and the record check of a run use the scripts of the installed plugin, also with `run:` (issue #85). The copy in `tools/scripts/` of the run folder is not used for the gate, because each helper of the run can write there. The run rules name the folder as `<plugin scripts>`. The land skill no longer names a stop for a run folder with no gate script.
 - The orchestrator runs the two judging reviews a second time in two cases (issue #83): no lens looked at the pushed head, or the commits after the judging reviews are large (a new code file, more than about 50 lines of code, or a public contract change). A review that `DECISIONS.md` waives does not run again, and there is no second time when both are waived. The second case counts one time for each group. It looks for both cases before it opens the pull request, and again when the builder returns with the pull request open.
-- A run that was prepared before 0.8.25 keeps its own `ORCHESTRATOR.md` and `RULES.md`. Its rules still name the copy in `tools/scripts/` for the record check. The run skill tells the orchestrator to use the script of the installed plugin in its place. Its orchestrator has no rule for a second judging run. When its check refuses with "no lens looked at this commit", run the gate skill on that head at the top level of a session, with `run:<run folder>`, `base:<base branch>`, `lenses:judging` and the `skip:` of a waived review.
+- In a run with its own lenses and no `cubic-loop`, the check also refuses the head with the fixes, until a judging lens looks at it. In 0.9.0 it passed with a `note:` line.
+- A run that was prepared before 0.9.2 keeps its own `ORCHESTRATOR.md` and `RULES.md`. Its rules still name the copy in `tools/scripts/` for the record check. The run skill tells the orchestrator to use the script of the installed plugin in its place. Its orchestrator has no rule for a second judging run. When its check refuses with "no lens looked at this commit", run the gate skill on that head at the top level of a session, with `run:<run folder>`, `base:<base branch>`, `lenses:judging` and the `skip:` of a waived review.
 
-## 0.8.24 (24 Dec 2026)
+## 0.9.1 (24 Dec 2026)
 
 Prepare and state fixes (issues #69, #98 and #79).
 
 - The prepare skill makes the run folder with a plain `mkdir` before it writes any file of the run (issue #69). If the name exists, the old folder stays as it is, and the new run gets `-2`, then `-3`, at the end of its name. The skill says so in one line and does not ask. A row of the old folder in `QUEUE.md` stays, and the new row names the old folder.
 - The builder brief asks for the tests that reviewers most often find missing (issue #98): for each rule of the code that the builder adds or changes, a test that fails when that rule breaks, and the error path and the empty case, before it hands back. The retro counts the review findings that asked for a missing test, so the runs can be compared.
 - `runstate.py status` prints a `handoff:` line (issue #79): the age of `HANDOFF.md`, or that it is missing, empty or unreadable. It adds `-> old: STATE.md changed after it` when `STATE.md` changed after the file. With the setting `handoff: false` there is no such line. The status skill shows the same. The run skill adds no `STATE.md` line after the last `HANDOFF.md`, so a finished run does not look old. The run pane does not show the line.
+
+## 0.9.0 (24 Dec 2026)
+
+A project can name its own review lenses and one skill for each stage of a run. With no key set, a run behaves as before (issue #61).
+
+- The project file `.ba-orchestration.yml` takes `review_lenses` (skill names with commas on one line) and `stage_plan`, `stage_build`, `stage_verify` and `stage_open_pr` (one skill each).
+- The prepare skill writes them into `run-config.yml` in the run folder. `ba_config.py run-settings` prints them.
+- `check_deps.py`, `handback.py`, `gate_record.py` and the run pane read the lens list from there. `ba_config.py` holds the one default list. A run with `review_lenses: gr-verify` needs no cubic and no expectation-fit.
+- `check_deps.py` takes `--run`, checks each lens and stage skill of your own as an installed skill, and prints `not needed:` for an item that no lens and no stage skill uses. A missing stage skill cannot be skipped. A stage skill `cubic-loop` also needs the cubic command.
+- `check_deps.py` finds the skills, the settings and the MCP servers of the project also from a folder below the top of the checkout.
+- A builder that runs as its own session also opens the pull request with the skill of `stage_open_pr`, when the run has one.
+- The run pane shows a problem when a helper skipped the stage skill of its role.
+- `write-run` never changes an existing `run-config.yml`. It prints a `Not applied:` line when the project settings differ from that file. A `run-config.yml` with no `review_lenses` line is not valid.
+- `check_deps.py` and `gate_record.py` now read the ba-orchestration config files. A config file that is not valid, or a project file that git tracks, gives exit 2 with an `error:` line that names the file.
+- In a run with no `cubic-loop`, `gate_record.py write` takes `--since` with only `--open` counts.
+- `ba-run-verifier` gets the Skill tool, for a `stage_verify` skill.
+- A run that was prepared before this version has no `run-config.yml` and keeps its own `RULES.md` and `ORCHESTRATOR.md`, so it runs with the default lenses and no stage skill.
+- New project setting `plan_dir` (issue #64). With it, the builder commits a copy of each group's plan to `<plan_dir>/<run folder>-<group>-plan.md` as its first commit, and the run folder keeps a pointer in `plans/<group>-plan-pointer.md`. With no `plan_dir`, nothing changes.
+- `plan_coverage.py` has a new option `--plan-copy PATH`. The plan copy is neither an out-of-scope change nor a run-folder file. The check compares the copy with the plan and reports a copy that is missing or different.
+- The verifier record has a new optional field `plan_copy`. A copy that is missing or different, with no reason in the builder's report, makes the result `needs-fix`.
+- The setting is read when a run is prepared. A run that was prepared before this version makes no copy.
+- The hard stop on run-folder files names this one exception.
+- Models for each role in the config (#63): the keys `model_planner`, `model_builder`, `model_verifier` and `model_orchestrator`, valid in the user file and the project file. Each takes `fable`, `opus`, `sonnet` or `haiku`. `ba_config.py show` prints them.
+- The prepare skill writes a configured model into the "Plan" and "Build" cells of `WORKLIST.md`, into the new line "Verifier model and effort", into the briefs and into "Start command". With `model_verifier` set, the prepare skill adds the note "verify on the strongest model" to no group.
+- The orchestrator passes the model of `WORKLIST.md` on each planner, builder and verifier start, and keeps the model line of the brief equal to it, so `runs.jsonl` names the model that `WORKLIST.md` names for that start. A model that a helper start refuses stops the group with a note that names the way back. The orchestrator never picks another model itself.
+- A run that was prepared before this version keeps its own `ORCHESTRATOR.md`, and its `WORKLIST.md` has no verifier line.
 
 ## 0.8.23 (23 Dec 2026)
 

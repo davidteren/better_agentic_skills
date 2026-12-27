@@ -89,8 +89,8 @@ class GateWiringTest(unittest.TestCase):
         self.assertIn(limit, flat(GATE))
         self.assertIn("it makes the judging call a second time", flat(GATE))
         self.assertIn("run the judging call a second time", flat(RUN))
-        for path in (GATE, RUN):  # A run that was prepared before 0.8.25 has no such bullet.
-            self.assertIn("the run was prepared before 0.8.25: run no second judging call", flat(path), path.name)
+        for path in (GATE, RUN):  # A run that was prepared before 0.9.2 has no such bullet.
+            self.assertIn("the run was prepared before 0.9.2: run no second judging call", flat(path), path.name)
         for path in ORCHESTRATORS:
             with self.subTest(path=path.name):
                 text = flat(path)
@@ -159,7 +159,7 @@ class GateWiringTest(unittest.TestCase):
                 text = flat(path)
                 self.assertIn("After its push, run the fetch again and then the check", text)
                 self.assertIn("Run the fetch and the record check again: when the builder pushed", text)
-                self.assertIn("A review that `DECISIONS.md` waives does not have to run for this. The commits", text)
+                self.assertIn("A lens that `DECISIONS.md` waives does not have to run. The commits", text)
                 second = text.split("**The judging reviews, a second time.**", 1)[1]
                 self.assertIn("does not start at the base (the base moved), run the judging call again first", second)
                 self.assertIn("with `--patch` in place of `--stat --summary`", second)
@@ -225,6 +225,18 @@ class GateWiringTest(unittest.TestCase):
                 self.assertIn("Add `skip:<lens>=<reason>` for a judging review that `DECISIONS.md` waives. Add no "
                               "`skip:` for `cubic-loop`", flat(path))
         self.assertIn("Give `skip:` only for a lens that nobody runs for this head", flat(GATE))
+
+    def test_the_gate_skill_reads_the_lens_list_from_the_config_script(self):
+        text = flat(GATE)
+        self.assertIn('ba_config.py" run-settings --run "<run folder>"', text)
+        self.assertIn('ba_config.py" run-settings --cwd "<main checkout>"', text)
+        steps = GATE.read_text(encoding="utf-8").split("\n## Steps\n", 1)[1].split("\n## ", 1)[0]
+        step_5 = re.search(r"^5\. .*?(?=^6\. )", steps, re.M | re.S).group(0)
+        step_5_flat = " ".join(step_5.split())
+        for words in ("Run only the lenses of the list", "at its place among the judging lenses",
+                      "when `/cubic-loop` is in the list, run it and write the record again"):
+            self.assertIn(words, step_5_flat)
+        self.assertIsNone(re.search(r"^\s*4\.", step_5, re.M))
 
     def test_a_run_of_an_older_version_keeps_its_own_rules(self):
         for path in (RUN, PLUGIN / "agents" / "ba-builder.md"):

@@ -66,6 +66,49 @@ class GateWiringTest(unittest.TestCase):
         places = [text.index(step) for step in steps]
         self.assertEqual(places, sorted(places))
 
+    def test_each_judging_lens_writes_a_findings_file(self):
+        # Issue #101: the findings go to files, and the reply gives counts and paths only.
+        text = flat(GATE)
+        for part in ("`<report path without .md>-<first 7 characters of the head>-<lens>.json`",
+                     "put `-2` (then `-3`) before `.json`: never write over an earlier review",
+                     "A lens of your own list may give text and no JSON: its findings file then ends in `.md`",
+                     "check that its findings file is there. If it is not, write the full result of the lens to it "
+                     "yourself",
+                     "`/ce-code-review` with `mode:agent` on the range",
+                     "Copy that file to the findings file",
+                     "`/fit-review mode:agent` on the range, with `out:<findings file>`",
+                     "the number of findings, the worst priority (`none` with no finding) and the path of its "
+                     "findings file (`/cubic-loop` has none)",
+                     "a result with the `status` `failed` or `degraded`, or a `/fit-review` result with a "
+                     "`failed` in `coverage.lens_status`) did not run and is not skipped",
+                     "A result with the `status` `skipped` looked at nothing: give no `--ran`",
+                     "Put no finding in the reply",
+                     "give the session that owns the commits the report path, not the findings"):
+            with self.subTest(part=part):
+                self.assertIn(part, text)
+
+    def test_no_file_sends_the_findings_in_a_message(self):
+        # Issue #101: each finding in a message stays in the orchestrator's session to the end of the run.
+        sends = re.compile(r"\b[Ss]ends? (?:back )?(?:only )?(?:the |them|its )(?:P0 and P1 )?findings"
+                           r"|sent you the findings|findings back")
+        for path in CALLERS + [GATE, PLUGIN / "docs" / "FILES.md", PLUGIN / "docs" / "README.md",
+                               PLUGIN / "scripts" / "handback.py"]:
+            with self.subTest(path=path.name):
+                self.assertIn("the path of the gate report", flat(path))
+                self.assertEqual(sends.findall(flat(path)), [])
+
+    def test_the_orchestrator_gives_the_builder_paths(self):
+        for path in ORCHESTRATORS:
+            with self.subTest(path=path.name):
+                text = flat(path)
+                self.assertIn('and put no finding of the two reviews in the message: "The gate report is '
+                              '`<path of the gate report>`', text)
+                self.assertIn("Never put a finding of the two reviews in the message, and do not open the findings "
+                              "files", text)
+                self.assertIn("<When you found something with the review rule files: one line for each finding", text)
+                self.assertIn('"Fix only the open P0 and P1 findings of the last section, and the lines below"', text)
+                self.assertIn("each of your own lines from the review rule files that you did not send", text)
+
     def test_no_file_names_a_skill_outside_the_plugin_and_its_requires_list(self):
         own = {path.parent.name for path in SKILLS.glob("*/SKILL.md")}
         allowed = own | REQUIRED | FORBIDDEN | BUILT_IN

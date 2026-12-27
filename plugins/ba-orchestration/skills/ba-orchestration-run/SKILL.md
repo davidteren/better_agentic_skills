@@ -34,8 +34,10 @@ lenses" in `DECISIONS.md` waives keeps its skip and is not run. Load `mcp__ccd_s
 and `mcp__ccd_session_mgmt__set_session_effort` with ToolSearch, switch this session to the strongest model at
 `high`, and run those reviews on the builder's pushed head with the judging call of `/ba-orchestration-gate`. Builder
 rule 5 in `RULES.md` gives each call in full. That skill holds the lenses and their order, and it writes the gate record.
-Do not run `/cubic-loop` yourself: it edits and commits, and the builder owns every commit. Send the findings
-back. The builder applies them in its worktree, runs the builder call of rule 5 there, and returns.
+Do not run `/cubic-loop` yourself: it edits and commits, and the builder owns every commit. Send the
+builder the path of the gate report, not the findings: a finding in a message stays in this session to the end of the
+run. The builder reads the report, applies the findings in its worktree, runs the builder call of rule 5 there, and
+returns.
 The commits that apply the findings are reviewed by `/cubic-loop` only. Then run the record check,
 `gate_record.py check`, as "When a helper hands back" in `ORCHESTRATOR.md` says. When the check says that no lens looked
 at the pushed head, or when the commits after the judging reviews are large, run the judging call a second time: the

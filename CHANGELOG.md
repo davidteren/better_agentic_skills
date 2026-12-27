@@ -11,7 +11,8 @@ The judging reviews before a pull request run on a model that you choose, and th
 - **Changed terminal start.** The terminal line in "Start command" started the whole run on the strongest model at `high`. It now starts on the gate model at `high`.
 - The prepare skill writes the new line "Gate model and effort" into `WORKLIST.md`. To change the gate for one run, change that line and the terminal line in `ORCHESTRATOR.md`.
 - A run that an older version prepared has no such line. The run skill then takes `model_gate` from the config, also where the `RULES.md`, `ORCHESTRATOR.md` or `HANDOFF.md` of that run says "the strongest model".
-- A session that cannot switch, or whose switch is refused, runs the gate only when it is on the gate model already. Else the group is `blocked` with the terminal line, as before.
+- An older run whose session cannot switch may still judge on the model and effort of its own saved terminal line.
+- A session that cannot switch, or whose switch is refused, runs the gate only when it is on the gate model and effort already. It reads the effort from `$CLAUDE_EFFORT`. Else the group is `blocked` with the terminal line, as before.
 - Planning does not change: a planner still runs on the strongest model at `high`, unless `model_planner` names another.
 
 ## 0.9.0 (24 Dec 2026)

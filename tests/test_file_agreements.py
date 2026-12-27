@@ -16,7 +16,8 @@ def flat(path):
 class FileAgreementsTest(unittest.TestCase):
     def test_the_gate_place_is_the_same_everywhere(self):
         needles = (
-            "gate model",
+            "gate model and effort",
+            "Gate model and effort",
             "subagent: the orchestrator runs it",
         )
         paths = (

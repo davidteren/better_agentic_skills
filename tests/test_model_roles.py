@@ -144,7 +144,7 @@ class GateModelTest(unittest.TestCase):
     """The judging reviews and the terminal start take the gate model, not the strongest one (#128)."""
 
     def test_no_file_puts_the_reviews_or_the_terminal_start_on_the_strongest_model(self):
-        files = [RUN, PREPARE, PLUGIN / "agents" / "ba-builder.md", PLUGIN / "README.md", PLUGIN / "docs" / "README.md",
+        files = [RUN, PREPARE, ROOT / "README.md", PLUGIN / "agents" / "ba-builder.md", PLUGIN / "README.md", PLUGIN / "docs" / "README.md",
                  PLUGIN / "docs" / "FILES.md"]
         files += [TEMPLATES / name for name in ORCHESTRATORS + ("RULES.md", "BRIEF.md", "HANDOFF.md", "WORKLIST.md")]
         for path in files:
@@ -172,6 +172,34 @@ class GateModelTest(unittest.TestCase):
         text = read(RUN)
         self.assertIn("If `WORKLIST.md` has no such line, an older version prepared the run", text)
         self.assertIn('This wins over "the strongest model at `high`" for the two reviews', text)
+
+
+    def test_the_judging_call_follows_the_switch_to_the_gate_model(self):
+        for path in [TEMPLATES / name for name in ORCHESTRATORS] + [RUN]:
+            text = " ".join(read(path).split()).replace("Switch this session", "switch this session")
+            start = text.index("switch this session to the gate model and effort")
+            with self.subTest(file=path.name):
+                self.assertIn("run those reviews", text[start:start + 300])
+                self.assertIn("with the judging call of `/ba-orchestration-gate`", text[start:start + 400])
+
+    def test_a_session_that_cannot_switch_needs_the_model_and_the_effort(self):
+        for path in [TEMPLATES / name for name in ORCHESTRATORS] + [RUN]:
+            text = " ".join(read(path).split())
+            for words in ("refuse the switch of the model or of the effort, judge here only when this session is on the "
+                          "gate model and the gate effort already", '`echo "$CLAUDE_EFFORT"` prints the effort',
+                          "On another model or effort, do not judge here"):
+                with self.subTest(file=path.name, words=words):
+                    self.assertIn(words, text)
+
+    def test_the_terminal_start_checks_the_gate_model_and_not_the_saved_line(self):
+        text = " ".join(read(RUN).split())
+        self.assertIn('If the model and the effort are the gate model and effort ("The gate model"):** continue', text)
+        self.assertIn("when this session is on the model and effort of that run's own terminal line", text)
+
+    def test_a_changed_gate_line_also_changes_the_terminal_line(self):
+        for name in ORCHESTRATORS:
+            self.assertIn('After a change to the line "Gate model and effort", change the terminal line',
+                          read(TEMPLATES / name), name)
 
 
 class DocsTextTest(unittest.TestCase):

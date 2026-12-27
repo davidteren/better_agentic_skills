@@ -16,7 +16,7 @@ All commands below call `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py"`. 
 
 Run `ba_config.py show --cwd <project folder>`. It prints the user file, the project file, and each setting with
 its source: `project`, `user` or `default`. It also prints the review lenses and the stage skills.
-It also prints the four `model_` keys. A change to them applies to the next run you prepare.
+It also prints the five `model_` keys. A change to them applies to the next run you prepare.
 
 - **Exit 1:** a config file is not valid. Show the message (it names the file and the line) and stop. The user
   fixes that line and runs setup again.

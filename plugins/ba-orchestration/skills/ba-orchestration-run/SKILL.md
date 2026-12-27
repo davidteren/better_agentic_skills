@@ -42,9 +42,10 @@ check exits 0. If `RULES.md` in the run folder does not name `/ba-orchestration-
 older version: follow its own rules, and run no record check.
 You open the pull request, then switch this session back to the model and effort that check 3 set (the one in
 "Start command", or one tier below the strongest at `medium` when it names none). If the session tools are
-missing and this session is already on the gate model, run the reviews that are not waived here. The terminal line
-in "Start command" starts on that model for this reason. If the tools are missing or refuse the switch, and this
-session is on another model, do not judge on it: record the builder's line first with `record-missing`, without `--complete`
+missing, or refuse the switch of the model or of the effort, judge here only when this session is on the gate model
+and the gate effort already: run the reviews that are not waived. The terminal line in "Start command" starts on both
+for this reason. `echo "$CLAUDE_EFFORT"` prints the effort. When it prints nothing, take the gate effort and write "gate effort not read" in `STATE.md`. On another model or effort,
+do not judge here: record the builder's line first with `record-missing`, without `--complete`
 ("When a helper hands back", step 5), then set the group to `blocked` and write the terminal line `claude
 --model <gate model alias> --effort <gate effort>`. Do not set `CLAUDE_CODE_SUBAGENT_MODEL`. Before you record, put the
 three gate skills in `tools_used` (in a run with its own lenses: each lens of the run), set `pr`, and pass
@@ -61,7 +62,9 @@ the run: take the value on the `model_gate:` line of
 wins over "the strongest model at `high`" for the two reviews, and over the model of the terminal line, in the
 `RULES.md`, `ORCHESTRATOR.md` and `HANDOFF.md` of such a run. The lenses of the two reviews inherit the session model,
 so the session model at the gate is the gate model. The gate runs on the strongest model only when the config or that
-line names it.
+line names it. One exception, for a run with no such line whose session cannot switch: when this session is on the
+model and effort of that run's own terminal line, they are the gate model and effort of the session. So a run that
+was started with its saved command can still finish.
 
 ## Input
 
@@ -157,15 +160,15 @@ Never fix checks 1 and 2 by yourself, and do not start another session.
 The session tools (`mcp__ccd_session_mgmt__*`) exist only in the desktop app. A run does not depend on them. When they are missing:
 
 1. **Do not stop for the model.** Helpers get their model and effort from their agent file or from your call. Only your own model is not pinned. A run that opens pull requests needs the review gate on the gate model ("The gate model"). With no session tools, the session cannot switch, so start it on that model (`claude --model <gate model alias> --effort <gate effort>`). The terminal line in "Start command" does this. A session on another model cannot run the gate, so it cannot open those pull requests.
-2. **Say what you know, in one line.** If the harness names the model of this session: "No session tools here. Running on <model>. I cannot read or change the effort." If it names none: "No session tools here. I cannot read the model or the effort of this session."
-3. **If the model is the one the terminal line in "Start command" names:** continue. **If it differs, or you do not know it:** print the terminal line from "Start command" in `ORCHESTRATOR.md`, in its own fenced block, with the words "To start on the right model next time, use this in a terminal." Then continue. Ask nothing. If the file has no terminal line (an older run folder), or its line names another model than the gate model, build it with the alias and the effort of the gate model:
+2. **Say what you know, in one line.** If the harness names the model of this session: "No session tools here. Running on <model> at <effort>. I cannot change them." `echo "$CLAUDE_EFFORT"` prints the effort. When it prints nothing, say "effort not known". If the harness names no model: "No session tools here. I cannot read the model of this session."
+3. **If the model and the effort are the gate model and effort ("The gate model"):** continue. **If one differs, or you do not know the model:** say that this session cannot run the review gate, so each group will stop as `blocked` before its pull request. Print the terminal line from "Start command" in `ORCHESTRATOR.md`, in its own fenced block, with the words "To start on the right model next time, use this in a terminal." Then continue. Ask nothing. If the file has no terminal line (an older run folder), or its line names another model or effort than the gate model and effort, build it with the alias and the effort of the gate model:
 
 ```
 claude --model <model alias> --effort <effort> "/ba-orchestration-run <project>/<run folder>"
 ```
 
    The model alias is the family name in lower case (`opus` for Opus 5.5; also `sonnet`, `fable`, `haiku`), or a full model name. The effort is `low`, `medium`, `high`, `xhigh` or `max`.
-4. **Record it.** In your first `STATE.md` line, write `orchestrator model: <model>, effort unknown`, or `orchestrator model unknown`.
+4. **Record it.** In your first `STATE.md` line, write `orchestrator model: <model>, effort <effort>` (`effort unknown` when you cannot read it), or `orchestrator model unknown`.
 5. **Helpers:** start each helper as a subagent. There are no side sessions here.
 6. **A new orchestrator session** (your context is large): you cannot start one here. Write `WORKLIST.md` and the stop block. Set this run's `QUEUE.md` row to `waiting`, with the "Start after" cell "now: the orchestrator's context was full". Release the lock, print the terminal line, and end.
 

@@ -1,0 +1,103 @@
+CHANGELOG.md
+  s_89c511a7f4a990::t_5f6a738965fef1 5,16,20,23-24,26,34-59
+README.md
+  s_89c511a7f4a990::t_ed7d7a38a96c51 50
+plugins/ba-orchestration/.claude-plugin/plugin.json
+  s_89c511a7f4a990::t_143baa40db9c1d 3
+plugins/ba-orchestration/README.md
+  s_89c511a7f4a990::t_3e477ff5206a5b 3,25-26,32-36,56-57,70-71,77,90-113,136,173,189,253,268-275
+plugins/ba-orchestration/agents/ba-builder.md
+  s_89c511a7f4a990::t_f786756fbfe437 18
+plugins/ba-orchestration/agents/ba-planner.md
+  s_89c511a7f4a990::t_63a8f1a55d5fb5 18
+plugins/ba-orchestration/agents/ba-run-verifier.md
+  s_89c511a7f4a990::t_46e55530c5ae07 7,19
+plugins/ba-orchestration/docs/FILES.md
+  s_89c511a7f4a990::t_46d012818b1ea0 20-21,46,55,72,99-101,114,119,125,161,173,254-256,272,294,300-301,304,359,387,457,468
+plugins/ba-orchestration/schema/builder-return.schema.json
+  s_89c511a7f4a990::t_05fa3cb4de3f51 97,105
+plugins/ba-orchestration/schema/verifier-return.schema.json
+  s_89c511a7f4a990::t_e7f6227924aa63 221-258
+plugins/ba-orchestration/scripts/ba_config.py
+  s_89c511a7f4a990::t_07a4bff88c30b7 8,24-38,41,51-61,68,92-118,163-165,185-186,189-195,210-270,350-353,385-463,566-572,586-593,613-643,650-651,658-667,671-673
+plugins/ba-orchestration/scripts/check_deps.py
+  s_89c511a7f4a990::t_9e3c26694a6339 7-15,28-29,36-38,50-51,55,60,70,80,88,96,134-142,160-163,192-198,203-204,209-265,268,270,300,303,306,317-320,322-327,329,349-350,354-360,367-375
+plugins/ba-orchestration/scripts/gate_record.py
+  s_89c511a7f4a990::t_b4850eb2d516e0 19-22,35-37,45,49-50,60,170-179,183-184,195-201,211-213,309,323,334,350,374
+plugins/ba-orchestration/scripts/handback.py
+  s_89c511a7f4a990::t_e8819cc59400fd 49-50,147-160,169,178-179,183-184,194,196,200,207,215,219-225,228,233,242-244,255,265-267,291-293,297-298,668,688-689,703-704,706-709,711-713,715,749-758,789-790,794,796,893-895
+plugins/ba-orchestration/scripts/plan_coverage.py
+  s_89c511a7f4a990::t_6580a45b9038e3 5,9-10,19-22,26-28,39,134-190,194-195,205-206,219-222,239-241,248-249,252-254,257-258,265,270-273,281-284,302,316-319,323
+plugins/ba-orchestration/scripts/run_snapshot.py
+  s_89c511a7f4a990::t_2026e9396a6dbb 12-13,57-58,194-198,201,244-249,252,255-261,313
+plugins/ba-orchestration/skills/ba-orchestration-gate/SKILL.md
+  s_89c511a7f4a990::t_750159d8559462 10,21-23,38-39,54,71-75,114-115,117-120,136-148,173-174,184-185,200-201,205-206,208-210,216,221
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_89c511a7f4a990::t_000dc3836ce577 26-28,71-74,162-175,177-178,203-204,228,234-237,264-279,287-288,305-308
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/BRIEF.md
+  s_89c511a7f4a990::t_f7d2b3d4d420f4 6,29
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/BRIEF.verifier.md
+  s_89c511a7f4a990::t_993e3cfb838867 4,6-7,23,25
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_89c511a7f4a990::t_f62bec043c1bdf 34,52-53,68,80,98-100,123-124,136-138,144,164,245-246,248,251
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_89c511a7f4a990::t_4ff7b295c97ba1 34,45,62,69,86-87,110-111,123-125,131,151,236-238,241
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/README.md
+  s_89c511a7f4a990::t_3dc60504e01c10 26
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_89c511a7f4a990::t_e2aeb76e24bf51 9-19,25-26,31,41,46,52,69,77-78,108,212
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/WORKLIST.md
+  s_89c511a7f4a990::t_103222fa3d4d49 15,17,19-21
+plugins/ba-orchestration/skills/ba-orchestration-run/SKILL.md
+  s_89c511a7f4a990::t_b1361ec8980956 22-25,43,55-56,58-59,96-97,114-115,127-128,132-137,235,248-249,254-255,264-265,269-270,279-281
+plugins/ba-orchestration/skills/ba-orchestration-setup/SKILL.md
+  s_89c511a7f4a990::t_12057f0522e599 18-19,119-127
+plugins/ba-orchestration/skills/ba-orchestration-setup/references/config.project.yml
+  s_89c511a7f4a990::t_a83ae3a883e580 6-7,21-58
+plugins/ba-orchestration/skills/ba-orchestration-setup/references/config.user.yml
+  s_89c511a7f4a990::t_807864e92f3ab4 22-38
+plugins/ba-orchestration/skills/ba-orchestration-status/SKILL.md
+  s_89c511a7f4a990::t_1c2452535b04c3 27-29,31-32,98,141-143
+tests/test_ba_config.py
+  s_89c511a7f4a990::t_d8db8b7b6c028c 6,20,77-95,160-246,310-313,316-339,436-599,706-722
+tests/test_check_deps.py
+  s_89c511a7f4a990::t_a92a79c1ef5ece 28-29,68-69,73,101,282,288-445
+tests/test_gate_record.py
+  s_89c511a7f4a990::t_4bd4fa2c3107f1 47,59-66,272-314,444-445,541-572
+tests/test_gate_wiring.py
+  s_89c511a7f4a990::t_30f762d0768f98 92-93,162,229-240
+tests/test_handback.py
+  s_89c511a7f4a990::t_e7bf30f3a29900 393,395,524-550,684-823
+tests/test_handoff.py
+  s_89c511a7f4a990::t_bcd9b3b64c6a5d 109-110
+tests/test_model_roles.py
+  s_89c511a7f4a990::t_c2b4ea42a4cac3 1-164
+tests/test_plan_coverage.py
+  s_89c511a7f4a990::t_a2fe88b9781467 226,244-441
+tests/test_plan_dir.py
+  s_89c511a7f4a990::t_19f8dd3606bcc7 1-182
+tests/test_run_snapshot.py
+  s_89c511a7f4a990::t_eca0c0b53d901a 201-248,304-311
+tests/test_stage_wiring.py
+  s_89c511a7f4a990::t_b2c0d93ba273da 1-116
+tests/test_verifier_reads.py
+  s_89c511a7f4a990::t_9fce00043e6f07 136-137
+tests/test_verify_step.py
+  s_89c511a7f4a990::t_ff732ac85b45f4 34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6cde83e16c79da53febd164a3ba6a453fcb7ab62",
+  "prompts": {},
+  "sessions": {
+    "s_89c511a7f4a990": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bb1de969-7015-4e2a-a1ff-39007d09f591",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

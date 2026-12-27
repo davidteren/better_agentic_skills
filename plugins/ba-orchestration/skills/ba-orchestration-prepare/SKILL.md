@@ -177,6 +177,11 @@ line. Do not use context retrieval or read the working files.
    model" to any group: the key applies to every group. A person who wants the stronger verifier for one group writes
    that note in the entry of the group under "Notes for each group". In "Why each model", name each group that would
    have got the note.
+   Then mark each group `routine` or `full`, with the rule in "Routine and full groups" of the `RULES.md` template.
+   You have no diff yet, so judge from the items and the files of steps 3 to 5. When you are not sure, write `full`.
+   Write it on the line "Review:" of the group under "Notes for each group", and in its builder brief. A routine
+   group runs one judging review (`routine_lenses`) and gets no verifier (`routine_verify`), unless the project file
+   says otherwise. Do not mark a group `routine` when its notes say "verify on the strongest model".
 7. **Write the run folder** `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` with `README.md`,
    `WORKLIST.md`, `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `returns/`, `briefs/` and
    `run-config.yml` (the lenses and stage skills of this run). The date is today.
@@ -194,7 +199,7 @@ line. Do not use context retrieval or read the working files.
      (take the shared files from "Files that more than one group changes"), and the stop rule (take the cap from
      the "Budget" table). A brief keeps no angle-bracket word.
    - Write `briefs/<group>-verifier.md` from `references/templates/BRIEF.verifier.md` for each group that gets a
-     planner. Fill every angle-bracket word. Its model line names the model and effort of the line "Verifier model
+     planner, also for a routine group, because the run can make it `full`. Fill every angle-bracket word. Its model line names the model and effort of the line "Verifier model
      and effort" in `WORKLIST.md`.
    - Take the gate commands, the review steps, the labels and the bots from the project's own rules.
    - Fill "Local services" in `RULES.md` from the CI services of step 1: one line for each service, or "CI runs
@@ -296,7 +301,7 @@ Use this table in steps 4 to 6. The numbers come from the author's first runs in
 ## Output
 
 1. One line: the run folder and how many items are in how many groups.
-2. A short table: group, items, plan model, build model. Below the table, write the verifier model, the gate model and the
+2. A short table: group, items, `routine` or `full`, plan model, build model. Below the table, write the verifier model, the gate model and the
    orchestrator model, and name each `model_` key that came from the config with its file.
 3. What is left out, and why. When `run-config.yml` holds other lenses than the default, or a stage skill, say them
    in one line.

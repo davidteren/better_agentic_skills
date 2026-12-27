@@ -122,6 +122,21 @@ class WriteAndCheckTest(Base):
         self.write_all(open_now="0,0,5,9")
         self.assertEqual(self.check().returncode, 0)
 
+    def test_a_routine_group_passes_with_one_judging_review_and_can_become_full(self):
+        """The calls of "Routine and full groups" in RULES.md, in order."""
+        place = self.run_with_lenses("ce-code-review, fit-review, cubic-loop\nroutine_lenses: ce-code-review")
+        self.write("--ran", "ce-code-review=0,0,1,0", "--skipped", "fit-review=routine group", place=place)
+        self.assertIn("no entry for the lens cubic-loop", self.check(place=place).stdout)
+        self.commit("the fix")  # the builder applies the finding, and its call runs no lens
+        self.write("--since", self.first, "--skipped", "cubic-loop=routine group", place=place)
+        passed = self.check(place=place)
+        self.assertEqual(passed.returncode, 0, passed.stdout + passed.stderr)
+        self.assertIn("skipped: fit-review: routine group", passed.stdout)
+        self.assertIn("skipped: cubic-loop: routine group", passed.stdout)
+        # The group becomes full: the lenses that were left out now have a real entry.
+        self.write("--ran", "fit-review=0,0,0,0", "--ran", "cubic-loop=0,0,0,0", place=place)
+        self.assertNotIn("skipped:", self.check(place=place).stdout)
+
     def test_two_sessions_add_lenses_to_one_record(self):
         self.write("--ran", "ce-code-review=0,0,1,0", "--ran", "fit-review=0,0,0,0")
         result = self.check()

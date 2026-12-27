@@ -102,6 +102,8 @@ stage_open_pr: gr-docs
 ```
 
 - **`review_lenses`** holds bare skill names with commas on one line. The list replaces the default list (`ce-code-review`, `fit-review`, `cubic-loop`). It does not add to it.
+- **`routine_lenses`** holds the lenses of a routine group. Default: `ce-code-review`. Each name must be in `review_lenses`. With a `review_lenses` list of your own and no `routine_lenses`, each group runs that whole list.
+- **`routine_verify`** (`true` or `false`, default `false`) says if a routine group gets a verifier.
 - `cubic-loop` is the builder's lens: the builder runs it, and it can commit fixes. Each other lens is a judging lens: the orchestrator runs it, and it only reports.
 - With no `cubic-loop` in the list, no lens reviews the commits that fix the findings. The record check passes and prints a `note:` line for each lens that looked at an earlier commit.
 - A lens or a stage skill must have a `SKILL.md` in your skills, in the skills of the project or in a plugin that is on. The dependency check shows a skill that is built into Claude Code as missing.
@@ -111,6 +113,23 @@ stage_open_pr: gr-docs
 - A missing lens can be skipped with a reason ("Run without a dependency"). A missing stage skill cannot be skipped: install it, or take its line out.
 - The prepare skill copies the settings into `run-config.yml` in the run folder. A later change of the project file does not reach that run.
 - `ba_config.py show` prints the lenses and the stage skills of the project. `ba_config.py run-settings --run <run folder>` prints those of a run.
+
+### Routine and full groups
+
+A **full** group runs every review lens and gets a verifier. A **routine** group runs one judging review (`ce-code-review`) and gets no `/fit-review`, no `/cubic-loop` and no verifier.
+
+A group is full when it is large (more than 400 changed lines or 10 files, without tests, docs, lock files and generated files), when it touches something sensitive (security, billing, personal data, stored data, a public contract, the CI or release setup), when it is risky, or when the rule gives no clear answer. "Routine and full groups" in the `RULES.md` of a run holds the exact rule.
+
+- The prepare skill marks each group in `WORKLIST.md`. Change the "Review:" line of a group before the run starts to choose for yourself.
+- The orchestrator checks the mark on the real diff. It can make a routine group full, and never the other way.
+- A P0 or P1 finding makes a routine group full: `/fit-review` runs too, `/cubic-loop` reviews the fixes, and a verifier checks the pull request.
+- Known limit: when a routine group has only P2 and P3 findings, no lens reviews the commits that fix them.
+- To run every review on every group, as before version 0.11.0, put this in `.ba-orchestration.yml`:
+
+```yaml
+routine_lenses: ce-code-review, fit-review, cubic-loop
+routine_verify: true
+```
 
 ### Known limit: two review skills hang inside a helper
 

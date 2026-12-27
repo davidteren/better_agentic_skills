@@ -30,17 +30,23 @@ The prepare skill reads them when a run is prepared.
 `plan_dir` names a folder inside the repository, for a copy of each group's plan. It is valid in
 the project file only and has no default. The prepare skill reads it when a run is prepared.
 
-Five more keys are valid in the project file only. `review_lenses` names the review skills that
+These keys are valid in the project file only. `review_lenses` names the review skills that
 the gate of a run must run (default: ce-code-review, fit-review, cubic-loop). `stage_plan`,
 `stage_build`, `stage_verify` and `stage_open_pr` each name one skill for the main work of
-that stage (default: the built-in steps). The prepare skill freezes the five values of a run
+that stage (default: the built-in steps). The prepare skill freezes these values of a run
 into run-config.yml in the run folder (write-run). The scripts of the run read that file, so
 a later change of the project file does not change a run. A run folder with no run-config.yml
 uses the defaults. A run-config.yml with no review_lenses line is not valid.
 
+`routine_lenses` and `routine_verify` are valid in the project file only, and write-run freezes them too.
+`routine_lenses` names the lenses of a routine group (RULES.md of a run says which group is routine). Each
+one must be in review_lenses. The default is ce-code-review, and the whole list when the project has a
+review_lenses line of its own. `routine_verify` (true or false, default false) says if a routine group
+gets a verifier. A run-config.yml with no routine_lenses line runs every lens for each group.
+
 The files use a small part of YAML: one `key: value` per line, comments with `#`,
 `true` or `false`, and strings with or without quotes. No nesting and no lists.
-`review_lenses` takes names with commas on one line.
+`review_lenses` and `routine_lenses` take names with commas on one line.
 
   ba_config.py folder [--cwd DIR]          print the orchestration folder
   ba_config.py show [--cwd DIR]            print each setting, its value and its source
@@ -101,12 +107,17 @@ MODEL_ALIASES = ("fable", "opus", "sonnet", "haiku")
 PLAN_DIR_KEY = "plan_dir"
 LENSES_KEY = "review_lenses"
 STAGE_KEYS = ("stage_plan", "stage_build", "stage_verify", "stage_open_pr")
-RUN_KEYS = {LENSES_KEY} | set(STAGE_KEYS)  # write-run freezes these into the run folder
+ROUTINE_LENSES_KEY = "routine_lenses"
+ROUTINE_VERIFY_KEY = "routine_verify"
+LIST_KEYS = (LENSES_KEY, ROUTINE_LENSES_KEY)
+# write-run freezes these into the run folder
+RUN_KEYS = set(LIST_KEYS) | {ROUTINE_VERIFY_KEY} | set(STAGE_KEYS)
 USER_KEYS = {FOLDER_KEY, HANDOFF_KEY} | set(MODEL_KEYS)
 PROJECT_KEYS = {FOLDER_KEY, HANDOFF_KEY, PLAN_DIR_KEY} | RUN_KEYS | set(RULE_SWITCHES) | set(MODEL_KEYS)
 
 # The one list of the default lens names. Every other script reads it from here.
 DEFAULT_REVIEW_LENSES = ("ce-code-review", "fit-review", "cubic-loop")
+DEFAULT_ROUTINE_LENSES = ("ce-code-review",)  # one judging review for a small or medium pull request
 BUILDER_LENS = "cubic-loop"  # it edits and commits, so only the builder runs it
 FIT_LENS = "fit-review"
 PLANNER_FIT_TOOLS = ("fit-plan-assist", "fit-validate-plan")
@@ -186,7 +197,7 @@ def _value(text, key, path, number):
         value, quoted = text[1:end], True
     else:
         value, quoted = text.split(" #", 1)[0].strip(), False
-    if key in RUN_KEYS:
+    if key in RUN_KEYS and key != ROUTINE_VERIFY_KEY:
         return _skills(value, key, path, number)
     if not value:
         raise ConfigError(path, number, "the key '%s' has no value" % key)
@@ -197,7 +208,7 @@ def _value(text, key, path, number):
         return value
     if key == PLAN_DIR_KEY:
         return _plan_dir(value, quoted, path, number)
-    if key in RULE_SWITCHES or key == HANDOFF_KEY:
+    if key in RULE_SWITCHES or key in (HANDOFF_KEY, ROUTINE_VERIFY_KEY):
         if quoted or value not in ("true", "false"):
             raise ConfigError(path, number, "'%s' takes true or false with no quotes, not '%s'" % (key, value))
         return value == "true"
@@ -235,10 +246,11 @@ def _plan_dir(value, quoted, path, number):
 
 
 def _skills(value, key, path, number):
-    """Read the value of a run key: a tuple of names for review_lenses, one name for a stage key."""
-    if not value and key == LENSES_KEY:
-        raise ConfigError(path, number, "'review_lenses' has no value. Write the names on one line with commas, "
-                                        "for example: review_lenses: ce-code-review, gr-verify")
+    """Read the value of a run key: a tuple of names for a list of lenses, one name for a stage key."""
+    example = "for example: %s: ce-code-review, gr-verify" % key
+    if not value and key in LIST_KEYS:
+        raise ConfigError(path, number, "'%s' has no value. Write the names on one line with commas, %s"
+                          % (key, example))
     if not value:
         raise ConfigError(path, number, "the key '%s' has no value" % key)
     if value in ("true", "false"):
@@ -250,17 +262,15 @@ def _skills(value, key, path, number):
                                             "built-in steps")
         return _skill_name(value, path, number)
     if value.startswith("["):
-        raise ConfigError(path, number, "'review_lenses' takes names with commas and no brackets, for example: "
-                                        "review_lenses: ce-code-review, gr-verify")
+        raise ConfigError(path, number, "'%s' takes names with commas and no brackets, %s" % (key, example))
     if any(len(part.split()) > 1 for part in value.split(",")):
-        raise ConfigError(path, number, "'review_lenses' takes names with commas between them, for example: "
-                                        "review_lenses: ce-code-review, gr-verify")
+        raise ConfigError(path, number, "'%s' takes names with commas between them, %s" % (key, example))
     names = []
     for name in (part.strip() for part in value.split(",")):
         if not name:
-            raise ConfigError(path, number, "'review_lenses' has an empty name. Take the extra comma out")
+            raise ConfigError(path, number, "'%s' has an empty name. Take the extra comma out" % key)
         if _skill_name(name, path, number) in names:
-            raise ConfigError(path, number, "'review_lenses' names '%s' twice" % name)
+            raise ConfigError(path, number, "'%s' names '%s' twice" % (key, name))
         names.append(name)
     return tuple(names)
 
@@ -356,6 +366,8 @@ def load(cwd):
     settings[PLAN_DIR_KEY] = ("", "default")
     settings[LENSES_KEY] = (DEFAULT_REVIEW_LENSES, "default")
     settings.update({key: (None, "default") for key in STAGE_KEYS})
+    settings[ROUTINE_LENSES_KEY] = (None, "default")  # routine_of_project works out the default
+    settings[ROUTINE_VERIFY_KEY] = (False, "default")
     for key, value in read_file(user_path(), USER_KEYS).items():
         settings[key] = (value, "user")
     project = project_path(cwd)
@@ -403,10 +415,31 @@ def required_tools(lenses):
     return tuple(lenses) + (PLANNER_FIT_TOOLS if FIT_LENS in lenses else ())
 
 
+def routine_lenses(names, lenses, path):
+    """Return the lenses of a routine group, in the order of lenses. Raise ConfigError for a name that is not in lenses."""
+    for name in names:
+        if name not in lenses:
+            raise ConfigError(path, 0, "'%s' names '%s', and that is not one of the review lenses (%s)"
+                              % (ROUTINE_LENSES_KEY, name, ", ".join(lenses)))
+    return tuple(name for name in lenses if name in names)
+
+
+def routine_of_project(loaded, cwd):
+    """Return the lenses of a routine group from the result of load. A review_lenses line of the project's own
+    holds for every group, so with one the default is that whole list."""
+    names, lenses = loaded[ROUTINE_LENSES_KEY][0], loaded[LENSES_KEY][0]
+    if names is None:
+        names = DEFAULT_ROUTINE_LENSES if loaded[LENSES_KEY][1] == "default" else lenses
+    return routine_lenses(names, lenses, project_path(cwd) or PROJECT_FILE)
+
+
 def settings_of_project(cwd):
-    """Return {key: value} for review_lenses (a tuple) and each stage key (a name or None), from the config files."""
-    settings = load(cwd)
-    return {key: settings[key][0] for key in (LENSES_KEY,) + STAGE_KEYS}
+    """Return {key: value} from the config files: a tuple for each list of lenses, a name or None for each stage
+    key, and True or False for routine_verify."""
+    loaded = load(cwd)
+    settings = {key: loaded[key][0] for key in RUN_KEYS}
+    settings[ROUTINE_LENSES_KEY] = routine_of_project(loaded, cwd)
+    return settings
 
 
 def run_config_path(run):
@@ -431,7 +464,11 @@ def settings_of_run(run):
                                    "The default is: %s: %s" % (LENSES_KEY, ", ".join(DEFAULT_REVIEW_LENSES)))
     settings = dict.fromkeys(STAGE_KEYS)
     settings[LENSES_KEY] = DEFAULT_REVIEW_LENSES
+    settings[ROUTINE_VERIFY_KEY] = False
     settings.update(values)
+    # An older run has no such line, and its rules know no routine group: every lens holds for each group.
+    settings[ROUTINE_LENSES_KEY] = routine_lenses(values.get(ROUTINE_LENSES_KEY, settings[LENSES_KEY]),
+                                                  settings[LENSES_KEY], path)
     return settings
 
 
@@ -447,6 +484,8 @@ def write_run(cwd, run):
              "# prepared, from the project file .ba-orchestration.yml. The scripts of the run read this file.",
              "# To change a value for this run, edit this file before the run starts. Keep the review_lenses line.",
              "%s: %s" % (LENSES_KEY, ", ".join(settings[LENSES_KEY]))]
+    lines += ["%s: %s" % (ROUTINE_LENSES_KEY, ", ".join(settings[ROUTINE_LENSES_KEY])),
+              "%s: %s" % (ROUTINE_VERIFY_KEY, _shown(settings[ROUTINE_VERIFY_KEY]))]
     lines += ["%s: %s" % (key, settings[key]) for key in STAGE_KEYS if settings[key]]
     try:
         _write_new(path, "\n".join(lines) + "\n")
@@ -455,11 +494,21 @@ def write_run(cwd, run):
     return path, True
 
 
+def _shown(value):
+    """Return a setting as the config files write it."""
+    if isinstance(value, bool):
+        return str(value).lower()
+    return ", ".join(value) if isinstance(value, tuple) else value or BUILT_IN
+
+
 def not_applied(cwd, run):
     """Say which project settings a kept run-config.yml does not hold, or return None when both agree."""
     kept, wanted = settings_of_run(run), settings_of_project(cwd)
-    changed = ["%s: %s" % (key, ", ".join(wanted[key]) if key == LENSES_KEY else wanted[key] or BUILT_IN)
-               for key in (LENSES_KEY,) + STAGE_KEYS if kept[key] != wanted[key]]
+    keys = [LENSES_KEY] + list(STAGE_KEYS) + [ROUTINE_VERIFY_KEY]
+    # With all lenses for a routine group on both sides, a change of review_lenses says it already.
+    if any(one[ROUTINE_LENSES_KEY] != one[LENSES_KEY] for one in (kept, wanted)):
+        keys.insert(1, ROUTINE_LENSES_KEY)
+    changed = ["%s: %s" % (key, _shown(wanted[key])) for key in keys if kept[key] != wanted[key]]
     if not changed:
         return None
     return ("Not applied: the project file now gives %s. This run keeps %s. To use the new values, edit that file, "
@@ -622,7 +671,7 @@ def run_settings(run, cwd):
         source = str(path) if path.exists() else "default (no %s in %s)" % (RUN_CONFIG_FILE, path.parent)
     else:
         loaded = load(cwd)
-        settings = {key: loaded[key][0] for key in RUN_KEYS}
+        settings = settings_of_project(cwd)
         source = str(project_path(cwd)) if any(loaded[key][1] == "project" for key in RUN_KEYS) else "default"
     print("source: %s" % source)
     for name in gate_order(settings[LENSES_KEY]):
@@ -631,6 +680,9 @@ def run_settings(run, cwd):
                               else "second opinion (%s is not a lens)" % FIT_LENS))
     for key in STAGE_KEYS:
         print("%s: %s" % (key, settings[key] or BUILT_IN))
+    for name in gate_order(settings[ROUTINE_LENSES_KEY]):
+        print("routine lens: %s" % name)
+    print("routine verify: %s" % _shown(settings[ROUTINE_VERIFY_KEY]))
 
 
 def _about_lenses(lenses):
@@ -652,7 +704,8 @@ def show(cwd):
     project = project_path(cwd)
     print("Project file: %s" % (("%s%s" % (project, "" if project.is_file() else " (none)")) if project
                                 else "(not in a main checkout)"))
-    for key in ([FOLDER_KEY, HANDOFF_KEY, PLAN_DIR_KEY, LENSES_KEY] + list(STAGE_KEYS) + list(MODEL_KEYS)
+    for key in ([FOLDER_KEY, HANDOFF_KEY, PLAN_DIR_KEY] + list(LIST_KEYS) + [ROUTINE_VERIFY_KEY] + list(STAGE_KEYS)
+                + list(MODEL_KEYS)
                 + list(RULE_SWITCHES)):
         value, source = settings[key]
         shown = str(value).lower() if isinstance(value, bool) else value
@@ -666,6 +719,11 @@ def show(cwd):
                      "A change applies to the next run you prepare.")
         elif key == LENSES_KEY:
             shown, about = ", ".join(value), _about_lenses(value)
+        elif key == ROUTINE_LENSES_KEY:
+            shown = ", ".join(routine_of_project(settings, cwd))
+            about = " The lenses of a routine group. RULES.md of a run says which group is routine."
+        elif key == ROUTINE_VERIFY_KEY:
+            about = " When true, a routine group gets a verifier too."
         elif key in STAGE_KEYS:
             shown, about = value or BUILT_IN, STAGE_USE[key] if value else ""
         elif key in MODEL_KEYS:

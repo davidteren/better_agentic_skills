@@ -47,6 +47,7 @@ The row "The reviews of one group" covers the agents that the top-level reviews 
 
 ### <id and name>
 
+- Review: <`routine`, or `full` with the reason; "Routine and full groups" in `RULES.md` has the rule>
 - <what the items are, the code area, what to watch, a condition if the status is `waiting`>
 
 ## Files that more than one group changes

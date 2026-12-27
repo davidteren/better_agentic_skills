@@ -1,0 +1,33 @@
+.claude-plugin/marketplace.json
+  s_d789bc62ca7e65::t_56f68e1481b0e4 16
+README.md
+  s_d789bc62ca7e65::t_9ffe25c5f781b5 26
+docs/index.html
+  s_d789bc62ca7e65::t_901e39d09efadd 571
+plugins/ba-project/.claude-plugin/plugin.json
+  s_d789bc62ca7e65::t_33eb2c9aca2f53 4
+plugins/ba-project/CHANGELOG.md
+  s_d789bc62ca7e65::t_99fde2ae2b5412 11-12
+plugins/ba-project/README.md
+  s_d789bc62ca7e65::t_19580a4a1b198c 11,28-29
+plugins/ba-project/skills/ba-project-principles/SKILL.md
+  s_d789bc62ca7e65::t_ff672532630308 1-84
+tests/test_project_skills.py
+  s_d789bc62ca7e65::t_2b7ca6c2d31d25 57-74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "499d19a2c08787e6b2350b38fb538d078fad40f4",
+  "prompts": {},
+  "sessions": {
+    "s_d789bc62ca7e65": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b9b50aad-6476-4321-b545-a6ec06f77dbe",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -9,6 +9,11 @@
       "name": "ba-orchestration",
       "source": "./plugins/ba-orchestration",
       "description": "Orchestrated runs: prepare a batch of work, run it with one orchestrator (plan high, build lower), and see the status of every run."
+    },
+    {
+      "name": "ba-project",
+      "source": "./plugins/ba-project",
+      "description": "Set up a project for agents, one skill at a time: a verify skill written from steps that ran."
     }
   ]
 }

@@ -1,0 +1,9 @@
+{
+  "name": "ba-project",
+  "version": "0.1.0",
+  "description": "Set up a project for agents, one skill at a time. Writes a verify skill from steps that ran. You start each skill by hand and review what it wrote.",
+  "author": {
+    "name": "davidteren"
+  },
+  "license": "MIT"
+}

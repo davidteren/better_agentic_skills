@@ -18,6 +18,12 @@ The first plugin is `ba-orchestration`. It runs a batch of work (a release, a se
 | `ba-orchestration-learn` | Collects the lessons of a run, groups the findings that repeat, and proposes a lasting change for each. It posts nothing without your yes in that session. |
 | `ba-orchestration-land` | Lands the pull requests of a run in order. It checks each one, and merges it with a merge commit only on your typed yes in that session. |
 
+The second plugin is `ba-project`. It sets up one project so agents can work in it. It does not need `ba-orchestration`. You start each skill by hand and review what it wrote. Details: [plugins/ba-project/README.md](plugins/ba-project/README.md).
+
+| Skill | What it does |
+|---|---|
+| `/ba-project:ba-project-verify` | Runs the app, then writes a `verify` skill for the project from the steps that worked. |
+
 ## Why
 
 The skills started in the author's private `better_agentic` repository, mixed with personal session data. This public repository holds the skills without that data. Other plugins can join the same marketplace.
@@ -29,6 +35,12 @@ Add the marketplace and install the plugin in Claude Code:
 ```sh
 claude plugin marketplace add davidteren/better_agentic_skills
 claude plugin install ba-orchestration@better-agentic-skills
+```
+
+To set up a project for agents, install the second plugin. You can install it without the first one:
+
+```sh
+claude plugin install ba-project@better-agentic-skills
 ```
 
 ## Built for Claude Code
@@ -109,6 +121,7 @@ A run never merges into your main branch and never pushes to it. It never force-
 | `plugins/ba-orchestration/scripts/` | Standard-library scripts a run uses. See the list below. |
 | `plugins/ba-orchestration/schema/` | The hand-back schemas for planners, builders and verifiers |
 | `plugins/ba-orchestration/agents/` | The `ba-planner`, `ba-builder` and `ba-run-verifier` agent files for helpers |
+| `plugins/ba-project/` | The project setup skills, with their own README and changelog |
 | `evals/orchestration/` | A sample project and a fixture run folder for checks with no model |
 | `tests/` | Checks for the manifests, the skills, the agents, the config script and the rule text (standard library only) |
 
@@ -155,7 +168,7 @@ Each run learns from its own reviews. At the close of a run, the learn skill (`/
 
 ## Changes
 
-See [CHANGELOG.md](CHANGELOG.md).
+See [CHANGELOG.md](CHANGELOG.md) for `ba-orchestration` and [plugins/ba-project/CHANGELOG.md](plugins/ba-project/CHANGELOG.md) for `ba-project`.
 
 ## Origin
 

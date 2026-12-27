@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A Claude Code plugin marketplace for the better_agentic skills that are ready to share. The first plugin is `ba-orchestration` (orchestrated runs). See [README.md](README.md).
+A Claude Code plugin marketplace for the better_agentic skills that are ready to share. The plugins are `ba-orchestration` (orchestrated runs) and `ba-project` (project setup skills). See [README.md](README.md).
 
 ## Setup and test commands
 
@@ -32,7 +32,7 @@ There is no install step. Scripts and tests use the Python standard library only
 | `evals/orchestration/` | A sample project and a fixture run folder for checks with no model |
 | `tests/` | Checks for the manifests, the skills, the agents, the config script and the rule text |
 | `docs/` | The GitHub Pages website: one static `index.html` and a `.nojekyll` file |
-| `CHANGELOG.md` | One section per plugin version |
+| `CHANGELOG.md` | One section per `ba-orchestration` version. `ba-project` has its own in `plugins/ba-project/` |
 | `LICENSE` | The MIT licence (a copy is in `plugins/ba-orchestration/`) |
 
 ## Repo rules
@@ -43,7 +43,7 @@ There is no install step. Scripts and tests use the Python standard library only
 - **No personal data.** No prompt text, client names, private paths beyond `~/Projects/...`, or secrets. Session data stays in the private `better_agentic` repo.
 - **Skill names.** Every skill starts with `ba-`. Orchestration skills start with `ba-orchestration-`. An agent file in `plugins/<plugin>/agents/` starts with `ba-`, and its `name` equals the file name.
 - **Issues.** Track work in this repository's issues. Issue #5 lists the open decisions from the first run. Older history (better_agentic issue #110 and its sub-issues) is in the owner's private `better_agentic` repository, which a public reader cannot open.
-- **Bump the plugin version** in `plugin.json` when a skill changes behaviour, and add a line for it to `CHANGELOG.md`.
+- **Bump the plugin version** in `plugin.json` when a skill changes behaviour, and add a line for it to the changelog of that plugin.
 
 <!-- shared-baseline:v1 -->
 ## Shared baseline

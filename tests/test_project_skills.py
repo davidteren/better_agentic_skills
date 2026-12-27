@@ -1,0 +1,59 @@
+"""The rules that the skills of the ba-project plugin must keep."""
+
+import json
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PLUGIN = ROOT / "plugins" / "ba-project"
+
+
+def skill(name):
+    """The frontmatter and the body of a skill, each as one line, so a line break cannot hide a rule."""
+    text = (PLUGIN / "skills" / name / "SKILL.md").read_text(encoding="utf-8")
+    _, head, body = text.split("---\n", 2)
+    return head, " ".join(body.split())
+
+
+class ProjectSkillTest(unittest.TestCase):
+    def assert_rules(self, name, rules):
+        _, body = skill(name)
+        for rule in rules:
+            with self.subTest(rule=rule):
+                self.assertIn(rule, body)
+
+    def test_plugin_is_complete(self):
+        for name in ("README.md", "CHANGELOG.md"):
+            self.assertTrue((PLUGIN / name).is_file(), name)
+        self.assertEqual((PLUGIN / "LICENSE").read_text(), (ROOT / "LICENSE").read_text())
+        version = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text())["version"]
+        self.assertIn("## " + version, (PLUGIN / "CHANGELOG.md").read_text())
+
+    def test_every_skill_is_started_by_hand_and_listed(self):
+        names = [p.parent.name for p in sorted(PLUGIN.glob("skills/*/SKILL.md"))]
+        self.assertTrue(names)
+        for name in names:
+            with self.subTest(skill=name):
+                self.assertIn("disable-model-invocation: true\n", skill(name)[0])
+                self.assertIn("/ba-project:" + name, (PLUGIN / "README.md").read_text())
+                self.assertIn("`%s`" % name, (PLUGIN / "CHANGELOG.md").read_text())
+                self.assertIn("ba-project:" + name, (ROOT / "README.md").read_text())
+
+    def test_verify_rules(self):
+        self.assert_rules("ba-project-verify", [
+            "Run each step in this session before you write it down.",
+            "Leave out a step that did not run, and name it in the report with the reason.",
+            "**Never write over a `verify` skill.**",
+            "Show the diff between it and your version, and ask.",
+            "Never write a password, token or key into the skill",
+            "Name the seed file or the example settings file that holds it.",
+            "With more than one, each app gets its own at `<app folder>/.claude/skills/verify/`.",
+            "The new skill names it and does not copy what it does.",
+            "Choose 2 to 5 paths",
+            "write no skill and report why",
+            "**Stop** it from a new shell, and check that it stopped.",
+        ])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -433,7 +433,9 @@ def recorded_state(runs_path, record):
     It is "other-numbers" when the call and the line both hold a cost number of the helper's notice
     (context_tokens, tool_uses, duration_ms) and one differs from the line with this ended_at: one hand-back
     has one notice, so this is another hand-back that kept its ended_at.
+    Each line is read before the answer: a line that is the same wins over an earlier line that is not.
     """
+    found = None
     for line in read_lines(runs_path):
         if (line.get("group"), line.get("role"), line.get("ended_at")) != (
                 record.get("group"), record.get("role"), record.get("ended_at")):
@@ -443,11 +445,12 @@ def recorded_state(runs_path, record):
         old_id = line.get("helper_id")
         new_id = record.get("helper_id")
         if new_id is not None and old_id != new_id:
-            return "earlier-helper", old_id
-        if other_notice(record, line):
-            return "other-numbers", old_id
-        return "same", old_id
-    return "new", None
+            found = found or ("earlier-helper", old_id)
+        elif other_notice(record, line):
+            found = found or ("other-numbers", old_id)
+        else:
+            return "same", old_id
+    return found or ("new", None)
 
 
 _runs_lock_depth = threading.local()

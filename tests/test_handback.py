@@ -788,6 +788,9 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertEqual(handback.recorded_state(runs, dict(line, tool_uses=None)), ("same", "a1b2c3"))
         self.assertEqual(handback.recorded_state(runs, dict(line, helper_id="z9y8x7", context_tokens=180000)),
                          ("earlier-helper", "a1b2c3"))
+        later = dict(line, context_tokens=180000)
+        runs.write_text(json.dumps(line) + "\n" + json.dumps(later) + "\n")
+        self.assertEqual(handback.recorded_state(runs, later), ("same", "a1b2c3"))
 
     def test_the_rule_text_names_a_kept_ended_at_with_other_numbers(self):
         rules = (T / "RULES.md").read_text(encoding="utf-8")

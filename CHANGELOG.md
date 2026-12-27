@@ -2,23 +2,51 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
-## 0.9.2 (24 Dec 2026)
+## 0.11.2 (27 Dec 2026)
 
 The gate record check refuses a commit when its record names no review of that commit (issues #85 and #83).
 
-- `gate_record.py check` refuses (exit 1) when no lens that ran looked at the checked commit (issue #85). Before, it passed and printed only `note:` lines. A record that holds only reviews of earlier commits now needs a review of its own commit. This is the case when a fix followed the judging reviews and the review of the new commits is waived. A record that passed with 0.9.1 can now be refused. To pass that head, run the gate skill on it at the top level of a session, with a lens that is not skipped. For a head of a run, give `run:<run folder>` and `base:<base branch>`: without `run:`, the record goes to another folder and the check of the run does not find it.
+- `gate_record.py check` refuses (exit 1) when no lens that ran looked at the checked commit (issue #85). Before, it passed and printed only `note:` lines. A record that holds only reviews of earlier commits now needs a review of its own commit. This is the case when a fix followed the judging reviews and the review of the new commits is waived. A record that passed with 0.11.1 can now be refused. To pass that head, run the gate skill on it at the top level of a session, with a lens that is not skipped. For a head of a run, give `run:<run folder>` and `base:<base branch>`: without `run:`, the record goes to another folder and the check of the run does not find it.
 - The gate skill and the record check of a run use the scripts of the installed plugin, also with `run:` (issue #85). The copy in `tools/scripts/` of the run folder is not used for the gate, because each helper of the run can write there. The run rules name the folder as `<plugin scripts>`. The land skill no longer names a stop for a run folder with no gate script.
 - The orchestrator runs the two judging reviews a second time in two cases (issue #83): no lens looked at the pushed head, or the commits after the judging reviews are large (a new code file, more than about 50 lines of code, or a public contract change). A review that `DECISIONS.md` waives does not run again, and there is no second time when both are waived. The second case counts one time for each group. It looks for both cases before it opens the pull request, and again when the builder returns with the pull request open.
 - In a run with its own lenses and no `cubic-loop`, the check also refuses the head with the fixes, until a judging lens looks at it. In 0.9.0 it passed with a `note:` line.
-- A run that was prepared before 0.9.2 keeps its own `ORCHESTRATOR.md` and `RULES.md`. Its rules still name the copy in `tools/scripts/` for the record check. The run skill tells the orchestrator to use the script of the installed plugin in its place. Its orchestrator has no rule for a second judging run. When its check refuses with "no lens looked at this commit", run the gate skill on that head at the top level of a session, with `run:<run folder>`, `base:<base branch>`, `lenses:judging` and the `skip:` of a waived review.
+- A run that was prepared before 0.11.2 keeps its own `ORCHESTRATOR.md` and `RULES.md`. Its rules still name the copy in `tools/scripts/` for the record check. The run skill tells the orchestrator to use the script of the installed plugin in its place. Its orchestrator has no rule for a second judging run. When its check refuses with "no lens looked at this commit", run the gate skill on that head at the top level of a session, with `run:<run folder>`, `base:<base branch>`, `lenses:judging` and the `skip:` of a waived review.
+- A routine group follows the same rule: when the builder commits a fix, the orchestrator runs `/ce-code-review` a second time on it. This closes the known limit of 0.11.0 for a run with a judging lens. It costs one more review for each such group.
 
-## 0.9.1 (24 Dec 2026)
+## 0.11.1 (27 Dec 2026)
 
 Prepare and state fixes (issues #69, #98 and #79).
 
 - The prepare skill makes the run folder with a plain `mkdir` before it writes any file of the run (issue #69). If the name exists, the old folder stays as it is, and the new run gets `-2`, then `-3`, at the end of its name. The skill says so in one line and does not ask. A row of the old folder in `QUEUE.md` stays, and the new row names the old folder.
 - The builder brief asks for the tests that reviewers most often find missing (issue #98): for each rule of the code that the builder adds or changes, a test that fails when that rule breaks, and the error path and the empty case, before it hands back. The retro counts the review findings that asked for a missing test, so the runs can be compared.
 - `runstate.py status` prints a `handoff:` line (issue #79): the age of `HANDOFF.md`, or that it is missing, empty or unreadable. It adds `-> old: STATE.md changed after it` when `STATE.md` changed after the file. With the setting `handoff: false` there is no such line. The status skill shows the same. The run skill adds no `STATE.md` line after the last `HANDOFF.md`, so a finished run does not look old. The run pane does not show the line.
+
+## 0.11.0 (27 Dec 2026)
+
+A routine pull request gets one judging review, not the whole relay.
+
+- Each group of a run is `routine` or `full`. The new section "Routine and full groups" in `RULES.md` holds the rule: large, sensitive, risky or not clear means full.
+- **Changed default.** A routine group runs `/ce-code-review` only. It gets no `/fit-review`, no `/cubic-loop` and no verifier, and it ends as `pr-open #N (not verified: routine)`. A full group runs as before.
+- New project keys: `routine_lenses` (default `ce-code-review`) and `routine_verify` (default `false`). To run every review on each group, set `routine_lenses: ce-code-review, fit-review, cubic-loop` and `routine_verify: true`.
+- A project with its own `review_lenses` line keeps that whole list for every group, unless it sets `routine_lenses`.
+- `routine_lenses: cubic-loop` alone is refused when the run has a judging lens. When `DECISIONS.md` waives each judging lens of a routine group, the group is full.
+- The orchestrator checks the mark on the real diff and can make a routine group full. A P0 or P1 finding does that too: the lenses that were left out then run, `/cubic-loop` reviews the fixes, and the group gets a verifier.
+- `write-run` writes both keys into `run-config.yml`, and `run-settings` prints them. A run that an older version prepared has no such lines, so each of its groups runs every lens.
+- The run pane shows no problem for a lens that a routine group leaves out.
+- Known limit: when a routine group has only P2 and P3 findings, no lens reviews the commits that fix them (issue #103).
+
+## 0.10.0 (27 Dec 2026)
+
+The judging reviews before a pull request run on a model that you choose, and the default is no longer the strongest model (the review-model part of issue #128).
+
+- New config key `model_gate`, valid in the user file and the project file: `fable`, `opus`, `sonnet` or `haiku`. The default is `opus`. `ba_config.py show` prints it.
+- **Changed default.** `/ce-code-review` and `/fit-review`, with the agents that they start, ran on the strongest model at `high`. They now run on `model_gate` at `high`. To keep the old behaviour, set `model_gate: fable`.
+- **Changed terminal start.** The terminal line in "Start command" started the whole run on the strongest model at `high`. It now starts on the gate model at `high`.
+- The prepare skill writes the new line "Gate model and effort" into `WORKLIST.md`. To change the gate for one run, change that line and the terminal line in `ORCHESTRATOR.md`.
+- A run that an older version prepared has no such line. The run skill then takes `model_gate` from the config, also where the `RULES.md`, `ORCHESTRATOR.md` or `HANDOFF.md` of that run says "the strongest model".
+- An older run whose session cannot switch may still judge on the model and effort of its own saved terminal line.
+- A session that cannot switch, or whose switch is refused, runs the gate only when it is on the gate model and effort already. It reads the effort from `$CLAUDE_EFFORT`. Else the group is `blocked` with the terminal line, as before.
+- Planning does not change: a planner still runs on the strongest model at `high`, unless `model_planner` names another.
 
 ## 0.9.0 (24 Dec 2026)
 
@@ -45,6 +73,8 @@ A project can name its own review lenses and one skill for each stage of a run. 
 - The prepare skill writes a configured model into the "Plan" and "Build" cells of `WORKLIST.md`, into the new line "Verifier model and effort", into the briefs and into "Start command". With `model_verifier` set, the prepare skill adds the note "verify on the strongest model" to no group.
 - The orchestrator passes the model of `WORKLIST.md` on each planner, builder and verifier start, and keeps the model line of the brief equal to it, so `runs.jsonl` names the model that `WORKLIST.md` names for that start. A model that a helper start refuses stops the group with a note that names the way back. The orchestrator never picks another model itself.
 - A run that was prepared before this version keeps its own `ORCHESTRATOR.md`, and its `WORKLIST.md` has no verifier line.
+- When the usage of the planning model is low (80%) or out, the run asks one question at the start: plan on the model one tier lower at `high` or `xhigh`, use the planning model until it runs out, or wait. With no answer, the run keeps the planning model until it runs out. When the limit comes in the middle, the run continues on the lower model at `high`, unless you chose to wait or that model is out too. Before, a group with `wait` stopped the run.
+- Each plan of the lower model gets a row in the new file `PLAN-CHECKS.md` in the orchestration folder. Each start, the last message of a run and the status skill remind you to check it when the planning model is back.
 
 ## 0.8.23 (23 Dec 2026)
 

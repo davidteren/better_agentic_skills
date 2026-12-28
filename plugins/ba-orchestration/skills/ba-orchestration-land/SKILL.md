@@ -62,8 +62,7 @@ only in step 10.
 
 The gate call below is `/ba-orchestration-gate` with `worktree:<worktree>`, `base:<main>` and
 `run:<run>`. Always give `run:`. Without it, the gate writes its record outside the run folder, and `status` does
-not find it. If the gate stops because the run folder has no gate script (a run that was prepared before version
-0.8.20), show its message. The owner then has only the other way of rule 6.
+not find it.
 
 The gate reads the head commit of the worktree, and `status` reads the head commit on GitHub. Before the gate call,
 run `git -C '<worktree>' pull --ff-only origin '<head branch of N>'`. If it fails, stop and tell the owner. After the

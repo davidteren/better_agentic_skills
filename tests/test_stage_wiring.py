@@ -63,7 +63,7 @@ class StageWiringTest(unittest.TestCase):
             words = [
                 "run-settings", "Stage skill:", "stage_open_pr", "stage_verify", "run with its own lenses",
                 "If no pull request exists for the branch", "Do not call the skill a second time",
-                "The two bullets above hold for the judging lenses of the run in place of `ce-code-review` and "
+                "The three bullets above hold for the judging lenses of the run in place of `ce-code-review` and "
                 "`fit-review`: read the review rule files when at least one judging lens runs, and a \"subagent:\" skip "
                 "of any judging lens starts the judging call.",
                 "The same holds for each group when `run-settings` prints `plan check: second opinion`",

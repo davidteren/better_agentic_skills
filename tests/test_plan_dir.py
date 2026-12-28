@@ -130,7 +130,7 @@ class PlanDirTest(unittest.TestCase):
     def test_the_texts_of_the_script_and_the_rule_agree(self):
         self.assertEqual(len(self.states()), 4)
         for state in self.states():
-            result = {"units": [], "out_of_scope": [], "run_files": [], "plan_copy": (state, "docs/plans/x.md")}
+            result = {"units": [], "placeholders": [], "out_of_scope": [], "run_files": [], "plan_copy": (state, "docs/plans/x.md")}
             _code, lines = plan_coverage.render(result, 1)
             self.assertTrue(any(line.startswith("plan copy: " + state) for line in lines), lines)
             self.assertIn("`%s`" % state, rule("Rules for a verifier", 3))

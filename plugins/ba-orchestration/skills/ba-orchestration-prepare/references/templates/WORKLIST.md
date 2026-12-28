@@ -6,7 +6,7 @@ Status values: `todo`, `planning`, `plan-go`, `plan-no-go`, `parked`, `building`
 
 ## Groups, in build order
 
-One group is one branch, one worktree and one pull request.
+One group is one branch, one worktree and one pull request. If a group needs more than one pull request, name each one in its "Status" cell, for example `pr-open #12 #13`, the lowest of the stack first.
 
 | Order | Group | Items | Plan file (in `plans/`) | Plan: model and effort | Build: model and effort | Plan fallback | Status |
 |---|---|---|---|---|---|---|---|
@@ -35,7 +35,7 @@ Context tokens are the size of a helper's context at its last step, as the harne
 |---|---|---|
 | One planner | <200,000 context tokens, or the project's value> | The orchestrator does not resume that planner. It starts a new one from the plan file, or takes the plan if `handback.py plan-ready` passes. Passes means the plan is complete, not that it is a go: a `no-go` verdict still sets `plan-no-go`. |
 | One builder | <250,000 context tokens, or the project's value> | The orchestrator does not resume that builder. A new builder continues from the triage file and the state file. |
-| One verifier | <60,000 context tokens, or the project's value> | A valid result stands, and the retro names the overrun. A verifier that ended with `unknown` is not started again for the same head commit. |
+| One verifier | <60,000 context tokens, or the project's value> | A valid result stands, and the retro names the overrun. A verifier that ended with `unknown` is not started again for the same head commit. A group with more than one pull request has this same cap until a run measures such a group: the retro gives its number of pull requests and its changed lines. |
 | The reviews of one group | <250,000 context tokens, or the project's value> | The reviews stand, and the retro names the overrun. This row is a measure, not a stop. |
 | The whole run | <(planners x 200,000 + builders x 250,000) x 1.5> | The orchestrator starts no new helper. It lets the running helpers end, writes the state, and says so in the summary. |
 

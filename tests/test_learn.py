@@ -133,9 +133,76 @@ class CollectTest(LearnCase):
         path.write_text(json.dumps(record), encoding="utf-8")
         call("collect", "--run", self.run_folder)
         texts = {item["text"]: item["theme"] for item in self.items() if item["source"] == "verifier"}
-        self.assertEqual(texts.get("lib/extra.py: not in the plan"), "run:file-outside-plan")
-        self.assertIn("A push to the main branch.", texts)
-        self.assertFalse([text for text in texts if "export_test" in text])
+        self.assertEqual(texts, {"Unit U2 is partly done.": "run:unit-not-done",
+                                 "1 file changed that neither the plan nor the report names.": "run:file-outside-plan",
+                                 "1 hard stop broken.": "run:hard-stop",
+                                 "2 claims not checked.": "run:unchecked-claim"})
+
+    def test_no_text_of_a_verifier_record_is_in_a_plugin_item(self):
+        # Issue 88: a verifier item has the scope "plugin", and a plugin lesson can go to a public repository.
+        path = self.run_folder / "returns" / "A-verifier.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        record["units"] = [
+            {"unit": "U1", "status": "done", "evidence": "secret line one"},
+            {"unit": "U2", "status": "partly", "evidence": "secret line two"},
+            {"unit": "the secret export", "status": "not done", "evidence": None},
+            {"unit": "U10b", "status": "not done", "evidence": "secret line three"}]
+        record["out_of_scope"] = ["lib/secret_a.py",
+                                  {"file": "lib/secret_b.py", "noted": False, "evidence": "secret reason"},
+                                  {"file": "lib/secret_c.py", "noted": True, "evidence": "secret note"}]
+        record["hard_stops"] = ["A secret push.", "A secret release."]
+        record["unchecked_claims"] = ["The secret is faster."]
+        path.write_text(json.dumps(record), encoding="utf-8")
+        self.assertEqual(call("collect", "--run", self.run_folder)[0], 0)
+        found = [item for item in self.items() if item["source"] == "verifier"]
+        self.assertEqual([(item["scope"], item["text"]) for item in found], [
+            ("plugin", "Unit U2 is partly done."),
+            ("plugin", "Unit in row 3 of the record is not done."),
+            ("plugin", "Unit U10b is not done."),
+            ("plugin", "2 files changed that neither the plan nor the report names."),
+            ("plugin", "2 hard stops broken."),
+            ("plugin", "1 claim not checked.")])
+        self.assertNotIn("secret", json.dumps(found))
+        self.assertEqual(len({item["id"] for item in found}), 6)
+        self.sort()
+        samples = {key: theme["sample"] for key, theme in self.regrouped()[0].items() if key.startswith("run:")}
+        self.assertNotIn("secret", json.dumps(samples))
+        self.assertTrue(self.regrouped()[0]["run:unit-not-done"]["propose"])  # three units of one pull request
+        self.assertFalse(self.regrouped()[0]["run:file-outside-plan"]["propose"])  # one pull request is one time
+
+    def test_a_second_record_of_a_group_is_no_second_item(self):
+        # A fix round: the line of the log holds the first check, and the return file holds the last one.
+        path = self.run_folder / "returns" / "A-verifier.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        record["units"][1]["status"] = "not done"
+        record["out_of_scope"] = ["lib/a.py", "lib/b.py"]
+        with (self.run_folder / "runs.jsonl").open("a", encoding="utf-8") as file:
+            file.write(json.dumps(record) + "\n")
+        record["units"][1]["status"] = "partly"
+        record["out_of_scope"] = ["lib/a.py"]
+        path.write_text(json.dumps(record), encoding="utf-8")
+        call("collect", "--run", self.run_folder)
+        texts = [item["text"] for item in self.items() if item["source"] == "verifier"]
+        self.assertEqual(texts, ["Unit U2 is not done.", "2 files changed that neither the plan nor the report names.",
+                                 "2 claims not checked."])  # the first record that is read gives the sentence
+        self.sort()
+        self.assertFalse(self.regrouped()[0]["run:file-outside-plan"]["propose"])  # one pull request is one time
+
+    def test_a_new_row_order_in_a_second_record_gives_no_second_item(self):
+        path = self.run_folder / "returns" / "A-verifier.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        record["units"] = [{"unit": "the secret export ", "status": "partly"}, {"unit": "U1", "status": "done"}]
+        with (self.run_folder / "runs.jsonl").open("a", encoding="utf-8") as file:
+            file.write(json.dumps(record) + "\n")
+        record["units"][0]["unit"] = "the secret export"
+        record["units"] = record["units"][::-1] + [{"unit": " API2", "status": "not done"}, {"status": "not done"}]
+        path.write_text(json.dumps(record), encoding="utf-8")
+        call("collect", "--run", self.run_folder)
+        found = [item for item in self.items() if item["theme"] == "run:unit-not-done"]
+        self.assertEqual([item["text"] for item in found], [
+            "Unit in row 1 of the record is partly done.", "Unit in row 3 of the record is not done.",
+            "Unit in row 4 of the record is not done."])
+        self.assertNotRegex(json.dumps(found), "secret|API2")
 
     def test_a_verifier_line_of_the_log_counts_after_the_return_file_is_written_again(self):
         path = self.run_folder / "returns" / "A-verifier.json"
@@ -148,7 +215,7 @@ class CollectTest(LearnCase):
             self.assertIn("skipped: line 2 of runs.jsonl is not a JSON object", err)
             return [item["text"] for item in self.items() if item["theme"] == "run:unit-not-done"]
 
-        text = "U2 partly: The test of the export is not there."
+        text = "Unit U2 is partly done."
         self.assertEqual(missing_units(), [text])  # the same fact in both records is one item
         record["units"][1]["status"] = "done"
         path.write_text(json.dumps(record), encoding="utf-8")
@@ -1095,7 +1162,8 @@ class FetchTest(LearnCase):
         with mock.patch.object(learn, "run_gh", side_effect=[self.answer(7, 2, total=140), self.answer(8)]) as gh:
             code, out, _ = call("fetch", "--run", self.run_folder, "--repo", "acme/myapp")
         self.assertEqual(code, 0)
-        self.assertIn("cut: pull request 7 has more reviewThreads than one query reads", out)
+        self.assertIn("cut: pull request 7 has more reviewThreads than fetch read; the rest is not in the file", out)
+        self.assertEqual(gh.call_count, 2)  # an answer that names no next page is not asked again
         # The query after a cut one still names the repository.
         self.assertIn("name=myapp", gh.call_args_list[1][0][0])
 
@@ -1124,10 +1192,126 @@ class FetchTest(LearnCase):
                 self.assertEqual(self.draft(text)[0], 0)
 
     def test_the_query_asks_for_what_the_check_reads(self):
-        for field in ("author { __typename login }", "isResolved path", "reviews(last: 100) { totalCount",
-                      "login } body url } }\n    reviewThreads"):
+        for field in ("author { __typename login }", "nodes { id isResolved path",
+                      "reviews(first: 100, after: $reviews) { totalCount", "commits(first: 100, after: $commits) { totalCount",
+                      "comments(first: 100, after: $comments) { totalCount",
+                      "reviewThreads(first: 100, after: $reviewThreads) { totalCount",
+                      "$reviewThreads: String, $comments: String, $reviews: String, $commits: String"):
             self.assertIn(field, learn.QUERY)
         self.assertEqual(learn.QUERY.count("__typename login"), 4)
+        self.assertEqual(learn.QUERY.count("pageInfo { hasNextPage endCursor }"), 5)
+        self.assertIn("comments(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { author { __typename login }"
+                      " body url }", learn.THREAD_QUERY)
+
+    def page(self, number=8, **parts):
+        """An answer of GitHub. Each part is (the nodes of this page, the total count, the cursor of the next page or None).
+
+        A list at its end still has a cursor (the one of its last node), as on GitHub."""
+        pull = {"number": number, "author": None}
+        for name in learn.LISTS:
+            found, total, cursor = parts.get(name, ([], 0, None))
+            pull[name] = {"totalCount": total, "nodes": found,
+                          "pageInfo": {"hasNextPage": cursor is not None, "endCursor": cursor or ("end-" + name if found else None)}}
+        return 0, json.dumps({"data": {"repository": {"pullRequest": pull}}}), ""
+
+    def thread(self, name, comments=0, total=None, cursor=None):
+        said = [{"author": {"__typename": "User", "login": "sam-dev"}, "body": "A text.", "url": "u"}] * comments
+        return {"id": name, "isResolved": True, "path": "a/b.py", "comments": {
+            "totalCount": comments if total is None else total, "nodes": said,
+            "pageInfo": {"hasNextPage": cursor is not None, "endCursor": cursor}}}
+
+    def fetch_8(self, *answers):
+        with mock.patch.object(learn, "run_gh", side_effect=list(answers)) as gh:
+            code, out, err = call("fetch", "--run", self.run_folder, "--repo", "acme/myapp", "--pr", "8")
+        path = self.run_folder / "learn" / "pr-8.json"
+        return code, out, err, gh, (path.read_text(encoding="utf-8") if path.exists() else None)
+
+    def test_fetch_reads_each_page_of_a_large_pull_request(self):
+        self.clean_records()
+        note = {"author": None, "body": "A text.", "url": "u"}
+        code, out, _, gh, saved = self.fetch_8(
+            self.page(reviewThreads=([self.thread("T%d" % row) for row in range(100)], 140, "threads-2"),
+                      comments=([note] * 100, 250, "comments-2"), reviews=([note] * 3, 3, None),
+                      commits=([{"commit": {"oid": "abc1234"}}] * 100, 101, "commits-2")),
+            self.page(reviewThreads=([self.thread("T%d" % row) for row in range(100, 140)], 140, None),
+                      comments=([note] * 100, 250, "comments-3"), reviews=([note] * 3, 3, None),
+                      commits=([{"commit": {"oid": "def5678"}}], 101, None)),
+            self.page(comments=([note] * 50, 250, None)))
+        self.assertEqual((code, gh.call_count), (0, 3))
+        self.assertNotIn("cut:", out)
+        self.assertIn("fetched: pull request 8: 140 threads", out)
+        first, second, third = [args[0][0] for args in gh.call_args_list]
+        self.assertFalse([arg for arg in first if arg.startswith(learn.LISTS)])
+        # A list at its end gets its last cursor, so GitHub does not send its first page again.
+        for cursor in ("reviewThreads=threads-2", "comments=comments-2", "commits=commits-2", "reviews=end-reviews"):
+            self.assertIn(cursor, second)
+        for cursor in ("reviewThreads=end-reviewThreads", "comments=comments-3", "commits=end-commits"):
+            self.assertIn(cursor, third)
+        data = json.loads(saved)
+        self.assertEqual([len(data[name]["nodes"]) for name in learn.LISTS], [140, 250, 3, 101])
+        self.assertEqual(data["reviewThreads"]["nodes"][139]["id"], "T139")
+        self.assertNotIn("pageInfo", saved)
+        self.assertEqual(self.draft("# A title\n\nText.\n")[0], 0)  # the check does not refuse a complete file
+
+    def test_fetch_reads_each_comment_of_a_long_thread(self):
+        def more(comments, cursor):
+            part = self.thread("T1", comments, cursor=cursor)["comments"]
+            return 0, json.dumps({"data": {"node": {"comments": part}}}), ""
+        code, out, _, gh, saved = self.fetch_8(
+            self.page(reviewThreads=([self.thread("T0", 2), self.thread("T1", 50, total=170, cursor="c-50")], 2, None)),
+            more(100, "c-150"), more(20, None))
+        self.assertEqual((code, gh.call_count), (0, 3))
+        self.assertNotIn("cut:", out)
+        second, third = [args[0][0] for args in gh.call_args_list[1:]]
+        self.assertEqual(second[:6], ["api", "graphql", "-f", "id=T1", "-f", "after=c-50"])
+        self.assertIn("query=" + learn.THREAD_QUERY, second)
+        self.assertIn("after=c-150", third)
+        self.assertEqual(len(json.loads(saved)["reviewThreads"]["nodes"][1]["comments"]["nodes"]), 170)
+        self.assertNotIn("pageInfo", saved)
+
+    def test_a_later_page_that_fails_is_a_tool_fault_and_no_part_is_saved(self):
+        self.clean_records()
+        self.save_pull_request(8)
+        threads = ([self.thread("T0")] * 100, 140, "threads-2")
+        long_thread = ([self.thread("T1", 50, total=70, cursor="c-50")], 1, None)
+        no_pull = (0, json.dumps({"data": {"repository": {"pullRequest": None}}}), "")
+        no_node = (0, json.dumps({"data": {"node": None}}), "")
+        for answers, reason in (((self.page(reviewThreads=threads), (1, "", "rate limit")), "rate limit"),
+                                ((self.page(reviewThreads=threads), no_pull), "a later page holds no pull request"),
+                                ((self.page(reviewThreads=long_thread), (1, "", "rate limit")), "rate limit"),
+                                ((self.page(reviewThreads=long_thread), no_node), "a thread holds no later page")):
+            with self.subTest(reason=reason):
+                code, out, err, _, saved = self.fetch_8(*answers)
+                self.assertEqual(code, 2)
+                self.assertIn("error: gh failed for pull request 8: " + reason, err)
+                self.assertNotIn("fetched:", out)
+                self.assertEqual(json.loads(saved)["reviewThreads"]["nodes"], [])  # the older file, not a part of the new one
+                self.assertTrue(json.loads(saved)["stale"])
+                self.assertIn("refused: the last fetch of learn/pr-8.json failed", self.draft("# A title\n\nText.\n")[1])
+
+    def test_a_next_page_with_no_cursor_is_not_asked_for(self):
+        pull = json.loads(self.page(reviewThreads=([self.thread("T0")] * 100, 140, None))[1])
+        pull["data"]["repository"]["pullRequest"]["reviewThreads"]["pageInfo"] = {"hasNextPage": True, "endCursor": None}
+        code, out, _, gh, _ = self.fetch_8((0, json.dumps(pull), ""))
+        self.assertEqual((code, gh.call_count), (0, 1))
+        self.assertIn("cut: pull request 8 has more reviewThreads than fetch read", out)
+
+    def test_a_pull_request_past_the_page_limit_stays_cut_and_the_check_refuses(self):
+        self.clean_records()
+        with mock.patch.object(learn, "PAGES", 2):
+            code, out, _, gh, saved = self.fetch_8(
+                self.page(reviewThreads=([self.thread("T0")] * 100, 900, "threads-2")),
+                self.page(reviewThreads=([self.thread("T1")] * 100, 900, "threads-3")))
+            self.assertEqual((code, gh.call_count), (0, 2))
+            self.assertIn("cut: pull request 8 has more reviewThreads than fetch read", out)
+            code, out, _, gh, saved = self.fetch_8(
+                self.page(reviewThreads=([self.thread("T1", 50, total=900, cursor="c-50")], 1, None)),
+                (0, json.dumps({"data": {"node": {"comments": self.thread("T1", 100, cursor="c-150")["comments"]}}}), ""))
+            self.assertEqual((code, gh.call_count), (0, 2))
+            self.assertIn("cut: pull request 8 has more comments of a thread than fetch read", out)
+        code, out, _ = self.draft("# A title\n\nText.\n")
+        self.assertEqual(code, 1)
+        self.assertIn("learn/pr-8.json holds only a part of the comments of a thread", out)
 
     def test_fetch_names_a_cut_commit_list(self):
         code, text, error = self.answer(8)

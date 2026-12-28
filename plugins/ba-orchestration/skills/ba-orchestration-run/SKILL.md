@@ -48,7 +48,10 @@ name, the run was prepared before 0.11.2: run no second judging call, and follow
 One exception: when its `RULES.md` has the section "Routine and full groups", the group is routine, and no lens looked at
 the pushed head, make the judging call one more time on that head, with the same `skip:`.
 When still no lens looked at the pushed head of such a run, write in `reports/SUMMARY.md`:
-"in a session on the gate model and effort, run the gate at the top level on <head> with run:<run folder>".
+"in a session on the gate model and effort, run the gate at the top level on <head> with base:<base branch> lenses:judging run:<run folder>". Add
+`skip:<lens>=<reason>` to that text for a judging lens that `DECISIONS.md` waives. When it waives each judging
+lens, name no gate call: write that the owner must take back one waiver first. In a routine group, also add it for
+each judging lens that the group leaves out.
 No pull request opens until that check exits 0. If `RULES.md` in the run folder does not name
 `/ba-orchestration-gate`, the run was prepared with an older version: follow its own rules, and run no record check.
 You open the pull request, then switch this session back to the model and effort that check 3 set (the one in
@@ -493,7 +496,8 @@ this order:
      `state/<group>-<role>.json`, the triage file and the report first." For a planner's line, first run
      `handback.py plan-ready` on its plan. If it exits 0, and the verdict is `no-go` or the plan check does not say
      "Revise first" (phase 1 in `ORCHESTRATOR.md`), the plan is finished (step 4 of "If the usage limit stops a
-     helper" there): take its verdict, record the hand-back and pass each "(parked)" row as `--parked-choice`, then do "Parked groups", and
+     helper" there): take its verdict, record the hand-back and pass each "(parked)" row as `--parked-choice` and each
+     "(parked, does not block the build)" row as `--parked-not-blocking`, then do "Parked groups", and
      start no planner. A parked group is not set to `plan-go`. A planner's line whose group row says `plan-go`
      starts no planner.
    - At every start, read the processes of the run too: `python3 <run folder>/tools/scripts/resources.py status
@@ -505,7 +509,8 @@ this order:
      what may start, from the count of verifier lines in `runs.jsonl` and the head commit. A row that says "final"
      starts nothing.
    - A `parked` row: do item 5 of "Parked groups" in `ORCHESTRATOR.md`. The group stays `parked` until every row
-     of it in "Parked" has David's answer. Then the answers set it to `plan-go` or `skipped`. Until then, start
+     of it in "Parked" that blocks the build has David's answer. A planner's row with no "Blocks the build" cell
+     counts too: an older run has no such column. Then the answers set it to `plan-go` or `skipped`. Until then, start
      nothing for the group.
    - A group with no `helper:` line: the state files do not know this group. Take its state from `WORKLIST.md`.
      If the row says `planning`, `building`, `pr-open #N` or `needs-fix #N`, treat it as `-> continue`. A `verified #N`

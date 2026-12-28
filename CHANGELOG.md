@@ -2,6 +2,18 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.11.8 (27 Dec 2026)
+
+A parked choice stops only the action that cannot be undone, not the whole build (issue #100).
+
+- A planner says for each parked choice if it blocks the build (issue #100). The new optional list `parked_not_blocking` in the planner record repeats each entry of `parked_choices` that does not block. A choice that is not in it blocks, so a record without the field works as before.
+- A group gets `parked` only when one parked choice or more blocks the build. Else the run builds it and opens its pull request without that choice, and the question stays in "Parked" in `DECISIONS.md` for the owner. Before, each parked choice of a planner stopped the whole group.
+- The "Parked" table has a new column "Blocks the build". An answer to a row with `no` goes to one builder on the same branch. When the answer needs no change on the branch, or the pull request is merged, the summary names it.
+- The summary and the pull request body say how to answer an open question before the merge. `ba-orchestration-land` shows the open questions of a group before it asks for the merge. A run with an integration branch reads the answers again right before each merge.
+- A group that waits for a condition keeps `waiting`, also when its plan parks a choice. A revised plan updates the rows of its questions, and an old answer that no longer fits gets a new row. A group that two verifiers checked gets no builder for a late answer: the summary names it as work for a new run.
+- `handback.py check` refuses an entry of `parked_not_blocking` that is not in `parked_choices`, and a parked choice that a planner record names twice. `record-missing` has a new flag `--parked-not-blocking` for a planner line, and it refuses a parked choice that is named twice.
+- When no review lens looked at a pushed head, `ba-orchestration-run` now gives the owner the same gate command as the gate skill: with the base branch, `lenses:judging` and the waived lenses (a gap of issue #117). The old text left them out.
+
 ## 0.11.7 (27 Dec 2026)
 
 The findings of the judging reviews go to files, not to the builder in a message (issue #101).

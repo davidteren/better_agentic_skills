@@ -111,7 +111,7 @@ Status values:
 | `planning` | A planner works on it. | Wait for the plan. |
 | `plan-go` | The plan's verdict is go. | Start a builder when its turn comes. |
 | `plan-no-go` | The plan says do not build. | Report it in the summary. |
-| `parked` | The plan holds a choice that cannot be undone. The question is in "Parked" in `DECISIONS.md`. | David answers; a new start sets `plan-go` or `skipped`. |
+| `parked` | The plan holds a choice that cannot be undone, and that choice blocks the build. The question is in "Parked" in `DECISIONS.md`. | David answers; a new start sets `plan-go` or `skipped`. |
 | `building` | A builder works on it. | Wait for the builder. |
 | `pr-open #N` | The pull request is open and not merged. | The verify step. Then the merge. With "final, not verified" in the row: you read the pull request, then merge it or have it verified again. With "not verified: model <model> refused" in the row: change the model that the row note names, then start the run again. |
 | `verified #N` | A verifier checked the pull request against the plan: the diff holds every unit, and no hard stop is broken. It did not run the tests. | The merge: by you, or by the orchestrator on an integration branch. |
@@ -182,7 +182,7 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 | Section | Holds |
 |---|---|
 | Open (David) | Questions with a default. The run takes the default and never waits. |
-| Parked (the run waits for David) | Choices that cannot be undone. The run does not take this default: a planner's row stops its group. The answer is `default`, `skip` or David's own words. |
+| Parked (the run waits for David) | Choices that cannot be undone. The run does not take this default. "Blocks the build" says `yes` when the group waits for the answer, and `no` when the group gets its pull request without that choice. An empty cell in a planner's row counts as `yes`. The answer is `default`, `skip` or David's own words. |
 | Made | Decisions you made before the run, with dates. |
 | Taken by the run | Each choice the run took: the group, the choice, the other option, the pull request, and the outcome. |
 | (column) Outcome | `kept`, `changed` or `not read`: what David did with the choice. The retro copies the count. |
@@ -211,7 +211,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 
 `HANDOFF.md` lets a new session finish the run from the run folder alone, also a session on another account that cannot read the old chat.
 
-- The orchestrator writes it one time at each start, and again in full at each state moment and before each stop. The last one says "complete" only when a new start of the run has nothing to do. A run with a parked, waiting or blocked group, a row in "Parked" with no answer, or a refused merge, says "stopped". "What needs David" then says what must happen before the next start. A run whose only open groups are "final" says "complete", because a new start does nothing for them; "What needs David" names them. It writes it after `WORKLIST.md` and the stop block, and before it releases the lock.
+- The orchestrator writes it one time at each start, and again in full at each state moment and before each stop. The last one says "complete" only when a new start of the run has nothing to do. A run with a parked, waiting or blocked group, a row in "Parked" with no answer or with an answer that is not used yet, or a refused merge, says "stopped". "What needs David" then says what must happen before the next start. A run whose only open groups are "final" says "complete", because a new start does nothing for them; "What needs David" names them. It writes it after `WORKLIST.md` and the stop block, and before it releases the lock.
 - The form is `tools/HANDOFF.md`. First the three handoff lines: what this is, what we finished, what you do next. Then the state and the pull request of each group, the steps left with their exact commands, what needs you, the hard stops, and how to take over the run. The last line is the start prompt with the full path of the run folder.
 - `WORKLIST.md` and `STATE.md` are the source. If they say something else, they are right and `HANDOFF.md` is old.
 - The setting `handoff` (default `true`) turns it off. It is valid in the user config file and in the project config file, and the project file wins. The run skill reads it at each start with `ba_config.py show`. With `false`, the orchestrator writes no `HANDOFF.md`, and it marks a file that an earlier session left as not current. If the read fails, it writes the file.
@@ -298,7 +298,7 @@ Only one run plans at a time. The planning claim keeps that rule when two runs s
 - When a later finished builder record (`partial` is `false`) gives a first-return reason ("subagent: the orchestrator runs it", or "builder: runs after the orchestrator's findings" for `cubic-loop`) for a review that an earlier line of the same builder holds as used, `record` writes the review as used in the line. It prints a note with the helper id and the head of the earlier line. A line counts as the same builder when it has the same helper id, or when the line or the `record` call has none. The record of another helper is refused. The returns file stays as the helper wrote it. A review that is skipped for another reason stays skipped, and a partial record is recorded as the helper wrote it.
 - For a verifier, the orchestrator adds `--plan <the group's plan>`. A `verified` record that leaves out a plan unit is then refused.
 - A missing or bad record, or the record of an earlier helper of the same group and role: the orchestrator writes the line itself with `handback.py record-missing`. The line is marked `written_by: orchestrator`. The orchestrator does not send the helper back.
-- `record-missing` flags: a planner line needs `--plan-path`, and a complete planner line also needs `--verdict`. A complete builder line needs `--tool-used` for each review lens of the run that ran (by default `ce-code-review`, `fit-review` and `cubic-loop`), and `--tool-skipped <lens>=<reason>` for each one that `DECISIONS.md` waives. The orchestrator also passes `--gate-model` and `--gate-effort` for the session that ran them. The script stores that pair when both are given, and a line without them stays valid. A verifier line needs `--pr`, is never complete, and gets the result `unknown`.
+- `record-missing` flags: a planner line needs `--plan-path`, and a complete planner line also needs `--verdict`. Give each parked choice of a planner once: with `--parked-choice` when it blocks the build, or with `--parked-not-blocking` when it does not. The second flag puts the choice in `parked_choices` and in `parked_not_blocking`. A complete builder line needs `--tool-used` for each review lens of the run that ran (by default `ce-code-review`, `fit-review` and `cubic-loop`), and `--tool-skipped <lens>=<reason>` for each one that `DECISIONS.md` waives. The orchestrator also passes `--gate-model` and `--gate-effort` for the session that ran them. The script stores that pair when both are given, and a line without them stays valid. A verifier line needs `--pr`, is never complete, and gets the result `unknown`.
 
 ## `gates/`
 
@@ -388,6 +388,7 @@ One JSON object per line, one line per helper hand-back. `handback.py record` or
 | `files` | list of text | planner and builder only | Planner: the files the group will change. Builder: the files the pull request changes. |
 | `open_questions` | list of text | helper | What the helper could not settle or did not check. |
 | `parked_choices` | list of text | planner and builder only | Choices from "What cannot be undone" in `RULES.md`. |
+| `parked_not_blocking` | list of text (optional) | planner only | The entries of `parked_choices` that do not block the build, word for word. A choice that is not here blocks the build, and so does each choice of a record without this field. |
 | `review_findings`, `fix_rounds` | integer or null | planner and builder only | Review findings, and fix rounds after the pull request opened. |
 | `result` | text | verifier only | `verified`, `needs-fix`, or `unknown` when the verifier stopped early. |
 | `units`, `out_of_scope` | list | verifier only | Each plan unit with `done`, `partly` or `not done` and a quoted line. Each changed file outside the plan, with `noted` and the quoted reason when the builder's report gives one. |
@@ -464,6 +465,7 @@ The run skill writes these status texts:
 - `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`: the run ended with groups that are not verified.
 - `needs David (<v> verifier model refused: do what the note in its row of WORKLIST.md says, then start the run again)`: the run ended with groups whose verifier could not start on its model.
 - `needs David (<p> parked: answer in DECISIONS.md, then start the run again)`: the run ended with a parked group or a parked question.
+- `needs David (<n> answers not used yet: start the run again)`: an answer in "Parked" came after the run could use it. A new start uses it.
 - `needs David (processes left: read reports/SUMMARY.md)`: `resources.py close` ended with exit code 1 at the end of the run: a process is left or unknown. After exit code 2 the row says `needs David (processes not checked: read reports/SUMMARY.md)`. The exception is a session that does not hold the lock: it does not write the row.
 - `needs David (trial merge: read reports/SUMMARY.md)`: the trial merge at the end of the run found a conflict that it did not solve, a branch that did not merge, or a failed local gate, or a failed command stopped the trial or the gate.
 - `needs David (could not merge a group with a merge commit: read reports/SUMMARY.md, then start the run again)`: a run with an integration branch could not merge a group with a merge commit. It built no more groups.

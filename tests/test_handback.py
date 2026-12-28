@@ -1105,6 +1105,53 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertTrue(self.lines(folder)[1]["partial"])
         self.assertEqual(self.missing(folder).returncode, 2)
 
+    def test_a_parked_choice_blocks_unless_the_record_repeats_it(self):
+        record = load("planner-valid-2")
+        choice = record["parked_choices"][0]
+        self.assertEqual(handback.check_record(record), ("planner", []))
+        for texts in ([], [choice]):
+            self.assertEqual(handback.check_record(dict(record, parked_not_blocking=texts)), ("planner", []))
+        wrong = "record.parked_not_blocking[%d]: must repeat an entry of record.parked_choices, word for word"
+        for texts, index in (([choice + "."], 0), ([choice, "Another one"], 1)):
+            self.assertEqual(handback.check_record(dict(record, parked_not_blocking=texts))[1], [wrong % index])
+        self.assertEqual(handback.check_record(dict(record, parked_choices=[], parked_not_blocking=[choice]))[1],
+                         [wrong % 0])
+        double = "record.%s[1]: name each parked choice once"
+        self.assertEqual(handback.check_record(dict(record, parked_choices=[choice, choice]))[1],
+                         [double % "parked_choices"])
+        self.assertEqual(handback.check_record(dict(record, parked_not_blocking=[choice, choice]))[1],
+                         [double % "parked_not_blocking"])
+        self.assertTrue(handback.check_record(dict(record, parked_not_blocking=choice))[1])
+        self.assertTrue(handback.check_record(dict(load("builder-valid-1"), parked_not_blocking=[]))[1])
+
+    def test_record_missing_takes_a_choice_that_does_not_block(self):
+        folder = self.make_run()
+        flags = ("--verdict", "go", "--plan-path", "plans/C-plan.md", "--complete")
+        result = self.missing(folder, *flags, "--parked-choice", "Drop the column",
+                              "--parked-not-blocking", "Delete the old files")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        line = self.lines(folder)[0]
+        self.assertEqual(line["parked_choices"], ["Drop the column", "Delete the old files"])
+        self.assertEqual(line["parked_not_blocking"], ["Delete the old files"])
+        self.missing(folder, *flags, "--parked-choice", "Drop the column")
+        self.assertNotIn("parked_not_blocking", self.lines(folder)[1])
+
+    def test_record_missing_refuses_a_wrong_use_of_the_flag(self):
+        folder = self.make_run()
+        both = self.missing(folder, "--plan-path", "plans/C-plan.md", "--parked-choice", "Drop the column",
+                            "--parked-not-blocking", "Drop the column")
+        self.assertEqual(both.returncode, 2)
+        self.assertIn("name each parked choice once", both.stderr)
+        for flag in ("--parked-choice", "--parked-not-blocking"):
+            twice = self.missing(folder, "--plan-path", "plans/C-plan.md", flag, "Drop the column", flag, "Drop the column")
+            self.assertEqual(twice.returncode, 2, flag)
+            self.assertIn("name each parked choice once", twice.stderr)
+        builder = run("record-missing", folder, "--group", "C", "--role", "builder", "--model", "Opus 5.5",
+                      "--effort", "medium", "--outcome", "stopped", "--parked-not-blocking", "Drop the column")
+        self.assertEqual(builder.returncode, 2)
+        self.assertIn("--parked-not-blocking is for a planner line only", builder.stderr)
+        self.assertFalse((folder / "runs.jsonl").exists())
+
     def test_record_missing_complete_planner_needs_a_verdict(self):
         folder = self.make_run()
         result = self.missing(folder, "--plan-path", "plans/C-plan.md", "--complete")

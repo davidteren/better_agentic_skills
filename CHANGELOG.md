@@ -2,6 +2,19 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.11.7 (27 Dec 2026)
+
+The findings of the judging reviews go to files, not to the builder in a message (issue #101).
+
+- `ba-orchestration-gate`: `/ce-code-review` and `/fit-review` each get a findings file next to the gate report, `<report path without .md>-<first 7 characters of the head>-<lens>.md` (`.json` for `/fit-review`). `/ce-code-review` runs in its default mode, because its `mode:agent` answer repeats each finding in full. A second review of the same head gets a new file. With a `review_lenses` list of your own, each judging lens gets one and is told to write its result there. The report holds one line for each open finding of these lenses. The reply gives the number of findings, the worst priority and the paths, and no finding.
+- A review that answers with the status `failed` or `degraded`, or a `/fit-review` with a failed lens, counts as a lens that did not finish, and one with the status `skipped` gets a skipped entry with its reason. So neither looks like a review with no finding.
+- The session that made the judging call makes that call again one time when a review did not finish, also in the second judging run. When it again does not finish, the orchestrator sets the group to `blocked`.
+- Before a `/fit-review` with `prior:`, the gate sets the `status` of each fixed or declined finding in the earlier findings file, so the next review knows it.
+- An orchestrator sends the builder the path of the gate report, not the findings. The builder reads the files. Only what the orchestrator itself finds with the review rule files of the project stays in the message, one line each.
+- Limit: the two review skills run in the orchestrator's session, so their own last answer still lands there. A side session for each review, and the comparison, stay open in issue #101.
+- A run that an older version prepared keeps its own rule files, and it uses the new gate skill. Its orchestrator then finds the findings in the gate report and in the files that the report names.
+- When a routine group becomes full, the builder also gets the path of the gate report, not the findings of the two calls.
+
 ## 0.11.6 (27 Dec 2026)
 
 The end of a run tests its merge order in a scratch clone, and the retro finds the comments, issues, merges and edits on GitHub that the log does not hold (issues #99 and #74).

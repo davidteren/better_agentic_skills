@@ -129,18 +129,34 @@ line of `git worktree list`). Each `lens:` line names one lens. The lines are in
 5. **Run the lenses, in this order.** First run the project's author self-check, if the project's rules name one.
    With `run:` and `lenses:judging` or the name of one judging lens, do not run it: the builder ran it before its first return. It is not a lens of the
    record. Write its result in the report.
-   1. `/ce-code-review` on the range. Review only, no fix.
-   2. `/fit-review mode:agent` on the range, with `plan:<path>` when a plan is given. In `mode:new-commits`, also
-      pass `prior:<path to the last report>`: the `/fit-review` report that the last gate report names.
+   Each judging lens has one findings file, next to the gate report:
+   `<report path without .md>-<first 7 characters of the head>-<lens>.md`. `<lens>` is the name of the lens. The
+   file of `/fit-review` ends in `.json`. When that file exists, put the lowest number that is not used yet (`-2`,
+   `-3` and so on) before the ending: never write over an earlier review.
+   1. `/ce-code-review` on the range, with no `mode:`. Review only, no fix. It writes `report.md` in the run folder of
+      the review: the absolute path that the review makes at its start, not `<run folder>` and not the current folder.
+      Copy that file to the findings file with `cp`, with both paths in full. Do not use `mode:agent`: its answer
+      repeats each finding in full, and that answer stays in this session.
+   2. `/fit-review mode:agent` on the range, with `out:<findings file>`, and with `plan:<path>` when a plan is given.
+      In `mode:new-commits`, also pass `prior:<path to the last report>`: the `/fit-review` file that the last gate
+      report names. Before that call, set the `status` of its findings: `fixed <sha>` for each one that a commit
+      fixed, and `declined: <reason>` for each one that the report calls not valid. Change nothing else in that file:
+      `prior:` reads only the findings with such a status.
    3. `/cubic-loop` in local mode. For new commits only, tell it to review against `<seen>` as the base. It fixes
       what it finds and commits, so the head can move.
 
    With `lenses:all`, write the record (step 7) one time after the last judging lens, for the head that the
    judging lenses saw. Then, when `/cubic-loop` is in the list, run it and write the record again.
 
+   After each judging lens that finished, check that its findings file is there. If it is not, write the full result
+   of the lens to it yourself. Do not repeat the findings in a message. `/cubic-loop` has no findings file: it fixes
+   what it finds, and the report holds the rest.
+
    Run only the lenses of the list. The order is the order of the `lens:` lines. A lens that is not one of the
    three above runs at its place among the judging lenses: call `/<lens>` on the range, with the plan path when a
-   plan is given. Review only: tell it to change no file and to make no commit. `/cubic-loop` runs last.
+   plan is given, and with the path of its findings file. Tell it to write its full result there, and to answer with
+   the number of findings, the worst priority and the path. Review only: tell it to change no file of the repository
+   and to make no commit. `/cubic-loop` runs last.
    Save the output of `git rev-parse HEAD`, `git symbolic-ref --quiet --short HEAD` and `git status --porcelain` of
    the worktree before such a lens, and compare all three with the state when it ends. If one differs, the lens
    changed the branch or the working tree: undo nothing, write no record, say what changed, and stop. No lens reviewed that change.
@@ -149,20 +165,28 @@ line of `git worktree list`). Each `lens:` line names one lens. The lines are in
    has no judging lens. With `lenses:cubic-loop` when `/cubic-loop` is not in the list: run no lens. Do steps 6
    and 7, with `--since` and with no `--ran`, so the head gets its record.
 
-   A lens that starts and does not finish (an error, a time-out, a quota) did not run and is not skipped. Give it no
+   A lens that starts and does not finish (an error, a time-out, a quota, a `/ce-code-review` answer that gives a
+   reason and no report or says that all its reviewers failed, a result with the `status` `failed` or `degraded`,
+   or a `/fit-review` result with a `failed` in `coverage.lens_status`) did not run and is not skipped. Give it no
    `--ran` and no `--skipped`: give `--unfinished <lens>` in step 7. Write its error in the report, run and write
    the other lenses, and say in the reply that the gate has not passed. The check refuses until the lens runs.
+   With `lenses:judging`, do not run the lens again inside this call: the session that needs the result makes the
+   whole call again, one time. A result with the `status` `skipped` looked at nothing: give no `--ran`, give
+   `--skipped "<lens>=<the reason in the result>"`, and say it in the reply.
 6. **Count.** For each lens that ran, count its findings by priority: P0, P1, P2, P3. If a lens uses other words,
    use critical for P0, high for P1, medium for P2 and low for P3, and say so in the report. Then count the open
    findings over all lenses. A finding is open until a commit fixes it, or until the report gives the reason why
    it is not valid. In every mode, when the head or `<since>` has a record, start from the open findings of the
    last report, and say for each one if a later commit fixes it. A call that runs one lens only keeps the open
    findings of the other lenses: it never sets an open count to zero by leaving those findings out.
-7. **Write the report, then the record.** If the report file exists, keep its text and add a new section at the
-   end. The section holds: the date, the model and the effort; the repository, the branch and the base; the mode
-   and the range; the head at the start and the head at the end; one line for each lens (ran with its counts and
-   the path of its own report, or skipped with the reason, or not finished with the error, or not part of this
-   call); a table of the open findings (priority, lens, file and line, finding); and the findings that are fixed or not valid, with the reason. Then:
+7. **Write the report, then the record.** If the report file exists, keep its text and add a new section at the end.
+   The section holds: the date, the model and the effort; the repository, the branch and the base; the mode and the
+   range; the head at the start and the head at the end; one line for each lens (ran with its counts and, for a
+   judging lens, the path of its findings file, or skipped with the reason, or not finished with the error and, when
+   it has one, the path of its findings file, or not part of this call); a table of the open findings (priority,
+   lens, file and line, the finding in one line, and the findings file of a judging lens); and the findings that are
+   fixed or not valid, with the reason. The full text of a judging finding stays in its findings file.
+   Give an open finding of `/cubic-loop` in full, because it has no other file. Then:
 
    ```sh
    python3 "<scripts>/gate_record.py" write --repo "<worktree>" <place> --base "<base>" --mode <full or new-commits> \
@@ -180,9 +204,11 @@ line of `git worktree list`). Each `lens:` line names one lens. The lines are in
    has not passed. Give the line that the script printed.
 8. **Check and reply.** Run the check of step 2 again, with `--base`. Reply with: `passed` or each `refused:` line,
    each `skipped:` line, each `note:` line (a lens that looked at another commit), the open counts, the report path,
-   the record path, and the model and effort. When the check refuses for open findings, the session that owns the
-   commits fixes the P0 and P1 findings, commits, and runs the gate again with `mode:new-commits`. With
-   `lenses:judging`, change nothing: give the findings to the session that owns the commits. There the line "the record
+   the record path, and the model and effort. For each lens that ran, give the number of findings, the worst priority
+   (`none` with no finding) and the path of its findings file (`/cubic-loop` has none). Put no finding in the reply:
+   the report holds them. When the check refuses for open findings, the session that owns the commits fixes the P0
+   and P1 findings, commits, and runs the gate again with `mode:new-commits`. With `lenses:judging`, change nothing:
+   give the session that owns the commits the report path, not the findings. There the line "the record
    has no entry for the lens cubic-loop" is expected (only when `cubic-loop` is a lens of the list), because the
    other session adds that lens. When the check refuses a lens name, the list came from the file of the `source:` line.
 
@@ -200,9 +226,10 @@ path from the record, so both add to one report and one record. Builder rule 5 i
 call in full.
 
 1. The orchestrator, at the top level, on the model that the run rules name, makes the judging call (`mode:full
-   lenses:judging`). It sends the findings to the builder. With no judging lens in the run, the
+   lenses:judging`). It sends the builder the path of the gate report, not the findings. With no judging lens in the run, the
    orchestrator makes no judging call.
-2. The builder applies the findings and commits. Then it makes the builder call (`mode:full lenses:cubic-loop`). It
+2. The builder reads the findings in the report and in the findings files that it names, applies them and commits.
+   Then it makes the builder call (`mode:full lenses:cubic-loop`). It
    adds `skip:<lens>=<reason>` for each lens that `DECISIONS.md` waives. In a routine group, both calls add
    `skip:<lens>=routine group` for the lenses that the group leaves out ("Routine and full groups" in `RULES.md`).
    The judging lenses did not look at the commits that apply the findings. The record says so: each lens entry

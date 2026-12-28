@@ -261,7 +261,7 @@ line. Do not use context retrieval or read the working files.
      lenses and their order); never default interactive mode for those skills; no mid-build `/fit-review`, no per-group
      `/fit-audit`, and no `/fit-from-pr-learnings` in the run. A builder subagent does not open the pull request:
      the orchestrator runs the two judging lenses of the gate on the gate model and effort and sends the
-     findings back, the builder applies them and runs the builder call of rule 5
+     builder the path of the gate report, the builder applies the findings and runs the builder call of rule 5
      in its own worktree, and then the orchestrator runs the record check (`gate_record.py check`) and opens the pull request.
    - Run rule switches: if `ba_config.py show` printed a switch as `true (project)`, change only the clause of the
      matching line in "Hard stops" of `RULES.md` that names it, to say what this project allows (for example

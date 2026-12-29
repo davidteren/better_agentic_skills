@@ -48,16 +48,17 @@ Only after a change in `docs/`. The port must be free. If this prints "in use", 
 it: set `P` to another port, here and in the stop step.
 
 ```sh
-P=8765; F="${TMPDIR:-/tmp}/ba-site-$P"
-if lsof -nP -iTCP:$P -sTCP:LISTEN; then echo "in use"; else
+P=8765; F="$HOME/.cache/ba-verify/site-$P"; mkdir -p "$HOME/.cache/ba-verify"
+curl -s -m 5 -o /dev/null http://127.0.0.1:$P/
+if [ $? -ne 7 ]; then echo "in use"; else   # 7: connection refused, so the port is free
   nohup python3 -m http.server $P --bind 127.0.0.1 --directory docs >"$F.log" 2>&1 &
-  LC_ALL=C TZ=UTC ps -o pid= -o lstart= -p $! >"$F.id"
+  LC_ALL=C TZ=UTC ps -o pid= -o lstart= -p $! >"$F.id" || kill $!
   curl -s --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null -w '%{http_code}\n' http://127.0.0.1:$P/
 fi
 ```
 
-Ready when it prints `200`. If not, the server did not start: read the `.log` file, then run the stop step.
-Open `http://127.0.0.1:<port>/` in the browser.
+Ready when it prints `200`. If not, the server did not start: read `~/.cache/ba-verify/site-<port>.log`,
+then run the stop step. Open `http://127.0.0.1:<port>/` in the browser.
 
 1. Read the page. Expect the heading "One go-ahead. One summary." and no error in the console. The page has a special
    hyphen in "go-ahead", so search for "One summary.".
@@ -67,7 +68,7 @@ Open `http://127.0.0.1:<port>/` in the browser.
 Stop it. This works from a new shell, and it stops the process only when the start time is still the same:
 
 ```sh
-P=8765; F="${TMPDIR:-/tmp}/ba-site-$P"; read -r id _ <"$F.id"
+P=8765; F="$HOME/.cache/ba-verify/site-$P"; read -r id _ <"$F.id"
 if [ -n "$id" ] && [ "$(LC_ALL=C TZ=UTC ps -o pid= -o lstart= -p "$id")" = "$(cat "$F.id")" ]; then
   kill "$id" && echo "stopped"; else echo "not the same process: nothing stopped"; fi
 rm -f "$F.id" "$F.log"

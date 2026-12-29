@@ -41,19 +41,19 @@ python3 $S/run_snapshot.py --folder tests/fixtures/orchestration --now 2026-01-1
 
 ## Check the website
 
-Only after a change in `docs/`. Port 8765 must be free. If this prints "in use", do not start, check or stop anything on
-it: use another port in each command below.
+Only after a change in `docs/`. The port must be free. If this prints "in use", do not start, check or stop anything on
+it: set `P` to another port, here and in the stop step.
 
 ```sh
-T="${TMPDIR:-/tmp}"
-if lsof -nP -iTCP:8765 -sTCP:LISTEN; then echo "in use"; else
-  nohup python3 -m http.server 8765 --bind 127.0.0.1 --directory docs >"$T/ba-site.log" 2>&1 &
-  id=$!; ps -o lstart= -p $id >"$T/ba-site.start"; echo $id >"$T/ba-site.pid"
-  curl -s --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8765/
+P=8765; F="${TMPDIR:-/tmp}/ba-site-$P"
+if lsof -nP -iTCP:$P -sTCP:LISTEN; then echo "in use"; else
+  nohup python3 -m http.server $P --bind 127.0.0.1 --directory docs >"$F.log" 2>&1 &
+  id=$!; ps -o lstart= -p $id >"$F.start"; echo $id >"$F.pid"
+  curl -s --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null -w '%{http_code}\n' http://127.0.0.1:$P/
 fi
 ```
 
-Ready when it prints `200`. Open `http://127.0.0.1:8765/` in the browser.
+Ready when it prints `200`. Open `http://127.0.0.1:<port>/` in the browser.
 
 1. Read the page. Expect the heading "One go-ahead. One summary." and no error in the console.
 2. Click the theme button at the top right. Expect its label to change between "Dark" and "Light", with the colours.
@@ -62,8 +62,8 @@ Ready when it prints `200`. Open `http://127.0.0.1:8765/` in the browser.
 Stop it. This works from a new shell, and it stops the process only when the start time is still the same:
 
 ```sh
-T="${TMPDIR:-/tmp}"; id=$(cat "$T/ba-site.pid")
-if [ -n "$id" ] && [ "$(ps -o lstart= -p "$id")" = "$(cat "$T/ba-site.start")" ]; then
+P=8765; F="${TMPDIR:-/tmp}/ba-site-$P"; id=$(cat "$F.pid")
+if [ -n "$id" ] && [ "$(ps -o lstart= -p "$id")" = "$(cat "$F.start")" ]; then
   kill "$id" && echo "stopped"; else echo "not the same process: nothing stopped"; fi
-rm -f "$T/ba-site.pid" "$T/ba-site.start" "$T/ba-site.log"
+rm -f "$F.pid" "$F.start" "$F.log"
 ```

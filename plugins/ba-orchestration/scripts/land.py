@@ -91,13 +91,13 @@ THREADS = """query($owner: String!, $name: String!, $number: Int!, $after: Strin
   viewer { login }
   repository(owner: $owner, name: $name) { mergeCommitAllowed deleteBranchOnMerge pullRequest(number: $number) {
     isMergeQueueEnabled reviewThreads(first: 100, after: $after) { totalCount pageInfo { hasNextPage endCursor }
-      nodes { id isResolved resolvedBy { login }
+      nodes { id isResolved resolvedBy { id }
         comments(first: 10) { totalCount pageInfo { hasNextPage endCursor }
-          nodes { id url state author { __typename login } } } } } } } }"""
+          nodes { id url state author { __typename login ... on Node { id } } } } } } } } }"""
 THREAD_COMMENTS = """query($id: ID!, $after: String!) {
   node(id: $id) { ... on PullRequestReviewThread {
     comments(first: 100, after: $after) { totalCount pageInfo { hasNextPage endCursor }
-      nodes { id url state author { __typename login } } } } } }"""
+      nodes { id url state author { __typename login ... on Node { id } } } } } } }"""
 SIGNATURES = """query($first: ID!, $reply: ID!) {
   first: node(id: $first) { ... on PullRequestReviewComment { body } }
   reply: node(id: $reply) { ... on PullRequestReviewComment { body } } }"""
@@ -470,15 +470,12 @@ def different_agent(first, reply):
 
 
 def closed_by_last_author(thread, last):
-    """GitHub can name a Bot as 'name' on its comment and 'name[bot]' on the resolution."""
+    """Compare node IDs. A bot and a user can have the same login on a comment."""
     if thread.get("isResolved") is not True or last.get("state") != "SUBMITTED":
         return False
-    author = last.get("author") or {}
-    name = author.get("login")
-    if not isinstance(name, str) or not name.strip():
-        return False
-    resolver = (thread.get("resolvedBy") or {}).get("login")
-    return resolver == name or (author.get("__typename") == "Bot" and resolver == name + "[bot]")
+    author_id = (last.get("author") or {}).get("id")
+    resolver_id = (thread.get("resolvedBy") or {}).get("id")
+    return isinstance(author_id, str) and bool(author_id.strip()) and author_id == resolver_id
 
 
 def thread_answered(thread, comments, login):
@@ -488,17 +485,18 @@ def thread_answered(thread, comments, login):
     first = comments[0]
     author = first.get("author") or {}
     opener = author.get("login")
-    if not isinstance(opener, str) or not opener.strip():
+    if not isinstance(opener, str) or not opener.strip() or not author.get("__typename"):
         return False
     closed = closed_by_last_author(thread, comments[-1])
     if closed and author.get("__typename") == "Bot" and all(
             c.get("author") == author and c.get("state") == "SUBMITTED" for c in comments):
         return True
+    shared = author.get("__typename") == "User" and opener.lower() == login.lower()
     replies = comments[1:]
     for reply in reversed(replies if closed else replies[-1:]):
         writer = reply.get("author") or {}
         if reply.get("state") == "SUBMITTED" and writer.get("__typename") == "User" and writer.get("login") == login:
-            if opener.lower() != login.lower() or different_agent(first, reply):
+            if not shared or different_agent(first, reply):
                 return True
     return False
 

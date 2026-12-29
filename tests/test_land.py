@@ -145,11 +145,17 @@ class Project:
 
 
 def thread(*authors, resolved=False, resolver=None, bot=None, state="SUBMITTED"):
-    nodes = [{"id": "c%d" % index, "url": URL, "state": "SUBMITTED",
-              "author": {"login": author, "__typename": "Bot" if author == bot else "User"} if author else None}
+    def actor(name):
+        if not name:
+            return None
+        kind = "Bot" if name == bot else "User"
+        return {"id": kind + "-" + name, "login": name, "__typename": kind}
+
+    nodes = [{"id": "c%d" % index, "url": URL, "state": "SUBMITTED", "author": actor(author)}
              for index, author in enumerate(authors)]
     nodes[-1]["state"] = state
-    return {"id": "thread", "isResolved": resolved, "resolvedBy": {"login": resolver} if resolver else None,
+    closed_by = {"id": "User-" + resolver, "login": resolver} if resolver else None
+    return {"id": "thread", "isResolved": resolved, "resolvedBy": closed_by,
             "comments": {"totalCount": len(nodes), "nodes": nodes, "pageInfo": {"hasNextPage": False}}}
 
 
@@ -706,27 +712,52 @@ class StatusTests(Base):
 
     def test_a_reply_needs_known_authors_and_the_account_of_this_session(self):
         self.one()
+        unknown = thread("owner", "owner")
+        del unknown["comments"]["nodes"][0]["author"]["__typename"]
         self.p.threads = [thread(None, "owner"), thread("reviewer", None),
-                          thread("reviewer", "owner", bot="owner")]
+                          thread("reviewer", "owner", bot="owner"), unknown]
         code, out, _ = self.status(1)
         self.assertEqual(code, 1)
-        self.assertIn("threads: 3 with no answer, of 3", out)
+        self.assertIn("threads: 4 with no answer, of 4", out)
         self.assertNotIn("ready:", out)
+
+    def test_a_bot_and_a_user_can_have_the_same_login(self):
+        self.one()
+        self.p.threads = [thread("robot", bot="robot", resolved=True, resolver="robot")]
+        code, out, _ = self.status(1)
+        self.assertEqual(code, 0, out)
+        self.assertIn("note: #1 has resolved review threads with no confirmed reply from this account: 1.", out)
+        # A reply by the user to the bot also comes from a different account.
+        discussion = thread("owner", "owner")
+        discussion["comments"]["nodes"][0]["author"] = {"id": "Bot-owner", "login": "owner", "__typename": "Bot"}
+        self.p.threads = [discussion]
+        self.assertEqual(self.status(1)[0], 0)
+
+    def test_missing_node_ids_do_not_prove_who_closed_a_thread(self):
+        self.one()
+        discussion = thread("reviewer", "owner", "reviewer", resolved=True, resolver="reviewer")
+        self.p.threads = [discussion]
+        del discussion["resolvedBy"]["id"]
+        self.assertIn("note: #1 has resolved review threads", self.status(1)[1])
+        del discussion["comments"]["nodes"][-1]["author"]["id"]
+        self.assertIn("note: #1 has resolved review threads", self.status(1)[1])
 
     def test_a_bot_can_close_its_own_finding(self):
         self.one()
-        self.p.threads = [thread("lint", bot="lint", resolved=True, resolver="lint"),
-                          thread("lint", bot="lint", resolved=True, resolver="lint[bot]"),
-                          thread("lint", "lint", bot="lint", resolved=True, resolver="lint[bot]"),
-                          thread("lint", "owner", bot="lint", resolved=True, resolver="lint[bot]"),
-                          thread("lint", "owner", "lint", bot="lint", resolved=True, resolver="lint[bot]")]
+
+        def closed(*authors, state="SUBMITTED"):
+            discussion = thread(*authors, bot="lint", resolved=True, state=state)
+            discussion["resolvedBy"] = {"id": "Bot-lint", "login": "lint[bot]"}
+            return discussion
+
+        self.p.threads = [closed("lint"), closed("lint", "lint"), closed("lint", "owner"),
+                          closed("lint", "owner", "lint")]
         code, out, _ = self.status(1)
         self.assertEqual(code, 0, out)
         self.assertNotIn("note:", out)
         self.p.threads = [thread("lint", bot="lint", resolved=True, resolver="other[bot]"),
-                          thread("lint", bot="lint", resolved=True),
-                          thread("lint", "other", "lint", bot="lint", resolved=True, resolver="lint[bot]"),
-                          thread("lint", "lint", bot="lint", resolved=True, resolver="lint[bot]", state="PENDING"),
+                          thread("lint", bot="lint", resolved=True), closed("lint", "other", "lint"),
+                          closed("lint", "lint", state="PENDING"),
                           thread("person", resolved=True, resolver="person")]
         code, out, _ = self.status(1)
         self.assertEqual(code, 0, out)
@@ -768,7 +799,7 @@ class StatusTests(Base):
         code, out, _ = self.status(1)
         self.assertEqual(code, 0, out)
         self.assertIn("note: #1 has resolved review threads", out)
-        discussion["resolvedBy"] = {"login": "reviewer"}
+        discussion["resolvedBy"] = {"id": "User-reviewer"}
         self.p.bodies = {"c0": "A test is missing.", "c1": "**Claude:** Added the test."}
         code, out, _ = self.status(1)
         self.assertEqual(code, 0, out)

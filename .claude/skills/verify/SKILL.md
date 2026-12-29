@@ -1,0 +1,69 @@
+---
+name: verify
+description: Check the plugins, their scripts and the website of this repository on sample data, with no model call. Use after a change to a plugin script, a schema, a template, the run pane mod or docs/index.html.
+---
+
+# Verify better_agentic_skills
+
+Tests: run `python3 -m unittest discover tests` first. It takes some minutes. To finish sooner, run parts at the same
+time with `-p`, for example `-p 'test_land*.py'`, and cover every file in `tests/`. This skill checks the real use.
+
+Run each command from the top of the repository.
+
+## Check the plugins
+
+Look at the output and the exit code.
+
+1. `claude plugin validate plugins/ba-orchestration` and `claude plugin validate plugins/ba-project`. Expect "Validation
+   passed" from each one.
+2. `claude plugin test plugins/ba-orchestration`. Expect `0 fail` and exit 0.
+
+## Check the scripts
+
+The data is in `evals/orchestration/` and `tests/fixtures/`. These commands change no file.
+
+```sh
+S=plugins/ba-orchestration/scripts; E=evals/orchestration
+PLAN=$E/run-folders/myapp/2026-02-01-sample/plans/A-plan.md
+python3 $S/plan_coverage.py $PLAN $E/seeded/clean.diff --run-name 2026-02-01-sample; echo "exit $?"
+python3 $S/plan_coverage.py $PLAN $E/seeded/skipped-unit.diff --run-name 2026-02-01-sample; echo "exit $?"
+python3 $S/handback.py check tests/fixtures/returns/builder-valid-1.json; echo "exit $?"
+python3 $S/handback.py check tests/fixtures/returns/builder-invalid-1.json; echo "exit $?"
+python3 $S/run_snapshot.py --folder tests/fixtures/orchestration --now 2026-01-15T12:00:00Z
+```
+
+1. The clean diff. Expect "file check: nothing found" and exit 0.
+2. The diff with a skipped unit must fail. Expect "unit U3: not done" and exit 1.
+3. The valid record. Expect a line that starts with "ok:" and exit 0.
+4. The invalid record must fail. Expect "record.pr: must be integer or null" and exit 1.
+5. The run snapshot. Expect JSON with the run `2026-01-15-billing-fixes`, group A in the step `merged` and group B in
+   the step `pr`.
+
+## Check the website
+
+Only after a change in `docs/`. Port 8765 must be free. If this prints "in use", do not start, check or stop anything on
+it: use another port in each command below.
+
+```sh
+T="${TMPDIR:-/tmp}"
+if lsof -nP -iTCP:8765 -sTCP:LISTEN; then echo "in use"; else
+  nohup python3 -m http.server 8765 --bind 127.0.0.1 --directory docs >"$T/ba-site.log" 2>&1 &
+  id=$!; ps -o lstart= -p $id >"$T/ba-site.start"; echo $id >"$T/ba-site.pid"
+  curl -s --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8765/
+fi
+```
+
+Ready when it prints `200`. Open `http://127.0.0.1:8765/` in the browser.
+
+1. Read the page. Expect the heading "One go-ahead. One summary." and no error in the console.
+2. Click the theme button at the top right. Expect its label to change between "Dark" and "Light", with the colours.
+3. Set the width to 375. Expect no sideways scroll of the page.
+
+Stop it. This works from a new shell, and it stops the process only when the start time is still the same:
+
+```sh
+T="${TMPDIR:-/tmp}"; id=$(cat "$T/ba-site.pid")
+if [ -n "$id" ] && [ "$(ps -o lstart= -p "$id")" = "$(cat "$T/ba-site.start")" ]; then
+  kill "$id" && echo "stopped"; else echo "not the same process: nothing stopped"; fi
+rm -f "$T/ba-site.pid" "$T/ba-site.start" "$T/ba-site.log"
+```

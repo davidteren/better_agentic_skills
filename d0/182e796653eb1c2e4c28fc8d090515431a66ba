@@ -1,0 +1,21 @@
+plugins/ba-orchestration/scripts/land.py
+  s_53355bd4bd99ba::t_8b1999b1555979 302
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_53355bd4bd99ba::t_31c6293c916b4e 72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d0182e796653eb1c2e4c28fc8d090515431a66ba",
+  "prompts": {},
+  "sessions": {
+    "s_53355bd4bd99ba": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3fa85bb2-df49-4b5c-af81-784ebd5e96d6",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

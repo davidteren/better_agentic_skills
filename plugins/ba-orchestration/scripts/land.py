@@ -299,7 +299,7 @@ def plan(run, repo, numbers, main):
                 continue
             shared = sorted(files[first["number"]] & files[second["number"]])
             if shared:
-                more = " and %d more." % (len(shared) - 3) if len(shared) > 3 else ""
+                more = " and %d more" % (len(shared) - 3) if len(shared) > 3 else ""
                 notes.append("#%d and #%d are not in one stack and both change: %s%s. #%d needs the changes of #%d "
                              "before its merge: status says when to update it."
                              % (first["number"], second["number"], ", ".join(shared[:3]), more,

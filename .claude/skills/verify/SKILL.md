@@ -49,11 +49,11 @@ it: set `P` to another port, here and in the stop step.
 
 ```sh
 P=8765; F="$HOME/.cache/ba-verify/site-$P"; mkdir -p "$HOME/.cache/ba-verify"
-curl -s -m 5 -o /dev/null http://127.0.0.1:$P/
+curl --noproxy '*' -s -m 5 -o /dev/null http://127.0.0.1:$P/
 if [ $? -ne 7 ]; then echo "in use"; else   # 7: connection refused, so the port is free
   nohup python3 -m http.server $P --bind 127.0.0.1 --directory docs >"$F.log" 2>&1 &
   LC_ALL=C TZ=UTC ps -o pid= -o lstart= -p $! >"$F.id" || kill $!
-  curl -s --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null -w '%{http_code}\n' http://127.0.0.1:$P/
+  curl --noproxy '*' -s --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null -w '%{http_code}\n' http://127.0.0.1:$P/
 fi
 ```
 

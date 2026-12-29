@@ -1,0 +1,19 @@
+.claude/skills/verify/SKILL.md
+  s_31f143a700368d::t_1636500a25bbf7 52,56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "61a55b7e56739218919d5ffd9b8228b4494a7438",
+  "prompts": {},
+  "sessions": {
+    "s_31f143a700368d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "558d0c4d-5e52-4555-af6b-9b42d7fabad1",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

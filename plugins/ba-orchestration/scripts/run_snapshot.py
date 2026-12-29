@@ -232,6 +232,8 @@ def snapshot_run(run, queue_row, now):
     states = runstate.helper_states(run)
     queue, queue_note = queue_row if queue_row else (None, None)
     problems, needs_you = [], []
+    if queue is None and queue_note:
+        problems.append("Unknown status in QUEUE.md: " + queue_note)
 
     try:
         lock, lock_state = runstate.read_lock(run), None

@@ -148,6 +148,26 @@ class RunSnapshotTest(unittest.TestCase):
             self.assertEqual(any("lock is stale" in p for p in result["problems"]), expected, result["problems"])
         self.assertEqual(result["queue"], "done")
 
+    def test_unknown_queue_status_warns_without_guessing_who_must_act(self):
+        folder = self.temp()
+        self.make_run(folder)
+        self.write_queue(folder, "needs review: check the totals")
+        result = self.only_run(folder)
+        self.assertIsNone(result["queue"])
+        self.assertEqual(result["queue_note"], "needs review: check the totals")
+        self.assertEqual(result["problems"], ["Unknown status in QUEUE.md: needs review: check the totals"])
+        self.assertEqual(result["health"], "problem")
+        self.assertEqual(result["needs_you"], [])
+
+    def test_missing_and_recognized_queue_statuses_do_not_warn(self):
+        folder = self.temp()
+        self.make_run(folder)
+        self.assertEqual(self.only_run(folder)["problems"], [])
+        for status in ("", "waiting: check the totals", "running (third pass)", "done"):
+            with self.subTest(status=status):
+                self.write_queue(folder, status)
+                self.assertEqual(self.only_run(folder)["problems"], [])
+
     def test_fresh_lock_and_queue_note(self):
         folder = self.temp()
         run = self.make_run(folder)
@@ -171,6 +191,7 @@ class RunSnapshotTest(unittest.TestCase):
         self.assertEqual([(n["kind"], n["group"]) for n in result["needs_you"]], [("blocked", "B"), ("queue", None)])
         self.assertEqual(result["needs_you"][1]["text"], "merge #605")
         self.assertEqual(result["open_decisions"], [{"text": "Pick the rounding rule", "group": "A"}])
+        self.assertEqual(result["problems"], [])
         self.assertEqual(result["health"], "needs-you")
 
     def test_open_decisions_alone_do_not_need_you(self):

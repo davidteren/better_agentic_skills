@@ -30,16 +30,20 @@ status  The check before one merge. It fetches the main branch and the head bran
         It refuses when an earlier pull request of the plan is not merged, when the base is not the main branch,
         when the head branch has another name than in the plan, when the pull request is a draft or has a conflict,
         when the main branch holds changes that the head does not hold (update it), when a check waits or failed,
-        when a review thread has no answer (it is not resolved, and it has one comment only or its last comment is
-        not a submitted one from the account of this session), when `plan` or `status` first saw the head commit
-        less than 3 minutes ago (its checks and review bots do not all show yet; the time of the commit itself
-        proves nothing, because the computer that makes the commit sets it), when land/seen.json holds a time in the
-        future for it, when no gate record passes, when the main branch has a merge queue (the queue chooses the
-        merge method and the moment), or when the repository does not allow a merge commit.
+        when an open review thread does not end with a submitted reply from the account of this session (if this
+        account opened it, the reply needs a Claude or Codex signature different from any opening signature),
+        when `plan` or `status` first saw the head commit less than 3 minutes ago (its checks and review bots do not
+        all show yet and the commit time proves nothing because the computer that makes the commit sets it),
+        when land/seen.json holds a time in the future for it, when no gate record passes, when the main branch
+        has a merge queue (the queue chooses the merge method and the moment), or when the repository does not
+        allow a merge commit.
         A pull request with no check that ran and passed (a skipped or neutral check did not), a reviewer who asks
-        for changes, a repository that deletes a head branch after its merge, and a resolved review thread that does
-        not end with a reply of the account of this session give a `note:` line. So does a bot that wrote a review
-        on this pull request or on an earlier one of the plan, and none on the head commit: it can still be at work.
+        for changes, a repository that deletes a head branch after its merge, and a resolved review thread with no
+        confirmed reply give a `note:` line. An earlier reply counts when the account that opened the thread
+        submitted the last comment and resolved it. A bot that submitted all the comments and closed its own
+        thread needs no reply.
+        A note also names each bot that wrote a review on this pull request or on an earlier one of the plan,
+        and none on the head commit. It can still be at work.
         A bot that wrote no review on these pull requests is not known, so no line names it.
         The gate record of the head must pass (gate_record.py check with --base). When the head has no record and
         is a merge of the main branch that git makes with no conflict, the record of the commit below that merge
@@ -89,7 +93,16 @@ THREADS = """query($owner: String!, $name: String!, $number: Int!, $after: Strin
   viewer { login }
   repository(owner: $owner, name: $name) { mergeCommitAllowed deleteBranchOnMerge pullRequest(number: $number) {
     isMergeQueueEnabled reviewThreads(first: 100, after: $after) { totalCount pageInfo { hasNextPage endCursor }
-      nodes { isResolved comments(last: 1) { totalCount nodes { url state author { login } } } } } } } }"""
+      nodes { id isResolved resolvedBy { id }
+        comments(first: 10) { totalCount pageInfo { hasNextPage endCursor }
+          nodes { id url state author { __typename login ... on Node { id } } } } } } } } }"""
+THREAD_COMMENTS = """query($id: ID!, $after: String!) {
+  node(id: $id) { ... on PullRequestReviewThread {
+    comments(first: 100, after: $after) { totalCount pageInfo { hasNextPage endCursor }
+      nodes { id url state author { __typename login ... on Node { id } } } } } } }"""
+SIGNATURES = """query($ids: [ID!]!) {
+  nodes(ids: $ids) { ... on PullRequestReviewComment { id body } } }"""
+AGENT = re.compile(r"\*\*(Claude|Codex)(?::\*\*|\*\*:)(?=\s|$)", re.I | re.ASCII)
 COMMENTS = ("issues/%d/comments", "pulls/%d/comments", "pulls/%d/reviews")
 
 
@@ -416,9 +429,96 @@ def checks(rollup):
     return waiting, failed, skipped, passed
 
 
+def thread_comments(thread, number):
+    """Read the comments in order. A short list can hide a new question after a reply."""
+    page = thread.get("comments") or {}
+    count = page.get("totalCount")
+    if type(count) is not int or count < 0:
+        raise Stop("GitHub gave no number of comments for a review thread of #%d" % number)
+    comments, ids = [], set()
+    while True:
+        nodes = page.get("nodes") or []
+        comments.extend(nodes)
+        ids.update(node["id"] for node in nodes)
+        info = page.get("pageInfo") or {}
+        if page.get("totalCount") != count or len(ids) != len(comments):
+            break
+        if info.get("hasNextPage") is False:
+            if len(comments) == count:
+                return comments
+            break
+        after = info.get("endCursor")
+        if info.get("hasNextPage") is not True or not after or not nodes or len(comments) >= count:
+            raise Stop("GitHub gave no next page of comments for a review thread of #%d" % number)
+        args = ["api", "graphql", "-f", "query=" + THREAD_COMMENTS, "-f", "id=" + thread["id"], "-f", "after=" + after]
+        page = gh_json(args)["data"]["node"]["comments"]
+    raise Stop("GitHub gave an incomplete list of comments for a review thread of #%d" % number)
+
+
+def comment_bodies(comments):
+    """Read just the shared account's candidates, in batches. A missing node must not shift the replies."""
+    for start in range(0, len(comments), 100):
+        ids = [comment["id"] for comment in comments[start:start + 100]]
+        args = ["api", "graphql", "-f", "query=" + SIGNATURES]
+        for comment_id in ids:
+            args += ["-f", "ids[]=" + comment_id]
+        data = gh_json(args).get("data") or {}
+        bodies = {node.get("id"): node.get("body") for node in data.get("nodes") or [] if node}
+        for comment_id in ids:
+            yield (bodies.get(comment_id) or "").strip()
+
+
+def different_agent(first, replies):
+    """Use the signature format in docs/TURNS.md. An unsigned opener can be answered by either agent."""
+    bodies = comment_bodies([first] + replies)
+    opening = next(bodies)
+    if not opening:
+        return False
+    before = AGENT.match(opening)
+    for answer in bodies:
+        signed = AGENT.match(answer)
+        if signed and signed.end() < len(answer) and (not before or signed[1].lower() != before[1].lower()):
+            return True
+    return False
+
+
+def closed_by_opener(thread, first, last):
+    """The opener must also have the last word and resolve the thread. A login can name both a bot and a user."""
+    if thread.get("isResolved") is not True or last.get("state") != "SUBMITTED":
+        return False
+    author_id = (last.get("author") or {}).get("id")
+    resolver_id = (thread.get("resolvedBy") or {}).get("id")
+    opener_id = (first.get("author") or {}).get("id")
+    return isinstance(author_id, str) and bool(author_id.strip()) and author_id == resolver_id == opener_id
+
+
+def thread_answered(thread, comments, login):
+    """An earlier reply covers a closing remark only when the opener made it and resolved the thread."""
+    if not comments or comments[0].get("state") != "SUBMITTED":
+        return False
+    first = comments[0]
+    author = first.get("author") or {}
+    opener = author.get("login")
+    if not isinstance(opener, str) or not opener.strip() or not author.get("__typename"):
+        return False
+    closed = closed_by_opener(thread, first, comments[-1])
+    if closed and author.get("__typename") == "Bot" and all(
+            c.get("author") == author and c.get("state") == "SUBMITTED" for c in comments):
+        return True
+    shared = author.get("__typename") == "User" and opener.lower() == login.lower()
+    replies = comments[1:]
+    candidates = []
+    for reply in reversed(replies if closed else replies[-1:]):
+        writer = reply.get("author") or {}
+        if reply.get("state") == "SUBMITTED" and writer.get("__typename") == "User" and writer.get("login") == login:
+            if not shared:
+                return True
+            candidates.append(reply)
+    return bool(candidates) and different_agent(first, candidates)
+
+
 def threads(repo, number):
-    """Return (the URLs of the open threads with no answer, the URLs of the resolved threads that do not end with a
-    reply of this account, the number of threads, the merge settings)."""
+    """Return (open threads with no answer, resolved threads to check, number of threads, merge settings)."""
     owner, name = repo.split("/")
     open_urls, resolved_urls, total, after = [], [], 0, None
     while True:
@@ -431,7 +531,7 @@ def threads(repo, number):
         repository = data.get("repository") or {}
         pull = repository.get("pullRequest") or {}
         node = pull.get("reviewThreads")
-        if not login or node is None:
+        if not isinstance(login, str) or not login.strip() or node is None:
             raise Stop("GitHub gave no review threads for #%d" % number)
         settings = {"queue": pull.get("isMergeQueueEnabled"), "merge_commit": repository.get("mergeCommitAllowed"),
                     "deletes_branch": repository.get("deleteBranchOnMerge")}
@@ -439,17 +539,10 @@ def threads(repo, number):
             raise Stop("GitHub did not give each merge setting of the repository for #%d: %s" % (number, settings))
         for thread in node["nodes"]:
             total += 1
-            comments = thread.get("comments") or {}
-            count = comments.get("totalCount")
-            if type(count) is not int:
-                raise Stop("GitHub gave no number of comments for a review thread of #%d" % number)
-            last = (comments.get("nodes") or [{}])[-1]
-            # A reply in a review that is not submitted (PENDING) is seen by nobody else. A thread with one comment
-            # has no reply: when that comment is from this account, the account opened the thread.
-            answered = (count > 1 and (last.get("author") or {}).get("login") == login
-                        and last.get("state") == "SUBMITTED")
-            if not answered:
-                urls = resolved_urls if thread.get("isResolved") else open_urls
+            comments = thread_comments(thread, number)
+            if not thread_answered(thread, comments, login):
+                last = comments[-1] if comments else {}
+                urls = resolved_urls if thread.get("isResolved") is True else open_urls
                 urls.append(last.get("url") or "a thread with no URL")
         page = node.get("pageInfo") or {}
         if page.get("hasNextPage") is False:
@@ -546,7 +639,7 @@ def status(run, checkout, number, repo, main, allow_missing_gate_record):
         problems.append("#%d has review threads with no answer: %d. %s%s"
                         % (number, len(open_urls), " ".join(open_urls[:5]), more))
     if resolved_urls:
-        notes.append("#%d has resolved review threads that do not end with a reply of this account: %d. %s"
+        notes.append("#%d has resolved review threads with no confirmed reply from this account: %d. %s"
                      % (number, len(resolved_urls), " ".join(resolved_urls)))
     bots = {}
     for one in data["order"][:index + 1]:

@@ -154,9 +154,10 @@ usage limit is reset: start the run again". A line `limit: unreadable` means the
 take the date from the row.
 
 A `parked` group is not a problem. It needs the user: mark the run `YOU`, also while the run is running. The
-question and its default are in "Parked (the run waits for David)" in the run's `DECISIONS.md`. A row there with no
-answer counts as parked too. `YOU` wins over `QUIET`: when a run also waits for the usage limit, name both in its
-line.
+question and its default are in "Parked (the run waits for the owner)" in the run's `DECISIONS.md`. A row there with no
+answer counts as parked too. A run folder that an older version prepared holds older fixed words in its own files.
+The scripts read both forms. Follow the words of the run's own `RULES.md` and `ORCHESTRATOR.md`.
+`YOU` wins over `QUIET`: when a run also waits for the usage limit, name both in its line.
 
 ### With no session tool
 
@@ -205,7 +206,8 @@ For each line in the overview, two to four short lines:
   and what the user can do: read the pull request and merge it, or (not for "no plan") tell an agent to verify it
   again.
 - A `parked` group: the question, the default, how many questions have an answer, and how to answer: write
-  `default`, `skip` or your own words in the "David's answer" cell of `DECISIONS.md`, then start the run again.
+  `default`, `skip` or your own words in the last cell of the question's row under "Parked" in `DECISIONS.md`, then
+  start the run again. Name the column as that file does: "Owner's answer", or an older title in an older run.
 
 Leave out group names, issue numbers and pull request numbers, unless one is the thing the user must act on.
 

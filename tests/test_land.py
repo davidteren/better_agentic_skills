@@ -677,10 +677,10 @@ class StatusTests(Base):
         self.p.thread_pages = [[thread("reviewer", "owner"), thread("a-bot", resolved=True)], [thread("a-bot")]]
         code, out, _ = self.status(1)
         self.assertEqual(code, 1)
-        self.assertIn("refused: #1 has review threads with no answer: 1. %s\n" % URL, out)
+        self.assertIn("refused: #1 has review threads with no answer: 1. %s A thread that the same agent" % URL, out)
         self.assertIn("threads: 1 with no answer, of 3", out)
         self.p.thread_pages = [[thread("a-bot") for _ in range(7)]]
-        self.assertIn("no answer: 7. %s and 2 more\n" % " ".join([URL] * 5), self.status(1)[1])
+        self.assertIn("no answer: 7. %s and 2 more. A thread" % " ".join([URL] * 5), self.status(1)[1])
         self.p.thread_pages = [[thread("reviewer", "owner"), thread("a-bot", resolved=True)]]
         self.assertEqual(self.status(1)[0], 0)
 
@@ -696,7 +696,7 @@ class StatusTests(Base):
         self.p.threads = [thread("owner")]
         code, out, _ = self.status(1)
         self.assertEqual(code, 1)
-        self.assertIn("refused: #1 has review threads with no answer: 1. %s\n" % URL, out)
+        self.assertIn("refused: #1 has review threads with no answer: 1. %s A thread that the same agent" % URL, out)
         self.assertNotIn("ready:", out)
         self.p.threads = [thread("reviewer", "owner")]
         self.assertEqual(self.status(1)[0], 0)
@@ -862,7 +862,7 @@ class StatusTests(Base):
         code, out, _ = self.status(1)
         self.assertEqual(code, 1)
         self.assertIn("threads: 1 with no answer, of 2", out)
-        self.assertIn("refused: #1 has review threads with no answer: 1. %s\n" % unanswered, out)
+        self.assertIn("refused: #1 has review threads with no answer: 1. %s A thread that the same agent" % unanswered, out)
         self.assertNotIn("note:", out)
 
     def test_a_later_page_of_comments_can_hold_a_new_question(self):

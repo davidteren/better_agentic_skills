@@ -25,7 +25,7 @@ Planned by: Fable 5.2, effort high, 2026-02-01
 | U2 | #2 | `myapp/invoice.py`, `tests/test_invoice.py` |
 | U3 | #3 | `myapp/formatting.py`, `tests/test_formatting.py` |
 
-## Decisions for David
+## Decisions for the owner
 
 None.
 

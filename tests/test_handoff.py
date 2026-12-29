@@ -45,14 +45,14 @@ class FormTest(unittest.TestCase):
         text = FORM.read_text(encoding="utf-8")
         marker = 'starts with "Before the next start:"'
         self.assertIn('Start the line with "Before the next start:"',
-                      text.split("\n## What needs David\n")[1].split("\n## ")[0])
+                      text.split("\n## What needs the owner\n")[1].split("\n## ")[0])
         for section in ("Steps left", "Start a new session"):
             self.assertIn(marker, text.split("\n## %s\n" % section)[1].split("\n## ")[0], section)
 
     def test_the_sections_and_their_order(self):
         text = FORM.read_text(encoding="utf-8")
         places = [text.index("\n## %s\n" % name) for name in (
-            "State of each group", "Steps left", "What needs David", "Hard stops", "Take over the run",
+            "State of each group", "Steps left", "What needs the owner", "Hard stops", "Take over the run",
             "Start a new session")]
         self.assertEqual(places, sorted(places))
 

@@ -114,8 +114,8 @@ class RunSnapshotTest(unittest.TestCase):
         run = self.make_run(folder)
         self.write_queue(folder, "running")
         (run / "DECISIONS.md").write_text(
-            "# d\n\n## Parked (the run waits for David)\n\n"
-            "| Group | From | Question | Default (the recommendation) | Why it is parked | David's answer |\n"
+            "# d\n\n## Parked (the run waits for the owner)\n\n"
+            "| Group | From | Question | Default (the recommendation) | Why it is parked | Owner's answer |\n"
             "|---|---|---|---|---|---|\n"
             "| A | builder | Spend money? | do not | a public contract | |\n"
             "| B | builder | Delete the table? | do not | deletes data | skip |\n",
@@ -128,8 +128,8 @@ class RunSnapshotTest(unittest.TestCase):
         run = self.make_run(folder, "| 1 | A Billing | #1 | parked |")
         self.write_queue(folder, "running")
         (run / "DECISIONS.md").write_text(
-            "# d\n\n## Parked (the run waits for David)\n\n"
-            "| Group | From | Question | Default (the recommendation) | Why it is parked | David's answer |\n"
+            "# d\n\n## Parked (the run waits for the owner)\n\n"
+            "| Group | From | Question | Default (the recommendation) | Why it is parked | Owner's answer |\n"
             "|---|---|---|---|---|---|\n"
             "| A | planner | Drop the column? | do not | deletes data | |\n",
             encoding="utf-8")
@@ -183,12 +183,13 @@ class RunSnapshotTest(unittest.TestCase):
         folder = self.temp()
         run = self.make_run(folder, "| 1 | A x | #1 | building |\n| 2 | B y | #2 | blocked: a helper failed twice |")
         (run / "DECISIONS.md").write_text(
-            "# d\n\n## Open (David)\n\nNo row blocks the run.\n\n| # | Question | Default | Group |\n|---|---|---|---|\n"
+            "# d\n\n## Open (owner)\n\nNo row blocks the run.\n\n| # | Question | Default | Group |\n|---|---|---|---|\n"
             "| 1 | Pick the rounding rule | half up | A |\n\n## Made\n\n| # | Decision | Date |\n|---|---|---|\n"
             "| 2 | Not open | today |\n", encoding="utf-8")
-        self.write_queue(folder, "needs David: merge #605")
+        self.write_queue(folder, "needs owner: merge #605")
         result = self.only_run(folder)
         self.assertEqual([(n["kind"], n["group"]) for n in result["needs_you"]], [("blocked", "B"), ("queue", None)])
+        self.assertEqual(result["queue"], "needs owner")
         self.assertEqual(result["needs_you"][1]["text"], "merge #605")
         self.assertEqual(result["open_decisions"], [{"text": "Pick the rounding rule", "group": "A"}])
         self.assertEqual(result["problems"], [])
@@ -197,15 +198,60 @@ class RunSnapshotTest(unittest.TestCase):
     def test_open_decisions_alone_do_not_need_you(self):
         folder = self.temp()
         run = self.make_run(folder, "| 1 | A x | #1 | building |")
-        (run / "DECISIONS.md").write_text("## Open (David)\n\n- Pick a name\n", encoding="utf-8")
+        (run / "DECISIONS.md").write_text("## Open (owner)\n\n- Pick a name\n", encoding="utf-8")
         result = self.only_run(folder)
         self.assertEqual(result["needs_you"], [])
         self.assertEqual(result["open_decisions"], [{"text": "Pick a name", "group": None}])
         self.assertEqual(result["health"], "healthy")
 
     def test_open_list_items_and_placeholders(self):
-        text = "## Open (David)\n\n- Pick a name\n- <question>\n\n## Made\n\n- Not open\n"
+        text = "## Open (owner)\n\n- Pick a name\n- <question>\n\n## Made\n\n- Not open\n"
         self.assertEqual(run_snapshot.open_decisions(text), [("Pick a name", None)])
+
+    def test_queue_status_reads_each_form_of_needs_owner(self):
+        for text in ("needs owner: merge #605", "needs-owner: merge #605", "needs the owner: merge #605",
+                     "needs David: merge #605"):  # the last one is the word of versions before 0.12.0
+            with self.subTest(text=text):
+                self.assertEqual(run_snapshot.queue_status(text), ("needs owner", "merge #605"))
+
+    def test_queue_status_does_not_read_a_name(self):
+        self.assertEqual(run_snapshot.queue_status("needs Sam: merge #605"), (None, "needs Sam: merge #605"))
+
+    def test_a_queue_row_with_no_note_gives_the_fixed_text(self):
+        folder = self.temp()
+        self.make_run(folder)
+        self.write_queue(folder, "needs owner")
+        self.assertEqual([item["text"] for item in self.only_run(folder)["needs_you"]], ["The queue says needs owner."])
+
+    def test_open_decisions_reads_the_older_heading(self):
+        self.assertEqual(run_snapshot.open_decisions("## Open (David)\n\n- Pick a name\n"), [("Pick a name", None)])
+
+    def test_unanswered_parked_reads_the_older_heading_and_column(self):
+        # The answer column is not the last one, so the name of the column decides.
+        text = ("## Parked (the run waits for David)\n\n| Group | Question | David's answer | Note |\n|---|---|---|---|\n"
+                "| A | Spend money? | | later |\n| B | Delete it? | skip | |\n")
+        self.assertEqual(run_snapshot.unanswered_parked(text), [("Spend money?", "A")])
+
+    def test_decisions_with_both_headings_gives_the_rows_of_both(self):
+        table = "\n\n| Group | Question | %s | Note |\n|---|---|---|---|\n| %s | %s | | x |\n\n"
+        text = ("## Parked (the run waits for David)" + table % ("David's answer", "A", "Older?")
+                + "## Parked (the run waits for the owner)" + table % ("Owner's answer", "B", "Newer?"))
+        self.assertCountEqual(run_snapshot.unanswered_parked(text), [("Older?", "A"), ("Newer?", "B")])
+        text = "## Open (David)\n\n- Older\n\n## Open (owner)\n\n- Newer\n"
+        self.assertCountEqual(run_snapshot.open_decisions(text), [("Older", None), ("Newer", None)])
+
+    def test_snapshot_of_a_run_folder_from_an_older_version(self):
+        folder = self.temp()
+        run = self.make_run(folder)
+        self.write_queue(folder, "needs David: merge #605")
+        (run / "DECISIONS.md").write_text(
+            "# d\n\n## Open (David)\n\n- Pick a name\n\n## Parked (the run waits for David)\n\n"
+            "| Group | Question | David's answer |\n|---|---|---|\n| A | Spend money? | |\n", encoding="utf-8")
+        result = self.only_run(folder)
+        self.assertEqual(result["queue"], "needs owner")
+        self.assertCountEqual([(item["kind"], item["text"]) for item in result["needs_you"]],
+                              [("queue", "merge #605"), ("parked", "Spend money?")])
+        self.assertEqual(result["open_decisions"], [{"text": "Pick a name", "group": None}])
 
     # 5
     def test_skipped_lens(self):
@@ -373,7 +419,7 @@ class RunSnapshotTest(unittest.TestCase):
     def test_finished_run_drops_open_decisions(self):
         folder = self.temp()
         run = self.make_run(folder, "| 1 | A x | #1 | merged |")
-        (run / "DECISIONS.md").write_text("## Open (David)\n\n- Pick a name\n", encoding="utf-8")
+        (run / "DECISIONS.md").write_text("## Open (owner)\n\n- Pick a name\n", encoding="utf-8")
         result = self.only_run(folder)
         self.assertEqual((result["needs_you"], result["open_decisions"], result["health"]), ([], [], "done"))
 

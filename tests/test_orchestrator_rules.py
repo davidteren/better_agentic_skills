@@ -103,8 +103,8 @@ TRIAL_RULES = {
         '`Local gate on the merged result:` "passed, with #<numbers>"',
         "The numbers are the pull requests that the result holds.",
         "`Merge method:` a merge commit for each one, never a squash.",
-        'a failed gate, and a trial or a gate that a failed command stopped, also in "what else needs David". In each of these cases, set this run\'s `QUEUE.md` row to '
-        "`needs David (trial merge: read reports/SUMMARY.md)`, not to `done`.",
+        'a failed gate, and a trial or a gate that a failed command stopped, also in "what else needs <owner name>". In each of these cases, set this run\'s `QUEUE.md` row to '
+        "`needs owner (trial merge: read reports/SUMMARY.md)`, not to `done`.",
         'the section "## Suggested merge order" from "The trial merge".',
     ),
     "ORCHESTRATOR.main-branch.md": (
@@ -139,8 +139,8 @@ class TrialMergeTest(unittest.TestCase):
 
     def test_the_owner_merges_with_a_merge_commit(self):
         self.assertIn("for each pull request, never a squash: the trial merge tested only merge commits",
-                      section(MAIN, "After the run (David)"))
-        self.assertIn("merge it with a merge commit.", section(INTEGRATION, "After the run (David)"))
+                      section(MAIN, "After the run (the owner)"))
+        self.assertIn("merge it with a merge commit.", section(INTEGRATION, "After the run (the owner)"))
 
     def run_line(self, line, names=()):
         for name, value in dict(names).items():

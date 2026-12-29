@@ -131,7 +131,7 @@ Check 4 only warns. A stale checkout does not stop a run.
      every planner brief: read the run's base ref with `git show` and `git grep`, not the working files and not
      context retrieval, until the checkout is current. The base ref is the ref on the `main:` line in
      main-branch mode, and `origin/<integration branch>` in integration-branch mode once that branch exists.
-   - Any other exit: the check did not run. Say the `error:` line. There is no `main:` line. Add the same line to every planner brief as exit 1, and take the base ref from `RULES.md`: `origin/<base branch>` in main-branch mode, and `origin/<integration branch>` in integration-branch mode once that branch exists. If that ref is not in this clone, stop: set this run's `QUEUE.md` row to `needs David (checkout check did not run)` and start no planner. Otherwise continue.
+   - Any other exit: the check did not run. Say the `error:` line. There is no `main:` line. Add the same line to every planner brief as exit 1, and take the base ref from `RULES.md`: `origin/<base branch>` in main-branch mode, and `origin/<integration branch>` in integration-branch mode once that branch exists. If that ref is not in this clone, stop: set this run's `QUEUE.md` row to `needs owner (checkout check did not run)` and start no planner. Otherwise continue.
 
 5. **The plugins and tools are there.** Run
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_deps.py" --cwd <repository> --run "<run folder>"`. A missing
@@ -139,7 +139,7 @@ Check 4 only warns. A stale checkout does not stop a run.
    - Exit 0: continue. Say each `warning:` line in one line. Without Augment, helpers use exact search.
    - Exit 1 with a line that starts with `warning: cannot read a config file`, whatever else it prints: a
      settings file cannot be read. Stop: set this run's
-     `QUEUE.md` row to `needs David (dependency check: config file unreadable)`, and show the `warning:` line. Then say:
+     `QUEUE.md` row to `needs owner (dependency check: config file unreadable)`, and show the `warning:` line. Then say:
      "Fix the file named above, start a new session, and run `/ba-orchestration-run <path>` again."
    - Exit 1: read the section "Skipped review lenses" in `DECISIONS.md`. If it names every missing item with a
      reason, say one line per item and continue. Add to every planner and builder brief: "Record `<lens>` in
@@ -148,20 +148,20 @@ Check 4 only warns. A stale checkout does not stop a run.
      `fit-validate-plan` (a planner records these) and `fit-review` (a builder records this). cubic and
      cubic-loop give `cubic-loop`. The hand-back check requires `ce-code-review`, `fit-review` and
      `cubic-loop` (or the lenses of `run-config.yml`) on a finished builder record.
-     Else stop: set this run's `QUEUE.md` row to `needs David (missing: <items>)` (the one write this stop makes), and show each `missing:` line with its
+     Else stop: set this run's `QUEUE.md` row to `needs owner (missing: <items>)` (the one write this stop makes), and show each `missing:` line with its
      `install:` or `enable:` line. Line 2 of the stop names both ways on: install or enable each item, start a
      new session and run `/ba-orchestration-run <path>` again; or add a section "Skipped review lenses" to
      `DECISIONS.md` with one line per item: the item, the reviews it gives, and the reason.
      A missing lens of your own can be waived in the same way, by its name. A missing stage skill cannot be waived:
-     stop with `needs David (dependency check: stage skill missing)`, and tell the owner to install it or to take the
+     stop with `needs owner (dependency check: stage skill missing)`, and tell the owner to install it or to take the
      line out of `run-config.yml`.
    - Any other exit with an `error:` line that names `run-config.yml`: the run settings are not valid. Stop with
-     `needs David (dependency check: run settings not valid)`, and name the file to fix. A line "Dependency check
+     `needs owner (dependency check: run settings not valid)`, and name the file to fix. A line "Dependency check
      did not run" in `DECISIONS.md` does not waive it.
    - Any other exit: the check did not run, so the required reviews are not known. Go on only when
      `DECISIONS.md` has a line "Dependency check did not run: <reason>" that the owner wrote; then say it in one
      line and continue. Else stop with the shape below, like exit 1: set the `QUEUE.md` row to
-     `needs David (dependency check failed)`, and name the message on line 1.
+     `needs owner (dependency check failed)`, and name the message on line 1.
 
 When a check fails, stop with this shape and do nothing else (check 5 also sets the queue row):
 
@@ -200,7 +200,7 @@ A run prepared with 0.6.0 or earlier may still name the run marker in `ORCHESTRA
 at a hand-over). Skip those steps: the marker no longer exists. Do every other step as written. Such a run
 also took its switches again at each start. So at the start of such a run, run
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" show --cwd <repository>`. If it fails, stop with its message and set this run's `QUEUE.md` row to
-`needs David (config: <message>)`. Otherwise make each clause in "Hard stops" of `RULES.md` match its switch:
+`needs owner (config: <message>)`. Otherwise make each clause in "Hard stops" of `RULES.md` match its switch:
 relax a stop only where its switch prints `true`, and restore the stop where it prints `false`. Change no other
 line. Note each change in `DECISIONS.md`.
 
@@ -307,6 +307,8 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/H
 ```
 
 - The copy replaces older files, so a resumed run uses the scripts of the installed plugin.
+  A run folder that an older version prepared holds older fixed words in its own files. The scripts read both
+  forms. Follow the words of the run's own `RULES.md` and `ORCHESTRATOR.md`.
 - `tools/RETRO.md` is the form for `reports/RETRO.md`. It is a form that the orchestrator fills at the end, so
   the prepare skill does not copy it.
 - `tools/HANDOFF.md` is the form for `HANDOFF.md` ("The handoff"). The orchestrator fills it during the run, so
@@ -356,9 +358,9 @@ cp "${CLAUDE_PLUGIN_ROOT}/skills/ba-orchestration-prepare/references/templates/H
 `<orchestration folder>/QUEUE.md` lists every run and brief.
 
 1. At the start ("Every start, in order", step 3): set this run's row to `running`. Add the row if it is missing.
-2. At the end: set the row to `done` or `needs David`, with a few words on why. A run that ends with a group that
-   needs a fix or is not verified sets `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`.
-   A group whose verifier model was refused has its own text, and `<m>` does not count it: `needs David (<v> verifier
+2. At the end: set the row to `done` or `needs owner`, with a few words on why. A run that ends with a group that
+   needs a fix or is not verified sets `needs owner (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`.
+   A group whose verifier model was refused has its own text, and `<m>` does not count it: `needs owner (<v> verifier
    model refused: do what the note in its row of WORKLIST.md says, then start the run again)`. Put more
    than one text inside the same brackets, with a semicolon between them.
 3. In the last message: list every row that can start now (status `waiting`, and its "Start after" condition
@@ -446,9 +448,9 @@ It can run again: at the end of a run, `ORCHESTRATOR.md` ran it before the summa
   block and into your last message, do not say that the run is closed, and go on to the release. But if the
   message says that you do not hold the lock, do only what "The lock" says for a heartbeat that exits 1.
 - After exit code 1 or 2 with the lock in your hands, write `HANDOFF.md` again, unless the `handoff` setting is
-  `false` ("The handoff"): put "Processes left: see reports/SUMMARY.md" under "What needs David", or the lines
+  `false` ("The handoff"): put "Processes left: see reports/SUMMARY.md" under "What needs the owner", or the lines
   themselves when there is no summary. With each `handoff` setting: where the `QUEUE.md` row would say `done`, set
-  it to `needs David (processes left: read reports/SUMMARY.md)`. After exit code 2, write "processes not checked"
+  it to `needs owner (processes left: read reports/SUMMARY.md)`. After exit code 2, write "processes not checked"
   in both places, not "processes left".
 
 The release of the lock does not prove that the processes ended.
@@ -509,7 +511,7 @@ this order:
      what may start, from the count of verifier lines in `runs.jsonl` and the head commit. A row that says "final"
      starts nothing.
    - A `parked` row: do item 5 of "Parked groups" in `ORCHESTRATOR.md`. The group stays `parked` until every row
-     of it in "Parked" that blocks the build has David's answer. A planner's row with no "Blocks the build" cell
+     of it in "Parked" that blocks the build has the owner's answer. A planner's row with no "Blocks the build" cell
      counts too: an older run has no such column. Then the answers set it to `plan-go` or `skipped`. Until then, start
      nothing for the group.
    - A group with no `helper:` line: the state files do not know this group. Take its state from `WORKLIST.md`.
@@ -521,4 +523,4 @@ this order:
    - Start no helper in this step. Use these readings in step 7.
 6. Read `ORCHESTRATOR.md` in full, then the last stop block of `STATE.md`, `WORKLIST.md`, `RULES.md` and
    `DECISIONS.md`. Then write `HANDOFF.md` one time, unless the `handoff` setting is `false` ("The handoff").
-7. Run the file's phases. When a group's pull request has merged, run the worktree commands in `ORCHESTRATOR.md` ("When a pull request has merged"): `git -C "<project folder>" fetch origin`, then `python3 "<run folder>/tools/scripts/worktree_cleanup.py" remove --repo "<project folder>" --branch "<group branch>" --base "origin/<base branch>"`, with the base that `ORCHESTRATOR.md` names (`origin/<integration branch>` in an integration run). It removes a worktree only when that worktree is clean (no changed, untracked or ignored file) and its commits are already in the base. It never uses `--force`. On a resume, this is how pull requests that David merged after the run stopped get their worktrees removed.
+7. Run the file's phases. When a group's pull request has merged, run the worktree commands in `ORCHESTRATOR.md` ("When a pull request has merged"): `git -C "<project folder>" fetch origin`, then `python3 "<run folder>/tools/scripts/worktree_cleanup.py" remove --repo "<project folder>" --branch "<group branch>" --base "origin/<base branch>"`, with the base that `ORCHESTRATOR.md` names (`origin/<integration branch>` in an integration run). It removes a worktree only when that worktree is clean (no changed, untracked or ignored file) and its commits are already in the base. It never uses `--force`. On a resume, this is how pull requests that the owner merged after the run stopped get their worktrees removed.

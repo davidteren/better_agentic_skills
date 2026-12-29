@@ -56,7 +56,7 @@ class LandSkillTest(unittest.TestCase):
             "question of step 7 for each one in its turn.",
             "A yes never covers a pull request that is not in the plan.",
             'A "no", or an answer that is not a clear yes, merges nothing: stop and report (step 12).',
-            "Say that the owner runs this skill in a session of his own, and stop.",
+            "Say that the owner runs this skill in a separate session, and stop.",
         ):
             with self.subTest(sentence=sentence):
                 self.assertIn(sentence, text)
@@ -177,7 +177,7 @@ class LandDocsTest(unittest.TestCase):
         self.assertIn("| `land/` | ", files)
 
     def test_the_owner_finds_the_skill_where_he_reads_how_to_merge(self):
-        after_the_run = TEMPLATE.read_text(encoding="utf-8").split("## After the run (David)")[1]
+        after_the_run = TEMPLATE.read_text(encoding="utf-8").split("## After the run (the owner)")[1]
         step = [line for line in after_the_run.split("\n") if line.startswith("2. ")][0]
         self.assertIn("`/ba-orchestration-land`", step)
         self.assertIn("only on your typed yes", step)

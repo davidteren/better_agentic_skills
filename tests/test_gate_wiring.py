@@ -166,7 +166,7 @@ class GateWiringTest(unittest.TestCase):
                 self.assertIn(limit, text)
                 self.assertIn("This case counts one time for each group", text)
                 self.assertIn("reviewed by the builder's lens only", text)
-                self.assertIn("second judging run on <head>, <n> findings left for David", text)
+                self.assertIn("second judging run on <head>, <n> findings left for the owner", text)
                 self.assertIn("run the gate at the top level on <head> with base:<base branch> lenses:judging run:", text)
                 self.assertIn("run the judging call of builder rule 5 again on the pushed head", text)
                 self.assertIn("do not run the judging call a third time", text)

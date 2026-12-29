@@ -2,6 +2,17 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.12.0 (30 Dec 2026)
+
+The plugin names no person. A config value holds the owner's name (issue #62).
+
+- New config key `owner_name` (user file and project file, default "the owner"). The prepare skill writes it into the text of a run's files.
+- The queue status is now `needs owner`. The headings are "Decisions for the owner", "Open (owner)" and "Parked (the run waits for the owner)", and the answer column is "Owner's answer". The scripts still read the older words, so an older run folder and an older `QUEUE.md` work with no change. `HANDOFF.md` and the last section of `ORCHESTRATOR.md` use "What needs the owner" and "After the run (the owner)".
+- In the run pane contract (`types/index.d.ts`), the `queue` value `needs David` is now `needs owner`.
+- An existing `QUEUE.md` keeps the older word in its status list and in rules 2 and 4. Both words mean the same and both work. To show only the new word, edit those three lines by hand.
+- The run snapshot now lists a `QUEUE.md` status that it does not know as a problem on the run (issue #133).
+- The land skill and the "no answer" message of `land.py` say what to do with a thread that the same agent opened and answered: resolve it, or have the other agent reply. The run rules name the signatures that `land.py` accepts, `**Claude:**` and `**Codex:**`.
+
 ## 0.11.9 (29 Dec 2026)
 
 - `land.py status` checks who opened a review thread (issue #119). An open thread needs a submitted reply from this account at the end. When this account also opened the thread, the reply must start with the bold name of Claude or Codex. Either can answer an unsigned opening comment. If an agent signed it, the other agent must answer.

@@ -635,8 +635,9 @@ def status(run, checkout, number, repo, main, allow_missing_gate_record):
         notes.append("the repository deletes a head branch after its merge, so GitHub deletes the branch %s. GitHub "
                      "then sets the base of a pull request above it to %s." % (pr["headRefName"], main))
     if open_urls:
-        more = " and %d more" % (len(open_urls) - 5) if len(open_urls) > 5 else ""
-        problems.append("#%d has review threads with no answer: %d. %s%s"
+        more = " and %d more." % (len(open_urls) - 5) if len(open_urls) > 5 else ""
+        problems.append("#%d has review threads with no answer: %d. %s%s A thread that the same agent opened and "
+                        "answered counts too: resolve it when it is settled, or have the other agent reply."
                         % (number, len(open_urls), " ".join(open_urls[:5]), more))
     if resolved_urls:
         notes.append("#%d has resolved review threads with no confirmed reply from this account: %d. %s"

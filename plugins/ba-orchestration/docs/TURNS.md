@@ -4,7 +4,7 @@
 
 This file describes the three turn types in that run, and where each step's rule came from. It was first written on 2026-11-25 and updated later. Part 1 gives the flow. Part 2 gives the inner steps, the reasoning and the source of each rule. Part 3 lists what is not yet known.
 
-David is the author of the plugin. Some sources below are his private setup, which this plugin does not ship. The Sources table marks them.
+Some sources below are the private setup of the plugin's author, which this plugin does not ship. The Sources table marks them.
 
 On 30 Nov 2026 the Expectation Fit calls in the planner and builder turns were set in the run rules. That change is tracked in the author's private repository. Those calls are in Part 1 below. The v2.0 run used `/fit-validate-plan` and `/fit-review` without `mode:agent` or `plan:` / `prior:`, and did not run `/fit-plan-assist`.
 
@@ -25,7 +25,7 @@ Part 1 and Part 2 stay as the November case study. They are not edited to match 
 
 - **How many planners.** Both orchestrator templates say "Run at most two planners at the same time." Part 1's "up to three" is older: the limit went down to two after a usage limit stopped four planners across two runs on one day.
 - **A usage limit.** Both orchestrator templates say: write the state in `WORKLIST.md`, wait for the limit to reset, and continue the same group from its report. Do not skip the group. Treating a complete plan file as `go` after a limit stop is still not a template rule (the Part 2 row, and Part 3 item 6). That rule is tracked in issue #15.
-- **Merges.** A run rule switch alone does not let an agent merge. In main-branch mode the orchestrator template never merges into the main branch: David merges. In integration-branch mode an agent merges into the integration branch only when the owner allowed agent merges for that run, and, on the head commit, the review gate is done, every check is green, every review thread has a reply, the labels are set, and the group is `verified #N` (or got no planner). No mode merges the integration branch into the main branch. Part 1's squash-merge was into `integration/v2.0`, which that run allowed. Since 0.8.12 an agent merge is a merge commit (`gh pr merge <N> --merge`), never a squash.
+- **Merges.** A run rule switch alone does not let an agent merge. In main-branch mode the orchestrator template never merges into the main branch: the owner merges. In integration-branch mode an agent merges into the integration branch only when the owner allowed agent merges for that run, and, on the head commit, the review gate is done, every check is green, every review thread has a reply, the labels are set, and the group is `verified #N` (or got no planner). No mode merges the integration branch into the main branch. Part 1's squash-merge was into `integration/v2.0`, which that run allowed. Since 0.8.12 an agent merge is a merge commit (`gh pr merge <N> --merge`), never a squash.
 - **Fix or defer.** Since 0.8.12 a builder fixes every real finding in the pull request. It defers only an older defect in a file the pull request does not change, a large fix, a limit the plan left open or a parked choice (`RULES.md`, builder rule 10). The Part 2 row "Fix or file" shows the older rule.
 - **Who writes `runs.jsonl`.** The helper writes a hand-back record. The orchestrator makes the line. Part 1's parentheticals already say this.
 - **The run guard.** Removed in 0.7.0. Hard stops are rules in `RULES.md`, not a hook. The Sources table still names the old hook because that run had it.
@@ -75,7 +75,7 @@ Part 3 stays open. Items 1 to 5 and 7 need transcripts, hook lists, harness text
 - Run `gh issue view` and `gh pr view` with all comments. Find code with `codebase-retrieval` (Augment) first, then `grep` for exact matches.
 - Reproduce each defect: `git worktree add` (scratch), write a probe or a failing test, run it, then `git worktree remove`.
 - Run `/fit-plan-assist` once on the group's work, before writing the plan. Advisory only.
-- Write `plans/<group>-plan.md` in the repo plan form: units in commit order, "Decisions for David", "Limits left open", and a verdict.
+- Write `plans/<group>-plan.md` in the repo plan form: units in commit order, "Decisions for the owner", "Limits left open", and a verdict.
 - If `codex` is available: `codex exec` on its strongest model gives a second opinion. Apply its findings, and keep the declined ones as "other option". Else: say it was skipped.
 - Run `/fit-validate-plan mode:agent` on the plan path, fix its findings in the plan, and write `reports/<group>-fit-validate-plan.md`. Never use default interactive mode.
 - Append a line to `runs.jsonl`. Hand back the path, the verdict, the files and the open questions. (That was the v2.0 rule. Now the planner writes the hand-back record `returns/<group>-planner.json`, and the orchestrator makes the line.)
@@ -106,8 +106,8 @@ Rule numbers refer to the `RULES.md` of the v2.0 run. The current template numbe
 | Step | Why | Source |
 |---|---|---|
 | Check that the session is new and the model is right | An orchestrator runs for hours, so it must start with a small context and the planned model. | Start skill, "Checks before the run" |
-| Name the session | So the status skill and David can find it. | Start skill, step 1 |
-| Never ask; take the planner's recommendation | David gives one go-ahead and reads one summary. | Run file, "The no-questions rule"; Global rules, "Orchestrated runs" |
+| Name the session | So the status skill and the owner can find it. | Start skill, step 1 |
+| Never ask; take the planner's recommendation | The owner gives one go-ahead and reads one summary. | Run file, "The no-questions rule"; Global rules, "Orchestrated runs" |
 | Helpers as background subagents | Keeps tool output out of the orchestrator's context. The harness wakes it on each finish. | Harness (`Agent` with `run_in_background`); Global rules, "Small main session" |
 | Set the model and effort per helper | The strongest model plans; cheaper ones build. | Worklist, "Why each model"; Global rules, "Model and effort" table |
 | At most three planners at a time (two since 0.8.10) | Limits load and usage. | Run file, phase 1 step 3 |
@@ -115,11 +115,11 @@ Rule numbers refer to the `RULES.md` of the v2.0 run. The current template numbe
 | Merge `main` forward first | Later conflicts stay small. A sync uses a merge commit, never a squash. | Run rules, merge rules 5 and 6 |
 | Verify the builder's result myself | A helper's report is a claim, not proof. | Run file, phase 2 step 6; Harness ("a note is that session's report, not proof") |
 | Verify each pull request against its plan with a fresh helper | A report is a claim, not proof. | Run file, "Verify step" |
-| Squash-merge into the branch only | David allowed merges into `integration/v2.0`, never into `main`. | Run rules, merge rules 1 to 4, and "Hard stops"; Run guard |
+| Squash-merge into the branch only | The owner allowed merges into `integration/v2.0`, never into `main`. | Run rules, merge rules 1 to 4, and "Hard stops"; Run guard |
 | Usage limit: note it and wait, do not skip | The group keeps its place. | Run file, "How helpers run" |
 | Treat a complete plan file as `go` after a limit stop | The plan held a verdict and a Codex review. Waiting 5 days would block the build. | My own judgment in this run. Not written in a rule yet. |
 | Send an unfinished builder back with `SendMessage` | It keeps the builder's context; a new agent would start cold. | Harness (`SendMessage` resumes a subagent) |
-| End: `STATE.md`, queue rows, push local commits | David asked to end all sessions; a resume needs the true state. | A message from another session acting for David; `QUEUE.md` rules 2 and 3 |
+| End: `STATE.md`, queue rows, push local commits | The owner asked to end all sessions; a resume needs the true state. | A message from another session acting for the owner; `QUEUE.md` rules 2 and 3 |
 
 ### Planner
 
@@ -147,9 +147,9 @@ Rule numbers refer to the `RULES.md` of the v2.0 run. The current template numbe
 | `LANG=en_US.UTF-8` for tests | Without it, about 80 false encoding errors appear. | mutineer memory, `context_pointers.md` |
 | Pre-PR gate: self-check, `ce-code-review`, `fit-review mode:agent` with `plan:` (and `prior:` on fix rounds), `cubic-loop` | Three review lenses on the exact head commit, once per head. Never default interactive mode. | Global rules, "PR workflow" and "Expectation Fit in a run"; Repo rules, "PR review gate"; Run rules, builder rule 5 |
 | Gate record before push | The gate hook blocks the push without it. | Gate hook (local); `dt-ship-pre-pr-gate` writes the record |
-| PR body: What/Why/How, "Decisions for David", labels | David reads the choices before `main`; labels are required. | Run rules, builder rule 7; Repo rules, "Labels" |
+| PR body: What/Why/How, "Decisions for the owner", labels | The owner reads the choices before `main`; labels are required. | Run rules, builder rule 7; Repo rules, "Labels" |
 | Cubic: incremental only | A full review re-meters every line against the paid quota. | Global rules, "Cubic cost rule"; Run rules, builder rule 9 |
-| Reply on every thread with `**Claude:**` | `gh` posts as David, so each agent must sign its comments. | Global rules, "Agent attribution"; Repo rules, "After the pull request is open" |
+| Reply on every thread with `**Claude:**` | `gh` posts as the owner, so each agent must sign its comments. | Global rules, "Agent attribution"; Repo rules, "After the pull request is open" |
 | Fix or file | A silent wrong result from new code is fixed now; an older defect gets an issue. | Repo rules, "Fix it in the pull request, or file an issue?"; Run rules, builder rule 10 |
 | Do not merge | The orchestrator verifies and merges. | Orchestrator brief for the builder |
 

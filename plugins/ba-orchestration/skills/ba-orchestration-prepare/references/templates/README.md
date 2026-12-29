@@ -7,7 +7,7 @@ This folder is outside every repository, so any session can write to it. Always 
 
 - **What this is:** <one sentence>
 - **Where it stands:** <items> items are in <groups> groups. No plan is written and no code is built.
-- **What David does next:** Run `/ba-orchestration-run <project>/<run folder>` in a new session.
+- **What <owner name> does next:** Run `/ba-orchestration-run <project>/<run folder>` in a new session.
 
 ## Files in this folder
 
@@ -36,7 +36,7 @@ This folder is outside every repository, so any session can write to it. Always 
 
 ## Order of events
 
-1. David starts the run. The run asks no questions.
+1. <owner name> starts the run. The run asks no questions.
 2. The run plans each group, then builds each group and opens its pull request. It answers the review bots.
-3. The run writes `reports/SUMMARY.md` with "Decisions for David".
-4. David reviews and merges. He raises anything he wants changed before the merge.
+3. The run writes `reports/SUMMARY.md` with "Decisions for the owner".
+4. <owner name> reviews and merges. Before the merge, <owner name> raises anything to change.

@@ -50,7 +50,7 @@ class ParkedStatusTest(unittest.TestCase):
         self.assertEqual(main, integration)
         text = " ".join(main.split())
         for phrase in ("set the group to `parked`", "A `no-go` verdict wins", "A builder's row stops nothing",
-                       "Continue with the other groups", "Never guess", "answer sent: <group> builder: <the question>", 'Never write "David\'s answer"'):
+                       "Continue with the other groups", "Never guess", "answer sent: <group> builder: <the question>", 'Never write "Owner\'s answer"'):
             self.assertIn(phrase, text)
 
     def test_the_summary_lists_parked_groups_first(self):
@@ -59,11 +59,11 @@ class ParkedStatusTest(unittest.TestCase):
 
     def test_the_decisions_template_has_the_parked_table(self):
         text = (TEMPLATES / "DECISIONS.md").read_text(encoding="utf-8")
-        heading = "## Parked (the run waits for David)"
-        self.assertLess(text.index("## Open (David)"), text.index(heading))
+        heading = "## Parked (the run waits for the owner)"
+        self.assertLess(text.index("## Open (owner)"), text.index(heading))
         self.assertLess(text.index(heading), text.index("## Made"))
         parked = section(TEMPLATES / "DECISIONS.md", heading)
-        for needle in ("David's answer", "`default`", "`skip`"):
+        for needle in ("Owner's answer", "`default`", "`skip`"):
             self.assertIn(needle, parked)
 
     def test_the_exception_is_named_where_the_rule_is(self):
@@ -154,10 +154,10 @@ class NotBlockingTest(unittest.TestCase):
 
     def test_the_table_has_the_column_before_the_answer(self):
         for path in (TEMPLATES / "DECISIONS.md", FIXTURE / "myapp" / "2026-03-01-parked" / "DECISIONS.md"):
-            parked = section(path, "## Parked (the run waits for David)")
+            parked = section(path, "## Parked (the run waits for the owner)")
             header = [line for line in parked.splitlines() if line.startswith("| Group |")]
             self.assertEqual(len(header), 1, path)
-            self.assertTrue(header[0].endswith("| Blocks the build | David's answer |"), path)
+            self.assertTrue(header[0].endswith("| Blocks the build | Owner's answer |"), path)
         self.assertNotIn("A planner's row stops its group", read(TEMPLATES / "DECISIONS.md"))
         self.assertNotIn("a planner's row stops its group", read(FILES_DOC))
 
@@ -172,7 +172,7 @@ class NotBlockingTest(unittest.TestCase):
 
     def test_the_owner_reads_what_a_new_start_does(self):
         for path in RUN_FILES:
-            text = " ".join(section(path, "## After the run (David)").split())
+            text = " ".join(section(path, "## After the run (the owner)").split())
             self.assertIn("It builds a group that waited for the answer", text, path.name)
             self.assertIn("A question that does not block the build already has its pull request", text, path.name)
         self.assertIn("do step 5 before you merge its pull request", read(RUN_FILES[0]))
@@ -201,7 +201,7 @@ class NotBlockingTest(unittest.TestCase):
         text = self.items()["2"]
         for phrase in ('no answer or an answer that still fits: set "Blocks the build" and the default in its row',
                        "its row has an answer that does not fit the choice as it is now",
-                       "never delete or change David's words", "a `skip` was given when the row said `no`",
+                       "never delete or change <owner name>'s words", "a `skip` was given when the row said `no`",
                        "add a new row with an empty answer", "remove the row when it has no answer",
                        "A replaced row counts for nothing",
                        'about the rows of "Parked" means only the rows that are not replaced'):
@@ -236,7 +236,7 @@ class NotBlockingTest(unittest.TestCase):
             self.assertIn('a row in "Parked" has no answer or an answer that is not used yet', text, path.name)
         self.assertIn("start the run again before the merge", read(TEMPLATES / "RULES.md"))
         self.assertIn("also not after `default`", read(TEMPLATES / "DECISIONS.md"))
-        self.assertIn("`needs David (<n> answers not used yet: start the run again)`", read(FILES_DOC))
+        self.assertIn("`needs owner (<n> answers not used yet: start the run again)`", read(FILES_DOC))
         land = read(SKILLS / "ba-orchestration-land" / "SKILL.md")
         shown = land.index("show each row of that group with an empty answer cell")
         self.assertLess(shown, land.index("After the merge the run does not change this branch for your answer."))
@@ -277,9 +277,9 @@ class DecisionCountTest(unittest.TestCase):
     def test_both_run_files_set_the_outcome(self):
         for path in RUN_FILES:
             text = read(path)
-            for phrase in ("Count what David does with the choices", "A merge that the run made", "stays `not read`"):
+            for phrase in ("Count what <owner name> does with the choices", "A merge that the run made", "stays `not read`"):
                 self.assertIn(phrase, text, path.name)
-            self.assertIn('sets "Outcome" in `DECISIONS.md`', section(path, "## After the run (David)"), path.name)
+            self.assertIn('sets "Outcome" in `DECISIONS.md`', section(path, "## After the run (the owner)"), path.name)
 
 
 if __name__ == "__main__":

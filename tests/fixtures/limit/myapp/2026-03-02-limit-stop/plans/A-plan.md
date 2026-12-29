@@ -12,7 +12,7 @@ Round once, at the end.
 |---|---|---|
 | U1 | #201 | `lib/scoring.py`, `tests/test_scoring.py` |
 
-## Decisions for David
+## Decisions for the owner
 
 | # | Choice | Taken | Other option |
 |---|---|---|---|

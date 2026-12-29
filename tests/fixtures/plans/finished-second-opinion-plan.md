@@ -12,7 +12,7 @@ Write the date in UTC.
 |---|---|---|
 | U1 | #101 | `lib/billing.py`, `tests/test_billing.py` |
 
-## Decisions for David
+## Decisions for the owner
 
 - None.
 

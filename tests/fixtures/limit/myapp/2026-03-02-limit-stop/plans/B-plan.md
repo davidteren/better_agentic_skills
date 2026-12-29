@@ -10,7 +10,7 @@ Planned by: Fable 5.2, effort high, 2026-01-15
 |---|---|---|
 | U1 | #202 | `lib/labels.py`, `tests/test_labels.py` |
 
-## Decisions for David
+## Decisions for the owner
 
 - None.
 

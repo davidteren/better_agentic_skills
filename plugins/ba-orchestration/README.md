@@ -22,12 +22,14 @@ Do not set `CLAUDE_CODE_SUBAGENT_MODEL` to a cheaper model. The review-gate lens
 Run `/ba-orchestration-setup` once on each computer, and again in a project that needs its own settings. It asks questions, confirms, and then writes:
 
 - **The orchestration folder.** Every run folder lives here, with `QUEUE.md` at the top. A run uses many sessions in many git worktrees, and they all read and write the same files, so the folder is outside every repository. Default: `~/Projects/orchestration`. Choose another place, such as `~/Desktop/orchestration`, if you have no `~/Projects`.
-- **The user file** `~/.config/ba-orchestration/config.yml` (or `$XDG_CONFIG_HOME/ba-orchestration/config.yml`). It holds `orchestration_folder`, and it can hold `handoff` and the `model_` keys.
+- **The user file** `~/.config/ba-orchestration/config.yml` (or `$XDG_CONFIG_HOME/ba-orchestration/config.yml`). It holds `orchestration_folder`, and it can hold `handoff`, `owner_name` and the `model_` keys.
 - **The project file** `.ba-orchestration.yml` in the root of the project's main checkout, only when you want one. It can hold its own `orchestration_folder` (that folder then has its own `QUEUE.md`, and the status skill sees it only from this project), and the run rule switches (see "Run rule switches"). It can also hold `plan_dir`, a folder in the repository where the builder commits a copy of each group's plan. The skill adds `/.ba-orchestration.yml` to the project's `.gitignore`. Every git worktree of the project reads the one file in the main checkout.
 
 The project file wins over the user file, and the user file wins over the defaults. With no file, the folder is `~/Projects/orchestration` and every hard stop applies. The prepare skill offers setup when no file exists.
 
 Both files can hold `handoff` (`true` or `false`, default `true`). With `true`, the orchestrator keeps `HANDOFF.md` in the run folder current: where the run is, the steps left, and the line to paste into a new session. A new session, also on another account, can finish a run that stopped from that file and the run folder alone. After a usage limit, that session still starts no helper on the limited model before the reset time. It can continue the work that needs no limited model. Set `handoff: false` to turn it off: the orchestrator then writes no `HANDOFF.md`, and it marks one from an earlier session as not current. Read `WORKLIST.md` and the last stop block of `STATE.md` instead. A run reads the setting at each start.
+
+Both files can hold `owner_name`, for example `owner_name: Sam` (default: the owner). The prepare skill writes the name into the text of `README.md`, `RULES.md`, `DECISIONS.md` and `ORCHESTRATOR.md` of a run, for example "Sam merges". A change applies to the next run you prepare. No script reads the name in a run, and the words that the scripts look for never hold it (see "Fixed names").
 
 Both files can also hold a model for each role: `model_planner`, `model_builder`, `model_verifier`, `model_orchestrator` and `model_gate`. Each takes `fable`, `opus`, `sonnet` or `haiku`. The prepare skill writes the planner, builder and verifier models into the run's `WORKLIST.md`. The run passes them on each helper start, and `runs.jsonl` records them. `model_orchestrator` sets the session model that "Start command" in `ORCHESTRATOR.md` names. `model_gate` sets the model of the judging reviews before each pull request, at `high`, and of the terminal line. Its default is `opus`. Set `model_gate: fable` to judge on the strongest model: each review starts many agents on it, so it uses much more of your limit. A key that is not set keeps the default tiers. A key that is set applies to every group that has a helper for that role: a group with no planner keeps "none" in its "Plan" cell. With `model_verifier` set, the prepare skill adds the note "verify on the strongest model" to no group. You can still add it by hand. To change a model for one run, change it in the run folder: the "Plan", "Plan fallback" and "Build" cells and the lines "Verifier model and effort" and "Gate model and effort" in `WORKLIST.md`, and the terminal line and the sentence "Model for the orchestrator session" in `ORCHESTRATOR.md`. If a helper start refuses a model, the orchestrator does not pick another model itself. A planner or builder group becomes `blocked`, and a refused verifier leaves the group at `pr-open #N (not verified: model <model> refused)`. The note in the row names the model and the way back. If the app itself changes the model of a helper, no file shows it yet.
 
@@ -178,10 +180,12 @@ The fix is item 5 of [issue #5](https://github.com/davidteren/better_agentic_ski
 
 Some text in a run is fixed, because the scripts and skills look for it:
 
-- The heading "Decisions for David" in a plan. `handback.py plan-ready` refuses a plan without it.
-- The queue status `needs David`.
+- The heading "Decisions for the owner" in a plan. `handback.py plan-ready` refuses a plan without it.
+- The queue status `needs owner`.
+- In `DECISIONS.md`, the headings "Open (owner)" and "Parked (the run waits for the owner)" and the column "Owner's answer".
 
-David is the author of this plugin. In this version, the text stays the same on your own runs. Read "David" there as "the person who owns the run".
+These words name no person. To put your name into the text of your runs, set `owner_name` in a config file.
+The scripts also read the fixed words of versions before 0.12.0, so an older run folder and an older queue row still work.
 
 ## Run pane
 
@@ -189,8 +193,8 @@ The plugin carries a mod: a live, read-only view of your runs beside the chat. I
 
 - **`/orch`** opens the pane "Runs" where the app places panes (in the desktop app, the side pane), or brings it forward when it is already open. A session that starts while a run is active opens the pane by itself, without taking the keyboard. The pane has one tab per run that is not done, with a health mark (`●` healthy, `▲` problem, `◆` needs you, `✓` done), and a "Done" tab for the rest.
 - **Summary:** groups merged, active helpers, the context budget with a meter, and the orchestrator lock (`fresh 12m ago` or `stale 3h ago`).
-- **Needs you:** only what stops a run or waits on you: each blocked or `plan-no-go` group, each `parked` group, each unanswered row in "Parked", each final PR that is not verified, each PR whose verifier model was refused, and a queue status of `needs David`. Copy path puts the path of the file to read on the clipboard: `DECISIONS.md` for a parked row, `QUEUE.md` for the queue, and `WORKLIST.md` otherwise.
-- **Open decisions:** the `## Open (David)` items of `DECISIONS.md`, as one collapsed card, "N open decisions (the run goes on with its default)". They never stop the run, so they do not count as needs you.
+- **Needs you:** only what stops a run or waits on you: each blocked or `plan-no-go` group, each `parked` group, each unanswered row in "Parked", each final PR that is not verified, each PR whose verifier model was refused, and a queue status of `needs owner`. Copy path puts the path of the file to read on the clipboard: `DECISIONS.md` for a parked row, `QUEUE.md` for the queue, and `WORKLIST.md` otherwise.
+- **Open decisions:** the `## Open (owner)` items of `DECISIONS.md`, as one collapsed card, "N open decisions (the run goes on with its default)". They never stop the run, so they do not count as needs you.
 - **Problems:** a stale lock while the queue says running, a silent helper, a skipped review lens, a helper or a run over its cap, an unreadable file.
 - **Groups:** one card per group in worklist order, with its status, a five-step track (plan, build, PR, verify, merged) and, opened, each helper with its model, effort, last moment and context meter.
 - **Status line:** shown only while a run is live (its queue says `running` or its lock is fresh): the run, groups merged, active helpers and the items that need you.
@@ -207,7 +211,7 @@ The `RULES.md` template of every run holds this list. Every planner, builder and
 - Never force-push, and never delete a branch or worktree you did not create.
 - Never commit the run folder or any file from it. The one exception is the copy of a group's plan, when the project sets `plan_dir`.
 - Never create a new label.
-- Never stop to ask. Take the plan's recommendation, build it, and write the choice under "Decisions for David".
+- Never stop to ask. Take the plan's recommendation, build it, and write the choice under "Decisions for the owner".
 
 These are soft rules. No hook blocks them. A helper that would need one does not do that action, notes it in its report and continues.
 

@@ -5,7 +5,9 @@ It was first written from one real run in November 2026, with plugin version 0.5
 
 In this file, "you" is the person who owns the run: you prepare it, start it and merge its pull requests.
 
-Some names are fixed text that the scripts and skills look for: the heading "Decisions for David" and the queue status `needs David`. David is the author of the plugin. In this version, the text stays the same on your own runs. Read "David" there as "you".
+Some names are fixed text that the scripts and skills look for: the heading "Decisions for the owner" and the queue status `needs owner`. These words name no person: to put a name into the text of a run, set `owner_name` in a config file.
+
+The setting `owner_name` (default: the owner) is valid in the user config file and in the project config file, and the project file wins. The prepare skill writes it into the text of `README.md`, `RULES.md`, `DECISIONS.md` and `ORCHESTRATOR.md` of a run. A change applies to the next run you prepare. No script reads the name in a run.
 
 ## Where the files live
 
@@ -18,8 +20,8 @@ Some names are fixed text that the scripts and skills look for: the heading "Dec
 | `<orchestration folder>/PLAN-CLAIM.mutex` | An empty file for the operating system lock on `PLAN-CLAIM`. It stays. |
 | `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` | One run folder. A second run with the same name on the same day gets `-2` at the end, then `-3`. |
 | `<orchestration folder>/<project>/gates/` | The gate records of the head commits that were reviewed outside a run, one `<commit>.json` for each. Written by `gate_record.py write`. |
-| `~/.config/ba-orchestration/config.yml` | The user config file (`$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is an absolute path). It names the orchestration folder, and it can hold `handoff` and a model for each role (`model_planner`, `model_builder`, `model_verifier`, `model_orchestrator` and `model_gate`). Written by the setup skill. |
-| `<main checkout>/.ba-orchestration.yml` | The project config file, in `.gitignore`. It must be a plain file that git does not track: the scripts refuse a tracked file or a symbolic link. Its own orchestration folder, `handoff`, a model for each role (`model_planner`, `model_builder`, `model_verifier`, `model_orchestrator` and `model_gate`), `review_lenses`, `routine_lenses`, `routine_verify`, the stage skills (`stage_plan`, `stage_build`, `stage_verify`, `stage_open_pr`), the run rule switches, which relax hard stops in the next run's `RULES.md`, and `plan_dir`, the folder in the repository for a copy of each plan. Written by the setup skill. |
+| `~/.config/ba-orchestration/config.yml` | The user config file (`$XDG_CONFIG_HOME/ba-orchestration/config.yml` when `XDG_CONFIG_HOME` is an absolute path). It names the orchestration folder, and it can hold `handoff`, `owner_name` and a model for each role (`model_planner`, `model_builder`, `model_verifier`, `model_orchestrator` and `model_gate`). Written by the setup skill. |
+| `<main checkout>/.ba-orchestration.yml` | The project config file, in `.gitignore`. It must be a plain file that git does not track: the scripts refuse a tracked file or a symbolic link. Its own orchestration folder, `handoff`, `owner_name`, a model for each role (`model_planner`, `model_builder`, `model_verifier`, `model_orchestrator` and `model_gate`), `review_lenses`, `routine_lenses`, `routine_verify`, the stage skills (`stage_plan`, `stage_build`, `stage_verify`, `stage_open_pr`), the run rule switches, which relax hard stops in the next run's `RULES.md`, and `plan_dir`, the folder in the repository for a copy of each plan. Written by the setup skill. |
 | A copy in a record repository | Optional. A copy you make yourself, never in the project's own repository. This plugin makes no copy. |
 
 The orchestration folder is the path that `scripts/ba_config.py folder` prints: the project file's `orchestration_folder`, else the user file's, else `~/Projects/orchestration` (the default).
@@ -111,7 +113,7 @@ Status values:
 | `planning` | A planner works on it. | Wait for the plan. |
 | `plan-go` | The plan's verdict is go. | Start a builder when its turn comes. |
 | `plan-no-go` | The plan says do not build. | Report it in the summary. |
-| `parked` | The plan holds a choice that cannot be undone, and that choice blocks the build. The question is in "Parked" in `DECISIONS.md`. | David answers; a new start sets `plan-go` or `skipped`. |
+| `parked` | The plan holds a choice that cannot be undone, and that choice blocks the build. The question is in "Parked" in `DECISIONS.md`. | The owner answers; a new start sets `plan-go` or `skipped`. |
 | `building` | A builder works on it. | Wait for the builder. |
 | `pr-open #N` | The pull request is open and not merged. | The verify step. Then the merge. With "final, not verified" in the row: you read the pull request, then merge it or have it verified again. With "not verified: model <model> refused" in the row: change the model that the row note names, then start the run again. |
 | `verified #N` | A verifier checked the pull request against the plan: the diff holds every unit, and no hard stop is broken. It did not run the tests. | The merge: by you, or by the orchestrator on an integration branch. |
@@ -154,8 +156,8 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 
 - Work in your own worktree. Make one commit per issue. Run the local gate before every push.
 - Run the review gate once per head with `/ba-orchestration-gate`. Builder rule 5 in `RULES.md` gives each call in full: the judging call, the builder call, the later-commit call and the own-session call. That skill holds the lenses and their order, and it writes the gate record (see `gates/`). Never use default interactive mode. The judging reviews (by default `/ce-code-review` and `/fit-review`) run on the gate model and effort of `WORKLIST.md`. A builder that runs as a subagent runs the project's author self-check, if there is one, fixes what it finds, pushes the branch and returns. It does not open the pull request. The orchestrator runs the judging reviews and sends the builder the path of the gate report. The builder applies the findings and runs `/cubic-loop`, when it is a lens of the run, in its own worktree. Then the orchestrator opens the pull request. It runs the judging reviews a second time when no review looked at the pushed head, or once for each group when the fixes are large. A review that `DECISIONS.md` waives does not run again. These are the default lenses. For a run with its own lenses, "Stage skills and review lenses" in `RULES.md` says which lens takes the place of which.
-- Write the pull request body: What/Why/How, "Decisions for David", and the "Planned by" and "Built by" lines.
-- Wait for CI and the bots. Reply on every thread with the agent name in bold. Before a reply that names a commit, run `github_writes.py check-commit` before you post it. The reply names the commit only when the check exits 0. Log each GitHub write with `github_writes.py log`. Fix a finding in the pull request by default. Defer only an older defect in a file the pull request does not change, a large fix (more than about 50 code lines), a limit the plan left open or a parked choice. Each of the first three gets a tracking item that names the pull request and the commit. A parked choice goes in `parked_choices`.
+- Write the pull request body: What/Why/How, "Decisions for the owner", and the "Planned by" and "Built by" lines.
+- Wait for CI and the bots. Reply on every thread with the agent name in bold. On a thread that this account opened, `land.py` accepts only `**Claude:**` or `**Codex:**`, with the colon. Before a reply that names a commit, run `github_writes.py check-commit` before you post it. The reply names the commit only when the check exits 0. Log each GitHub write with `github_writes.py log`. Fix a finding in the pull request by default. Defer only an older defect in a file the pull request does not change, a large fix (more than about 50 code lines), a limit the plan left open or a parked choice. Each of the first three gets a tracking item that names the pull request and the commit. A parked choice goes in `parked_choices`.
 - Write a report, the triage file at the end of review round 1, and the hand-back record.
 - Do at most 3 fix rounds after the pull request opens. Stop when two rounds in a row make no progress.
 - No mid-build `/fit-review`, no per-group `/fit-audit`, and no `/fit-from-pr-learnings` in the run.
@@ -181,11 +183,11 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 
 | Section | Holds |
 |---|---|
-| Open (David) | Questions with a default. The run takes the default and never waits. |
-| Parked (the run waits for David) | Choices that cannot be undone. The run does not take this default. "Blocks the build" says `yes` when the group waits for the answer, and `no` when the group gets its pull request without that choice. An empty cell in a planner's row counts as `yes`. The answer is `default`, `skip` or David's own words. |
+| Open (owner) | Questions with a default. The run takes the default and never waits. |
+| Parked (the run waits for the owner) | Choices that cannot be undone. The run does not take this default. "Blocks the build" says `yes` when the group waits for the answer, and `no` when the group gets its pull request without that choice. An empty cell in a planner's row counts as `yes`. The answer is `default`, `skip` or the owner's own words. |
 | Made | Decisions you made before the run, with dates. |
 | Taken by the run | Each choice the run took: the group, the choice, the other option, the pull request, and the outcome. |
-| (column) Outcome | `kept`, `changed` or `not read`: what David did with the choice. The retro copies the count. |
+| (column) Outcome | `kept`, `changed` or `not read`: what the owner did with the choice. The retro copies the count. |
 | Skipped review lenses | Added by the prepare skill or by you. One line per missing dependency you accept: the item, the reviews it gives, the reason. The run reads it. |
 | (a line) Dependency check did not run: <reason> | Added by the prepare skill or by you. It lets the run start when `check_deps.py` could not run. |
 | Facts | Not in the template. A helper adds it when needed, for example "does CI run on pull requests into this branch". |
@@ -211,7 +213,7 @@ The next orchestrator reads `runstate.py status` first, then the last stop block
 
 `HANDOFF.md` lets a new session finish the run from the run folder alone, also a session on another account that cannot read the old chat.
 
-- The orchestrator writes it one time at each start, and again in full at each state moment and before each stop. The last one says "complete" only when a new start of the run has nothing to do. A run with a parked, waiting or blocked group, a row in "Parked" with no answer or with an answer that is not used yet, or a refused merge, says "stopped". "What needs David" then says what must happen before the next start. A run whose only open groups are "final" says "complete", because a new start does nothing for them; "What needs David" names them. It writes it after `WORKLIST.md` and the stop block, and before it releases the lock.
+- The orchestrator writes it one time at each start, and again in full at each state moment and before each stop. The last one says "complete" only when a new start of the run has nothing to do. A run with a parked, waiting or blocked group, a row in "Parked" with no answer or with an answer that is not used yet, or a refused merge, says "stopped". "What needs the owner" then says what must happen before the next start. A run whose only open groups are "final" says "complete", because a new start does nothing for them; "What needs the owner" names them. It writes it after `WORKLIST.md` and the stop block, and before it releases the lock.
 - The form is `tools/HANDOFF.md`. First the three handoff lines: what this is, what we finished, what you do next. Then the state and the pull request of each group, the steps left with their exact commands, what needs you, the hard stops, and how to take over the run. The last line is the start prompt with the full path of the run folder.
 - `WORKLIST.md` and `STATE.md` are the source. If they say something else, they are right and `HANDOFF.md` is old.
 - The setting `handoff` (default `true`) turns it off. It is valid in the user config file and in the project config file, and the project file wins. The run skill reads it at each start with `ba_config.py show`. With `false`, the orchestrator writes no `HANDOFF.md`, and it marks a file that an earlier session left as not current. If the read fails, it writes the file.
@@ -252,7 +254,7 @@ Only one run plans at a time. The planning claim keeps that rule when two runs s
 
 - One plan per group: `plans/<group>-plan.md`, in the repository's plan form. The verify step calls the plan by this name.
 - It starts with "Planned by: <model>, effort <effort>, <date>".
-- It holds the units in commit order, the files and functions, and the tests to write. It also holds "Decisions for David", "Limits left open", the second opinion (for example Codex), and the verdict.
+- It holds the units in commit order, the files and functions, and the tests to write. It also holds "Decisions for the owner", "Limits left open", the second opinion (for example Codex), and the verdict.
 - It ends its file list with "Units and files", one table that the verify step reads. A path there can hold a digit placeholder such as `NNNN` or `YYYYMMDDHHMMSS`: the file check matches it with that many digits, and prints one line with the files that it covers.
 - Each unit has its own heading that holds its unit id. The verifier reads only that table and those sections.
 - A planner may leave side files here, for example a trial patch.
@@ -279,7 +281,7 @@ Only one run plans at a time. The planning claim keeps that rule when two runs s
 - `reports/<group>-gate-<first 7 characters of the head>-<lens>.md`: the findings file of one judging lens (by default `ce-code-review` or `fit-review`), with the full text of each finding. The gate skill writes it. The file of `fit-review` ends in `.json`, and the gate sets the `status` of each fixed or declined finding in it before a later review reads it with `prior:`. The builder reads it, so the findings do not go through a message. A second review of the same head gets `-2` before the ending, the next one `-3`, and so on.
 - `reports/<group>-fit-validate-plan.md`: the plan validation report from `/fit-validate-plan mode:agent`.
 - `/fit-plan-assist` writes no report unless the planner asks it to. The planner may note that it ran in the plan or the hand-back.
-- `reports/SUMMARY.md`: one line per group, the count of deferred findings for each group, "Decisions for David", what still waits, a "Models used" table.
+- `reports/SUMMARY.md`: one line per group, the count of deferred findings for each group, "Decisions for the owner", what still waits, a "Models used" table.
 - `reports/SUMMARY.md` also names each server that the run started, with the command that stops it, and each group whose local gate ran against another version than CI. It takes them from "Servers started" and "Local gate version" in each builder's report, and from the lines of `STATE.md` that start with "summary:" for the orchestrator's own.
 - `reports/SUMMARY.md` also names each reviewer of the project that was not started or that gave no answer.
 - `reports/SUMMARY.md` also holds "Proposed improvements": the table of `learn/proposals.md`, or "None.", or "Not collected: <reason>". Below it are the lines of "Not read" and of "Seen again after a decision". The retro items are only in `learn/proposals.md`: the retro is written after the summary.
@@ -452,23 +454,25 @@ One JSON object per line, one line for each GitHub write of the run: a comment, 
 |---|---|
 | # | Row number. Rows are never removed. |
 | Project, Run | The project and the run folder name. |
-| Status | `waiting`, `running`, `needs David` or `done`, with a few words of why. |
+| Status | `waiting`, `running`, `needs owner` or `done`, with a few words of why. |
 | Start after | The condition before it may start. |
 | How to start | The command and the folder. |
 | Session model and effort | For the orchestrator or the session. |
 
+The reader also accepts `needs-owner`, `needs the owner` and the status word of versions before 0.12.0. It does not read a status with any other name in it, for example `needs Sam`.
+
 The run skill writes these status texts:
 
-- `needs David (missing: <items>)`: a required dependency is missing.
-- `needs David (dependency check failed)`: `check_deps.py` did not run.
-- `needs David (dependency check: config file unreadable)`: a settings file cannot be read.
-- `needs David (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`: the run ended with groups that are not verified.
-- `needs David (<v> verifier model refused: do what the note in its row of WORKLIST.md says, then start the run again)`: the run ended with groups whose verifier could not start on its model.
-- `needs David (<p> parked: answer in DECISIONS.md, then start the run again)`: the run ended with a parked group or a parked question.
-- `needs David (<n> answers not used yet: start the run again)`: an answer in "Parked" came after the run could use it. A new start uses it.
-- `needs David (processes left: read reports/SUMMARY.md)`: `resources.py close` ended with exit code 1 at the end of the run: a process is left or unknown. After exit code 2 the row says `needs David (processes not checked: read reports/SUMMARY.md)`. The exception is a session that does not hold the lock: it does not write the row.
-- `needs David (trial merge: read reports/SUMMARY.md)`: the trial merge at the end of the run found a conflict that it did not solve, a branch that did not merge, or a failed local gate, or a failed command stopped the trial or the gate.
-- `needs David (could not merge a group with a merge commit: read reports/SUMMARY.md, then start the run again)`: a run with an integration branch could not merge a group with a merge commit. It built no more groups.
+- `needs owner (missing: <items>)`: a required dependency is missing.
+- `needs owner (dependency check failed)`: `check_deps.py` did not run.
+- `needs owner (dependency check: config file unreadable)`: a settings file cannot be read.
+- `needs owner (<n> need a fix, <m> not verified: read reports/SUMMARY.md)`: the run ended with groups that are not verified.
+- `needs owner (<v> verifier model refused: do what the note in its row of WORKLIST.md says, then start the run again)`: the run ended with groups whose verifier could not start on its model.
+- `needs owner (<p> parked: answer in DECISIONS.md, then start the run again)`: the run ended with a parked group or a parked question.
+- `needs owner (<n> answers not used yet: start the run again)`: an answer in "Parked" came after the run could use it. A new start uses it.
+- `needs owner (processes left: read reports/SUMMARY.md)`: `resources.py close` ended with exit code 1 at the end of the run: a process is left or unknown. After exit code 2 the row says `needs owner (processes not checked: read reports/SUMMARY.md)`. The exception is a session that does not hold the lock: it does not write the row.
+- `needs owner (trial merge: read reports/SUMMARY.md)`: the trial merge at the end of the run found a conflict that it did not solve, a branch that did not merge, or a failed local gate, or a failed command stopped the trial or the gate.
+- `needs owner (could not merge a group with a merge commit: read reports/SUMMARY.md, then start the run again)`: a run with an integration branch could not merge a group with a merge commit. It built no more groups.
 - `waiting`, with "Start after" set to "now: the orchestrator's context was full": a run outside the desktop app that needs a new orchestrator session.
 - `waiting (limit until <date>)`: the usage limit stopped the run. "Start after" names the model and the reset time: `<model> is limited until <date>`. The command `runstate.py limit` writes it. The row can start before that time when its next work needs no limited model, such as a builder for a `plan-go` group, or a group on a "Plan fallback" model that no limit holds. If that next work is planning, start it only once no other run is planning.
 
@@ -476,7 +480,7 @@ A session that ends lists every row that can start now. A session never starts a
 
 ## Run pane
 
-The run pane mod (`/orch`) reads the files above and writes none of them. `scripts/run_snapshot.py` reads `QUEUE.md`, and in each run folder `WORKLIST.md` (the groups table and the Budget table), `DECISIONS.md` ("Open (David)", "Parked (the run waits for David)" and "Skipped review lenses"), `LOCK`, `state/*.json` and `runs.jsonl`. A run folder it cannot read, such as one whose `WORKLIST.md` has no groups table, is left out and named under "Not shown". The snapshot splits what needs the owner: `needs_you` holds blocked or `plan-no-go` groups, a `parked` group, an unanswered row in "Parked", final PRs that are not verified, PRs whose verifier model was refused (these are not final, but only the owner can change the model), and a queue `needs David`; `open_decisions` holds the "Open (David)" items, which never stop a run, and is empty once the run is closed (queue `done`, or every group merged or skipped). The mod keeps one value in its own store (`~/.claude`): the keys of the notifications already sent. See "Run pane" in [the plugin README](../README.md#run-pane).
+The run pane mod (`/orch`) reads the files above and writes none of them. `scripts/run_snapshot.py` reads `QUEUE.md`, and in each run folder `WORKLIST.md` (the groups table and the Budget table), `DECISIONS.md` ("Open (owner)", "Parked (the run waits for the owner)" and "Skipped review lenses"), `LOCK`, `state/*.json` and `runs.jsonl`. A run folder it cannot read, such as one whose `WORKLIST.md` has no groups table, is left out and named under "Not shown". The snapshot splits what needs the owner: `needs_you` holds blocked or `plan-no-go` groups, a `parked` group, an unanswered row in "Parked", final PRs that are not verified, PRs whose verifier model was refused (these are not final, but only the owner can change the model), and a queue `needs owner`; `open_decisions` holds the "Open (owner)" items, which never stop a run, and is empty once the run is closed (queue `done`, or every group merged or skipped). The mod keeps one value in its own store (`~/.claude`): the keys of the notifications already sent. See "Run pane" in [the plugin README](../README.md#run-pane).
 
 ## The helpers and the session files
 

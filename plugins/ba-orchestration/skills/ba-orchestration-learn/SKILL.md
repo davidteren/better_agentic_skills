@@ -172,7 +172,7 @@ The orchestrator calls the skill two times at the close: before it writes the su
 Each call does steps 1 to 7 and returns one line: the count of proposals, the count of lines under "Not read" and
 the path of `learn/proposals.md`. The second call keeps the themes of the first one, so it sorts only the retro items.
 The orchestrator copies the table into the summary under "Proposed improvements". After the merges, the user calls the
-skill in a session of his own. That call also reads the review threads and the fix commits that came after the close,
+skill in a separate session. That call also reads the review threads and the fix commits that came after the close,
 and only that call can post.
 
 ## Files

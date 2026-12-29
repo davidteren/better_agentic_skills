@@ -1,0 +1,19 @@
+plugins/ba-project/README.md
+  s_53355bd4bd99ba::t_86cb6c10fbda8b 28-29,31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8568c30bf8b32d3859d7b81cbd58765b43dfad4d",
+  "prompts": {},
+  "sessions": {
+    "s_53355bd4bd99ba": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3fa85bb2-df49-4b5c-af81-784ebd5e96d6",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

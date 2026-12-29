@@ -25,8 +25,10 @@ Then start a new Claude Code session in your project.
 ## After you create a `verify` skill
 
 **From Claude Code 2.1.286, Claude runs it before each commit**, except for changes to docs or tests only. To stop this,
-delete the folder `.claude/skills/verify/` (or `<app folder>/.claude/skills/verify/`).
+delete the folder `.claude/skills/verify/`. With more than one app, delete `<app folder>/.claude/skills/verify/` for each
+app.
 
+- A session that is already open may not do this. Start a new one.
 - It needs the setting `includeGitInstructions`, which is on by default.
 - For a skill in an app folder, the session must start in or below that folder.
 

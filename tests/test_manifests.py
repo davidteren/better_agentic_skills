@@ -49,6 +49,19 @@ class ReadmeTest(unittest.TestCase):
         for script in sorted((ROOT / "plugins" / "ba-orchestration" / "scripts").glob("*.py")):
             self.assertIn("`%s`" % script.name, readme, script.name)
 
+    def test_every_skill_has_a_row_in_both_readme_files(self):
+        for entry in load_json(MARKETPLACE)["plugins"]:
+            folder = (ROOT / entry["source"]).resolve()
+            names = [path.parent.name for path in sorted(folder.glob("skills/*/SKILL.md"))]
+            self.assertTrue(names, entry["name"])
+            for readme in (ROOT / "README.md", folder / "README.md"):
+                text = readme.read_text(encoding="utf-8")
+                for name in names:
+                    with self.subTest(readme=str(readme.relative_to(ROOT)), skill=name):
+                        # The first code span of a table row: `name`, `/plugin:name` or `skills/name/`.
+                        row = r"(?m)^\|[^`\n]*`(?:/%s:|skills/)?%s/?`" % (re.escape(entry["name"]), re.escape(name))
+                        self.assertTrue(re.search(row, text), "no table row for this skill")
+
 
 class StatusSkillModelTest(unittest.TestCase):
     def test_status_skill_forks_on_the_cheap_model(self):

@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import itertools
 import json
 import re
 import shutil
@@ -20,6 +21,7 @@ REAL_SCRIPT = land.run_script
 REPO = "example/project"
 PASS = (0, "pass: the gate record is complete")
 BROKEN = (1, "refused: the record names no cubic-loop lens")
+THREAD_IDS = itertools.count(1)
 URL = "https://github.com/example/project/pull/1#issuecomment-1"
 
 
@@ -52,7 +54,7 @@ class Project:
         self.commit("base.txt", "base")
         git(self.work, "push", "--quiet", "origin", "main")
         self.prs, self.threads, self.thread_pages, self.gates = {}, [], None, {}
-        self.bodies, self.comment_pages = {}, {}
+        self.bodies, self.body_batches, self.comment_pages = {}, [], {}
         self.comments, self.code_comments, self.reviews = [], [], []
         self.github_main = None
         self.bot_reviews = {}
@@ -96,6 +98,13 @@ class Project:
             git(self.work, "merge", "--quiet", "--no-ff", "-m", "Merge #%d" % number, branch)
         self.prs[number].update(state="MERGED", mergeCommit={"oid": self.push("main")})
 
+    def split_comments(self, discussion, after):
+        comments = discussion["comments"]
+        nodes = comments["nodes"]
+        comments.update(nodes=nodes[:after], pageInfo={"hasNextPage": True, "endCursor": "next"})
+        self.comment_pages[discussion["id"], "next"] = {
+            "totalCount": len(nodes), "pageInfo": {"hasNextPage": False}, "nodes": nodes[after:]}
+
     def gh(self, args):
         if self.gh_fails:
             return 1, "", "HTTP 502"
@@ -104,9 +113,13 @@ class Project:
             return (0, json.dumps(pr), "") if pr else (1, "", "no pull request found")
         if args[:2] == ["api", "graphql"]:
             fields = dict(arg.split("=", 1) for arg in args if "=" in arg)
-            if "first" in fields:
-                data = {key: {"body": self.bodies[fields[key]]} for key in ("first", "reply")}
-                return 0, json.dumps({"data": data}), ""
+            if "ids[]" in fields:
+                ids = [arg.split("=", 1)[1] for arg in args if arg.startswith("ids[]=")]
+                self.body_batches.append(ids)
+                # Make a caller match bodies by ID, even with missing nodes.
+                nodes = [{"id": key, "body": self.bodies[key]} if self.bodies[key] is not None else None
+                         for key in reversed(ids)]
+                return 0, json.dumps({"data": {"nodes": nodes}}), ""
             if "id" in fields:
                 page = self.comment_pages[fields["id"], fields["after"]]
                 return 0, json.dumps({"data": {"node": {"comments": page}}}), ""
@@ -151,11 +164,12 @@ def thread(*authors, resolved=False, resolver=None, bot=None, state="SUBMITTED")
         kind = "Bot" if name == bot else "User"
         return {"id": kind + "-" + name, "login": name, "__typename": kind}
 
-    nodes = [{"id": "c%d" % index, "url": URL, "state": "SUBMITTED", "author": actor(author)}
+    thread_id = "thread%d" % next(THREAD_IDS)
+    nodes = [{"id": "%s-c%d" % (thread_id, index), "url": URL, "state": "SUBMITTED", "author": actor(author)}
              for index, author in enumerate(authors)]
     nodes[-1]["state"] = state
     closed_by = {"id": "User-" + resolver, "login": resolver} if resolver else None
-    return {"id": "thread", "isResolved": resolved, "resolvedBy": closed_by,
+    return {"id": thread_id, "isResolved": resolved, "resolvedBy": closed_by,
             "comments": {"totalCount": len(nodes), "nodes": nodes, "pageInfo": {"hasNextPage": False}}}
 
 
@@ -665,7 +679,7 @@ class StatusTests(Base):
         self.assertEqual(code, 1)
         self.assertIn("refused: #1 has review threads with no answer: 1. %s\n" % URL, out)
         self.assertIn("threads: 1 with no answer, of 3", out)
-        self.p.thread_pages = [[thread("a-bot")] * 7]
+        self.p.thread_pages = [[thread("a-bot") for _ in range(7)]]
         self.assertIn("no answer: 7. %s and 2 more\n" % " ".join([URL] * 5), self.status(1)[1])
         self.p.thread_pages = [[thread("reviewer", "owner"), thread("a-bot", resolved=True)]]
         self.assertEqual(self.status(1)[0], 0)
@@ -690,6 +704,7 @@ class StatusTests(Base):
     def test_two_comments_from_the_opener_need_a_different_agent(self):
         self.one()
         self.p.threads = [thread("owner", "owner")]
+        opening, answer = self.p.threads[0]["comments"]["nodes"]
         for first, reply, expected in (
                 ("A test is missing.", "Also here.", 1),
                 ("A test is missing.", "**Note:** Also here.", 1),
@@ -702,9 +717,10 @@ class StatusTests(Base):
                 (None, "**Claude:** Added the test.", 1),
                 ("**Claude**'s patch misses a test.", "**Claude:** Added the test.", 0),
                 ("A test is missing.", "**Claude:** Added the test.", 0),
+                ("A test is missing.", "**Codex:** Added the test.", 0),
                 ("**Claude:** A test is missing.", "**Codex:** Added the test.", 0)):
             with self.subTest(first=first, reply=reply):
-                self.p.bodies = {"c0": first, "c1": reply}
+                self.p.bodies = {opening["id"]: first, answer["id"]: reply}
                 code, out, err = self.status(1)
                 self.assertEqual(code, expected, out + err)
                 self.assertEqual("ready:" in out, expected == 0)
@@ -735,12 +751,15 @@ class StatusTests(Base):
 
     def test_missing_node_ids_do_not_prove_who_closed_a_thread(self):
         self.one()
-        discussion = thread("reviewer", "owner", "reviewer", resolved=True, resolver="reviewer")
-        self.p.threads = [discussion]
-        del discussion["resolvedBy"]["id"]
-        self.assertIn("note: #1 has resolved review threads", self.status(1)[1])
-        del discussion["comments"]["nodes"][-1]["author"]["id"]
-        self.assertIn("note: #1 has resolved review threads", self.status(1)[1])
+        for missing in ("resolver", "opener", "last"):
+            with self.subTest(missing=missing):
+                discussion = thread("reviewer", "owner", "reviewer", resolved=True, resolver="reviewer")
+                self.p.threads = [discussion]
+                nodes = discussion["comments"]["nodes"]
+                actors = {"resolver": discussion["resolvedBy"], "opener": nodes[0]["author"],
+                          "last": nodes[-1]["author"]}
+                del actors[missing]["id"]
+                self.assertIn("note: #1 has resolved review threads", self.status(1)[1])
 
     def test_a_bot_can_close_its_own_finding(self):
         self.one()
@@ -791,28 +810,67 @@ class StatusTests(Base):
         self.assertEqual(code, 0, out)
         self.assertIn("note: #1 has resolved review threads with no confirmed reply from this account: 7.", out)
 
-    def test_only_read_the_earlier_signatures_when_the_reviewer_closed_the_thread(self):
+    def test_a_third_party_cannot_confirm_an_earlier_reply_by_closing_the_thread(self):
         self.one()
-        discussion = thread("owner", "owner", "reviewer", resolved=True)
+        same_name = thread("reviewer", "owner", "reviewer", resolved=True, resolver="reviewer")
+        same_name["comments"]["nodes"][0]["author"]["id"] = "another-id"
+        self.p.threads = [thread("reviewer", "owner", "other", resolved=True, resolver="other"),
+                          thread("owner", "owner", "other", resolved=True, resolver="other"), same_name]
+        code, out, _ = self.status(1)
+        self.assertEqual(code, 0, out)
+        self.assertIn("note: #1 has resolved review threads with no confirmed reply from this account: 3.", out)
+        self.assertEqual(self.p.body_batches, [])
+
+    def test_only_read_the_earlier_signatures_when_the_opener_closed_the_thread(self):
+        self.one()
+        discussion = thread("owner", "owner", "owner", resolved=True)
         self.p.threads = [discussion]
-        # No bodies are available. An earlier reply cannot settle this follow-up.
+        opening, answer, last = discussion["comments"]["nodes"]
+        self.p.bodies = {opening["id"]: "**Claude:** A test is missing.", last["id"]: "**Claude:** Thanks."}
         code, out, _ = self.status(1)
         self.assertEqual(code, 0, out)
         self.assertIn("note: #1 has resolved review threads", out)
-        discussion["resolvedBy"] = {"id": "User-reviewer"}
-        self.p.bodies = {"c0": "A test is missing.", "c1": "**Claude:** Added the test."}
+        discussion["resolvedBy"] = {"id": "User-owner"}
+        self.p.bodies[answer["id"]] = "**Codex:** Added the test."
         code, out, _ = self.status(1)
         self.assertEqual(code, 0, out)
+        self.assertNotIn("note:", out)
+
+    def test_a_long_shared_thread_reads_each_candidate_once_in_batches(self):
+        self.one()
+        discussion = thread(*(["owner"] * 103), resolved=True, resolver="owner")
+        self.p.threads = [discussion]
+        ids = [node["id"] for node in discussion["comments"]["nodes"]]
+        self.p.split_comments(discussion, 10)
+        self.p.bodies = dict.fromkeys(ids, "**Claude:** Still open.")
+        self.p.bodies[ids[1]] = "**Codex:** Added the test."
+        code, out, err = self.status(1)
+        self.assertEqual(code, 0, out + err)
+        self.assertNotIn("note:", out)
+        self.assertNotIn("**Claude:**", out + err)
+        self.assertNotIn("**Codex:**", out + err)
+        self.assertEqual([len(batch) for batch in self.p.body_batches], [100, 3])
+        self.assertCountEqual([key for batch in self.p.body_batches for key in batch], ids)
+
+    def test_threads_with_the_same_cursor_have_independent_comment_pages(self):
+        self.one()
+        self.p.threads = [thread("reviewer", "owner", resolved=True), thread("reviewer", "other")]
+        unanswered = "https://github.com/example/project/pull/1#issuecomment-2"
+        self.p.threads[1]["comments"]["nodes"][-1]["url"] = unanswered
+        for discussion in self.p.threads:
+            self.p.split_comments(discussion, 1)
+        code, out, _ = self.status(1)
+        self.assertEqual(code, 1)
+        self.assertIn("threads: 1 with no answer, of 2", out)
+        self.assertIn("refused: #1 has review threads with no answer: 1. %s\n" % unanswered, out)
         self.assertNotIn("note:", out)
 
     def test_a_later_page_of_comments_can_hold_a_new_question(self):
         self.one()
         discussion = thread("reviewer", "owner", "reviewer")
         self.p.threads = [discussion]
+        self.p.split_comments(discussion, 2)
         comments = discussion["comments"]
-        comments["pageInfo"] = {"hasNextPage": True, "endCursor": "next"}
-        self.p.comment_pages["thread", "next"] = {
-            "totalCount": 3, "pageInfo": {"hasNextPage": False}, "nodes": [comments["nodes"].pop()]}
         code, out, _ = self.status(1)
         self.assertEqual(code, 1)
         self.assertIn("refused: #1 has review threads with no answer: 1.", out)
@@ -845,7 +903,7 @@ class StatusTests(Base):
         self.assertIn(note, out)
         self.assertLess(out.index(note), out.index("ready: #1 at "))
         self.assertIn("threads: 0 with no answer, of 3", out)
-        self.p.threads = [thread("a-bot", resolved=True)] * 7
+        self.p.threads = [thread("a-bot", resolved=True) for _ in range(7)]
         self.assertIn("account: 7. %s\n" % " ".join([URL] * 7), self.status(1)[1])
         self.p.threads = [thread("reviewer", "owner", resolved=True)]
         self.assertNotIn("note:", self.status(1)[1])

@@ -31,15 +31,17 @@ status  The check before one merge. It fetches the main branch and the head bran
         when the head branch has another name than in the plan, when the pull request is a draft or has a conflict,
         when the main branch holds changes that the head does not hold (update it), when a check waits or failed,
         when an open review thread does not end with a submitted reply from the account of this session (if this
-        account opened it, a different agent must sign the reply), when `plan` or `status` first saw the head commit
-        less than 3 minutes ago (its checks and review bots do not all show yet; the time of the commit itself
-        proves nothing, because the computer that makes the commit sets it), when land/seen.json holds a time in the
-        future for it, when no gate record passes, when the main branch has a merge queue (the queue chooses the
-        merge method and the moment), or when the repository does not allow a merge commit.
+        account opened it, the reply needs a Claude or Codex signature different from any opening signature),
+        when `plan` or `status` first saw the head commit less than 3 minutes ago (its checks and review bots do not
+        all show yet and the commit time proves nothing because the computer that makes the commit sets it),
+        when land/seen.json holds a time in the future for it, when no gate record passes, when the main branch
+        has a merge queue (the queue chooses the merge method and the moment), or when the repository does not
+        allow a merge commit.
         A pull request with no check that ran and passed (a skipped or neutral check did not), a reviewer who asks
         for changes, a repository that deletes a head branch after its merge, and a resolved review thread with no
-        confirmed reply give a `note:` line. An earlier reply counts when the reviewer submitted the last comment
-        and resolved the thread. A bot that submitted all the comments and closed its own thread needs no reply.
+        confirmed reply give a `note:` line. An earlier reply counts when the account that opened the thread
+        submitted the last comment and resolved it. A bot that submitted all the comments and closed its own
+        thread needs no reply.
         A note also names each bot that wrote a review on this pull request or on an earlier one of the plan,
         and none on the head commit. It can still be at work.
         A bot that wrote no review on these pull requests is not known, so no line names it.
@@ -98,9 +100,8 @@ THREAD_COMMENTS = """query($id: ID!, $after: String!) {
   node(id: $id) { ... on PullRequestReviewThread {
     comments(first: 100, after: $after) { totalCount pageInfo { hasNextPage endCursor }
       nodes { id url state author { __typename login ... on Node { id } } } } } } }"""
-SIGNATURES = """query($first: ID!, $reply: ID!) {
-  first: node(id: $first) { ... on PullRequestReviewComment { body } }
-  reply: node(id: $reply) { ... on PullRequestReviewComment { body } } }"""
+SIGNATURES = """query($ids: [ID!]!) {
+  nodes(ids: $ids) { ... on PullRequestReviewComment { id body } } }"""
 AGENT = re.compile(r"\*\*(Claude|Codex)(?::\*\*|\*\*:)(?=\s|$)", re.I | re.ASCII)
 COMMENTS = ("issues/%d/comments", "pulls/%d/comments", "pulls/%d/reviews")
 
@@ -454,32 +455,45 @@ def thread_comments(thread, number):
     raise Stop("GitHub gave an incomplete list of comments for a review thread of #%d" % number)
 
 
-def different_agent(first, reply):
-    """Only a shared account needs the bodies. Use the signature format in docs/TURNS.md."""
-    args = ["api", "graphql", "-f", "query=" + SIGNATURES, "-f", "first=" + first["id"], "-f", "reply=" + reply["id"]]
-    data = gh_json(args).get("data") or {}
-    opening = ((data.get("first") or {}).get("body") or "").strip()
-    answer = ((data.get("reply") or {}).get("body") or "").strip()
-    if not opening or not answer:
+def comment_bodies(comments):
+    """Read just the shared account's candidates, in batches. A missing node must not shift the replies."""
+    for start in range(0, len(comments), 100):
+        ids = [comment["id"] for comment in comments[start:start + 100]]
+        args = ["api", "graphql", "-f", "query=" + SIGNATURES]
+        for comment_id in ids:
+            args += ["-f", "ids[]=" + comment_id]
+        data = gh_json(args).get("data") or {}
+        bodies = {node.get("id"): node.get("body") for node in data.get("nodes") or [] if node}
+        for comment_id in ids:
+            yield (bodies.get(comment_id) or "").strip()
+
+
+def different_agent(first, replies):
+    """Use the signature format in docs/TURNS.md. An unsigned opener can be answered by either agent."""
+    bodies = comment_bodies([first] + replies)
+    opening = next(bodies)
+    if not opening:
         return False
     before = AGENT.match(opening)
-    signed = AGENT.match(answer)
-    if not signed or signed.end() == len(answer):
-        return False
-    return not before or signed[1].lower() != before[1].lower()
+    for answer in bodies:
+        signed = AGENT.match(answer)
+        if signed and signed.end() < len(answer) and (not before or signed[1].lower() != before[1].lower()):
+            return True
+    return False
 
 
-def closed_by_last_author(thread, last):
-    """Compare node IDs. A bot and a user can have the same login on a comment."""
+def closed_by_opener(thread, first, last):
+    """The opener must also have the last word and resolve the thread. A login can name both a bot and a user."""
     if thread.get("isResolved") is not True or last.get("state") != "SUBMITTED":
         return False
     author_id = (last.get("author") or {}).get("id")
     resolver_id = (thread.get("resolvedBy") or {}).get("id")
-    return isinstance(author_id, str) and bool(author_id.strip()) and author_id == resolver_id
+    opener_id = (first.get("author") or {}).get("id")
+    return isinstance(author_id, str) and bool(author_id.strip()) and author_id == resolver_id == opener_id
 
 
 def thread_answered(thread, comments, login):
-    """An earlier reply covers a closing remark only when its author resolved the thread."""
+    """An earlier reply covers a closing remark only when the opener made it and resolved the thread."""
     if not comments or comments[0].get("state") != "SUBMITTED":
         return False
     first = comments[0]
@@ -487,18 +501,20 @@ def thread_answered(thread, comments, login):
     opener = author.get("login")
     if not isinstance(opener, str) or not opener.strip() or not author.get("__typename"):
         return False
-    closed = closed_by_last_author(thread, comments[-1])
+    closed = closed_by_opener(thread, first, comments[-1])
     if closed and author.get("__typename") == "Bot" and all(
             c.get("author") == author and c.get("state") == "SUBMITTED" for c in comments):
         return True
     shared = author.get("__typename") == "User" and opener.lower() == login.lower()
     replies = comments[1:]
+    candidates = []
     for reply in reversed(replies if closed else replies[-1:]):
         writer = reply.get("author") or {}
         if reply.get("state") == "SUBMITTED" and writer.get("__typename") == "User" and writer.get("login") == login:
-            if not shared or different_agent(first, reply):
+            if not shared:
                 return True
-    return False
+            candidates.append(reply)
+    return bool(candidates) and different_agent(first, candidates)
 
 
 def threads(repo, number):

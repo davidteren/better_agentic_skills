@@ -190,7 +190,8 @@ merged, do only steps 9 and 10: `verify` changes nothing, and step 10 asks befor
 7. **Ask.** After a `ready:` line, show the owner: the number, the title and the URL, the full head commit of the
    `ready:` line, and the lines `checks:`, `threads:`, `gate:` and each `note:` of that call. A note with "resolved
    review threads with no confirmed reply from this account" names threads to check. A reply as in step 6 can
-   come before the last comment only when the reviewer submitted that last comment and resolved the thread.
+   come before the last comment only when the account that opened the thread submitted that last comment
+   and resolved the thread.
    A bot that submitted all the comments and closed its own thread needs no reply. Read each thread in the note.
    If a finding has no answer, answer it there as in step 5, then go back to step 6.
    A note with "has no review on its head" names review bots that wrote a review on a pull request of the plan

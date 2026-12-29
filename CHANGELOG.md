@@ -4,8 +4,8 @@ Changes to the `ba-orchestration` plugin, newest first. The version is the one i
 
 ## 0.11.9 (29 Dec 2026)
 
-- `land.py status` checks who opened a review thread (issue #119). When this account opened it, a second remark counts as an answer only if it starts with the bold name of a different agent. An open thread still needs a submitted reply from this account at the end.
-- An earlier reply counts when the reviewer submitted the last comment and resolved the thread. A bot that submitted all the comments and closed its own thread needs no reply. Other resolved threads with no confirmed reply still get a note.
+- `land.py status` checks who opened a review thread (issue #119). An open thread needs a submitted reply from this account at the end. When this account also opened the thread, the reply must start with the bold name of Claude or Codex. Either can answer an unsigned opening comment. If an agent signed it, the other agent must answer.
+- An earlier reply counts when the account that opened the thread submitted the last comment and resolved it. A bot that submitted all the comments and closed its own thread needs no reply. Other resolved threads with no confirmed reply still get a note.
 
 ## 0.11.8 (27 Dec 2026)
 

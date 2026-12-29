@@ -5,8 +5,11 @@ description: Check the plugins, their scripts and the website of this repository
 
 # Verify better_agentic_skills
 
-Tests: run `python3 -m unittest discover tests` first. It takes some minutes. To finish sooner, run parts at the same
-time with `-p`, for example `-p 'test_land*.py'`, and cover every file in `tests/`. This skill checks the real use.
+Tests: run `python3 -m unittest discover tests` first. Expect "OK" and exit 0. It takes some minutes. To finish sooner,
+run parts at the same time with `-p`, for example `-p 'test_land*.py'`, and cover every file in `tests/`.
+
+This skill checks the real use of three scripts, the plugins and the website. For any other script, a template or a
+schema that these steps do not reach, the tests are the check. Say so in your report.
 
 Run each command from the top of the repository.
 
@@ -48,22 +51,24 @@ it: set `P` to another port, here and in the stop step.
 P=8765; F="${TMPDIR:-/tmp}/ba-site-$P"
 if lsof -nP -iTCP:$P -sTCP:LISTEN; then echo "in use"; else
   nohup python3 -m http.server $P --bind 127.0.0.1 --directory docs >"$F.log" 2>&1 &
-  id=$!; ps -o lstart= -p $id >"$F.start"; echo $id >"$F.pid"
+  LC_ALL=C TZ=UTC ps -o pid= -o lstart= -p $! >"$F.id"
   curl -s --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null -w '%{http_code}\n' http://127.0.0.1:$P/
 fi
 ```
 
-Ready when it prints `200`. Open `http://127.0.0.1:<port>/` in the browser.
+Ready when it prints `200`. If not, the server did not start: read the `.log` file, then run the stop step.
+Open `http://127.0.0.1:<port>/` in the browser.
 
-1. Read the page. Expect the heading "One go-ahead. One summary." and no error in the console.
+1. Read the page. Expect the heading "One go-ahead. One summary." and no error in the console. The page has a special
+   hyphen in "go-ahead", so search for "One summary.".
 2. Click the theme button at the top right. Expect its label to change between "Dark" and "Light", with the colours.
 3. Set the width to 375. Expect no sideways scroll of the page.
 
 Stop it. This works from a new shell, and it stops the process only when the start time is still the same:
 
 ```sh
-P=8765; F="${TMPDIR:-/tmp}/ba-site-$P"; id=$(cat "$F.pid")
-if [ -n "$id" ] && [ "$(ps -o lstart= -p "$id")" = "$(cat "$F.start")" ]; then
+P=8765; F="${TMPDIR:-/tmp}/ba-site-$P"; read -r id _ <"$F.id"
+if [ -n "$id" ] && [ "$(LC_ALL=C TZ=UTC ps -o pid= -o lstart= -p "$id")" = "$(cat "$F.id")" ]; then
   kill "$id" && echo "stopped"; else echo "not the same process: nothing stopped"; fi
-rm -f "$F.pid" "$F.start" "$F.log"
+rm -f "$F.id" "$F.log"
 ```

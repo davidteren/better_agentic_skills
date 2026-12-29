@@ -191,6 +191,7 @@ class RunSnapshotTest(unittest.TestCase):
         self.assertEqual([(n["kind"], n["group"]) for n in result["needs_you"]], [("blocked", "B"), ("queue", None)])
         self.assertEqual(result["needs_you"][1]["text"], "merge #605")
         self.assertEqual(result["open_decisions"], [{"text": "Pick the rounding rule", "group": "A"}])
+        self.assertEqual(result["problems"], [])
         self.assertEqual(result["health"], "needs-you")
 
     def test_open_decisions_alone_do_not_need_you(self):

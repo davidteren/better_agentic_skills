@@ -35,9 +35,14 @@ orchestration_folder: <orchestration folder>
 # change it there: the "Plan", "Plan fallback" and "Build" cells and the line
 # "Verifier model and effort" in WORKLIST.md, and the sentence
 # "Model for the orchestrator session" in ORCHESTRATOR.md.
-# model_orchestrator does not change the terminal line, which stays on the strongest model.
+# model_gate is the model of the judging reviews before each pull request, at high, and of the
+# terminal start line. Each review starts many agents on it. Not set, it is opus. Set fable
+# only when you accept that cost. For one run, change the line "Gate model and effort" in
+# WORKLIST.md and the terminal line in ORCHESTRATOR.md.
+# model_orchestrator does not change the terminal line, which stays on the gate model.
 # Both files can hold these keys. The project file wins.
 # model_planner: opus
 # model_builder: opus
 # model_verifier: sonnet
 # model_orchestrator: opus
+# model_gate: opus

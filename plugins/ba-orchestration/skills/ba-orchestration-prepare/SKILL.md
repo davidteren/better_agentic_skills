@@ -170,11 +170,20 @@ line. Do not use context retrieval or read the working files.
    file that apply. A key that `show` printed as `not set (default)` changes nothing. When the "Plan fallback" cell
    would name the same model as the "Plan" cell, or a stronger one, write `wait`.
 
+   Write the line "Gate model and effort" below the verifier line of `WORKLIST.md`: the value of `model_gate` that
+   `show` printed, also when its source is `default` (`opus`), at `high`. This is the model of the two judging reviews.
+   Do not put the strongest model there on your own: each review starts many agents on this model.
+
    Write the line "Verifier model and effort" below the table of `WORKLIST.md`: the value of `model_verifier`, else
    the middle-tier model, at `medium`. When `model_verifier` is set, do not add the note "verify on the strongest
    model" to any group: the key applies to every group. A person who wants the stronger verifier for one group writes
    that note in the entry of the group under "Notes for each group". In "Why each model", name each group that would
    have got the note.
+   Then mark each group `routine` or `full`, with the rule in "Routine and full groups" of the `RULES.md` template.
+   You have no diff yet, so judge from the items and the files of steps 3 to 5. When you are not sure, write `full`.
+   Write it on the line "Review:" of the group under "Notes for each group", and in its builder brief. A routine
+   group runs only the lenses of `routine_lenses` (one judging review by default) and gets no verifier, unless
+   `routine_verify` is `true`. Do not mark a group `routine` when its notes say "verify on the strongest model".
 7. **Write the run folder** `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` with `README.md`,
    `WORKLIST.md`, `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `returns/`, `briefs/` and
    `run-config.yml` (the lenses and stage skills of this run). The date is today.
@@ -182,6 +191,16 @@ line. Do not use context retrieval or read the working files.
    hold only letters, digits, `.`, `_` and `-`, so the commands work without quotes. In both names, replace
    each other character with `-` (example: `Billing cleanup` becomes `Billing-cleanup`). Do not ask the user for
    this.
+   - **Check the folder name before you write any file of the run.** Make `<orchestration folder>/<project>`
+     with `mkdir -p`. Then make the run folder with `mkdir`, without `-p`: it fails when the name exists, also
+     when another session made the folder a moment ago. If a file or a folder with that name exists, keep it as
+     it is: write nothing in it, and do not move or delete it. Add `-2` to the new name. If that name exists
+     too, use `-3`, and so on, until `mkdir` makes the folder. Do not ask. Say it in one line: "The run folder
+     `<name>` exists, so this run is `<new name>`." Use the new name in every file of the run, in the `QUEUE.md`
+     row and in the start command. If `QUEUE.md` has a row for the old folder, leave that row as it is. Add this
+     text to "Start after" of the new row, and to the one line: "`<name>` is an earlier run folder: close its
+     row, or start only one". If `mkdir` fails for another reason (for example no permission), stop and say why.
+     Never write into a folder that you did not make.
    - Fill the templates in `references/templates/`: `README.md`, `WORKLIST.md`, `RULES.md`, `DECISIONS.md`, and
      `ORCHESTRATOR.main-branch.md` or `ORCHESTRATOR.integration-branch.md` (save it as `ORCHESTRATOR.md`). In
      integration-branch mode, add `RULES.integration-branch-additions.md` to `RULES.md`, and add the branch setup
@@ -192,7 +211,7 @@ line. Do not use context retrieval or read the working files.
      (take the shared files from "Files that more than one group changes"), and the stop rule (take the cap from
      the "Budget" table). A brief keeps no angle-bracket word.
    - Write `briefs/<group>-verifier.md` from `references/templates/BRIEF.verifier.md` for each group that gets a
-     planner. Fill every angle-bracket word. Its model line names the model and effort of the line "Verifier model
+     planner, also for a routine group, because the run can make it `full`. Fill every angle-bracket word. Its model line names the model and effort of the line "Verifier model
      and effort" in `WORKLIST.md`.
    - Take the gate commands, the review steps, the labels and the bots from the project's own rules.
    - Fill "Local services" in `RULES.md` from the CI services of step 1: one line for each service, or "CI runs
@@ -225,13 +244,13 @@ line. Do not use context retrieval or read the working files.
    - Leave every other angle-bracket word in `RULES.md` and `ORCHESTRATOR.md` as it is: it names a value that a
      helper or the orchestrator fills during the run, for example `<group>`, `<role>`, `<moment>`, `<number>` or `<plan folder>`.
      `README.md`, `WORKLIST.md`, `DECISIONS.md` and the briefs keep none.
-   - In "Start command", fill `<model alias>` with the family name of the strongest model in lower case (`opus`
-     for Opus 5.5; also `sonnet`, `fable`, `haiku`). The terminal line starts on that model at `high`, because a
+   - In "Start command", fill `<gate model alias>` of the terminal line with the model of the line "Gate model and
+     effort" in `WORKLIST.md`. The terminal line starts on that model, because a
      terminal session cannot switch models for the review gate. The alias starts the newest model of that family.
      To pin one version, write its full model name.
      In the sentence "Model for the orchestrator session", write the value of `model_orchestrator` when `show`
      printed it with the source `user` or `project`. Else write the model one tier below the strongest.
-     `model_orchestrator` does not change the terminal line: that line keeps the strongest model, because a terminal
+     `model_orchestrator` does not change the terminal line: that line keeps the gate model, because a terminal
      session cannot change its model for the two judging reviews.
    - Fill the "Budget" table in `WORKLIST.md`: 200,000 context tokens for a planner, 250,000 for a builder and
      60,000 for a verifier, unless the project's rules give other values. The whole run gets
@@ -249,8 +268,8 @@ line. Do not use context retrieval or read the working files.
      `/ba-orchestration-gate` once per head, with the full calls of builder rule 5 (that skill holds the
      lenses and their order); never default interactive mode for those skills; no mid-build `/fit-review`, no per-group
      `/fit-audit`, and no `/fit-from-pr-learnings` in the run. A builder subagent does not open the pull request:
-     the orchestrator runs the two judging lenses of the gate on the strongest model at `high` and sends the
-     findings back, the builder applies them and runs the builder call of rule 5
+     the orchestrator runs the two judging lenses of the gate on the gate model and effort and sends the
+     builder the path of the gate report, the builder applies the findings and runs the builder call of rule 5
      in its own worktree, and then the orchestrator runs the record check (`gate_record.py check`) and opens the pull request.
    - Run rule switches: if `ba_config.py show` printed a switch as `true (project)`, change only the clause of the
      matching line in "Hard stops" of `RULES.md` that names it, to say what this project allows (for example
@@ -300,7 +319,7 @@ Use this table in steps 4 to 6. The numbers come from the author's first runs in
 ## Output
 
 1. One line: the run folder and how many items are in how many groups.
-2. A short table: group, items, plan model, build model. Below the table, write the verifier model and the
+2. A short table: group, items, `routine` or `full`, plan model, build model. Below the table, write the verifier model, the gate model and the
    orchestrator model, and name each `model_` key that came from the config with its file.
 3. What is left out, and why. When `run-config.yml` holds other lenses than the default, or a stage skill, say them
    in one line.

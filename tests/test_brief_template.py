@@ -48,6 +48,44 @@ class BriefTemplateTest(unittest.TestCase):
                      "## How much effort a group gets"):
             self.assertIn(part, text)
 
+    def test_brief_asks_the_builder_for_the_tests_before_the_hand_back(self):
+        output = self.brief.split("## 2. Output")[1].split("## 3. ")[0]
+        line = [text for text in output.splitlines() if text.startswith("- <Builder: Tests before you hand back:")]
+        self.assertEqual(len(line), 1)
+        for part in ("for each rule of the code that you add or change (a check, a condition, a calculation), "
+                     "write a test that fails when that rule breaks",
+                     "Cover the error path and the empty case too.",
+                     "say so in the report with the reason",
+                     "At an early stop (section 5), do not write the missing tests first"):
+            self.assertIn(part, line[0], part)
+
+    def test_retro_counts_the_findings_that_asked_for_a_test(self):
+        section = (T / "RETRO.md").read_text().split("\n## Missing tests\n")[1].split("\n## ")[0]
+        for part in ("Review findings that asked for a missing test: <n> of <total> findings.", "For each group:",
+                     '"not counted, <why>"', "from `reports/<group>-gate.md` (the open findings and the fixed ones)",
+                     "Count a finding one time", 'With no review findings, write "0 of 0".'):
+            self.assertIn(part, section, part)
+
+    def test_prepare_skill_keeps_an_existing_run_folder(self):
+        text = " ".join((P / "skills" / "ba-orchestration-prepare" / "SKILL.md").read_text().split())
+        step = text.split("7. **Write the run folder**")[1].split("8. **Add the row**")[0]
+        rule = step.split("**Check the folder name before you write any file of the run.**")[1].split(" - ")[0]
+        for part in ("If a file or a folder with that name exists, keep it as it is",
+                     "write nothing in it, and do not move or delete it",
+                     "Add `-2` to the new name. If that name exists too, use `-3`, and so on, until `mkdir` makes "
+                     "the folder.",
+                     "make the run folder with `mkdir`, without `-p`: it fails when the name exists",
+                     "\"The run folder `<name>` exists, so this run is `<new name>`.\"",
+                     "Do not ask. Say it in one line:",
+                     "Use the new name in every file of the run, in the `QUEUE.md` row and in the start command.",
+                     "If `QUEUE.md` has a row for the old folder, leave that row as it is.",
+                     "Add this text to \"Start after\" of the new row, and to the one line: \"`<name>` is an earlier run "
+                     "folder: close its row, or start only one\".",
+                     "If `mkdir` fails for another reason (for example no permission), stop and say why."):
+            self.assertIn(part, rule, part)
+        # The check comes before the first file is filled.
+        self.assertLess(step.index("Check the folder name"), step.index("Fill the templates in"))
+
     def test_retro_asks_for_the_vague_brief(self):
         self.assertIn("Which brief was too vague? Quote it.", (T / "RETRO.md").read_text())
 

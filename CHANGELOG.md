@@ -2,6 +2,130 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.12.0 (30 Dec 2026)
+
+The plugin names no person. A config value holds the owner's name (issue #62).
+
+- New config key `owner_name` (user file and project file, default "the owner"). The prepare skill writes it into the text of a run's files.
+- The queue status is now `needs owner`. The headings are "Decisions for the owner", "Open (owner)" and "Parked (the run waits for the owner)", and the answer column is "Owner's answer". The scripts still read the older words, so an older run folder and an older `QUEUE.md` work with no change. `HANDOFF.md` and the last section of `ORCHESTRATOR.md` use "What needs the owner" and "After the run (the owner)".
+- In the run pane contract (`types/index.d.ts`), the `queue` value `needs David` is now `needs owner`.
+- An existing `QUEUE.md` keeps the older word in its status list and in rules 2 and 4. Both words mean the same and both work. To show only the new word, edit those three lines by hand.
+- The run snapshot now lists a `QUEUE.md` status that it does not know as a problem on the run (issue #133).
+
+## 0.11.8 (27 Dec 2026)
+
+A parked choice stops only the action that cannot be undone, not the whole build (issue #100).
+
+- A planner says for each parked choice if it blocks the build (issue #100). The new optional list `parked_not_blocking` in the planner record repeats each entry of `parked_choices` that does not block. A choice that is not in it blocks, so a record without the field works as before.
+- A group gets `parked` only when one parked choice or more blocks the build. Else the run builds it and opens its pull request without that choice, and the question stays in "Parked" in `DECISIONS.md` for the owner. Before, each parked choice of a planner stopped the whole group.
+- The "Parked" table has a new column "Blocks the build". An answer to a row with `no` goes to one builder on the same branch. When the answer needs no change on the branch, or the pull request is merged, the summary names it.
+- The summary and the pull request body say how to answer an open question before the merge. `ba-orchestration-land` shows the open questions of a group before it asks for the merge. A run with an integration branch reads the answers again right before each merge.
+- A group that waits for a condition keeps `waiting`, also when its plan parks a choice. A revised plan updates the rows of its questions, and an old answer that no longer fits gets a new row. A group that two verifiers checked gets no builder for a late answer: the summary names it as work for a new run.
+- `handback.py check` refuses an entry of `parked_not_blocking` that is not in `parked_choices`, and a parked choice that a planner record names twice. `record-missing` has a new flag `--parked-not-blocking` for a planner line, and it refuses a parked choice that is named twice.
+- When no review lens looked at a pushed head, `ba-orchestration-run` now gives the owner the same gate command as the gate skill: with the base branch, `lenses:judging` and the waived lenses (a gap of issue #117). The old text left them out.
+
+## 0.11.7 (27 Dec 2026)
+
+The findings of the judging reviews go to files, not to the builder in a message (issue #101).
+
+- `ba-orchestration-gate`: `/ce-code-review` and `/fit-review` each get a findings file next to the gate report, `<report path without .md>-<first 7 characters of the head>-<lens>.md` (`.json` for `/fit-review`). `/ce-code-review` runs in its default mode, because its `mode:agent` answer repeats each finding in full. A second review of the same head gets a new file. With a `review_lenses` list of your own, each judging lens gets one and is told to write its result there. The report holds one line for each open finding of these lenses. The reply gives the number of findings, the worst priority and the paths, and no finding.
+- A review that answers with the status `failed` or `degraded`, or a `/fit-review` with a failed lens, counts as a lens that did not finish, and one with the status `skipped` gets a skipped entry with its reason. So neither looks like a review with no finding.
+- The session that made the judging call makes that call again one time when a review did not finish, also in the second judging run. When it again does not finish, the orchestrator sets the group to `blocked`.
+- Before a `/fit-review` with `prior:`, the gate sets the `status` of each fixed or declined finding in the earlier findings file, so the next review knows it.
+- An orchestrator sends the builder the path of the gate report, not the findings. The builder reads the files. Only what the orchestrator itself finds with the review rule files of the project stays in the message, one line each.
+- Limit: the two review skills run in the orchestrator's session, so their own last answer still lands there. A side session for each review, and the comparison, stay open in issue #101.
+- A run that an older version prepared keeps its own rule files, and it uses the new gate skill. Its orchestrator then finds the findings in the gate report and in the files that the report names.
+- When a routine group becomes full, the builder also gets the path of the gate report, not the findings of the two calls.
+
+## 0.11.6 (27 Dec 2026)
+
+The end of a run tests its merge order in a scratch clone, and the retro finds the comments, issues, merges and edits on GitHub that the log does not hold (issues #99 and #74).
+
+- Phase 3 of both `ORCHESTRATOR` templates has a new step, "The trial merge" (issue #99). It merges the branches of the run in a scratch clone in the suggested order, records each conflict with its solution, and runs the full local gate once on the result. It pushes nothing and removes only its own folder. When it cannot run, the summary says why, and the close goes on. The clone uses the `core.sshCommand` of the checkout, if there is one. A conflict that is not solved, a branch that is not merged, a failed gate, or a trial or a gate that a failed command stopped sets the `QUEUE.md` row to `needs David (trial merge: read reports/SUMMARY.md)`. Before, each pull request was tested alone, and the owner found a conflict between two of them only while merging.
+- `reports/SUMMARY.md` has a fixed section "Suggested merge order": the tested order, the conflicts, the result of the local gate and the merge method (issue #99). The list also names a merged pull request whose branch is still the base of an open one, because `land.py plan` refuses the open one without it. The land skill takes its default order from the numbered list, and at a conflict it shows what the summary says about that pull request. "After the run (David)" asks for a merge commit for each pull request, because the trial tested only merge commits.
+- `github_writes.py` has a new subcommand `compare`. It reads GitHub and prints each new issue, comment or label on an issue, new pull request, merge, review text and edit from the account of the run, since the start of the run, that `github-writes.jsonl` does not hold (issue #74). It does not count the empty review that GitHub makes for a reply on a thread. When GitHub gives only a part of a list and no write is unlogged, it prints "logged, in the part that was read" and not "all logged". It matches each time that a label was set to one line of the log. `land.py` now takes `run_gh` and the check of `--repo` from `github_writes.py`, with no change of behaviour.
+- The section "GitHub writes" of both `ORCHESTRATOR` templates runs `compare`, and the retro lists what it finds in two groups: on an item of the run, and on another item, where the owner or another session can be the writer (issue #74). Before, the retro looked only at comments, replies, labels and review requests on the pull requests of the run.
+- The rules for a GitHub write say which URL the log holds for an edit (the thing that changed) and for the text of a review (the review, with the kind `comment`) (issue #74). A post and its edit now have the same URL, so `github_writes.py unlogged` has a new option `--posts`: only a line of the kind `comment`, `reply` or `review-request` counts. The `ORCHESTRATOR` templates use it. Without the option, `unlogged` works as before.
+
+## 0.11.5 (27 Dec 2026)
+
+`record` refuses a second hand-back that kept its `ended_at`, the file check reads a digit placeholder in a plan path, and the verifier rules name a group with more than one pull request (issues #70, #52 and #71).
+
+- `handback.py record` stops with exit 1 and writes no line when a record keeps the `ended_at` and the `fix_rounds` of a recorded line and the cost numbers of the call (`context_tokens`, `tool_uses`, `duration_ms`) differ from that line (issue #70). The message says what to do: continue if `runs.jsonl` holds a line with the numbers of the call, else write the line with `record-missing`. A record that fails the check, in such a call, now gets its errors with exit 1. Before, `record` answered "already recorded" with exit 0, and the cost of the second hand-back was lost without a sign.
+- The "already recorded" answer of `record` now ends with one sentence that says what to do when the hand-back was not recorded before (issue #70). The "already recorded" answer of `record-missing` now says that it wrote no line, and when to run it without `--helper-id`. Both answers still start with "already recorded".
+- `plan_coverage.py` reads a run of two or more `N`, `YYYYMMDDHHMMSS`, `YYYYMMDD` and `YYYY-MM-DD` in a plan path as that many digits, when no letter or digit is next to it (issue #52). Before, a plan path such as `docs/decisions/NNNN-x.md` gave a unit that was "not done" and an "out of scope change" for `docs/decisions/0084-x.md`. A path with no placeholder matches as before: the file itself, or each file below a folder. The check prints one line for each placeholder path that covers a changed file, with those files, and the exit code does not change. That line does not name the plan copy of the run. The rules for a planner and for a verifier name the placeholder.
+- The rules for a verifier name a group with more than one pull request: a diff, a head commit or a label list that cannot be read makes the result `unknown` with no head commit, each unit gets one status for the whole group, the labels of each pull request are checked, `verified` needs `prs` to name each one, and the report lists each pull request with its head commit and says how the diff file was made (issue #71). Before, the numbered rules spoke of one pull request only.
+- The "One verifier" row of the "Budget" table and the retro name that case: the cap stays the same until a run measures such a group, and the retro gives the number of pull requests and their changed lines (issue #71).
+
+## 0.11.4 (27 Dec 2026)
+
+The learn step keeps the note of a verifier out of a plugin lesson, and it reads a large pull request to its end (issues #88 and #86).
+
+- `learn.py collect` writes a fixed sentence for each fact of a verifier record (issue #88): `Unit U2 is partly done.`, `2 files changed that neither the plan nor the report names.`, `1 hard stop broken.`, `2 claims not checked.`. Before, the item held the evidence, the file name, the hard stop or the first claim of the record. These items have the scope `plugin`, so that text of the project could reach a draft for the public repository of the plugin. The note stays in the records of the run folder: each check in `runs.jsonl`, and only the last one in `returns/<group>-verifier.json`. A unit id that is not a short id such as `U2` is given as its row in the record. The `id` of the item is a hash of the group, the theme and the unit id, not of the row, so a new order of the rows in a fix round gives no second item. The same unit id in two groups gives two items. A row with no unit id has only its place in the record.
+- One verifier record now gives one item for all its files outside the plan and one for all its hard stops. Before, each file and each hard stop was one item, so one pull request alone could make the theme count as repeated. A second record of the same group (a fix round) gives no second item: the first record that is read (the line of `runs.jsonl`) gives the sentence. Each unit that is not done is still one item, so two such units of one pull request make `run:unit-not-done` repeated. The ids of the verifier items change. The states in `learn/proposals.md` and `learn/posted.jsonl` are by theme, so they stay.
+- `learn.py fetch` reads each page of the review threads, the comments, the reviews and the commits of a pull request, and each page of the comments of a long thread (issue #86). Before, it read 100 of each list and 50 comments of a thread, and `check` and `post` refused each draft of a run with a larger pull request. A page that fails is an `error:` line for that pull request and exit 2, and no file with a part of the pages is saved.
+- `fetch` stops after 50 pages of one list (5,000 entries, or 4,950 comments of one thread). Such a pull request still gets a `cut:` line, and the check refuses for the threads, the comments and the reviews (a commit list that stays short gives only the `cut:` line, as before). The `cut:` line now ends with "than fetch read; the rest is not in the file".
+- The learn skill always uses the scripts of the installed plugin, never the copy in `tools/scripts/` of the run folder. That copy is not refreshed after the end of a run, so without this rule a finished run keeps the old `fetch`. Each helper of a run can also write there, and the script decides what can be posted.
+
+## 0.11.3 (27 Dec 2026)
+
+`land.py status` checks more facts before it says "ready" (issues #94, #91 and #90).
+
+- `status` reads the commit of the main branch from GitHub and stops (exit 2) when `origin` of the checkout has another one (issue #94). Before, a checkout whose `origin` is a fork or a mirror with an older main branch could pass.
+- A value in `land/seen.json` that is not a whole number above 0 stops `plan` and `status` with exit 2 (issue #94). Before, `true` or `0` ended the 3-minute wait.
+- `status` and `verify` have `--repo` (required) and `--main` (default `main`), and they stop with exit 2 when `land/plan.json` names another repository or another main branch (issue #94). The land skill gives both in each call. Another caller must add `--repo`, and also `--main` when it lands on another branch than `main`.
+- An unresolved review thread with one comment has no answer, also when the account of the session wrote that comment (issue #91). `status` refuses it. Before, a thread that the owner opened counted as answered.
+- A resolved review thread that does not end with a reply of the account of the session gives a `note:` line with the URL of each such thread (issue #94). It is not a refusal.
+- `status` gives a `note:` line that names each bot that wrote a review on this pull request or on an earlier one of the plan, and none on the head commit (issue #90). It is not a refusal: a bot can also have nothing to say. It costs one more read from GitHub for each pull request of the plan up to this one.
+- The gate call at a landing keeps the skips of the last gate record, so a routine group does not get every review again. The land skill also says when the session is not on the gate model.
+
+## 0.11.2 (27 Dec 2026)
+
+The gate record check refuses a commit when its record names no review of that commit (issues #85 and #83).
+
+- `gate_record.py check` refuses (exit 1) when no lens that ran looked at the checked commit (issue #85). Before, it passed and printed only `note:` lines. A record that holds only reviews of earlier commits now needs a review of its own commit. This is the case when a fix followed the judging reviews and the review of the new commits is waived. A record that passed with 0.11.1 can now be refused. To pass that head, run the gate skill on it at the top level of a session, with a lens that is not skipped. For a head of a run, give `run:<run folder>` and `base:<base branch>`: without `run:`, the record goes to another folder and the check of the run does not find it.
+- The gate skill and the record check of a run use the scripts of the installed plugin, also with `run:` (issue #85). The copy in `tools/scripts/` of the run folder is not used for the gate, because each helper of the run can write there. The run rules name the folder as `<plugin scripts>`. The land skill no longer names a stop for a run folder with no gate script.
+- The orchestrator runs the two judging reviews a second time in two cases (issue #83): no lens looked at the pushed head, or the commits after the judging reviews are large (a new code file, more than about 50 lines of code, or a public contract change). A review that `DECISIONS.md` waives does not run again, and there is no second time when both are waived. The second case counts one time for each group. It looks for both cases before it opens the pull request, and again when the builder returns with the pull request open.
+- In a run with its own lenses and no `cubic-loop`, the check also refuses the head with the fixes, until a judging lens looks at it. In 0.9.0 it passed with a `note:` line.
+- A run that was prepared before 0.11.2 keeps its own `ORCHESTRATOR.md` and `RULES.md`. Its rules still name the copy in `tools/scripts/` for the record check. The run skill tells the orchestrator to use the script of the installed plugin in its place. Its orchestrator has no rule for a second judging run. When its check refuses with "no lens looked at this commit", run the gate skill on that head at the top level of a session, with `run:<run folder>`, `base:<base branch>`, `lenses:judging` and the `skip:` of a waived review.
+- A routine group follows the same rule: when the builder commits a fix, the orchestrator runs `/ce-code-review` a second time on it. This closes the known limit of 0.11.0 for a run with a judging lens. It costs one more review for each such group.
+- When a routine group becomes full, only the judging reviews that were left out run: `lenses:` of the gate skill also takes the name of one judging lens. In a run that 0.11.0 or 0.11.1 prepared, a routine group gets the second review only when no lens looked at the pushed head. Such a run has no second review for large fixes.
+
+## 0.11.1 (27 Dec 2026)
+
+Prepare and state fixes (issues #69, #98 and #79).
+
+- The prepare skill makes the run folder with a plain `mkdir` before it writes any file of the run (issue #69). If the name exists, the old folder stays as it is, and the new run gets `-2`, then `-3`, at the end of its name. The skill says so in one line and does not ask. A row of the old folder in `QUEUE.md` stays, and the new row names the old folder.
+- The builder brief asks for the tests that reviewers most often find missing (issue #98): for each rule of the code that the builder adds or changes, a test that fails when that rule breaks, and the error path and the empty case, before it hands back. The retro counts the review findings that asked for a missing test, so the runs can be compared.
+- `runstate.py status` prints a `handoff:` line (issue #79): the age of `HANDOFF.md`, or that it is missing, empty or unreadable. It adds `-> old: STATE.md changed after it` when `STATE.md` changed after the file. With the setting `handoff: false` there is no such line. The status skill shows the same. The run skill adds no `STATE.md` line after the last `HANDOFF.md`, so a finished run does not look old. The run pane does not show the line.
+
+## 0.11.0 (27 Dec 2026)
+
+A routine pull request gets one judging review, not the whole relay.
+
+- Each group of a run is `routine` or `full`. The new section "Routine and full groups" in `RULES.md` holds the rule: large, sensitive, risky or not clear means full.
+- **Changed default.** A routine group runs `/ce-code-review` only. It gets no `/fit-review`, no `/cubic-loop` and no verifier, and it ends as `pr-open #N (not verified: routine)`. A full group runs as before.
+- New project keys: `routine_lenses` (default `ce-code-review`) and `routine_verify` (default `false`). To run every review on each group, set `routine_lenses: ce-code-review, fit-review, cubic-loop` and `routine_verify: true`.
+- A project with its own `review_lenses` line keeps that whole list for every group, unless it sets `routine_lenses`.
+- `routine_lenses: cubic-loop` alone is refused when the run has a judging lens. When `DECISIONS.md` waives each judging lens of a routine group, the group is full.
+- The orchestrator checks the mark on the real diff and can make a routine group full. A P0 or P1 finding does that too: the lenses that were left out then run, `/cubic-loop` reviews the fixes, and the group gets a verifier.
+- `write-run` writes both keys into `run-config.yml`, and `run-settings` prints them. A run that an older version prepared has no such lines, so each of its groups runs every lens.
+- The run pane shows no problem for a lens that a routine group leaves out.
+- Known limit: when a routine group has only P2 and P3 findings, no lens reviews the commits that fix them (issue #103).
+
+## 0.10.0 (27 Dec 2026)
+
+The judging reviews before a pull request run on a model that you choose, and the default is no longer the strongest model (the review-model part of issue #128).
+
+- New config key `model_gate`, valid in the user file and the project file: `fable`, `opus`, `sonnet` or `haiku`. The default is `opus`. `ba_config.py show` prints it.
+- **Changed default.** `/ce-code-review` and `/fit-review`, with the agents that they start, ran on the strongest model at `high`. They now run on `model_gate` at `high`. To keep the old behaviour, set `model_gate: fable`.
+- **Changed terminal start.** The terminal line in "Start command" started the whole run on the strongest model at `high`. It now starts on the gate model at `high`.
+- The prepare skill writes the new line "Gate model and effort" into `WORKLIST.md`. To change the gate for one run, change that line and the terminal line in `ORCHESTRATOR.md`.
+- A run that an older version prepared has no such line. The run skill then takes `model_gate` from the config, also where the `RULES.md`, `ORCHESTRATOR.md` or `HANDOFF.md` of that run says "the strongest model".
+- An older run whose session cannot switch may still judge on the model and effort of its own saved terminal line.
+- A session that cannot switch, or whose switch is refused, runs the gate only when it is on the gate model and effort already. It reads the effort from `$CLAUDE_EFFORT`. Else the group is `blocked` with the terminal line, as before.
+- Planning does not change: a planner still runs on the strongest model at `high`, unless `model_planner` names another.
+
 ## 0.9.0 (24 Dec 2026)
 
 A project can name its own review lenses and one skill for each stage of a run. With no key set, a run behaves as before (issue #61).
@@ -17,10 +141,6 @@ A project can name its own review lenses and one skill for each stage of a run. 
 - `check_deps.py` and `gate_record.py` now read the ba-orchestration config files. A config file that is not valid, or a project file that git tracks, gives exit 2 with an `error:` line that names the file.
 - In a run with no `cubic-loop`, `gate_record.py write` takes `--since` with only `--open` counts.
 - `ba-run-verifier` gets the Skill tool, for a `stage_verify` skill.
-- A config value holds the owner's name, and the fixed words name no person (issue #62). The new key is `owner_name` (user file and project file, default "the owner"). The prepare skill writes it into the text of a run's files.
-- The queue status is now `needs owner`. The headings are "Decisions for the owner", "Open (owner)" and "Parked (the run waits for the owner)", and the answer column is "Owner's answer". The scripts still read the older words, so an older run folder and an older `QUEUE.md` work with no change.
-- In the run pane contract (`types/index.d.ts`), the `queue` value `needs David` is now `needs owner`.
-- An existing `QUEUE.md` keeps the older word in its status list and in rules 2 and 4. Both words mean the same and both work. To show only the new word, edit those three lines by hand.
 - A run that was prepared before this version has no `run-config.yml` and keeps its own `RULES.md` and `ORCHESTRATOR.md`, so it runs with the default lenses and no stage skill.
 - New project setting `plan_dir` (issue #64). With it, the builder commits a copy of each group's plan to `<plan_dir>/<run folder>-<group>-plan.md` as its first commit, and the run folder keeps a pointer in `plans/<group>-plan-pointer.md`. With no `plan_dir`, nothing changes.
 - `plan_coverage.py` has a new option `--plan-copy PATH`. The plan copy is neither an out-of-scope change nor a run-folder file. The check compares the copy with the plan and reports a copy that is missing or different.
@@ -31,6 +151,8 @@ A project can name its own review lenses and one skill for each stage of a run. 
 - The prepare skill writes a configured model into the "Plan" and "Build" cells of `WORKLIST.md`, into the new line "Verifier model and effort", into the briefs and into "Start command". With `model_verifier` set, the prepare skill adds the note "verify on the strongest model" to no group.
 - The orchestrator passes the model of `WORKLIST.md` on each planner, builder and verifier start, and keeps the model line of the brief equal to it, so `runs.jsonl` names the model that `WORKLIST.md` names for that start. A model that a helper start refuses stops the group with a note that names the way back. The orchestrator never picks another model itself.
 - A run that was prepared before this version keeps its own `ORCHESTRATOR.md`, and its `WORKLIST.md` has no verifier line.
+- When the usage of the planning model is low (80%) or out, the run asks one question at the start: plan on the model one tier lower at `high` or `xhigh`, use the planning model until it runs out, or wait. With no answer, the run keeps the planning model until it runs out. When the limit comes in the middle, the run continues on the lower model at `high`, unless you chose to wait or that model is out too. Before, a group with `wait` stopped the run.
+- Each plan of the lower model gets a row in the new file `PLAN-CHECKS.md` in the orchestration folder. Each start, the last message of a run and the status skill remind you to check it when the planning model is back.
 
 ## 0.8.23 (23 Dec 2026)
 

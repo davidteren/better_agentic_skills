@@ -4,10 +4,17 @@
 Usage:
   plan_coverage.py <plan.md> <pull-request.diff> [--run-name NAME] [--plan-copy PATH]
 
-It reads the plan and the diff and prints one line per unit, then each changed
-file that the plan does not name, and each run-folder file. It writes nothing.
+It reads the plan and the diff and prints one line per unit, then one line per
+placeholder path with the files it covers, then each changed file that the plan
+does not name, and each run-folder file. It writes nothing.
 It reads file names only, and with --plan-copy also the text of that one file:
 it never says that a unit is done. A verifier reads the diff next.
+
+A plan path can hold a placeholder for digits: a run of two or more N (NNNN),
+YYYYMMDDHHMMSS, YYYYMMDD or YYYY-MM-DD, with no letter or digit next to it. It
+covers a changed path that has the same number of digits (0 to 9) in that place.
+Every other part of a path is an exact match. It can cover more files than the
+plan means, so its line names each one. That line is no finding.
 
 --run-name is the name of the run folder, for example 2026-01-15-billing-fixes.
 A changed path with that name as one of its parts is a run-folder file. So is a
@@ -42,6 +49,7 @@ RUN_ONLY_NAMES = ("ORCHESTRATOR.md", "WORKLIST.md", "runs.jsonl", "STATE.md", "L
                   "github-writes.jsonl", "HANDOFF.md")
 RUN_ONLY_FOLDERS = ("plans", "reports", "returns", "state", "briefs")
 LAST_LINE = "This check reads file names only. It cannot say that a unit is done. Read the diff next."
+PLACEHOLDER = re.compile(r"(?<![^\W_])(?:N{2,}|YYYYMMDDHHMMSS|YYYYMMDD|YYYY-MM-DD)(?![^\W_])")
 
 
 def plan_units(plan_text):
@@ -127,8 +135,25 @@ def changed_files(diff_text):
     return sorted(files)
 
 
+def placeholder_pattern(plan_path):
+    """Return a pattern for a plan path that holds a digit placeholder (NNNN, YYYYMMDD ...), else None."""
+    parts, last = [], 0
+    for match in PLACEHOLDER.finditer(plan_path):
+        parts.append(re.escape(plan_path[last:match.start()]))
+        parts.append("".join("[0-9]" if char.isalpha() else re.escape(char) for char in match.group(0)))
+        last = match.end()
+    if not parts:
+        return None
+    rest = plan_path[last:]
+    below = r"/.+\Z" if rest.endswith("/") else r"(?:/.*)?\Z"  # a path that ends with "/" is a folder only
+    return re.compile("".join(parts) + re.escape(rest.rstrip("/")) + below, re.S)
+
+
 def covers(plan_path, changed):
-    return changed == plan_path or changed.startswith(plan_path.rstrip("/") + "/")
+    if changed == plan_path or changed.startswith(plan_path.rstrip("/") + "/"):
+        return True
+    pattern = placeholder_pattern(plan_path)
+    return bool(pattern and pattern.match(changed))
 
 
 def file_sections(diff_text):
@@ -213,7 +238,10 @@ def coverage(units, changed, run_name=None, plan_copy=None):
         else:
             status = "partly"
         rows.append({"unit": unit, "status": status, "total": len(paths), "missing": missing})
-    return {"units": rows, "out_of_scope": outside, "run_files": run_files}
+    placeholders = [(plan_path, [path for path in changed if path != plan_copy and covers(plan_path, path)])
+                    for plan_path in dict.fromkeys(planned) if PLACEHOLDER.search(plan_path)]
+    return {"units": rows, "placeholders": [pair for pair in placeholders if pair[1]],
+            "out_of_scope": outside, "run_files": run_files}
 
 
 PLAN_COPY_LINES = {"same": "same as the plan", "missing": "missing from the diff", "differs": "differs from the plan",
@@ -234,6 +262,7 @@ def render(result, changed_count, why_not_checked=None):
             if row["status"] == "partly":
                 text += "; not changed: " + ", ".join(row["missing"])
             lines.append(text + ")")
+        lines.extend("placeholder %s: %s" % (path, ", ".join(files)) for path, files in result["placeholders"])
         lines.extend("out of scope change: " + path for path in result["out_of_scope"])
     lines.extend("run-folder file: " + path for path in result["run_files"])
     copy_state, copy_path = result.get("plan_copy", (None, None))

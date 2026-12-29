@@ -22,7 +22,7 @@ Helpers that passed a cap in the "Budget" table: <list, or "none">.
 
 The usage limit: how many hours did the limit cost? <hours from the limit stop to the next start, the model, and which groups waited; or "no limit stop">.
 
-Verify step: for each verifier line in `runs.jsonl`, the group, the verifier's context tokens and the changed lines (additions plus deletions) at the `head` of that line, not at the last commit of the pull request. Count them with `gh api "repos/<repository>/compare/$(gh pr view <number> --repo <repository> --json baseRefOid --jq .baseRefOid)...<head>" --jq '[.files[].changes] | add'`: <group: n context tokens ("not recorded" if `context_tokens` is null), m changed lines ("not recorded", without the command, if `head` is null), or "no verify step">. The "One verifier" cap in the Budget table still holds: name each verifier that went over it. Only the relation between the tokens and the changed lines has no limit yet. These numbers are there to set the cap from measured runs.
+Verify step: for each verifier line in `runs.jsonl`, the group, the verifier's context tokens and the changed lines (additions plus deletions) at the `head` of that line, not at the last commit of the pull request. Count them with `gh api "repos/<repository>/compare/$(gh pr view <number> --repo <repository> --json baseRefOid --jq .baseRefOid)...<head>" --jq '[.files[].changes] | add'`: <group: n context tokens ("not recorded" if `context_tokens` is null), m changed lines ("not recorded", without the command, if `head` is null), or "no verify step">. For a line with `prs`, run the count for each entry with its `pr` and its `head`, add the results, and write "m changed lines in k pull requests". The "One verifier" cap in the Budget table still holds: name each verifier that went over it. Only the relation between the tokens and the changed lines has no limit yet. These numbers are there to set the cap from measured runs.
 
 Top-level reviews: for each group, the sum of the context tokens of the review agents, from the note of the group in `WORKLIST.md`: <group: n context tokens, under or over the row "The reviews of one group" of the "Budget" table, or "not recorded">. If the worklist has no such row, give the sum only.
 
@@ -36,13 +36,17 @@ Which brief was too vague? Quote it.
 
 - <the brief file, the quoted words, and what the helper did because of them; or "none">
 
+## Missing tests
+
+Review findings that asked for a missing test: <n> of <total> findings. For each group: <group: n of m, or "not counted, <why>">. Count the valid findings of every review of the group (the review gate, the review bots, the project's own reviewer), from `reports/<group>-gate.md` (the open findings and the fixed ones), `reports/<group>.md` and the review threads of its pull request. Count a finding one time, also when two reviewers made it. With no review findings, write "0 of 0".
+
 ## Project reviewer
 
 Findings of the project's own reviewer for each pull request: <pull request: reviewer: n, or "not started, <why>", or "no answer", or "not reported", or "the project has no reviewer">. Take each one from the "Project reviewer" lines in `reports/<group>.md`.
 
 ## GitHub writes
 
-Writes in `github-writes.jsonl`: <n>. Comments, replies, labels and review requests from the account of the run, on the pull requests of the run, that the file does not hold: <one line for each: the URL of the comment or the reply, or the pull request, the name and the time of the label or the review request; or "none"; or "not compared, <why>">. Broken lines of the file, left out of the comparison: <each `skipped:` line; or "none">. Make the list with the commands in "GitHub writes" in `ORCHESTRATOR.md`. If that file has no such section, write "not compared, the run was prepared before version 0.8.17".
+Writes in `github-writes.jsonl`: <n>. Writes from the account of the run that the file does not hold, on an item of this run: <one line for each: the kind and the URL, or the pull request, the name and the time of a label or a review request on it; or "none"; or "not compared, <why>">. On another item, where the owner or another session can be the writer: <one line for each, or "none", or "not compared, <why>">. Not read in full: <each `cut:` line; or "none"; or "not compared, <why>">. When `compare` did not run, neither of these two is "none". Never compared: a close, a reopen, a removed label, a changed base, a resolved thread, an earlier edit of a text that was edited again, a write on another tracker. Broken lines of the file, left out of the comparison: <each `skipped:` line; or "none">. Make the lists with the commands in "GitHub writes" in `ORCHESTRATOR.md`. If that file has no such section, write "not compared, the run was prepared before version 0.8.17". If the section has no `compare` command, write "issues, edits, merges and review texts not compared, the run was prepared before version 0.11.6".
 
 ## Decisions
 

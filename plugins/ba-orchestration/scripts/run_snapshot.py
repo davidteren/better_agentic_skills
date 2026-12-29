@@ -18,7 +18,7 @@ runs still show. No orchestration folder gives no runs and no errors.
 plan-no-go group, each unanswered row in "Parked" of DECISIONS.md, a final PR
 that is not verified, and a queue row that says needs owner. The "## Open (owner)" items of DECISIONS.md go to
 "open_decisions": the run goes on with its default for each. The readers also accept the words of versions
-before 0.9.0 (the LEGACY_ constants).
+before 0.12.0 (the LEGACY_ constants).
 
 It writes nothing. Exit codes: 0 the snapshot is printed. 2 wrong use or a
 config file that is not valid, with the reason on stderr.
@@ -39,7 +39,7 @@ import runstate
 
 SCHEMA_VERSION = 1
 NOTE_LIMIT = 200
-# Words written by plugin versions before 0.9.0. The readers still accept them.
+# Words written by plugin versions before 0.12.0. The readers still accept them.
 LEGACY_QUEUE_WORD = "needs david"
 LEGACY_OPEN_HEADING = "Open (David)"
 LEGACY_PARKED_HEADING = "Parked (the run waits for David)"
@@ -211,6 +211,9 @@ def budget_caps(worklist_text, group_count):
     return caps, run_cap
 
 
+ROUTINE_REASON = "routine group"  # RULES.md, "Routine and full groups", gives these words
+
+
 def tool_names(record, planned=False):
     """Return the tools a record skipped.
 
@@ -224,6 +227,16 @@ def tool_names(record, planned=False):
         if isinstance(tool, str):
             names.append(tool.strip().lstrip("/").rsplit(":", 1)[-1].strip().lower())
     return names
+
+
+def routine_skips(record, settings):
+    """Return the lenses that a builder record skipped with the reason "routine group" and that the run lets a
+    routine group leave out."""
+    keep = settings.get(ba_config.ROUTINE_LENSES_KEY, ())
+    rows = [row for row in record.get("tools_skipped") or [] if isinstance(row, dict)
+            and str(row.get("reason", "")).strip().lower().startswith(ROUTINE_REASON)]
+    return {name for name in tool_names({"tools_skipped": rows}) if name not in keep} \
+        if record.get("role") == "builder" else set()
 
 
 def snapshot_run(run, queue_row, now):
@@ -268,8 +281,9 @@ def snapshot_run(run, queue_row, now):
         settings, required = {}, ()  # the settings are unknown, so no skipped skill can be judged
         problems.append("run-config.yml cannot be read: %s" % error)
     for record in records:
+        left_out = routine_skips(record, settings)
         for name in tool_names(record):
-            if name in required and not re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(name), skipped_text):
+            if name in required and name not in left_out and not re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(name), skipped_text):
                 problems.append("%s %s skipped %s, and DECISIONS.md does not list it under Skipped review lenses."
                                 % (record.get("group"), record.get("role"), name))
         stage_skill = settings.get(STAGE_OF_ROLE.get(record.get("role")))

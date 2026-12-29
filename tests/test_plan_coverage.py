@@ -131,6 +131,65 @@ class PlanCoverageTest(unittest.TestCase):
         for unit in ("U1", "U2", "U3", "U4"):
             self.assertEqual(rows[unit], "not done")
 
+    def test_a_digit_placeholder_covers_the_same_number_of_digits(self):
+        for plan_path, changed, wanted in (
+                ("docs/decisions/NNNN-x.md", "docs/decisions/0084-x.md", True),
+                ("docs/decisions/NNNN-x.md", "docs/decisions/0084-y.md", False),
+                ("docs/decisions/NNNN-x.md", "docs/decisions/84-x.md", False),
+                ("docs/decisions/NNNN-x.md", "docs/decisions/00845-x.md", False),
+                ("docs/decisions/NNNN-x.md", "docs/decisions/abcd-x.md", False),
+                ("docs/decisions/NNNN-x.md", "docs/decisions/NNNN-x.md", True),
+                ("docs/decisions/NNNN-x.md", "docs/decisions/\u0660\u0660\u0668\u0664-x.md", False),
+                ("docs/decisions/NNNN-x.md", "docs/decisions/0084-x.md\n", False),
+                ("db/migrate/YYYYMMDDHHMMSS_add_x.rb", "db/migrate/20261224101500_add_x.rb", True),
+                ("db/migrate/YYYYMMDDHHMMSS_add_x.rb", "db/migrate/2026122410150_add_x.rb", False),
+                ("notes/YYYY-MM-DD-run.md", "notes/2026-12-24-run.md", True),
+                ("notes/YYYYMMDD-run.md", "notes/20261224-run.md", True),
+                ("docs/adr/ADR-NNN.md", "docs/adr/ADR-007.md", True),
+                ("docs/NN/", "docs/07/a.md", True),
+                ("docs/NN/", "docs/077/a.md", False),
+                ("docs/NN/", "docs/07", False),
+                ("docs/NN", "docs/07", True),
+                ("docs/caf\u00e9NN.md", "docs/caf\u00e912.md", False),
+                ("docs/x_NN.md", "docs/x_12.md", True),
+                ("a.b/NNNN.md", "aXb/0001.md", False),
+                ("a/N-x.md", "a/1-x.md", False),
+                ("README.md", "READ12.md", False),
+                ("docs/NOTES.md", "docs/12345.md", False),
+                ("CONNECT.md", "CO12ECT.md", False)):
+            self.assertEqual(pc.covers(plan_path, changed), wanted, (plan_path, changed))
+
+    def test_a_placeholder_path_is_no_out_of_scope_change(self):
+        units = [("U1", ["docs/decisions/NNNN-x.md"])]
+        result = pc.coverage(units, ["docs/decisions/0084-x.md"])
+        self.assertEqual(result["units"][0]["status"], "files changed")
+        self.assertEqual(result["out_of_scope"], [])
+        result = pc.coverage(units, ["docs/decisions/0084-y.md"])
+        self.assertEqual(result["units"][0]["status"], "not done")
+        self.assertEqual(result["units"][0]["missing"], ["docs/decisions/NNNN-x.md"])
+        self.assertEqual(result["out_of_scope"], ["docs/decisions/0084-y.md"])
+
+    def test_the_output_names_each_file_that_a_placeholder_covers(self):
+        units = [("U1", ["docs/adr/ADR-NNN.md", "a.py"]), ("U2", ["docs/adr/ADR-NNN.md", "b/NN.md"])]
+        result = pc.coverage(units, ["a.py", "b/1.md", "docs/adr/ADR-001.md", "docs/adr/ADR-002.md"])
+        lines = pc.render(result, 4)[1]
+        self.assertEqual([line for line in lines if line.startswith("placeholder ")],
+                         ["placeholder docs/adr/ADR-NNN.md: docs/adr/ADR-001.md, docs/adr/ADR-002.md"])
+        result = pc.coverage(units[:1], ["a.py", "docs/adr/ADR-001.md", "docs/adr/ADR-002.md"])
+        self.assertEqual(pc.render(result, 3)[0], 0)
+
+    def test_the_command_passes_a_plan_with_a_placeholder(self):
+        folder = self.temp()
+        plan = folder / "plan.md"
+        plan.write_text("# Plan\n\n## Units and files\n\n| Unit | Item | Files |\n|---|---|---|\n"
+                        "| U1 | #1 | `docs/decisions/NNNN-x.md` |\n")
+        diff = folder / "pr.diff"
+        diff.write_text("diff --git a/docs/decisions/0084-x.md b/docs/decisions/0084-x.md\n"
+                        "new file mode 100644\n--- /dev/null\n+++ b/docs/decisions/0084-x.md\n@@ -0,0 +1 @@\n+x\n")
+        result = run(plan, diff)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("out of scope change", result.stdout)
+
     def test_out_of_scope_and_run_files(self):
         changed = ["myapp/export.py", "WORKLIST.md", "notes/2026-02-01-sample/x.md", "myapp/invoice.py"]
         result = pc.coverage(units_of(), changed, RUN_NAME)
@@ -165,11 +224,11 @@ class PlanCoverageTest(unittest.TestCase):
             {"unit": "U2", "status": "partly", "total": 2, "missing": ["tests/test_export.py"]},
             {"unit": "U3", "status": "not done", "total": 2, "missing": ["a.py", "b.py"]},
             {"unit": "U4", "status": "not checked", "total": 0, "missing": []}],
-            "out_of_scope": ["README.md"], "run_files": ["WORKLIST.md"]}
+            "placeholders": [], "out_of_scope": ["README.md"], "run_files": ["WORKLIST.md"]}
         code, lines = pc.render(result, 6)
         self.assertEqual((code, lines), (1, EXAMPLE))
         clean = {"units": [{"unit": "U1", "status": "files changed", "total": 2, "missing": []}],
-                 "out_of_scope": [], "run_files": []}
+                 "placeholders": [], "out_of_scope": [], "run_files": []}
         code, lines = pc.render(clean, 2)
         self.assertEqual((code, lines[-2:]), (0, ["file check: nothing found", pc.LAST_LINE]))
         clean["units"].append({"unit": "U2", "status": "not checked", "total": 0, "missing": []})
@@ -344,6 +403,14 @@ class PlanCopyTest(unittest.TestCase):
         code, out = self.check(added(self.COPY, plan), "--plan-copy", self.COPY, plan=plan)
         self.assertEqual(code, 1, out)
         self.assertIn("not done", out)
+
+    def test_a_placeholder_path_does_not_list_the_copy(self):
+        plan = self.TEXT.replace("a.py", "docs/plans/YYYY-MM-DD-A-plan.md")
+        copy = "docs/plans/2026-01-15-A-plan.md"
+        code, out = self.check(added(copy, plan), "--plan-copy", copy, plan=plan)
+        self.assertEqual(code, 1, out)
+        self.assertIn("not done", out)
+        self.assertNotIn("placeholder ", out)
 
     def test_a_copy_that_replaces_a_link_is_compared(self):
         head = "diff --git a/{0} b/{0}\ndeleted file mode 120000\nindex 1111111..0000000\n".format(self.COPY)

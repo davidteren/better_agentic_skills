@@ -835,11 +835,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertIn("no such file", gone.stderr)
 
     def record_valid(self, folder, helper_id="a1b2c3"):
-        args = ["record", folder, self.returns_file(folder), "--context-tokens", "262000",
-                "--tool-uses", "140", "--duration-ms", "5400000"]
-        if helper_id:
-            args += ["--helper-id", helper_id]
-        return run(*args)
+        return self.record_numbers(folder, 262000, 140, 5400000, helper_id)
 
     def test_record_appends_one_line_in_schema_order(self):
         folder = self.make_run()
@@ -862,6 +858,133 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         third = self.record_valid(folder, helper_id=None)
         self.assertEqual(third.returncode, 0)
         self.assertEqual(len(self.lines(folder)), 1)
+
+    def record_numbers(self, folder, tokens, uses, ms, helper_id="a1b2c3"):
+        args = ["record", folder, self.returns_file(folder), "--context-tokens", tokens,
+                "--tool-uses", uses, "--duration-ms", ms]
+        if helper_id:
+            args += ["--helper-id", helper_id]
+        return run(*args)
+
+    def test_a_second_hand_back_with_the_old_ended_at_and_other_numbers_is_refused(self):
+        folder = self.make_run()
+        first = self.record_numbers(folder, 100000, 40, 600000)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        second = self.record_numbers(folder, 180000, 95, 1500000)
+        self.assertEqual(second.returncode, 1, second.stdout)
+        self.assertEqual(len(self.lines(folder)), 1)
+        for words in ("ended_at (2026-01-15T14:05:00Z)", "cost numbers", "continue", "record-missing"):
+            self.assertIn(words, second.stderr)
+        again = self.record_numbers(folder, 100000, 40, 600000)
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertTrue(again.stdout.startswith("already recorded"), again.stdout)
+        self.assertIn("record-missing", again.stdout)
+        self.assertEqual(len(self.lines(folder)), 1)
+
+    def test_one_other_number_is_enough_and_no_number_is_the_same(self):
+        folder = self.make_run()
+        self.record_numbers(folder, 100000, 40, 600000)
+        one = self.record_numbers(folder, 100000, 40, 600001)
+        self.assertEqual(one.returncode, 1, one.stdout)
+        none = run("record", folder, self.returns_file(folder))
+        self.assertEqual(none.returncode, 0, none.stderr)
+        self.assertTrue(none.stdout.startswith("already recorded"), none.stdout)
+        self.assertIn("write the line with record-missing", none.stdout)
+        self.assertEqual(len(self.lines(folder)), 1)
+
+    def test_a_line_with_no_numbers_is_the_same_for_a_call_with_numbers(self):
+        folder = self.make_run()
+        first = run("record", folder, self.returns_file(folder), "--helper-id", "a1b2c3")
+        self.assertEqual(first.returncode, 0, first.stderr)
+        second = self.record_numbers(folder, 180000, 95, 1500000)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertTrue(second.stdout.startswith("already recorded"), second.stdout)
+        self.assertEqual(len(self.lines(folder)), 1)
+
+    def test_record_missing_writes_the_refused_hand_back_one_time(self):
+        folder = self.make_run()
+        self.record_numbers(folder, 100000, 40, 600000)
+        self.assertEqual(self.record_numbers(folder, 180000, 95, 1500000).returncode, 1)
+        args = ["record-missing", folder, "--group", "A", "--role", "builder", "--model", "Opus 5.5",
+                "--effort", "medium", "--outcome", "second hand-back with the old ended_at",
+                "--context-tokens", 180000, "--tool-uses", 95, "--duration-ms", 1500000, "--helper-id", "a1b2c3"]
+        self.assertEqual(run(*args).returncode, 0)
+        again = run(*args)
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertIn("already recorded", again.stdout)
+        refused = self.record_numbers(folder, 180000, 95, 1500000)
+        self.assertEqual(refused.returncode, 1, refused.stdout)
+        self.assertIn("with these numbers, this hand-back is recorded: continue", refused.stderr)
+        self.assertEqual([line["context_tokens"] for line in self.lines(folder)], [100000, 180000])
+
+    def test_record_missing_with_no_numbers_and_the_same_helper_id_writes_no_line(self):
+        folder = self.make_run()
+        run("record", folder, self.returns_file(folder), "--helper-id", "a1b2c3")
+        args = ["record-missing", folder, "--group", "A", "--role", "builder", "--model", "Opus 5.5",
+                "--effort", "medium", "--outcome", "second hand-back with the old ended_at"]
+        guarded = run(*args, "--helper-id", "a1b2c3")
+        self.assertEqual(guarded.returncode, 0, guarded.stderr)
+        self.assertIn("already recorded", guarded.stdout)
+        self.assertEqual(len(self.lines(folder)), 1)
+        self.assertEqual(run(*args).returncode, 0)
+        self.assertEqual(len(self.lines(folder)), 2)
+
+    def test_record_missing_with_the_numbers_of_an_older_line_says_that_it_wrote_nothing(self):
+        folder = self.make_run()
+        self.record_numbers(folder, 100000, 40, 600000)
+        args = ["record-missing", folder, "--group", "A", "--role", "builder", "--model", "Opus 5.5",
+                "--effort", "medium", "--outcome", "second hand-back with the same numbers",
+                "--context-tokens", 100000, "--tool-uses", 40, "--duration-ms", 600000]
+        guarded = run(*args, "--helper-id", "a1b2c3")
+        self.assertEqual(guarded.returncode, 0, guarded.stderr)
+        for words in ("already recorded", "No line was written", "one time without --helper-id"):
+            self.assertIn(words, guarded.stdout)
+        self.assertEqual(len(self.lines(folder)), 1)
+        self.assertEqual(run(*args).returncode, 0)
+        self.assertEqual(len(self.lines(folder)), 2)
+
+    def test_a_record_that_fails_the_check_with_other_numbers_gets_the_errors(self):
+        folder = self.make_run()
+        self.record_numbers(folder, 100000, 40, 600000)
+        path = self.returns_file(folder, outcome=None)
+        numbers = ["--context-tokens", "100000", "--tool-uses", "40", "--helper-id", "a1b2c3"]
+        same = run("record", folder, path, *numbers, "--duration-ms", "600000")
+        self.assertEqual(same.returncode, 0, same.stderr)
+        self.assertTrue(same.stdout.startswith("already recorded"), same.stdout)
+        other = run("record", folder, path, *numbers, "--duration-ms", "600001")
+        self.assertEqual(other.returncode, 1, other.stdout)
+        self.assertIn("outcome", other.stderr)
+        self.assertIn("record-missing", other.stderr)
+        self.assertEqual(len(self.lines(folder)), 1)
+
+    def test_recorded_state_other_numbers(self):
+        folder = self.make_run()
+        runs = folder / "runs.jsonl"
+        line = dict(load("builder-valid-1"), helper_id="a1b2c3", context_tokens=100000, tool_uses=40,
+                    duration_ms=600000)
+        runs.write_text(json.dumps(line) + "\n")
+        self.assertEqual(handback.recorded_state(runs, dict(line, context_tokens=180000)),
+                         ("other-numbers", "a1b2c3"))
+        self.assertEqual(handback.recorded_state(runs, dict(line, tool_uses=None)), ("same", "a1b2c3"))
+        self.assertEqual(handback.recorded_state(runs, dict(line, helper_id="z9y8x7", context_tokens=180000)),
+                         ("earlier-helper", "a1b2c3"))
+        later = dict(line, context_tokens=180000)
+        runs.write_text(json.dumps(line) + "\n" + json.dumps(later) + "\n")
+        self.assertEqual(handback.recorded_state(runs, later), ("same", "a1b2c3"))
+
+    def test_the_rule_text_names_a_kept_ended_at_with_other_numbers(self):
+        rules = (T / "RULES.md").read_text(encoding="utf-8")
+        self.assertIn("If a record that keeps the `ended_at` with no higher `fix_rounds` comes with other cost numbers "
+                      "than that line, `record` refuses it", rules)
+        for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
+            text = (T / name).read_text(encoding="utf-8")
+            self.assertIn("If `record` says that the cost numbers of the call differ from a line with this "
+                          "`ended_at`, look at `runs.jsonl` first.", text, name)
+            self.assertIn('If `record-missing` answers "already recorded", it wrote no line', text, name)
+            self.assertIn("If `runs.jsonl` holds a line for this hand-back (compare its `outcome`), continue. "
+                          "If not, then run it one time without the helper id", text, name)
+        files = (P / "docs" / "FILES.md").read_text(encoding="utf-8")
+        self.assertIn("A second exception is a record that keeps the `ended_at` and the `fix_rounds`", files)
 
     def test_a_fix_round_record_with_the_old_ended_at_adds_a_line(self):
         folder = self.make_run()
@@ -982,6 +1105,53 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertTrue(self.lines(folder)[1]["partial"])
         self.assertEqual(self.missing(folder).returncode, 2)
 
+    def test_a_parked_choice_blocks_unless_the_record_repeats_it(self):
+        record = load("planner-valid-2")
+        choice = record["parked_choices"][0]
+        self.assertEqual(handback.check_record(record), ("planner", []))
+        for texts in ([], [choice]):
+            self.assertEqual(handback.check_record(dict(record, parked_not_blocking=texts)), ("planner", []))
+        wrong = "record.parked_not_blocking[%d]: must repeat an entry of record.parked_choices, word for word"
+        for texts, index in (([choice + "."], 0), ([choice, "Another one"], 1)):
+            self.assertEqual(handback.check_record(dict(record, parked_not_blocking=texts))[1], [wrong % index])
+        self.assertEqual(handback.check_record(dict(record, parked_choices=[], parked_not_blocking=[choice]))[1],
+                         [wrong % 0])
+        double = "record.%s[1]: name each parked choice once"
+        self.assertEqual(handback.check_record(dict(record, parked_choices=[choice, choice]))[1],
+                         [double % "parked_choices"])
+        self.assertEqual(handback.check_record(dict(record, parked_not_blocking=[choice, choice]))[1],
+                         [double % "parked_not_blocking"])
+        self.assertTrue(handback.check_record(dict(record, parked_not_blocking=choice))[1])
+        self.assertTrue(handback.check_record(dict(load("builder-valid-1"), parked_not_blocking=[]))[1])
+
+    def test_record_missing_takes_a_choice_that_does_not_block(self):
+        folder = self.make_run()
+        flags = ("--verdict", "go", "--plan-path", "plans/C-plan.md", "--complete")
+        result = self.missing(folder, *flags, "--parked-choice", "Drop the column",
+                              "--parked-not-blocking", "Delete the old files")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        line = self.lines(folder)[0]
+        self.assertEqual(line["parked_choices"], ["Drop the column", "Delete the old files"])
+        self.assertEqual(line["parked_not_blocking"], ["Delete the old files"])
+        self.missing(folder, *flags, "--parked-choice", "Drop the column")
+        self.assertNotIn("parked_not_blocking", self.lines(folder)[1])
+
+    def test_record_missing_refuses_a_wrong_use_of_the_flag(self):
+        folder = self.make_run()
+        both = self.missing(folder, "--plan-path", "plans/C-plan.md", "--parked-choice", "Drop the column",
+                            "--parked-not-blocking", "Drop the column")
+        self.assertEqual(both.returncode, 2)
+        self.assertIn("name each parked choice once", both.stderr)
+        for flag in ("--parked-choice", "--parked-not-blocking"):
+            twice = self.missing(folder, "--plan-path", "plans/C-plan.md", flag, "Drop the column", flag, "Drop the column")
+            self.assertEqual(twice.returncode, 2, flag)
+            self.assertIn("name each parked choice once", twice.stderr)
+        builder = run("record-missing", folder, "--group", "C", "--role", "builder", "--model", "Opus 5.5",
+                      "--effort", "medium", "--outcome", "stopped", "--parked-not-blocking", "Drop the column")
+        self.assertEqual(builder.returncode, 2)
+        self.assertIn("--parked-not-blocking is for a planner line only", builder.stderr)
+        self.assertFalse((folder / "runs.jsonl").exists())
+
     def test_record_missing_complete_planner_needs_a_verdict(self):
         folder = self.make_run()
         result = self.missing(folder, "--plan-path", "plans/C-plan.md", "--complete")
@@ -1073,7 +1243,7 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         text = (PLANS / "finished-plan.md").read_text()
         self.assertIn("## Decisions for the owner\n", text)
         plan = self.make_run() / "plan.md"
-        # The heading of versions before 0.9.0 still passes.
+        # The heading of versions before 0.12.0 still passes.
         plan.write_text(text.replace("## Decisions for the owner", "## Decisions for David"))
         older = run("plan-ready", plan, "--validate-report", report)
         self.assertEqual((older.returncode, older.stdout.strip()), (0, "ready: go without #104"))

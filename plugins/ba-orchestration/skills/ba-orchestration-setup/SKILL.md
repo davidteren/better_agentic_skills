@@ -16,7 +16,7 @@ All commands below call `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py"`. 
 
 Run `ba_config.py show --cwd <project folder>`. It prints the user file, the project file, and each setting with
 its source: `project`, `user` or `default`. It also prints the review lenses and the stage skills.
-It also prints the four `model_` keys. A change to them applies to the next run you prepare.
+It also prints the five `model_` keys. A change to them applies to the next run you prepare.
 
 - **Exit 1:** a config file is not valid. Show the message (it names the file and the line) and stop. The user
   fixes that line and runs setup again.
@@ -123,10 +123,10 @@ its `install:` or `enable:` line, and each `warning:` line. A missing item does 
   the repository, put a line such as `plan_dir: docs/plans` in the project file. The builder commits the copy in the
   pull request of the group, so everyone who can read the repository can read the plan. The builder adds the file
   also when git ignores the folder. A change applies to the next run you prepare.
-- Setup does not ask about `review_lenses` and the `stage_*` keys. To set them, put the lines in the project file.
+- Setup does not ask about `review_lenses`, `routine_lenses`, `routine_verify` and the `stage_*` keys. To set them, put the lines in the project file.
   The template has an example of each.
 - Setup does not ask about the `model_` keys (`model_planner`, `model_builder`, `model_verifier`,
-  `model_orchestrator`; no default, valid in both files). To set one, the person adds the line to a config file by
+  `model_orchestrator`; no default) and `model_gate` (default `opus`), all valid in both files. To set one, the person adds the line to a config file by
   hand. The templates name the values and say more.
 - The file format and every key are in the templates: `references/config.user.yml` and
   `references/config.project.yml`.

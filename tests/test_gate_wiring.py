@@ -66,6 +66,69 @@ class GateWiringTest(unittest.TestCase):
         places = [text.index(step) for step in steps]
         self.assertEqual(places, sorted(places))
 
+    def test_each_judging_lens_writes_a_findings_file(self):
+        # Issue #101: the findings go to files, and the reply gives counts and paths only.
+        text = flat(GATE)
+        for part in ("`<report path without .md>-<first 7 characters of the head>-<lens>.md`",
+                     "The file of `/fit-review` ends in `.json`",
+                     "put the lowest number that is not used yet (`-2`, `-3` and so on) before the ending: never "
+                     "write over an earlier review",
+                     "with the path of its findings file. Tell it to write its full result there",
+                     "tell it to change no file of the repository",
+                     "check that its findings file is there. If it is not, write the full result of the lens to it "
+                     "yourself",
+                     "`/ce-code-review` on the range, with no `mode:`. Review only, no fix. It writes `report.md`",
+                     "Copy that file to the findings file",
+                     "`/fit-review mode:agent` on the range, with `out:<findings file>`",
+                     "the number of findings, the worst priority (`none` with no finding) and the path of its "
+                     "findings file (`/cubic-loop` has none)",
+                     "a `/ce-code-review` answer that gives a reason and no report",
+                     "do not run the lens again inside this call: the session that needs the result makes the whole "
+                     "call again, one time",
+                     "not finished with the error and, when it has one, the path of its findings file",
+                     "Before that call, set the `status` of its findings: `fixed <sha>` for each one that a commit "
+                     "fixed, and `declined: <reason>` for each one that the report calls not valid",
+                     "a result with the `status` `failed` or `degraded`, or a `/fit-review` result with a "
+                     "`failed` in `coverage.lens_status`) did not run and is not skipped",
+                     "A result with the `status` `skipped` looked at nothing: give no `--ran`",
+                     "Put no finding in the reply",
+                     "give the session that owns the commits the report path, not the findings"):
+            with self.subTest(part=part):
+                self.assertIn(part, text)
+
+    def test_no_file_sends_the_findings_in_a_message(self):
+        # Issue #101: each finding in a message stays in the orchestrator's session to the end of the run.
+        sends = re.compile(r"\b[Ss]ends? (?:back )?(?:only )?(?:(?:the|them|its|all|each) )?"
+                           r"(?:open )?(?:P0 and P1 )?findings?\b"
+                           r"|sent you the findings|findings back")
+        for bad in ("Send the open findings to the builder", "sends findings", "send each open P0 and P1 finding"):
+            self.assertTrue(sends.search(bad), bad)
+        for path in CALLERS + [GATE, PLUGIN / "docs" / "FILES.md", PLUGIN / "docs" / "README.md",
+                               PLUGIN / "scripts" / "handback.py"]:
+            with self.subTest(path=path.name):
+                self.assertIn("the path of the gate report", flat(path))
+                self.assertEqual(sends.findall(flat(path)), [])
+
+    def test_the_orchestrator_gives_the_builder_paths(self):
+        for path in ORCHESTRATORS:
+            with self.subTest(path=path.name):
+                text = flat(path)
+                self.assertIn('and put no finding of the two reviews in the message: "The gate report is '
+                              '`<path of the gate report>`', text)
+                self.assertIn('Send the builder the message of phase 2 that starts with "The gate report is". Do not open '
+                              "the findings files", text)
+                self.assertIn('with "No judging review ran, so there is no gate report."', text)
+                self.assertIn("make the judging call again one time on the same head", text)
+                self.assertIn("When it again does not finish, send no message: record the builder's line with step 5 "
+                              "(`record-missing`, without `--complete`), and set the group to `blocked` with the lens, "
+                              "its error and the path of the gate report. Then switch the session back", text)
+                self.assertIn("make this call again one time on the same head, before you send the builder a "
+                              "message or run the check. This retry does not count as a third judging run", text)
+                self.assertIn('"the record has no entry for the lens <judging lens>" never goes to the builder', text)
+                self.assertIn("<When you found something with the review rule files: one line for each finding", text)
+                self.assertIn('"Fix only the open P0 and P1 findings of the last section, and the lines below"', text)
+                self.assertIn("each of your own lines from the review rule files that you did not send", text)
+
     def test_no_file_names_a_skill_outside_the_plugin_and_its_requires_list(self):
         own = {path.parent.name for path in SKILLS.glob("*/SKILL.md")}
         allowed = own | REQUIRED | FORBIDDEN | BUILT_IN
@@ -80,12 +143,97 @@ class GateWiringTest(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertIn("`/%s`" % name, requires)
 
+    def test_the_orchestrator_runs_the_judging_reviews_a_second_time(self):
+        # Issues #83 and #85. The refusal words come from gate_record.py, the size limit from the gate skill.
+        words = "no lens looked at this commit"
+        limit = ("add a code file, change more than about 50 lines of code, or change a public contract "
+                 "(a skill name, a file format, a schema field)")
+        self.assertIn(words, (PLUGIN / "scripts" / "gate_record.py").read_text(encoding="utf-8"))
+        self.assertIn(limit, flat(GATE))
+        self.assertIn("it makes the judging call a second time", flat(GATE))
+        self.assertIn("run the judging call a second time", flat(RUN))
+        for path in (GATE, RUN):  # A run that was prepared before 0.11.2 has no such bullet.
+            self.assertIn("the run was prepared before 0.11.2: run no second judging call", flat(path), path.name)
+        for path in ORCHESTRATORS:
+            with self.subTest(path=path.name):
+                text = flat(path)
+                self.assertIn("**The judging reviews, a second time.**", text)
+                self.assertIn('each `refused:` line has the words "%s". Only a review clears that line' % words, text)
+                self.assertIn("first look for the large fix round of the next bullet, then open the pull request", text)
+                self.assertIn("Exit 2, a check that then still refuses, or no fix round left", text)
+                self.assertIn("log --no-merges --stat --summary", text)
+                self.assertIn('has the words "%s", send no line to the builder' % words, text)
+                self.assertIn(limit, text)
+                self.assertIn("This case counts one time for each group", text)
+                self.assertIn("reviewed by the builder's lens only", text)
+                self.assertIn("second judging run on <head>, <n> findings left for the owner", text)
+                self.assertIn("run the gate at the top level on <head> with base:<base branch> lenses:judging run:", text)
+                self.assertIn("run the judging call of builder rule 5 again on the pushed head", text)
+                self.assertIn("do not run the judging call a third time", text)
+
+    def test_every_copy_of_the_check_rule_asks_for_a_lens_on_that_commit(self):
+        # Issue #85: a record that holds only reviews of earlier commits does not pass.
+        copies = [ROOT / "README.md", PLUGIN / "README.md", PLUGIN / "docs" / "FILES.md",
+                  PLUGIN / "scripts" / "gate_record.py", GATE, RULES]
+        for path in copies:
+            with self.subTest(path=path.name):
+                text = flat(path)
+                self.assertIn("one lens or more ran on that commit", text)
+                self.assertNotRegex(text, r"one lens or more ran(?! on that commit)")
+
     def test_the_templates_give_the_run_folder_as_a_full_path(self):
         long_form = "<orchestration folder>/<project>/<run folder>"
         self.assertIn("run:" + long_form, flat(RULES))
         for path in [RULES] + ORCHESTRATORS:
-            self.assertIn(long_form + "/tools/scripts/gate_record.py", flat(path), path.name)
+            # Each record check, not only one command of the file.
+            runs = re.findall(r'gate_record\.py" check [^`]*?--run "([^"]*)"', flat(path))
+            self.assertEqual(set(runs), {long_form}, path.name)
             self.assertNotIn("run:<run folder>", flat(path), path.name)
+
+    def test_the_gate_scripts_never_come_from_the_run_folder(self):
+        # Issue #85: each helper of a run can write in tools/scripts of the run folder.
+        self.assertIn("`<scripts>` is always `${CLAUDE_PLUGIN_ROOT}/scripts`, the folder of the installed plugin, "
+                      "also when `run:` is given. Never use `<run folder>/tools/scripts`", flat(GATE))
+        self.assertNotIn("the scripts come from `tools/scripts/`", flat(GATE))
+        self.assertIn("If it shows the words `${CLAUDE_PLUGIN_ROOT}` with the dollar sign", flat(GATE))
+        for path in [RULES] + ORCHESTRATORS:
+            with self.subTest(path=path.name):
+                text = flat(path)
+                self.assertIn('python3 "<plugin scripts>/gate_record.py" check', text)
+                self.assertNotIn("tools/scripts/gate_record.py", text)
+                self.assertIn("`<plugin scripts>` is the `scripts` folder of the installed plugin", text)
+        self.assertIn("`<plugin scripts>` in the run rules is `${CLAUDE_PLUGIN_ROOT}/scripts`", flat(RUN))
+
+    def test_a_run_of_before_0_8_25_does_not_check_with_the_copy(self):
+        self.assertIn("run the record check with `${CLAUDE_PLUGIN_ROOT}/scripts/gate_record.py` in its place", flat(RUN))
+        self.assertIn("run the check with `<scripts>/gate_record.py` in its place", flat(GATE))
+
+    def test_a_gate_run_for_the_owner_names_the_judging_lenses(self):
+        # The default lenses:all runs /cubic-loop, also when the run waives it.
+        for path in [GATE, RUN] + ORCHESTRATORS:
+            with self.subTest(path=path.relative_to(SKILLS)):
+                calls = re.findall(r'run the gate at the top level on <head> with ([^"]*)"', flat(path))
+                self.assertEqual(len(calls), 1)
+                self.assertIn("base:<base branch> lenses:judging run:", calls[0])
+
+    def test_the_gate_and_run_skills_name_the_waived_lenses_in_that_call(self):
+        for path in (GATE, RUN):
+            with self.subTest(path=path.relative_to(SKILLS)):
+                text = flat(path)
+                self.assertIn("Add `skip:<lens>=<reason>` to that text for a judging lens that `DECISIONS.md` waives",
+                              text)
+                self.assertIn("When it waives each judging lens, name no gate call", text)
+
+    def test_the_orchestrator_checks_the_new_head_and_the_new_base(self):
+        for path in ORCHESTRATORS:
+            with self.subTest(path=path.name):
+                text = flat(path)
+                self.assertIn("After its push, run the fetch again and then the check", text)
+                self.assertIn("Run the fetch and the record check again: when the builder pushed", text)
+                self.assertIn("A lens that `DECISIONS.md` waives does not have to run. The commits", text)
+                second = text.split("**The judging reviews, a second time.**", 1)[1]
+                self.assertIn("does not start at the base (the base moved), run the judging call again first", second)
+                self.assertIn("with `--patch` in place of `--stat --summary`", second)
 
     def test_the_record_check_looks_at_the_pushed_commit_and_the_base(self):
         # The full refspecs: a clone of one branch has no origin/<other branch> after a plain fetch.

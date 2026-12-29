@@ -345,18 +345,78 @@ class LoadTest(ConfigTestCase):
         self.assertEqual(settings["stage_plan"], ("gr-spec", "project"))
         self.assertEqual(settings["stage_build"], (None, "default"))
         self.assertEqual(ba_config.settings_of_project(self.repo),
-                         {"review_lenses": ("gr-verify",), "stage_plan": "gr-spec", "stage_build": None,
-                          "stage_verify": None, "stage_open_pr": None})
+                         {"review_lenses": ("gr-verify",), "routine_lenses": ("gr-verify",), "routine_verify": False,
+                          "stage_plan": "gr-spec", "stage_build": None, "stage_verify": None, "stage_open_pr": None})
+
+    def routine(self, text=None):
+        if text is not None:
+            self.project_file(text)
+        settings = ba_config.settings_of_project(self.repo)
+        return settings["routine_lenses"], settings["routine_verify"]
+
+    def test_a_routine_group_runs_one_judging_review_by_default(self):
+        self.assertEqual(self.routine(), (("ce-code-review",), False))
+        self.assertEqual(len(ba_config.judging_lenses(self.routine()[0])), 1)
+
+    def test_a_project_can_ask_for_more_on_a_routine_group(self):
+        self.assertEqual(self.routine("routine_lenses: cubic-loop, fit-review, ce-code-review\nroutine_verify: true\n"),
+                         (("ce-code-review", "fit-review", "cubic-loop"), True))
+        self.assertEqual(self.routine("routine_lenses: fit-review\n"), (("fit-review",), False))
+
+    def test_a_list_of_the_project_holds_for_a_routine_group_too(self):
+        self.assertEqual(self.routine("review_lenses: gr-verify, cubic-loop\n"), (("gr-verify", "cubic-loop"), False))
+        self.assertEqual(self.routine("review_lenses: gr-verify, cubic-loop\nroutine_lenses: gr-verify\n"),
+                         (("gr-verify",), False))
+
+    def test_a_routine_lens_that_is_no_review_lens_is_refused(self):
+        self.project_file("review_lenses: gr-verify\nroutine_lenses: ce-code-review\n")
+        with self.assertRaises(ba_config.ConfigError) as caught:
+            ba_config.settings_of_project(self.repo)
+        self.assertIn("'routine_lenses' names 'ce-code-review', and that is not one of the review lenses (gr-verify)",
+                      str(caught.exception))
+        for command in ("show", "run-settings"):
+            self.assertEqual(self.main(command, "--cwd", str(self.repo))[0], 1, command)
+
+    def test_a_routine_group_needs_a_judging_lens_when_the_run_has_one(self):
+        self.project_file("routine_lenses: cubic-loop\n")
+        with self.assertRaises(ba_config.ConfigError) as caught:
+            ba_config.settings_of_project(self.repo)
+        self.assertIn("'routine_lenses' needs a judging lens: add one of ce-code-review, fit-review", str(caught.exception))
+        self.assertEqual(self.routine("review_lenses: cubic-loop\nroutine_lenses: cubic-loop\n"), (("cubic-loop",), False))
+
+    def test_show_names_the_file_that_a_routine_list_comes_from(self):
+        self.assertIn("routine_lenses: ce-code-review (default).", self.main("show", "--cwd", str(self.repo))[1])
+        self.project_file("review_lenses: gr-verify, cubic-loop\n")
+        self.assertIn("routine_lenses: gr-verify, cubic-loop (project).", self.main("show", "--cwd", str(self.repo))[1])
+
+    def test_the_routine_keys_belong_in_the_project_file(self):
+        for line in ("routine_lenses: ce-code-review\n", "routine_verify: true\n"):
+            self.user_file(line)
+            with self.subTest(line=line), self.assertRaises(ba_config.ConfigError) as caught:
+                ba_config.load(self.repo)
+            self.assertIn("belongs in the project file", str(caught.exception))
+        self.user_file("handoff: true\n")
+        self.project_file("routine_verify: sometimes\n")
+        with self.assertRaises(ba_config.ConfigError):
+            ba_config.load(self.repo)
 
     def test_the_model_keys_come_from_both_files(self):
         for key in ba_config.MODEL_KEYS:
-            self.assertEqual(ba_config.load(self.repo)[key], (None, "default"))
+            want = "opus" if key == "model_gate" else None
+            self.assertEqual(ba_config.load(self.repo)[key], (want, "default"))
         self.user_file("model_planner: sonnet\n")
         self.assertEqual(ba_config.load(self.repo)["model_planner"], ("sonnet", "user"))
         self.project_file("model_planner: opus\n")
         settings = ba_config.load(self.repo)
         self.assertEqual(settings["model_planner"], ("opus", "project"))
         self.assertEqual(settings["model_builder"], (None, "default"))
+
+    def test_the_gate_model_has_a_default_and_both_files_can_set_it(self):
+        self.assertEqual(ba_config.load(self.repo)["model_gate"], ("opus", "default"))
+        self.user_file("model_gate: fable\n")  # the strongest model stays a choice
+        self.assertEqual(ba_config.load(self.repo)["model_gate"], ("fable", "user"))
+        self.project_file("model_gate: sonnet\n")
+        self.assertEqual(ba_config.load(self.repo)["model_gate"], ("sonnet", "project"))
 
     def test_the_project_file_sets_the_plan_folder(self):
         self.project_file("plan_dir: docs/plans\n")
@@ -471,7 +531,8 @@ class CommandTest(ConfigTestCase):
         self.assertIn("(none)", out)  # no user file
         self.assertIn("next run", out)
         for key in ba_config.MODEL_KEYS:
-            self.assertIn("\n%s: not set (default).\n" % key, out)
+            shown = "opus" if key == "model_gate" else "not set"
+            self.assertIn("\n%s: %s (default).\n" % (key, shown), out)
         use = ("When set, the builder commits a copy of each group's plan to this folder of the repository. "
                "A change applies to the next run you prepare.\n")
         self.assertIn("\nplan_dir: not set (default). " + use, out)
@@ -546,7 +607,8 @@ class CommandTest(ConfigTestCase):
         code, out, _err = self.main("write-run", "--cwd", str(self.repo), "--run", str(run))
         self.assertEqual((code, out), (0, "written: %s\n" % path))
         lines = [line for line in path.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
-        self.assertEqual(lines, ["review_lenses: gr-verify, cubic-loop"] + stages)
+        self.assertEqual(lines, ["review_lenses: gr-verify, cubic-loop", "routine_lenses: gr-verify, cubic-loop",
+                                 "routine_verify: false"] + stages)
         self.assertEqual(ba_config.settings_of_run(run), ba_config.settings_of_project(self.repo))
         code, out, _err = self.main("write-run", "--cwd", str(self.repo), "--run", str(run))
         self.assertEqual((code, out), (0, "kept: %s exists\n" % path))
@@ -587,7 +649,15 @@ class CommandTest(ConfigTestCase):
         run = self.run_folder()
         self.main("write-run", "--cwd", str(self.repo), "--run", str(run))
         text = (run / "run-config.yml").read_text(encoding="utf-8")
-        self.assertTrue(text.endswith("\nreview_lenses: ce-code-review, fit-review, cubic-loop\n"), text)
+        self.assertTrue(text.endswith("\nreview_lenses: ce-code-review, fit-review, cubic-loop\n"
+                                      "routine_lenses: ce-code-review\nroutine_verify: false\n"), text)
+
+    def test_an_older_run_config_runs_every_lens_for_each_group(self):
+        run = self.run_folder()
+        (run / "run-config.yml").write_text("review_lenses: ce-code-review, fit-review, cubic-loop\n", encoding="utf-8")
+        self.assertEqual(ba_config.settings_of_run(run)["routine_lenses"], ba_config.DEFAULT_REVIEW_LENSES)
+        _code, out, _err = self.main("write-run", "--cwd", str(self.repo), "--run", str(run))
+        self.assertIn("the project file now gives routine_lenses: ce-code-review. This run keeps", out)
 
     def test_the_run_commands_refuse_a_folder_that_is_not_a_run_folder(self):
         plain = self.base / "plain"
@@ -610,7 +680,16 @@ class CommandTest(ConfigTestCase):
                                           "lens: cubic-loop (builder)\n"
                                           "plan check: fit-plan-assist and fit-validate-plan\n"
                                           "stage_plan: built-in\nstage_build: built-in\n"
-                                          "stage_verify: built-in\nstage_open_pr: built-in\n" % run))
+                                          "stage_verify: built-in\nstage_open_pr: built-in\n"
+                                          "routine lens: ce-code-review\nroutine lens: fit-review\n"
+                                          "routine lens: cubic-loop\nroutine verify: false\n" % run))
+
+    def test_run_settings_print_the_routine_lens_of_a_new_run(self):
+        run = self.run_folder()
+        self.main("write-run", "--cwd", str(self.repo), "--run", str(run))
+        _code, out, _err = self.main("run-settings", "--run", str(run))
+        self.assertTrue(out.endswith("\nroutine lens: ce-code-review\nroutine verify: false\n"), out)
+        self.assertIn("\nlens: fit-review (judging)\n", out)  # a full group still runs it
 
     def test_run_settings_of_a_run_with_its_own_lens(self):
         run = self.run_folder()

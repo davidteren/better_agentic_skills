@@ -46,9 +46,13 @@ must not go into the public repository of the plugin: the name of the project, o
 and of its repository, a login of a person, a file path or file name of a review thread or a record
 ("files" and "out_of_scope" in returns/*.json and in runs.jsonl), a number such as #12, a commit id, a web address
 outside the repository of the plugin, an @name, a home path, an email address, a token. It also finds
-a name that is split by Markdown, HTML or a line break, or that is encoded. It changes nothing. A run
-of the plugin's own repository keeps its name, its numbers and its paths: the project folder has the
-name of the plugin, at least one pull request is saved, and each one is of the plugin's repository.
+a name that is split by Markdown, HTML or a line break, or that is encoded. It refuses a sentence
+from a verifier note in runs.jsonl or returns/*-verifier.json, and gives the line without quoting it.
+It compares whole words across lines, ignoring case. It keeps the parentheses of a call like open()
+so that the word open alone can pass. A paraphrase or a part of a sentence can pass too.
+It changes nothing. A run of the plugin's own repository keeps its name, its numbers and its paths:
+the project folder has the name of the plugin, at least one pull request is saved, and each one is
+of the plugin's repository.
 The check knows only the names that it can read: the project folder, the run folder, the records and
 the saved pull requests. When this list is not complete, it refuses each draft, with one "refused:"
 line that gives each reason: runs.jsonl or the folder returns is not there; a record, or a line of
@@ -109,6 +113,13 @@ THEME = re.compile(r"(?:run:)?[a-z0-9]+(?:-[a-z0-9]+)*")
 REPO = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
 # A unit id of a plan, such as U2. Another text in "unit" of a verifier record can be a text of the project.
 UNIT_ID = re.compile(r"U?[0-9]{1,3}[a-z]?")
+NOTE_WORD = re.compile(r"[^\W_]+")
+NOTE_END = re.compile(r"""[.!?]["'”’)\]`*_~]*\s+|\n+""")
+EMPTY_PARENS = re.compile(r"(?<=\w)\s*\(\s*\)")
+# Only the fixed sentences of verifier_items, never a whole line that might also hold a note.
+FIXED_SENTENCE = re.compile(r"\b(?:Unit (?:%s|in row [0-9]+ of the record) is (?:not|partly) done"
+                            r"|[0-9]+ (?:files? changed that neither the plan nor the report names"
+                            r"|hard stops? broken|claims? not checked))\." % UNIT_ID.pattern)
 # shortcut: 50 pages for each list of a pull request and for the comments of one thread; a larger one stays "cut:".
 # Raise it when a real pull request gives that line (issue 122).
 PAGES = 50
@@ -247,7 +258,10 @@ def read_records(run):
 
 def record_numbers(run):
     """Return (the pull request numbers of the records, one problem for each place that can hide a number)."""
-    records, problems = read_records(run)
+    return numbers_in_records(*read_records(run))
+
+
+def numbers_in_records(records, problems):
     numbers = set()
     for place, record in records:
         number = record.get("pr", "") if isinstance(record, dict) else ""
@@ -413,17 +427,18 @@ def retro_items(run):
     return found
 
 
+def is_verifier(place, record):
+    return isinstance(record, dict) and (place.endswith("-verifier.json") or record.get("role") == "verifier")
+
+
 def verifier_items(run):
     """Return (the items of each verifier record, one line for each record that cannot be read)."""
     records, skipped = read_records(run)
     found = []
     for place, record in records:
-        is_file = place.endswith("-verifier.json")
-        if not isinstance(record, dict):
-            if is_file:
+        if not is_verifier(place, record):
+            if place.endswith("-verifier.json"):
                 skipped.append("%s is not a record" % place)
-            continue
-        if not is_file and record.get("role") != "verifier":
             continue
         # A verifier item has the scope "plugin", so its text is a fixed sentence with counts and a unit id only.
         # The evidence, the file names and the claims stay in the record: they are text of the project (issue 88).
@@ -696,10 +711,10 @@ def name_pattern(name):
     return re.compile(r"(?<![^\W\d_])%ss?(?![^\W\d_])" % r"[\W_]{0,4}".join(parts), re.I) if words else None
 
 
-def record_paths(run):
+def record_paths(records):
     """Return the file paths that the records name in "files" and "out_of_scope"."""
     paths = []
-    for _, record in read_records(run)[0]:  # record_numbers gives the problems, and the draft is refused
+    for _, record in records:
         for part in ("files", "out_of_scope") if isinstance(record, dict) else ():
             entries = record.get(part) or []
             for entry in [entries] if isinstance(entries, str) else entries:
@@ -707,7 +722,7 @@ def record_paths(run):
     return paths
 
 
-def known_names(run):
+def known_names(run, records):
     """Return the names that a draft must not hold, by kind, or None for a run of the plugin itself."""
     saved = [data or {} for _, data in saved_files(run)]
     repos = {str(data.get("repo", "")).lower() for data in saved}
@@ -718,7 +733,8 @@ def known_names(run):
         return None
     names = {"the name of the project": {run.parent.name}, "the name of the run folder": {run.name},
              "the repository of the project": set(), "the login of a person": set(), "a file path of the project": set()}
-    paths = record_paths(run) + [str(thread.get("path") or "") for data in saved for thread in nodes(data, "reviewThreads")]
+    paths = record_paths(records)
+    paths += [str(thread.get("path") or "") for data in saved for thread in nodes(data, "reviewThreads")]
     for path in paths:
         file_name = path.split("/")[-1]
         names["a file path of the project"].update(
@@ -747,11 +763,10 @@ def saved_files(run):
     return found
 
 
-def unknown_names(run):
+def unknown_names(run, names, records, reasons):
     """Return one line with each reason why the list of names of the leak check is not complete, or ""."""
     saved = saved_files(run)
-    names = known_names(run)
-    numbers, reasons = record_numbers(run)
+    numbers, reasons = numbers_in_records(records, reasons)
     for path, data in saved:
         if data is None:
             reasons.append("learn/%s cannot be read" % path.name)
@@ -789,9 +804,74 @@ def decoded(text):
     return clean_text(text)
 
 
+def text_forms(text):
+    """The text as it is written, and as a reader sees it on the page. Keep the line numbers."""
+    seen = decoded(MARKUP.sub(lambda markup: "\n" * markup.group(0).count("\n"), text))
+    return dict.fromkeys((decoded(text), seen))
+
+
+def verifier_notes(record):
+    """The free text of a verifier record, including units marked done and files marked noted."""
+    yield record.get("outcome")
+    for field in ("hard_stops", "unchecked_claims", "open_questions"):
+        entries = record.get(field) or []
+        yield from (entries if isinstance(entries, list) else [entries])
+    for field, key in (("units", "evidence"), ("out_of_scope", "evidence"), ("tools_skipped", "reason")):
+        entries = record.get(field) or []
+        for entry in entries if isinstance(entries, list) else [entries]:
+            if isinstance(entry, dict):
+                yield entry.get(key)
+            elif field == "out_of_scope" and isinstance(entry, str):
+                yield entry.partition(":")[2]  # older records: "file: reason"
+    plan = record.get("plan_copy")
+    if isinstance(plan, dict):
+        yield plan.get("evidence")
+
+
+def verifier_sentences(records):
+    """Group sentences by their first word. A single word can be a name or a call in a quoted diff."""
+    sentences = {}
+    for place, record in records:  # all rounds, even when collect gives them one item
+        if not is_verifier(place, record):
+            continue
+        for note in verifier_notes(record):
+            if not isinstance(note, str):
+                continue
+            for form in text_forms(note):
+                for sentence in NOTE_END.split(form):
+                    words = tuple(word.casefold() for word in NOTE_WORD.findall(sentence))
+                    if not words:
+                        continue
+                    # Keep a camel-case name. For a common word, match open() but leave "open" alone.
+                    needs_call = len(words) == 1 and not CAMEL.search(sentence)
+                    if not needs_call or EMPTY_PARENS.search(sentence):
+                        sentences.setdefault(words[0], set()).add((words, needs_call))
+    return sentences
+
+
+def verifier_lines(text, sentences):
+    """Give the first line of each copied sentence. The fixed sentences of collect are public."""
+    if not sentences:
+        return
+    # A note can overlap two adjacent fixed sentences. Only their own words are public.
+    fixed_words = {word.start() for fact in FIXED_SENTENCE.finditer(text)
+                   for word in NOTE_WORD.finditer(text, fact.start(), fact.end())}
+    matches = list(NOTE_WORD.finditer(text))
+    words = tuple(match.group().casefold() for match in matches)
+    for index, word in enumerate(words):
+        for note, needs_call in sentences.get(word, ()):
+            if needs_call and not EMPTY_PARENS.match(text, matches[index].end()):
+                continue
+            end = index + len(note)
+            if words[index:end] == note and any(match.start() not in fixed_words for match in matches[index:end]):
+                yield text.count("\n", 0, matches[index].start()) + 1
+
+
 def leak_problems(run, text):
     """Return one line for each text that must not go to the plugin, and one line when the check can miss a name."""
-    names = known_names(run)
+    # Check the notes, the paths and the completeness of the records from the same read.
+    records, problems = read_records(run)
+    names = known_names(run, records)
     checks = []
     if names is not None:
         checks = [(what, name_pattern(word)) for what, words in names.items() for word in sorted(words) if name_pattern(word)]
@@ -804,9 +884,11 @@ def leak_problems(run, text):
         same = re.sub(r"[\W_]+", "", shown).lower()
         found.setdefault((number, what, same), "line %d: %s: %s" % (number, what, shown))
 
-    # The text as it is written, and as a reader sees it on the page.
-    seen = decoded(MARKUP.sub(lambda markup: "\n" * markup.group(0).count("\n"), text))
-    for place in dict.fromkeys((decoded(text), seen)):
+    sentences = verifier_sentences(records)
+    for place in text_forms(text):
+        for number in verifier_lines(place, sentences):
+            what = "a sentence from a verifier note"
+            found[number, what, ""] = "line %d: %s" % (number, what)
         for what, pattern in LEAKS:
             for match in pattern.finditer(place):
                 add(place, match, what)
@@ -825,7 +907,7 @@ def leak_problems(run, text):
             for what, pattern in checks:
                 for match in pattern.finditer(where):
                     add(where, match, what)
-    unknown = unknown_names(run)
+    unknown = unknown_names(run, names, records, problems)
     return [found[key] for key in sorted(found, key=lambda key: key[0])] + ([unknown] if unknown else [])
 
 

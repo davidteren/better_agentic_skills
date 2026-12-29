@@ -1,0 +1,19 @@
+plugins/ba-project/README.md
+  s_dd3342dc554d79::t_c1561e0a121359 8-14,25-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "63a34fe9b622245fb92f76ce598c63c15e3d7e79",
+  "prompts": {},
+  "sessions": {
+    "s_dd3342dc554d79": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a29ebdfe-dfb0-4784-af02-4ba01fece1c6",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

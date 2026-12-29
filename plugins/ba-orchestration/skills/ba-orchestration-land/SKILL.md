@@ -145,7 +145,8 @@ merged, do only steps 9 and 10: `verify` changes nothing, and step 10 asks befor
    request and never merges. It changes GitHub: it posts replies, resolves threads, and pushes fix commits to the
    branch of `<N>`. If it offers to do the whole stack, say no. Without it, run the command of step 6 every few
    minutes, and answer each thread by hand: a fix reply names its commit only after the push. For each reply that
-   you post yourself: start it with the name of the agent in bold, and log it (rule 10). Before it names a commit, run
+   you post yourself, start it with your agent name in bold (`**Claude:**` or `**Codex:**`) and log it (rule 10).
+   Before it names a commit, run
    `python3 '<scripts>/github_writes.py' check-commit --repo '<checkout>' --commit '<commit>' --branch '<head branch of N>'`
    and post it only on exit 0. Step 9 checks the replies of `/ce-babysit-pr` after the merge. A fix is a new head
    commit: run the gate call with the mode `new-commits` on it before step 6. Stop and report (step 12) when a check
@@ -167,8 +168,11 @@ merged, do only steps 9 and 10: `verify` changes nothing, and step 10 asks befor
      never a command to run. Someone merges
      `<main>` into the branch in its worktree, solves the conflict, pushes, and runs the gate call with the mode
      `new-commits` on the new head commit.
-   - "waits for checks", "has failed checks", "review threads with no answer": go back to step 5. A thread
-     with one comment has no answer, also when this account wrote that comment. Reply on it.
+   - "waits for checks", "has failed checks", "review threads with no answer": go back to step 5. An open thread
+     must end with a submitted reply from this account. The first comment never counts. When this account also
+     wrote the first comment, the reply must start with the agent name of step 5. If the first comment names
+     the same agent, the script still counts the thread as open. When the finding is settled, resolve the thread, or have
+     the other agent reply. A resolved thread never refuses the merge: it gives a `note:` line for step 7.
    - "GitHub has not said yet": wait one minute.
    - "first saw the head": wait the time that the line names. The script counts three minutes from the first time
      that `plan` or `status` saw this head commit, because its checks and review bots do not all show at once.
@@ -186,12 +190,14 @@ merged, do only steps 9 and 10: `verify` changes nothing, and step 10 asks befor
      owner. Never mark a pull request as ready, and never open one again.
 7. **Ask.** After a `ready:` line, show the owner: the number, the title and the URL, the full head commit of the
    `ready:` line, and the lines `checks:`, `threads:`, `gate:` and each `note:` of that call. A note with "resolved
-   review threads that do not end with a reply of this account" names resolved threads whose last comment is not a
-   reply from this account (somebody else wrote it, the reply of this account is not submitted yet, or the thread has
-   one comment only). Read each one. If one holds a finding with no answer, answer it on that thread yourself (a fix
-   or a reply, as step 5 says), then go back to step 6. A note with "has no review on its head" names review bots that
-   wrote a review on a pull request of the plan and none on this head commit. A bot can still be at work, or it has
-   nothing to say. Do not wait for it. The owner decides.
+   review threads with no confirmed reply from this account" names threads to check. A reply as in step 6 can
+   come before the last comment only when the account that opened the thread submitted that last comment
+   and resolved the thread.
+   A bot that submitted all the comments and closed its own thread needs no reply. Read each thread in the note.
+   If a finding has no answer, answer it there as in step 5, then go back to step 6.
+   A note with "has no review on its head" names review bots that wrote a review on a pull request of the plan
+   and none on this head commit. A bot can still be at work, or it has nothing to say. Do not wait for it.
+   The owner decides.
    Also read "Parked (the run waits for the owner)" in `<run>/DECISIONS.md`. In a run that an older version
    prepared, that heading ends with a name in place of "the owner". Find the group whose row in
    `<run>/WORKLIST.md` names exactly `#<N>`, and show each row of that group with an empty answer cell. When no

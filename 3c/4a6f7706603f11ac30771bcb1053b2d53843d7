@@ -1,0 +1,45 @@
+CHANGELOG.md
+  s_53355bd4bd99ba::t_1485aa8041aa6a 14-19
+plugins/ba-orchestration/README.md
+  s_f4d2ae1a7c42e1::t_ad0328ff1e9812 164
+plugins/ba-orchestration/docs/FILES.md
+  s_53355bd4bd99ba::t_ea8b665fb6756c 160
+plugins/ba-orchestration/scripts/land.py
+  s_53355bd4bd99ba::t_e1c9e185eca3e9 33-39,41-46,96-105,302,432-519,521,534,542-545,638-640,643
+plugins/ba-orchestration/scripts/run_snapshot.py
+  s_f4d2ae1a7c42e1::t_943bd65351efe5 255-256
+plugins/ba-orchestration/skills/ba-orchestration-land/SKILL.md
+  s_53355bd4bd99ba::t_c6798a75b25c7f 148-149,171-175,193-200
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_53355bd4bd99ba::t_2b597afb2c14f1 72
+tests/test_land.py
+  s_53355bd4bd99ba::t_fac950eade32be 5,24,57,101-107,115-125,127,160-173,677,680,682-684,689,696-734,737,739-749,752-884,889-890,897-898,901,906,908
+tests/test_land_wiring.py
+  s_f4d2ae1a7c42e1::t_079d01333931d0 90
+tests/test_run_snapshot.py
+  s_f4d2ae1a7c42e1::t_da54c522fa0cad 151-170,195
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3c4a6f7706603f11ac30771bcb1053b2d53843d7",
+  "prompts": {},
+  "sessions": {
+    "s_53355bd4bd99ba": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3fa85bb2-df49-4b5c-af81-784ebd5e96d6",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    },
+    "s_f4d2ae1a7c42e1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "bbd171b0-3d04-4830-af75-d21354326bf0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

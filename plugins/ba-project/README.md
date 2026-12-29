@@ -24,16 +24,16 @@ Then start a new Claude Code session in your project.
 
 ## After you create a `verify` skill
 
-**Claude then runs it before each commit**, except for changes to docs or tests only. To stop this, remove the `verify`
-skill folder.
+**From Claude Code 2.1.286, Claude runs it before each commit**, except for changes to docs or tests only. To stop this,
+delete the folder `.claude/skills/verify/` (or `<app folder>/.claude/skills/verify/`).
 
-- This starts with Claude Code 2.1.286. It needs the setting `includeGitInstructions`, which is on by default.
+- It needs the setting `includeGitInstructions`, which is on by default.
 - For a skill in an app folder, the session must start in or below that folder.
 
 ## Good to know
 
 - `ba-project-principles` and `ba-project-routines` use the GitHub command `gh`, signed in. Each run of a scheduled task counts against your usage.
-- Claude does not start these skills by itself. Only you can.
+- Claude does not start the three `ba-project` skills by itself. Only you can.
 - No skill writes over a file you already have. It shows a diff and asks.
 - In the documents, a line that starts with "Assumed:" is a guess until you confirm it.
 - In a public repository, `ba-project-principles` asks before it writes down a security weakness that is still open.

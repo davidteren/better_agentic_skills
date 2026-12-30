@@ -182,8 +182,8 @@ LEAKS = (
 # For a plan. A route (/users/1), a folder of the project (views/home/x), a package (tool@1.2.3) and an image (a@2x.png)
 # are normal there, so these two are narrower than the ones of LEAKS.
 PLAN_LEAKS = (
-    ("a home path", re.compile(r"(?<![\w.*>)}\]-])(?:/Users/|/home/|[A-Z]:\\Users\\)\w[^\s/\\]*|/var/folders/\w\S*")),
-    ("an email address", re.compile(r"(?<![\w.%+-])(?!(?:git|noreply)@)[\w.%+-]+@(?!\d+x\.|(?:[\w-]+\.)*example\.(?:com|org|net)\b)"
+    ("a home path", re.compile(r"(?<![\w.>)}\]])(?:/Users/|/home/|[A-Z]:\\Users\\)\w[^\s/\\]*|/var/folders/\w\S*")),
+    ("an email address", re.compile(r"(?<![\w.%+-])(?!(?:git|noreply)@)[\w.%+-]+@(?!\d+x\.|(?:[\w-]+\.)*example\.(?:com|org|net)\b(?!\.?[\w-]))"
                                     r"(?:[A-Za-z0-9-]+\.)+(?!(?:test|example|invalid)\b)[A-Za-z]{2,}\b", re.I)),
     ("a token", TOKEN),
 )

@@ -554,6 +554,8 @@ class PlanCheckTest(LearnCase):
         for text, kind, secret in (
                 ("Read `/Users/sam/app/x.py`.", "a home path", "sam"), ("In /home/sam/app.", "a home path", "sam"),
                 (r"In C:\Users\sam\app.", "a home path", "sam"), ("file:///Users/sam/x", "a home path", "sam"),
+                ("Run cc -I/Users/sam/x.", "a home path", "sam"), ("**/Users/sam/x**", "a home path", "sam"),
+                ("Write to sam@example.com.client.io.", "an email address", "sam"),
                 ("Ask sam.lee@client.co.uk now.", "an email address", "sam"), ("Use %s." % token, "a token", token)):
             with self.subTest(text=text):
                 code, out, err = self.plan(text)

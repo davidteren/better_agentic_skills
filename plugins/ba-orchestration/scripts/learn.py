@@ -49,8 +49,9 @@ outside the repository of the plugin, an @name, a home path, an email address, a
 a name that is split by Markdown, HTML or a line break, or that is encoded. It refuses a sentence
 from a verifier note in runs.jsonl or returns/*-verifier.json, and gives the line without quoting it.
 It compares whole words across lines, ignoring case. It keeps the parentheses of a call like open()
-so that the word open alone can pass. A paraphrase or a part of a sentence can pass too. A short
-common sentence of a note, such as "not checked", is refused wherever the draft has these words.
+so that the word open alone can pass. A paraphrase or a part of a sentence can pass too. If a note says
+only "not checked", the check refuses "The gate was not checked." It allows the fixed sentences
+from collect, such as "2 claims not checked."
 It changes nothing. A run of the plugin's own repository keeps its name, its numbers and its paths:
 the project folder has the name of the plugin, at least one pull request is saved, and each one is
 of the plugin's repository.

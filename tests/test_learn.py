@@ -567,8 +567,9 @@ class LeakCheckTest(LearnCase):
                 self.assertEqual(self.draft("# A title\n\n" + text),
                                  (1, "refused: line 3: a sentence from a verifier note\n", ""))
 
-    def test_a_sentence_after_closing_markdown_is_refused(self):
-        for first in ("_The first check ran._", "[The first check ran.]"):
+    def test_a_sentence_after_closing_markdown_or_a_file_name_is_refused(self):
+        for first in ("_The first check ran._", "[The first check ran.]",
+                      "The patch touches worker.c.", "The patch touches x.h."):
             with self.subTest(first=first):
                 note = first + " The spool keeps a second copy."
                 record = {"pr": 7, "units": [{"unit": "U2", "status": "partly", "evidence": note}]}
@@ -637,6 +638,16 @@ class LeakCheckTest(LearnCase):
         for text in ("The gate was **not** checked.", "**2 claims** not checked. The *spool* stalled."):
             with self.subTest(text=text):
                 self.assertEqual(self.draft("# Work done\n\n" + text),
+                                 (1, "refused: line 3: a sentence from a verifier note\n", ""))
+
+    def test_a_call_with_the_words_of_a_fixed_sentence_is_refused(self):
+        for name, text in (("not_checked()", "2 claims: `not_checked()` returned false."),
+                           ("is_not_done()", "Unit U2: is_not_done() returned true."),
+                           ("done()", "Unit U2 is partly done()."), ("claims()", "2 `claims()` not checked.")):
+            with self.subTest(name=name):
+                record = {"pr": 7, "units": [{"unit": "U2", "status": "partly", "evidence": "+    " + name}]}
+                (self.run_folder / "returns" / "A-verifier.json").write_text(json.dumps(record), encoding="utf-8")
+                self.assertEqual(self.draft("# A title\n\n" + text),
                                  (1, "refused: line 3: a sentence from a verifier note\n", ""))
 
     def test_a_short_part_of_a_note_does_not_refuse_ordinary_text(self):

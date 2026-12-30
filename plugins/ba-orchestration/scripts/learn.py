@@ -115,8 +115,9 @@ REPO = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
 # A unit id of a plan, such as U2. Another text in "unit" of a verifier record can be a text of the project.
 UNIT_ID = re.compile(r"U?[0-9]{1,3}[a-z]?")
 NOTE_WORD = re.compile(r"[^\W_]+")
-# The "?" of code such as "ok ? 1 : 0" and the last point of "i.e." end no sentence: "1 : 0" would also match "1.0".
-NOTE_END = re.compile(r"""(?<!\s)(?<!\.[a-z])[.!?]["'”’)\]`*_~]*\s+|\n+""")
+# Keep "ok ? 1 : 0" together because "1 : 0" would also match "1.0". The last dot of "i.e." or "e.g."
+# belongs to the abbreviation. The dot after a file name such as worker.c can end a sentence.
+NOTE_END = re.compile(r"""(?<!\s)(?<!\b(?:i\.e|e\.g))[.!?]["'”’)\]`*_~]*\s+|\n+""", re.I)
 NOTE_LABEL = re.compile(r"^[^:]{1,40}:\s+")
 EMPTY_PARENS = re.compile(r"(?<=\w)\s*\(\s*\)")
 # Only the fixed sentences of verifier_items, never a whole line that might also hold a note. It reads the words of a
@@ -864,7 +865,10 @@ def verifier_lines(text, sentences):
     line, fixed_words = " ".join(words), set()
     for fact in FIXED_SENTENCE.finditer(line):
         first = line.count(" ", 0, fact.start())
-        fixed_words.update(range(first, first + fact.group().count(" ") + 1))
+        # A call such as not_checked() can have the same words as part of a fixed sentence.
+        for place in range(first, first + fact.group().count(" ") + 1):
+            if not EMPTY_PARENS.match(text, matches[place].end()):
+                fixed_words.add(place)
     for index, word in enumerate(words):
         for note, needs_call in sentences.get(word, ()):
             if needs_call and not EMPTY_PARENS.match(text, matches[index].end()):

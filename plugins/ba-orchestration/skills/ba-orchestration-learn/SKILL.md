@@ -52,6 +52,9 @@ posted. The copy of a finished run also stays at its old version.
    A single word, a part of a sentence or a paraphrase can pass. A refused draft is not posted. A clean check is not a proof:
    it knows only the names that it can read in the run folder. So read each draft for a customer, a class name or
    another private word too. Never change a draft only to get around a refusal: remove the text that it names.
+   A refusal for "a sentence from a verifier note" names only the line. Compare that line with the notes in the
+   records, and remove the copied sentence. When it is only a common phrase, such as "not checked", with no fact of
+   the project, say it in other words.
 6. **A project lesson stays in the project.** Its draft change is in `learn/proposals.md` only. Never write it in a
    draft for the plugin.
 7. **Read only this computer.** Read the run folder that `run:` names and the other run folders beside it. Read no

@@ -49,7 +49,8 @@ outside the repository of the plugin, an @name, a home path, an email address, a
 a name that is split by Markdown, HTML or a line break, or that is encoded. It refuses a sentence
 from a verifier note in runs.jsonl or returns/*-verifier.json, and gives the line without quoting it.
 It compares whole words across lines, ignoring case. It keeps the parentheses of a call like open()
-so that the word open alone can pass. A paraphrase or a part of a sentence can pass too.
+so that the word open alone can pass. A paraphrase or a part of a sentence can pass too. A short
+common sentence of a note, such as "not checked", is refused wherever the draft has these words.
 It changes nothing. A run of the plugin's own repository keeps its name, its numbers and its paths:
 the project folder has the name of the plugin, at least one pull request is saved, and each one is
 of the plugin's repository.
@@ -114,12 +115,15 @@ REPO = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+")
 # A unit id of a plan, such as U2. Another text in "unit" of a verifier record can be a text of the project.
 UNIT_ID = re.compile(r"U?[0-9]{1,3}[a-z]?")
 NOTE_WORD = re.compile(r"[^\W_]+")
-NOTE_END = re.compile(r"""[.!?]["'”’)\]`*_~]*\s+|\n+""")
+# The "?" of code such as "ok ? 1 : 0" and the last point of "i.e." end no sentence: "1 : 0" would also match "1.0".
+NOTE_END = re.compile(r"""(?<!\s)(?<!\.[a-z])[.!?]["'”’)\]`*_~]*\s+|\n+""")
+NOTE_LABEL = re.compile(r"^[^:]{1,40}:\s+")
 EMPTY_PARENS = re.compile(r"(?<=\w)\s*\(\s*\)")
-# Only the fixed sentences of verifier_items, never a whole line that might also hold a note.
+# Only the fixed sentences of verifier_items, never a whole line that might also hold a note. It reads the words of a
+# draft with one space between them, so Markdown, letter case and a line break change nothing.
 FIXED_SENTENCE = re.compile(r"\b(?:Unit (?:%s|in row [0-9]+ of the record) is (?:not|partly) done"
                             r"|[0-9]+ (?:files? changed that neither the plan nor the report names"
-                            r"|hard stops? broken|claims? not checked))\." % UNIT_ID.pattern)
+                            r"|hard stops? broken|claims? not checked))\b" % UNIT_ID.pattern, re.I)
 # shortcut: 50 pages for each list of a pull request and for the comments of one thread; a larger one stays "cut:".
 # Raise it when a real pull request gives that line (issue 122).
 PAGES = 50
@@ -838,10 +842,11 @@ def verifier_sentences(records):
             if not isinstance(note, str):
                 continue
             for form in text_forms(note):
-                for sentence in NOTE_END.split(form):
+                parts = [part.strip() for part in NOTE_END.split(form) if NOTE_WORD.search(part)]
+                # A copy can drop a label such as "#12: ". A rest of 1 to 3 words is often only a version number.
+                rests = [NOTE_LABEL.sub("", part, count=1) for part in parts]
+                for sentence in parts + [rest for rest in rests if len(NOTE_WORD.findall(rest)) > 3]:
                     words = tuple(word.casefold() for word in NOTE_WORD.findall(sentence))
-                    if not words:
-                        continue
                     # Keep a camel-case name. For a common word, match open() but leave "open" alone.
                     needs_call = len(words) == 1 and not CAMEL.search(sentence)
                     if not needs_call or EMPTY_PARENS.search(sentence):
@@ -853,17 +858,19 @@ def verifier_lines(text, sentences):
     """Give the first line of each copied sentence. The fixed sentences of collect are public."""
     if not sentences:
         return
-    # A note can overlap two adjacent fixed sentences. Only their own words are public.
-    fixed_words = {word.start() for fact in FIXED_SENTENCE.finditer(text)
-                   for word in NOTE_WORD.finditer(text, fact.start(), fact.end())}
     matches = list(NOTE_WORD.finditer(text))
     words = tuple(match.group().casefold() for match in matches)
+    # A note can overlap two adjacent fixed sentences. Only their own words are public.
+    line, fixed_words = " ".join(words), set()
+    for fact in FIXED_SENTENCE.finditer(line):
+        first = line.count(" ", 0, fact.start())
+        fixed_words.update(range(first, first + fact.group().count(" ") + 1))
     for index, word in enumerate(words):
         for note, needs_call in sentences.get(word, ()):
             if needs_call and not EMPTY_PARENS.match(text, matches[index].end()):
                 continue
             end = index + len(note)
-            if words[index:end] == note and any(match.start() not in fixed_words for match in matches[index:end]):
+            if words[index:end] == note and any(place not in fixed_words for place in range(index, end)):
                 yield text.count("\n", 0, matches[index].start()) + 1
 
 

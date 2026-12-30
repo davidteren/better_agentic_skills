@@ -625,6 +625,39 @@ class LeakCheckTest(LearnCase):
         self.assertEqual(self.draft("# Work done\n\n" + "\n".join(fixed))[0], 0)
         self.assertEqual(self.draft("# A title\n\n" + fixed[0] + " The spool stalled.")[0], 1)
 
+    def test_a_fixed_sentence_is_allowed_with_other_formatting(self):
+        path = self.run_folder / "returns" / "A-verifier.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        record["open_questions"] = ["not checked", "Unit U2 is partly done.", "The spool stalled."]
+        path.write_text(json.dumps(record), encoding="utf-8")
+        for text in ("**2 claims** not checked.", "2 CLAIMS not checked", "2 claims\nnot checked.",
+                     "Unit `U2` is **partly done**."):
+            with self.subTest(text=text):
+                self.assertEqual(self.draft("# Work done\n\n" + text)[0], 0)
+        for text in ("The gate was **not** checked.", "**2 claims** not checked. The *spool* stalled."):
+            with self.subTest(text=text):
+                self.assertEqual(self.draft("# Work done\n\n" + text),
+                                 (1, "refused: line 3: a sentence from a verifier note\n", ""))
+
+    def test_a_short_part_of_a_note_does_not_refuse_ordinary_text(self):
+        path = self.run_folder / "returns" / "A-verifier.json"
+        record = {"pr": 7, "units": [{"unit": "U2", "status": "done", "evidence": "+    return spool ? 1 : 0"}],
+                  "outcome": "Two units miss a test, i.e. the run. Spool leaks.", "open_questions": ["Plugin version: 0.8.16"]}
+        path.write_text(json.dumps(record), encoding="utf-8")
+        self.assertEqual(self.draft("# A title\n\nThe run had version 1.0 and then version 0.8.16.")[0], 0)
+        for text in ("`return spool ? 1 : 0`", "The spool leaks."):
+            with self.subTest(text=text):
+                self.assertEqual(self.draft("# A title\n\n" + text),
+                                 (1, "refused: line 3: a sentence from a verifier note\n", ""))
+
+    def test_a_sentence_without_its_label_is_refused(self):
+        for note in ("#12: the spool keeps a second copy", "The gate ran. tool error: The spool keeps a second copy."):
+            with self.subTest(note=note):
+                (self.run_folder / "returns" / "A-verifier.json").write_text(
+                    json.dumps({"pr": 7, "hard_stops": [note]}), encoding="utf-8")
+                self.assertEqual(self.draft("# A title\n\nThe spool keeps a second copy."),
+                                 (1, "refused: line 3: a sentence from a verifier note\n", ""))
+
     def test_a_note_can_match_words_of_two_adjacent_fixed_sentences(self):
         path = self.run_folder / "returns" / "A-verifier.json"
         record = json.loads(path.read_text(encoding="utf-8"))

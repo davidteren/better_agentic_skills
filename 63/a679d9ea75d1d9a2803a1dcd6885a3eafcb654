@@ -1,0 +1,35 @@
+.claude/skills/verify/SKILL.md
+  s_6175f37b017864::t_a85bdf9851b332 20-21
+ORCHESTRATION.md
+  s_6175f37b017864::t_a76bda2858b4c6 96-97,157-160
+UTILITIES.md
+  s_6175f37b017864::t_49273d2d4a13c4 10,41
+plugins/ba-orchestration/README.md
+  s_6175f37b017864::t_88acacacf79d71 12,16
+plugins/ba-utils/README.md
+  s_6175f37b017864::t_a33a4facf5c251 7,20-22
+plugins/ba-utils/skills/ba-session-end/SKILL.md
+  s_6175f37b017864::t_36c3c64df681f8 18,70-71,157,200,209,215,224,236,254
+plugins/ba-utils/skills/ba-session-end/scripts/session_stats.py
+  s_6175f37b017864::t_8b8fdc754f6872 49-50
+tests/test_owner_name.py
+  s_6175f37b017864::t_66c022a2bc9560 26,52
+tests/test_session_stats.py
+  s_6175f37b017864::t_75e076530ed7e8 4-5,8,28-31,60-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "63a679d9ea75d1d9a2803a1dcd6885a3eafcb654",
+  "prompts": {},
+  "sessions": {
+    "s_6175f37b017864": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "23476869-0048-47be-9eeb-72159876b4e9",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

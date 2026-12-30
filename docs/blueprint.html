@@ -19,9 +19,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Overpass+Mono:wght@400..700&family=Overpass:wght@400..900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="site.css">
 <style>
-  .open { padding: clamp(1.6rem, 3vw, 2.2rem) 0 clamp(1.3rem, 2vw, 1.6rem); }
-  .open h1 { font-size: clamp(2.3rem, 4.6vw, 3.4rem); }
-  .open p { margin: 0.6rem 0 0; font-size: 1.2rem; line-height: 1.5; color: var(--dim); }
+  .intro { padding: clamp(1.6rem, 3vw, 2.2rem) 0 clamp(1.3rem, 2vw, 1.6rem); }
+  .intro h1 { font-size: clamp(2.3rem, 4.6vw, 3.4rem); }
+  .intro p { margin: 0.6rem 0 0; font-size: 1.2rem; line-height: 1.5; color: var(--dim); }
 
   /* The sign: what happens now, in one line that you can read from far */
   .now { background: var(--bar); color: #fff; border-radius: 6px 6px 0 0; box-shadow: inset 0 0 0 1px var(--bar-edge); padding: 1.3rem 1.7rem 1.2rem; display: grid; gap: 0.8rem 2.5rem; }
@@ -49,20 +49,19 @@
   .job { border-top: 1px solid var(--line); align-items: start; }
   .job h3 { font-size: 1.12rem; line-height: 1.3; letter-spacing: -0.01em; display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0.7rem; align-items: center; padding: 0.95rem 0 0 1.2rem; min-height: 3.6rem; }
   .job h3 small { display: block; font-size: 0.95rem; font-weight: 400; letter-spacing: 0; color: var(--dim); }
-  .track { position: relative; height: 6.1rem; }
+  .track { position: relative; height: 8.1rem; }
   .track::before, .track .ran { content: ""; position: absolute; top: 1.9rem; height: 6px; border-radius: 3px; }
   .track::before { left: calc(50% / var(--n)); right: calc(50% / var(--n)); background: var(--line); }
   .ran { left: calc(50% / var(--n)); right: calc(50% / var(--n)); background: var(--j); transform-origin: left; transform: scaleX(calc(var(--at) / (var(--n) - 1))); transition: transform 0.9s var(--ease); }
   .slide { position: absolute; inset: 0; transform: translateX(calc(var(--at) * 100% / var(--n))); transition: transform 0.9s var(--ease); pointer-events: none; }
   .here { width: calc(100% / var(--n)); text-align: center; }
   .here .num { margin: 0.85rem auto 0; width: 2.5rem; height: 2.5rem; font-size: 1.3rem; box-shadow: 0 0 0 4px var(--bg); transition: background 0.3s; }
-  .here .note { all: unset; display: inline-block; margin-top: 0.45rem; font-size: 0.98rem; line-height: 1.25; max-width: 95%; padding: 0.1rem 0.3rem 0; border-radius: 3px; }
+  .here .said { display: inline-block; margin-top: 0.45rem; font-size: 0.98rem; line-height: 1.25; max-width: 95%; padding: 0.1rem 0.3rem 0; border-radius: 3px; }
   .job[data-s="wait"] .here .num { background: var(--bg); color: var(--fg); box-shadow: inset 0 0 0 3px var(--j), 0 0 0 4px var(--bg); }
-  .job[data-s="wait"] .note { color: var(--dim); }
-  .job[data-s="you"] .here .num, .job[data-s="you"] .note { background: var(--sign); color: var(--on-sign); }
+  .job[data-s="wait"] .said { color: var(--dim); }
+  .job[data-s="you"] .here .num, .job[data-s="you"] .said { background: var(--sign); color: var(--on-sign); }
   .job[data-s="you"] .here .num { border-radius: 4px; }
-  .job[data-s="you"] .note { font-weight: 700; }
-  .note .stage { display: none; }
+  .job[data-s="you"] .said { font-weight: 700; }
   .word { color: var(--dim); margin: 1rem 0 0; }
 
   @media (max-width: 61.99rem) {
@@ -161,7 +160,7 @@
 
 <main>
   <div class="wrap">
-    <div class="open">
+    <div class="intro">
       <h1>Follow four jobs through a run</h1>
       <p>Each row is one job, and it moves from left to right. Yellow means that it is your turn. Press Next.</p>
     </div>
@@ -356,7 +355,7 @@
       row.style.setProperty('--j', 'var(--j' + (i + 1) + ')');
       var words = el('span', '', name); words.append(el('small', '', T.issues[i] + (T.issues[i] === 1 ? ' issue' : ' issues')));
       h.append(el('span', 'num', String(i + 1)), words);
-      var note = el('span', 'note'), plain = el('span', 'plain');
+      var note = el('span', 'said'), plain = el('span', 'plain');
       here.append(el('span', 'num', String(i + 1)), note); slide.append(here); slide.setAttribute('aria-hidden', 'true');
       track.append(el('div', 'ran'), slide, plain); row.append(h, track); $('board').append(row);
       rows.push({ row: row, note: note, plain: plain });
@@ -387,7 +386,8 @@
     $('play').addEventListener('click', function () {
       if (timer) { stop(); return; }
       $('words').setAttribute('aria-live', 'off');
-      show(last() ? 0 : step + 1); $('play').textContent = 'Pause';
+      show(last() ? 0 : step + 1); if (last()) { stop(); return; }
+      $('play').textContent = 'Pause';
       timer = setInterval(function () { show(step + 1); if (last()) stop(); }, 6500);
     });
     show(0); $('words').setAttribute('aria-live', 'polite');

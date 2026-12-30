@@ -63,6 +63,15 @@ class BlueprintTest(unittest.TestCase):
         moments = [float(moment) for _, start, end in times for moment in (start, end)]
         self.assertEqual(moments, sorted(moments))
 
+    def test_the_captions_are_the_words_of_the_promo(self):
+        source = (ROOT / "tools" / "film" / "run.lines.js").read_text(encoding="utf-8")
+        lines = re.findall(r"^  \['\w+', '(you|guide)', '(.*)', ([\d.]+)\],$", source, re.MULTILINE)
+        self.assertEqual(len(lines), len(re.findall(r"^  \[", source, re.MULTILINE)))
+        cues = re.findall(r"^00:(\d\d):([\d.]+) --> .*\n<v (You|Guide)>(.*)$", (ROOT / "docs" / "run.vtt").read_text(encoding="utf-8"), re.MULTILINE)
+        self.assertEqual([(who, text, int(minute) * 60 + float(second)) for minute, second, who, text in cues],
+                         [(who.capitalize(), text, float(second)) for who, text, second in lines])
+        self.assertLess(float(lines[-1][2]), float(re.search(r"^window\.LENGTH = ([\d.]+);", source, re.MULTILINE).group(1)))
+
 
 if __name__ == "__main__":
     unittest.main()

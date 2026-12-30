@@ -40,6 +40,8 @@ def parts(lines):
     for line in lines:
         match = re.match(r"  \['(\w+)', '(you|guide)', '(.*?)'(?:, ([\d.]+))?\],$", line)
         if not match:
+            if line.startswith("  ["):
+                sys.exit(f"Cannot read this line: {line}")
             found.append(None)
         elif not match.group(4) and found and found[-1] and found[-1][0] == match.group(2):
             found[-1][1].append((match.group(1), spoken(match.group(3))))

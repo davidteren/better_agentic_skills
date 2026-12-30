@@ -1,11 +1,16 @@
-// The words on the screen of the film "The run folder". [second, text]. The film has no sound. orchestration.html has the same words.
-window.LENGTH = 39;
-window.SAY = [
-  [2.6, 'One folder holds the runs of all your projects. QUEUE.md lists them.'],
-  [6.6, 'Each run gets its own folder. WORKLIST.md is its one status table.'],
-  [11, 'RULES.md holds the hard stops. Every helper reads them.'],
-  [14.8, 'DECISIONS.md holds the open questions. Each has a default, so the run does not wait.'],
-  [19.2, 'The run starts. Each planner writes one plan: the files, the steps and the tests.'],
-  [23.6, 'The worklist changes while the helpers work.'],
-  [30, 'At the end, you read one file.'],
+// The words of the film "The run folder". [id, speaker, text, second]. The picture has its own times, so each line starts at a fixed second.
+// orchestration.html has the same words, and a description of the screens.
+window.LENGTH = 41;
+window.LINES = [
+  ['keep', 'you', 'Where does a run keep its work?', 0.4],
+  ['queue', 'guide', 'In one folder. The queue lists every run.', 2.9],
+  ['list', 'guide', 'Each run has its own folder, with one worklist.', 6.8],
+  ['rules', 'guide', 'The rules hold the hard stops for every helper.', 11.1],
+  ['question', 'you', 'What if it has a question?', 14.9],
+  ['default', 'guide', 'It writes it down, and uses the default.', 16.9],
+  ['plan', 'guide', 'Each planner writes a plan: files, steps and tests.', 20],
+  ['state', 'guide', 'While the helpers work, the worklist shows the state of each job.', 24],
+  ['read', 'you', 'And what do I read?', 30.3],
+  ['one', 'guide', 'One file: the summary.', 32.1],
+  ['chat', 'guide', 'Close the chat. The run is still there.', 36.4],
 ];

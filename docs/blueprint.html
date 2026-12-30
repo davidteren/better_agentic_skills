@@ -176,20 +176,24 @@
       <p>One minute, with the screens that you see: nine issues, one start command, and three pull requests to merge.</p>
     </div>
       <figure class="film" id="film-work">
-        <video src="work.mp4" poster="work.jpg" controls muted playsinline preload="none" aria-label="Silent film: nine issues become four jobs, the run plans and builds them, and the owner merges three pull requests."></video>
-        <figcaption>58 seconds, no sound. The words are on the screen.</figcaption>
+        <video src="work.mp4" poster="work.jpg" controls data-auto playsinline preload="none" aria-label="Film with two voices: nine issues become four jobs, the run plans and builds them, and the owner merges three pull requests."><track kind="captions" src="work.vtt" srclang="en" label="English"></video>
+        <figcaption><button class="btn sound" type="button">Play with sound</button> <span>One minute, with voices and music made with AI.</span></figcaption>
       </figure>
-      <div class="more"><details><summary>Read the words of this film</summary>
-          <p>You have nine open issues for the next release.</p>
-          <p>Prepare puts the issues that change the same code into one job.</p>
-          <p>Start the run in a new session. Then do something else.</p>
-          <p>A strong model plans. Two planners can work at the same time.</p>
-          <p>Job 4 would delete data, so it stops and waits for you.</p>
-          <p>A cheaper model builds. The reviews send problems back.</p>
-          <p>A verifier compares the result with the plan.</p>
-          <p>Each job is one pull request, with one commit for each issue.</p>
-          <p>You come back to one summary.</p>
-          <p>The land skill merges a pull request only when you type yes.</p>
+      <div class="more"><details><summary>Read the dialogue and the screens</summary>
+          <p><strong>You:</strong> Nine open issues for the next release.</p>
+          <p><strong>Guide:</strong> Prepare puts the ones that change the same code into one job.</p>
+          <p><strong>Guide:</strong> Start the run in a new session. Then do something else.</p>
+          <p><strong>Guide:</strong> A strong model writes the plans.</p>
+          <p><strong>Guide:</strong> Job four would delete data, so it waits for you.</p>
+          <p><strong>Guide:</strong> A cheaper model builds, and the reviews send problems back.</p>
+          <p><strong>Guide:</strong> A verifier compares the result with the plan.</p>
+          <p><strong>You:</strong> What do I get?</p>
+          <p><strong>Guide:</strong> One pull request for each job, with a commit for each issue.</p>
+          <p><strong>Guide:</strong> And one summary of the full run.</p>
+          <p><strong>You:</strong> Does it merge on its own?</p>
+          <p><strong>Guide:</strong> No. You type yes for each pull request.</p>
+          <p><strong>Guide:</strong> Nine issues. Three merges. One question left.</p>
+          <p>On the screen: Nine issues have the label <code>release-1.2</code>. After <code>/ba-orchestration-prepare release-1.2</code>, they move into four jobs. After <code>/ba-orchestration-run</code>, a row for each job fills from Plan to Build, Review, Pull request and Verify. Job 1 has two problems in review, goes back, and becomes pull request #41, with three commits and four checks passed. The summary has three jobs that are ready to merge and one that needs an answer. After <code>/ba-orchestration-land</code>, somebody types yes three times, and #41, #42 and #43 merge.</p>
       </details></div>
 
     <div class="intro" id="steps">

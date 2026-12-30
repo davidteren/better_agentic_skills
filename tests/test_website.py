@@ -1,4 +1,4 @@
-"""Check that the website shows every plugin and skill, and that a page has the words of its silent films."""
+"""Check that the website shows every plugin and skill, and that each film has sound, captions and its dialogue on the page."""
 
 import html
 import json
@@ -9,7 +9,13 @@ from script_loader import ROOT
 
 DOCS = ROOT / "docs"
 PLUGINS = [entry["name"] for entry in json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))["plugins"]]
-SILENT = {"setup": "orchestration.html", "folder": "orchestration.html", "work": "blueprint.html"}
+FILMS = {"setup": "orchestration.html", "folder": "orchestration.html", "work": "blueprint.html"}
+
+
+def dialogue(film):
+    """The lines of a film whose lines have fixed seconds: speaker, text, second."""
+    source = (ROOT / "tools" / "film" / (film + ".lines.js")).read_text(encoding="utf-8")
+    return [(who, text, float(second)) for who, text, second in re.findall(r"^  \['\w+', '(you|guide)', '(.*)', ([\d.]+)\],$", source, re.MULTILINE)]
 
 
 class WebsiteTest(unittest.TestCase):
@@ -33,18 +39,28 @@ class WebsiteTest(unittest.TestCase):
                     if target:
                         self.assertIn(target, ids[page or name])
 
-    def test_a_page_has_the_words_of_its_silent_films(self):
-        for film, name in SILENT.items():
+    def test_a_page_has_the_dialogue_of_its_films(self):
+        for film, name in FILMS.items():
             with self.subTest(film=film):
-                source = (ROOT / "tools" / "film" / (film + ".lines.js")).read_text(encoding="utf-8")
-                lines = re.findall(r"^  \[([\d.]+), '(.*)'\],$", source, re.MULTILINE)
-                self.assertEqual(len(lines), len(re.findall(r"^  \[", source, re.MULTILINE)))
-                seconds = [float(second) for second, _ in lines]
-                self.assertEqual(seconds, sorted(seconds))
-                self.assertLess(seconds[-1], float(re.search(r"^window\.LENGTH = ([\d.]+);", source, re.MULTILINE).group(1)))
                 figure = (DOCS / name).read_text(encoding="utf-8").split('id="film-%s"' % film)[1].split("</details>")[0]
-                self.assertEqual([html.unescape(text) for text in re.findall(r"<p>(.*?)</p>", figure)], [text for _, text in lines])
-                self.assertTrue((DOCS / (film + ".mp4")).is_file())
+                shown = [(who.lower(), html.unescape(text)) for who, text in re.findall(r"<p><strong>(You|Guide):</strong> (.*?)</p>", figure)]
+                self.assertEqual(shown, [(who, text) for who, text, _ in dialogue(film)])
+                self.assertIn("<p>On the screen: ", figure)
+
+    def test_the_captions_are_the_dialogue(self):
+        for film in ["run", *FILMS]:
+            with self.subTest(film=film):
+                lines = dialogue(film)
+                source = (ROOT / "tools" / "film" / (film + ".lines.js")).read_text(encoding="utf-8")
+                self.assertEqual(len(lines), len(re.findall(r"^  \[", source, re.MULTILINE)))
+                cues = re.findall(r"^00:(\d\d):([\d.]+) --> .*\n<v (You|Guide)>(.*)$", (DOCS / (film + ".vtt")).read_text(encoding="utf-8"), re.MULTILINE)
+                self.assertEqual([(who.lower(), text, int(minute) * 60 + float(second)) for minute, second, who, text in cues], lines)
+                self.assertLess(lines[-1][2], float(re.search(r"^window\.LENGTH = ([\d.]+);", source, re.MULTILINE).group(1)))
+
+    def test_every_film_has_sound(self):
+        for film in DOCS.glob("*.mp4"):
+            with self.subTest(film=film.name):
+                self.assertTrue(b"mp4a" in film.read_bytes(), film.name + " has no sound track")
 
 
 if __name__ == "__main__":

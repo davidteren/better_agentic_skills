@@ -11,6 +11,9 @@
 .prompt b { color: var(--y); font-weight: 600; }
 .hide { top: 0; bottom: 0; right: -900px; left: calc(26px + 2ch); background: inherit; border-left: 16px solid var(--y); }
 .say { left: 64px; right: 64px; top: 596px; height: 100px; display: flex; align-items: center; font-weight: 700; font-size: 35px; line-height: 1.2; letter-spacing: -0.015em; text-wrap: balance; }
+.say.asks span { background: var(--y); color: var(--ink); border-radius: 6px; padding: 14px 22px 8px; }
+.say.ink { color: var(--ink); }
+.say.asks.ink span { background: var(--ink); color: #fff; }
 .you { background: var(--y); color: var(--ink); }
 .pill { white-space: nowrap; font-weight: 800; font-size: 25px; line-height: 1; border-radius: 6px; padding: 13px 18px 8px; }
 .dot { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 26px; line-height: 1; padding-top: 5px; background: var(--j); color: var(--ink); }

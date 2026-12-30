@@ -1,5 +1,5 @@
 // Save <name>.html as docs/<name>.mp4 with its poster docs/<name>.jpg. It needs Node 22 or later, Google Chrome and ffmpeg. No packages.
-// On Linux, name the browser: CHROME=/path/to/chromium node tools/film/render.mjs setup. A film without sound renders there too. New sound needs a Mac.
+// On Linux, name the browser: CHROME=/path/to/chromium node tools/film/render.mjs setup.
 // New sound: SOUND=<folder>/inside.wav node tools/film/render.mjs inside (sound.py makes that file). Without SOUND, a film keeps the sound that it has.
 // The film: node tools/film/render.mjs run        Single frames, to look at: node tools/film/render.mjs run <folder> 2 14 40
 import { spawn } from 'node:child_process';
@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url)), DOCS = join(HERE, '../../docs'), FPS = 50, TABS = 8, POSTER = { run: 39.6, inside: 64.5, setup: 13.5, folder: 29.4, work: 28 };
-const PICTURE = ['-preset', 'slow', '-tune', 'animation', '-crf', '20', '-g', '250'], VOICE = ['-c:a', 'aac_at', '-b:a', '160k'];   // aac_at is the AAC encoder of macOS
+const PICTURE = ['-preset', 'slow', '-tune', 'animation', '-crf', '20', '-g', '250'], VOICE = process.platform === 'darwin' ? ['-c:a', 'aac_at', '-b:a', '160k'] : ['-c:a', 'aac', '-b:a', '224k'];   // the encoder of macOS sounds better, so the other one gets more data
 const COLOUR = ['-vf', 'scale=out_range=tv:out_color_matrix=bt709,format=yuv420p', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'];   // the normal colours of HD video, so yellow stays the same yellow
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const ROOT_USER = process.getuid?.() === 0 ? ['--no-sandbox'] : [];   // Chrome does not start as root (a cloud container) with its sandbox
@@ -55,5 +55,5 @@ try {
   }
 } finally {
   await new Promise(ok => { if (chrome.exitCode !== null) return ok(); chrome.on('exit', ok); chrome.kill(); });
-  rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch { console.warn('Chrome still uses ' + profile); }   // the film is ready, so this is not a failure
 }

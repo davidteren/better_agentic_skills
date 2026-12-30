@@ -62,25 +62,33 @@ Load the desktop tools with ToolSearch (`select:mcp__ccd_session_mgmt__archive_s
 
 ### Before step 0: a session that belongs to an orchestrated run
 
-Do this first if this session is an orchestrator, or a planner or builder that a run started. The signs: the
-title starts with "Orchestrator:", the session was started with a run skill, or it works from a run folder in
-the orchestration folder
-(default `~/Projects/orchestration/`).
+Do this first if this session is an orchestrator, or a planner, builder or verifier that a run started. The
+signs: the title starts with "Orchestrator:", the session was started with a run skill, or it works from a run
+folder in the orchestration folder (default `~/Projects/orchestration/`).
 
-If the run's close-out already ran and its lock is released, write nothing in the run folder: go to step 0.
+**A helper (planner, builder or verifier).** The run still belongs to its orchestrator. Write only what the
+run's `RULES.md` gives your role: your branch, your hand-back record and your state file. Never change
+`WORKLIST.md`, `STATE.md` or `QUEUE.md`, never stop another helper and never release the run lock. Then go to
+step 0.
 
-The aim: a new session resumes the run from the files alone, with no question and no lost work.
+**The orchestrator.** If the run's close-out already ran and its lock is released, write nothing in the run
+folder: go to step 0. Otherwise, ending this session stops the run. Change nothing yet. Add "Stop the run" to
+the list of step 0, and name each branch that would get a commit or a push. When the user approves it, do these
+in order. On "Keep session open", do none of them.
 
-1. **Stop helpers safely.** Each helper that still runs commits its work (a "wip:" commit is fine) and pushes its
-   branch. Open no pull request for unfinished work. Never end the session while a helper has unsaved work.
-2. **Write the true state** to the run folder's `WORKLIST.md` and `STATE.md`: for each group the status, the
-   branch, the pull request with its checks and open threads, what is done, and the exact next step for a
-   resume. Add the time. List each worktree the run made, and if it has uncommitted work.
-3. **Update the run's row** in `QUEUE.md` in the orchestration folder: stopped or done, and the command to resume.
-4. **Copy the run folders**, when the user's rules or the project's rules name a sync step for them.
+1. **Check that you hold the lock:** `python3 <run folder>/tools/scripts/runstate.py heartbeat <run folder>
+   --session <the session text you took the lock with>`. On exit 1, write nothing in the run folder.
+2. **Stop helpers safely.** Each helper that still runs commits its work (a "wip:" commit is fine) and pushes
+   its branch. Open no pull request for unfinished work. Never end the session while a helper has unsaved work.
+3. **Write the true state** to `WORKLIST.md` and `STATE.md`: for each group the status, the branch, the pull
+   request with its checks and open threads, what is done, and the exact next step for a resume. Add the time.
+   List each worktree the run made, and if it has uncommitted work.
+4. **Update the run's row** in `QUEUE.md` in the orchestration folder: stopped, and the command to resume.
 5. **Check it.** Read `STATE.md` as a new session would. If a step is not clear without this chat, fix it.
-
-Only then continue with step 0.
+   When the run folder has `HANDOFF.md`, write it again.
+6. **Release the lock:** the same command as in item 1, with `release` in place of `heartbeat`. It is the last
+   write in the run folder. Without it, a new session cannot resume the run until the lock goes stale.
+7. **Copy the run folders**, when the user's rules or the project's rules name a sync step for them.
 
 ### 0. Close out the work
 
@@ -144,6 +152,10 @@ If the session runs in the main checkout (not a worktree) on a merged branch, th
 switch that checkout back to the default branch and pull it. If another worktree holds the
 default branch, name that worktree and ask the user before you touch it. A main checkout
 left on an old branch blocks the next pull on this computer.
+
+Removing a worktree also deletes its ignored files, which `git status --short` does not list. So run
+`git status --short --ignored` in the worktree. Name each ignored file that is not build output or an installed
+dependency (for example `.env.local`), and propose to copy it out or to keep the worktree.
 
 If any fails, keep it and say which condition failed. If the project keeps a database or
 other data per worktree (for example a Rails dev database named after the branch), list it
@@ -217,14 +229,13 @@ Use `--agent claude` in Claude Code and `--agent grok` in Grok:
 
 ```
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/ba-session-end/scripts/session_stats.py" \
-  --agent claude --name "YYYYMMDD-Topic_Description" --summary "One plain sentence."
+  --agent claude --session-id "${CLAUDE_SESSION_ID}" --name "YYYYMMDD-Topic_Description" --summary "One plain sentence."
 ```
 
 - In Grok, run `scripts/session_stats.py` from the folder of this skill.
 - When `CLAUDE_CONFIG_DIR` is set, the script reads the Claude transcripts from that folder.
-- The script finds the current session by itself (Claude: `CLAUDE_CODE_SESSION_ID`;
-  Grok: `~/.grok/active_sessions.json` for the current folder). If it cannot, pass
-  `--session-id`.
+- In Grok, leave out `--session-id`: the script reads `~/.grok/active_sessions.json` for the current
+  folder. If it cannot find the session, pass `--session-id`.
 - It appends one JSON line to `~/.agent-stats/sessions.jsonl`: cost in USD, tokens, models,
   tools, skills, plugins, MCP servers, subagents, prompts, start and end time, folder, branch.
   Re-running is safe: readers keep the last line for each agent and session id.
@@ -256,7 +267,8 @@ Never run `/rename` yourself (it is interactive and user-only).
 Only if step 0 found nothing kept open, or the user approved closing anyway. An open pull
 request on a pushed branch does not count as kept open:
 
-1. **Remove the worktree and branch** if step 0c cleared them. In the desktop app, a
+1. **Remove the worktree and branch** if step 0c cleared them. Run `git status --short --ignored` again first:
+   a new ignored file worth keeping stops the removal. In the desktop app, a
    worktree session's folder is removed when the session is archived, so skip the manual
    removal there. Elsewhere, from the main checkout (never from inside the worktree):
    `git worktree remove <path>` and then `git branch -d <branch>`. Use `-d`, not `-D`:

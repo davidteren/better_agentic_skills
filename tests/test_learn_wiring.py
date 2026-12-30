@@ -74,7 +74,7 @@ class LearnSkillTest(unittest.TestCase):
     def test_the_manifest_and_the_readmes_name_the_skill(self):
         manifest = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
         self.assertIn("ba-orchestration-learn", manifest["description"])
-        for path in (ROOT / "README.md", PLUGIN / "README.md"):
+        for path in (ROOT / "ORCHESTRATION.md", PLUGIN / "README.md"):
             with self.subTest(path=str(path.relative_to(ROOT))):
                 self.assertIn("ba-orchestration-learn", path.read_text(encoding="utf-8"))
 
@@ -125,7 +125,7 @@ class LearnCloseTest(unittest.TestCase):
 
 
 class LearnDocsTest(unittest.TestCase):
-    DOCS = [ROOT / "README.md", PLUGIN / "docs" / "README.md", PLUGIN / "docs" / "IMPROVEMENTS.md",
+    DOCS = [ROOT / "ORCHESTRATION.md", PLUGIN / "docs" / "README.md", PLUGIN / "docs" / "IMPROVEMENTS.md",
             ROOT / "docs" / "index.html"]
 
     def test_the_docs_describe_the_step_without_the_coming_label(self):

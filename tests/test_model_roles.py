@@ -144,7 +144,7 @@ class GateModelTest(unittest.TestCase):
     """The judging reviews and the terminal start take the gate model, not the strongest one (#128)."""
 
     def test_no_file_puts_the_reviews_or_the_terminal_start_on_the_strongest_model(self):
-        files = [RUN, PREPARE, ROOT / "README.md", PLUGIN / "agents" / "ba-builder.md", PLUGIN / "README.md", PLUGIN / "docs" / "README.md",
+        files = [RUN, PREPARE, ROOT / "ORCHESTRATION.md", PLUGIN / "agents" / "ba-builder.md", PLUGIN / "README.md", PLUGIN / "docs" / "README.md",
                  PLUGIN / "docs" / "FILES.md"]
         files += [TEMPLATES / name for name in ORCHESTRATORS + ("RULES.md", "BRIEF.md", "HANDOFF.md", "WORKLIST.md")]
         for path in files:
@@ -211,7 +211,7 @@ class GateModelTest(unittest.TestCase):
         self.assertIn("its own session and ran the reviews returns the pull request number", text)
 
     def test_a_terminal_line_takes_the_gate_effort(self):
-        for path in (ROOT / "README.md", PLUGIN / "docs" / "FILES.md"):
+        for path in (ROOT / "ORCHESTRATION.md", PLUGIN / "docs" / "FILES.md"):
             with self.subTest(file=path.name):
                 self.assertIn("--model <gate model alias> --effort <gate effort>", read(path))
                 self.assertNotIn("--effort high", read(path))
@@ -249,7 +249,7 @@ class DocsTextTest(unittest.TestCase):
                       'the "Plan", "Plan fallback" and "Build" cells',
                       "The `model_` keys in a real run."):
             self.assertIn(words, text)
-        self.assertIn("The `model_` keys in the config set a model for each role", read(ROOT / "README.md"))
+        self.assertIn("The `model_` keys in the config set a model for each role", read(ROOT / "ORCHESTRATION.md"))
 
 
 if __name__ == "__main__":

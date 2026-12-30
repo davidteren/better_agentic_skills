@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A Claude Code plugin marketplace for the better_agentic skills that are ready to share. The plugins are `ba-orchestration` (orchestrated runs) and `ba-project` (project setup skills). See [README.md](README.md).
+A Claude Code plugin marketplace for the better_agentic skills that are ready to share. The plugins are `ba-orchestration` (orchestrated runs), `ba-utils` (utility skills) and `ba-project` (project setup skills). See [README.md](README.md).
 
 ## Setup and test commands
 
@@ -12,6 +12,9 @@ python3 -m unittest discover tests
 
 # when the ba-project plugin changed (CI cannot run this)
 claude plugin validate plugins/ba-project
+
+# when the ba-utils plugin changed (CI cannot run this)
+claude plugin validate plugins/ba-utils
 
 # when a mod changed (CI cannot run these)
 claude plugin validate plugins/ba-orchestration
@@ -25,6 +28,7 @@ There is no install step. Scripts and tests use the Python standard library only
 | Path | What is in it |
 |---|---|
 | `.claude-plugin/marketplace.json` | The marketplace and its plugins |
+| `README.md`, `ORCHESTRATION.md`, `UTILITIES.md` | A short index, the guide to orchestrated runs, and the guide to the other skills. Keep the README short |
 | `plugins/<plugin>/.claude-plugin/plugin.json` | One manifest per plugin |
 | `plugins/<plugin>/skills/<skill>/SKILL.md` | One folder per skill |
 | `plugins/ba-orchestration/docs/` | How orchestrated runs work, learnings, improvements |
@@ -36,7 +40,7 @@ There is no install step. Scripts and tests use the Python standard library only
 | `.claude/skills/verify/` | The project skill `verify`: it checks the plugins, their scripts and the website on sample data. It is not part of a plugin |
 | `tests/` | Checks for the manifests, the skills, the agents, the config script and the rule text |
 | `docs/` | The GitHub Pages website: one static `index.html` and a `.nojekyll` file |
-| `CHANGELOG.md` | One section per `ba-orchestration` version. `ba-project` has its own in `plugins/ba-project/` |
+| `CHANGELOG.md` | One section per `ba-orchestration` version. `ba-project` and `ba-utils` have their own in their plugin folders |
 | `LICENSE` | The MIT licence (a copy is in each plugin folder) |
 
 ## Repo rules

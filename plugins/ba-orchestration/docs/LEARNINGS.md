@@ -8,7 +8,7 @@ Label each entry: **confirmed** (seen in a finished run) or **assumed** (a desig
 
 - "The owner" is the author of the plugin. `m1` is one of the author's computers.
 - `better_agentic` is the author's private repository. A public reader cannot open it. These names belong to it: issue numbers with no repository name (such as #37), rule numbers (such as "rule 1") and goal ids (such as G4). The radar, the `machines/` paths, `private/`, `share.machine_name()` and the sync script belong to it too.
-- `ba-global-sync`, the session-end skill, the gate hook and the "global rules" are the author's private setup. This plugin does not ship them.
+- `ba-global-sync`, the gate hook and the "global rules" are the author's private setup. This plugin does not ship them. The session-end skill is in the `ba-utils` plugin of this repository.
 - mutineer is the author's public project ([davidteren/mutineer](https://github.com/davidteren/mutineer)). "mutineer #569" and "#565" are its pull requests. `v2.0` and `1.10.0` are its runs.
 
 ## 2026-11-25: first night (m1)

@@ -167,7 +167,7 @@ class LandDocsTest(unittest.TestCase):
         manifest = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
         self.assertIn("ba-orchestration-land", manifest["description"])
         self.assertIn("land.py", manifest["description"])
-        for path in (ROOT / "README.md", PLUGIN / "README.md"):
+        for path in (ROOT / "ORCHESTRATION.md", PLUGIN / "README.md"):
             with self.subTest(path=path.name):
                 text = path.read_text(encoding="utf-8")
                 self.assertIn("ba-orchestration-land", text)

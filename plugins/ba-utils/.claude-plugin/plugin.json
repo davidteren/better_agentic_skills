@@ -1,0 +1,9 @@
+{
+  "name": "ba-utils",
+  "version": "0.1.0",
+  "description": "Utility skills for daily work with agents. The first one ends a session: it closes out unfinished work, saves memory, records the session's cost and names the session.",
+  "author": {
+    "name": "davidteren"
+  },
+  "license": "MIT"
+}

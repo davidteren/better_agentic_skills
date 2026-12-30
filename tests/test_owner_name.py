@@ -22,6 +22,7 @@ LEGACY_FILES = {PLUGIN / "scripts" / "run_snapshot.py", PLUGIN / "scripts" / "ha
 
 
 def text_files():
+    yield from (ROOT / "ORCHESTRATION.md", ROOT / "UTILITIES.md")
     for folder in (PLUGIN, ROOT / "evals", ROOT / "tests" / "fixtures"):
         for path in sorted(folder.rglob("*")):
             if path.is_file() and path.suffix in SUFFIXES and "__pycache__" not in path.parts:

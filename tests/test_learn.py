@@ -954,7 +954,7 @@ class LeakCheckTest(LearnCase):
         self.assertEqual(before, sorted(path.name for path in self.run_folder.rglob("*")))
 
     def test_the_plugin_repository_is_the_one_of_the_readme(self):
-        self.assertIn("https://github.com/%s" % learn.PLUGIN_REPO, (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("https://github.com/%s" % learn.PLUGIN_REPO, (ROOT / "ORCHESTRATION.md").read_text(encoding="utf-8"))
 
 
 class PostTest(LearnCase):

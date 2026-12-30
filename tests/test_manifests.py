@@ -45,16 +45,17 @@ class MarketplaceTest(unittest.TestCase):
 
 class ReadmeTest(unittest.TestCase):
     def test_layout_names_every_script(self):
-        readme = (ROOT / "README.md").read_text()
+        readme = (ROOT / "ORCHESTRATION.md").read_text()
         for script in sorted((ROOT / "plugins" / "ba-orchestration" / "scripts").glob("*.py")):
             self.assertIn("`%s`" % script.name, readme, script.name)
 
-    def test_every_skill_has_a_row_in_both_readme_files(self):
+    def test_every_skill_has_a_row_in_its_guide_and_readme(self):
         for entry in load_json(MARKETPLACE)["plugins"]:
             folder = (ROOT / entry["source"]).resolve()
             names = [path.parent.name for path in sorted(folder.glob("skills/*/SKILL.md"))]
             self.assertTrue(names, entry["name"])
-            for readme in (ROOT / "README.md", folder / "README.md"):
+            guide = "ORCHESTRATION.md" if entry["name"] == "ba-orchestration" else "UTILITIES.md"
+            for readme in (ROOT / guide, folder / "README.md"):
                 text = readme.read_text(encoding="utf-8")
                 for name in names:
                     with self.subTest(readme=str(readme.relative_to(ROOT)), skill=name):

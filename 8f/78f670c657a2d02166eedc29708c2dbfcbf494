@@ -1,0 +1,21 @@
+plugins/ba-orchestration/scripts/learn.py
+  s_7c61df46af6640::t_3ed4ed780d732e 183,185-189,192,948
+tests/test_learn.py
+  s_7c61df46af6640::t_3ed4ed780d732e 559-561
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8f78f670c657a2d02166eedc29708c2dbfcbf494",
+  "prompts": {},
+  "sessions": {
+    "s_7c61df46af6640": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ee7259f4-0301-4649-992c-74f2a477755c",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

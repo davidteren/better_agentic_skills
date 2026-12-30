@@ -33,6 +33,7 @@ There is no install step. Scripts and tests use the Python standard library only
 | `plugins/<plugin>/hooks/`, `plugins/<plugin>/types/` | A mod: `hooks.json` names the hooks module `register.tsx`, its tests are `*.test.tsx`, and `types/index.d.ts` is its state contract. `claude plugin test plugins/<plugin>` runs the tests. |
 | `plugins/<plugin>/agents/` | Agent files for helpers: `ba-planner`, `ba-builder` and `ba-run-verifier` |
 | `evals/orchestration/` | A sample project and a fixture run folder for checks with no model |
+| `.claude/skills/verify/` | The project skill `verify`: it checks the plugins, their scripts and the website on sample data. It is not part of a plugin |
 | `tests/` | Checks for the manifests, the skills, the agents, the config script and the rule text |
 | `docs/` | The GitHub Pages website: one static `index.html` and a `.nojekyll` file |
 | `CHANGELOG.md` | One section per `ba-orchestration` version. `ba-project` has its own in `plugins/ba-project/` |
@@ -44,7 +45,7 @@ There is no install step. Scripts and tests use the Python standard library only
 - **PR gate.** Before you open a pull request, run the test command above and fix every failure. After it opens, wait for CI and the review bots, then answer every review thread. The owner merges. The owner's own agents also follow his private global PR workflow.
 - **Public repo.** The repo is public. Never change its visibility without the owner's typed yes in chat.
 - **No personal data.** No prompt text, client names, private paths beyond `~/Projects/...`, or secrets. Session data stays in the private `better_agentic` repo.
-- **Skill names.** Every skill starts with `ba-`. Orchestration skills start with `ba-orchestration-`. An agent file in `plugins/<plugin>/agents/` starts with `ba-`, and its `name` equals the file name.
+- **Skill names.** Every skill of a plugin starts with `ba-`. Orchestration skills start with `ba-orchestration-`. The one exception is the project skill `.claude/skills/verify/`: Claude Code finds it by the name `verify`, and from version 2.1.286 runs it before each commit, except for changes to docs or tests only. An agent file in `plugins/<plugin>/agents/` starts with `ba-`, and its `name` equals the file name.
 - **Issues.** Track work in this repository's issues. Issue #5 lists the open decisions from the first run. Older history (better_agentic issue #110 and its sub-issues) is in the owner's private `better_agentic` repository, which a public reader cannot open.
 - **Bump the plugin version** in `plugin.json` when a skill changes behaviour, and add a line for it to the changelog of that plugin.
 

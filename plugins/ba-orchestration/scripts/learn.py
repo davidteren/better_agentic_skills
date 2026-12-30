@@ -828,6 +828,8 @@ def verifier_notes(record):
         for entry in entries if isinstance(entries, list) else [entries]:
             if isinstance(entry, dict):
                 yield entry.get(key)
+                if field == "units" and not UNIT_ID.fullmatch(str(entry.get("unit")).strip()):
+                    yield entry.get("unit")  # a text of the project in place of an id
             elif field == "out_of_scope" and isinstance(entry, str):
                 yield entry.partition(":")[2]  # older records: "file: reason"
     plan = record.get("plan_copy")

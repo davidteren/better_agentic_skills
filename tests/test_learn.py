@@ -661,6 +661,13 @@ class LeakCheckTest(LearnCase):
                 self.assertEqual(self.draft("# A title\n\n" + text),
                                  (1, "refused: line 3: a sentence from a verifier note\n", ""))
 
+    def test_a_unit_name_is_refused_and_a_unit_id_is_allowed(self):
+        for unit, code in (("Export of the ledger rows", 1), ("U10b", 0), ("3", 0), (3, 0), (None, 0)):
+            with self.subTest(unit=unit):
+                (self.run_folder / "returns" / "A-verifier.json").write_text(
+                    json.dumps({"pr": 7, "units": [{"unit": unit, "status": "done"}]}), encoding="utf-8")
+                self.assertEqual(self.draft("# A title\n\nThe export of the ledger rows, U10b and 3.")[0], code)
+
     def test_a_sentence_without_its_label_is_refused(self):
         for note in ("#12: the spool keeps a second copy", "The gate ran. tool error: The spool keeps a second copy.",
                      "`src/worker.py:12`: The spool keeps a second copy.",

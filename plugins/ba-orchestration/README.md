@@ -114,7 +114,7 @@ stage_open_pr: gr-docs
 - The skill of `stage_build` cannot be a review lens of the run. The builder records both calls in `tools_used`, so the build alone could look like a review.
 - A `stage_open_pr` skill writes the body and opens the pull request. It must not commit, so a step that writes docs into the branch does not work at this stage yet.
 - A missing lens can be skipped with a reason ("Run without a dependency"). A missing stage skill cannot be skipped: install it, or take its line out.
-- The prepare skill copies the settings into `run-config.yml` in the run folder. A later change of the project file does not reach that run. If the file goes missing or has no `review_lenses` line, restore the copy from when you prepared the run. With no copy, follow the `error:` line of `ba_config.py`.
+- The prepare skill copies the settings into `run-config.yml` in the run folder. A later change of the project file does not reach that run. If the file goes missing or has no `review_lenses` line, restore the copy from when you prepared the run. With no copy, follow the message of `ba_config.py run-settings`.
 - `ba_config.py show` prints the lenses and the stage skills of the project. `ba_config.py run-settings --run <run folder>` prints those of a run.
 
 ### Routine and full groups

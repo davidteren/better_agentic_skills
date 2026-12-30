@@ -505,8 +505,8 @@ def run_config_path(run):
 
 
 RESTORE = ("Restore the run-config.yml from when this run was prepared. With no copy, remove what is left of the file, run "
-           "ba_config.py write-run --cwd <project folder> --run <run folder>, and compare the lenses and stage skills in "
-           "it with the ones this run was prepared with.")
+           "ba_config.py write-run --cwd <project folder> --run <run folder>, and compare every setting in it with the "
+           "ones this run was prepared with, because the project file can be newer.")
 
 
 def _check_missing_run_config(path):

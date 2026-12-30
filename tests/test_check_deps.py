@@ -313,6 +313,32 @@ class CheckDepsTest(unittest.TestCase):
                           "not needed: cubic (its lens cubic-loop is not in review_lenses)",
                           "not needed: cubic-loop (its lens cubic-loop is not in review_lenses)"])
 
+    def test_replacing_the_only_lens_keeps_the_build_skill_out_of_the_list(self):
+        for saved, build in ((False, "cubic-loop"), (True, "cubic-loop"), (True, "ce-code-review")):
+            with self.subTest(saved=saved, build=build):
+                fake = self.fake()
+                fake.everything()
+                text = "review_lenses: gr-verify\nstage_build: %s\n" % build
+                if saved:
+                    text += "routine_lenses: gr-verify\n"
+                    folder = self.run_folder(fake, text)
+                    path = folder / "run-config.yml"
+                    args = ("--run", str(folder))
+                else:
+                    subprocess.run(["git", "init", "-q", str(fake.cwd)], check=True, capture_output=True)
+                    path = fake.cwd / ".ba-orchestration.yml"
+                    path.write_text(text, encoding="utf-8")
+                    args = ()
+                result = fake.run(*args)
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("replace gr-verify with an installed judging lens other than %s in %s "
+                              "(in review_lenses and, if set, routine_lenses)" % (build, path), result.stdout)
+                self.assertNotIn("default lenses", result.stdout)
+                fake.add_user_skill("gr-check")
+                path.write_text(text.replace("gr-verify", "gr-check"), encoding="utf-8")
+                result = fake.run(*args)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_a_default_lens_in_the_list_keeps_its_dependency(self):
         fake = self.fake()
         fake.add_user_skill("gr-verify")
@@ -372,8 +398,9 @@ class CheckDepsTest(unittest.TestCase):
     def test_a_command_of_a_lens_that_is_also_a_stage_skill_cannot_be_waived(self):
         fake = self.fake()
         fake.add_user_skill("cubic-loop")
-        folder = self.run_folder(fake, "review_lenses: cubic-loop\nstage_build: cubic-loop\n")
+        folder = self.run_folder(fake, "review_lenses: cubic-loop\nstage_verify: cubic-loop\n")
         result = fake.run("--run", str(folder))
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("missing: cubic (required, gives the cubic command for `cubic review`)", result.stdout)
         self.assertNotIn("To go on without", result.stdout)
 
@@ -427,6 +454,22 @@ class CheckDepsTest(unittest.TestCase):
         fake = self.fake()
         folder = self.run_folder(fake, "review_lenses: [gr-verify]\n")
         self.assert_config_error(fake.run("--run", str(folder)), "%s:1:" % (folder / "run-config.yml"))
+
+    def test_a_run_that_lost_its_settings_stops_at_the_dependency_check(self):
+        fake = self.fake()
+        fake.everything()
+        folder = self.run_folder(fake, "review_lenses: cubic-loop\n")
+        rules = P / "skills" / "ba-orchestration-prepare" / "references" / "templates" / "RULES.md"
+        shutil.copyfile(rules, folder / "RULES.md")
+        self.assertEqual(fake.run("--run", str(folder)).returncode, 0)
+        path = folder / "run-config.yml"
+        path.unlink()
+        self.assert_config_error(fake.run("--run", str(folder)), "%s: the file is missing" % path)
+
+    def test_a_review_lens_as_the_build_skill_is_a_config_error(self):
+        fake = self.fake()
+        folder = self.run_folder(fake, "review_lenses: cubic-loop\nstage_build: cubic-loop\n")
+        self.assert_config_error(fake.run("--run", str(folder)), "%s:2: 'stage_build'" % (folder / "run-config.yml"))
 
     def test_a_folder_that_is_not_a_run_folder_exits_2(self):
         fake = self.fake()

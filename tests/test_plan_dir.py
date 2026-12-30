@@ -3,6 +3,7 @@
 import contextlib
 import io
 import json
+import shutil
 import os
 import subprocess
 import sys
@@ -69,16 +70,25 @@ class PlanDirTest(unittest.TestCase):
         self.assertLess(rules.index("\n3. **One commit per item.**"), rules.index(text))
         self.assertLess(rules.index(text), rules.index("\n4. **Local gate"))
 
-    def test_the_copy_command_stops_at_a_link(self):
+    def test_the_planner_runs_the_same_check(self):
+        check = next(part for part in self.copy_rule().split("`") if "mkdir -p " in part).split(" && ")[0]
+        self.assertIn('learn.py" check --run ', check)
+        self.assertIn(" --plan ", check)
+        self.assertIn("In that case also run `%s`" % check, rule("Rules for a planner", 5))
+
+    def test_the_copy_command_stops_at_a_link_and_at_private_data(self):
         command = next(part for part in self.copy_rule().split("`") if "mkdir -p " in part)
-        for name in ("plain", "linked folder", "linked parent", "linked file"):
+        for name in ("plain", "linked folder", "linked parent", "linked file", "home path"):
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 base = Path(folder)
                 tree, outside = base / "tree", base / "outside"
                 plan = base / "orch" / "app" / "run" / "plans" / "A-plan.md"
                 for path in (tree, outside, plan.parent):
                     path.mkdir(parents=True)
-                plan.write_text("# Plan\n", encoding="utf-8")
+                plan.write_text("# Plan\n" + ("Read /Users/sam/app.\n" if name == "home path" else ""), encoding="utf-8")
+                (plan.parents[1] / "WORKLIST.md").write_text("", encoding="utf-8")
+                shutil.copytree(PLUGIN / "scripts", plan.parents[1] / "tools" / "scripts",
+                                ignore=shutil.ignore_patterns("__pycache__"))
                 subprocess.run(["git", "init", "-q", str(tree)], check=True)
                 if name == "linked parent":
                     (tree / "docs").symlink_to(outside)
@@ -97,6 +107,9 @@ class PlanDirTest(unittest.TestCase):
                 result = subprocess.run(["sh", "-c", text], capture_output=True, text=True)
                 self.assertEqual(result.returncode == 0, name == "plain", result.stderr)
                 self.assertEqual(list(outside.iterdir()), [])
+                if name == "home path":
+                    self.assertIn("refused: line 2: a home path", result.stdout + result.stderr)
+                    self.assertEqual(list((tree / "docs").iterdir()), [])
                 if name == "plain":
                     self.assertEqual((tree / "docs/plans/run-A-plan.md").read_text(encoding="utf-8"), "# Plan\n")
 

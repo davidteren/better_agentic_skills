@@ -253,7 +253,7 @@ line. Do not use context retrieval or read the working files.
      `model_orchestrator` does not change the terminal line: that line keeps the gate model, because a terminal
      session cannot change its model for the two judging reviews.
    - Fill the "Budget" table in `WORKLIST.md`: 200,000 context tokens for a planner, 250,000 for a builder and
-     60,000 for a verifier, unless the project's rules give other values. The whole run gets
+     95,000 for a verifier, unless the project's rules give other values. The whole run gets
      (planners x 200,000 + builders x 250,000) x 1.5. The row "The reviews of one group" gets 250,000
      context tokens, unless the project's rules give another value: it is a measure, not a stop.
      Do not copy `RETRO.md` or `HANDOFF.md`: they are the two templates that the run

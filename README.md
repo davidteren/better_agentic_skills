@@ -55,6 +55,15 @@ claude plugin install ba-project@better-agentic-skills
 
 Other coding agents do not offer all of these. The portable part is the scripts and the run folder, which are plain Python and Markdown. Another agent can read a run folder, or do one job from a brief file. It cannot run the orchestrator.
 
+## Use your own reviews and skills
+
+The default reviews are `/ce-code-review`, `/fit-review` and `/cubic-loop`. A project can choose others in its `.ba-orchestration.yml`:
+
+- **Review lenses** (`review_lenses`): the review skills that each full group must pass. The run then needs only the plugins of the lenses in your list.
+- **Stage skills** (`stage_plan`, `stage_build`, `stage_verify`, `stage_open_pr`): your own skill for the main work of a stage.
+
+With neither, a run works as this page describes. The rules and the limits are in [Stage skills and review lenses](plugins/ba-orchestration/README.md#stage-skills-and-review-lenses).
+
 ## Before you start
 
 This section, the setup and the first run below are for `ba-orchestration`. For `ba-project` you need Claude Code with plugin support, and `gh` for two of its skills. See its [README](plugins/ba-project/README.md).
@@ -146,7 +155,7 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - `github_writes.py`: checks that a commit is on the remote branch before a reply names it, logs each GitHub write of a run to `github-writes.jsonl`, and finds the comments, issues, merges and edits that the log does not hold.
 - `ba_config.py`: reads the user and project config files, prints the orchestration folder, and writes the config templates.
 - `gate_record.py`: writes the gate record of a head commit, and checks that a record names the commit, each lens ran or is skipped with a reason, one lens or more ran on that commit, the reviews start at the base of the pull request or at an earlier commit of it (`--base`), and no P0 or P1 finding is open.
-- `learn.py`: collects the lessons of a run from the retro, the verifier records and the review threads of each pull request, groups the ones that repeat, and checks a draft for leaks before it is posted.
+- `learn.py`: collects the lessons of a run from the retro, the verifier records and the review threads of each pull request, groups the ones that repeat, and checks a draft for leaks before it is posted. It also checks a plan before its copy goes into your repository.
 - `land.py`: checks the merge order of the pull requests of a run against the stack, says if one pull request is ready to merge, and checks a merged one. It changes nothing on GitHub.
 
 [The plugin README](plugins/ba-orchestration/README.md#what-is-in-the-plugin) says more about each one.

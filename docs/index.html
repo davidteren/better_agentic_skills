@@ -603,12 +603,16 @@ allow_merge_main: true</code></pre></div>
           <dd><p>Recursive self-improvement is a core part of the plan. At the close of a run, the learn skill (<code>/ba-orchestration-learn</code>) reads the verifier records, the retro and the review threads of each pull request. It finds the findings that repeat and proposes a lasting fix for each: a test, a lint rule, a project rule or a CI or branch-protection check. You accept or reject each one, and nothing is posted without your yes. Call it one more time after the merges.</p></dd>
         </div>
         <div>
+          <dt>Bring your own reviews</dt>
+          <dd><p>The three default reviews are a start, not a must. A project can name its own review skills, and its own skill to plan, build, verify or open the pull request. <a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/README.md#stage-skills-and-review-lenses">Stage skills and review lenses</a> has the settings and the limits.</p></dd>
+        </div>
+        <div>
           <dt>Built for Claude Code</dt>
           <dd><p>A run sets a model and an effort level for each helper, starts helpers from agent files, and resumes them. These are Claude Code features, so the orchestrator runs in Claude Code only; another agent can still read a run folder or do one job from a brief file.</p></dd>
         </div>
         <div>
           <dt>Some numbers are still estimates</dt>
-          <dd><p>The turn caps of the planner and the builder come from measured runs. The turn cap of the verifier and the token budgets are still estimates. They change when more runs give data.</p></dd>
+          <dd><p>The turn caps of the planner and the builder, and the token budget of the verifier, come from measured runs. The turn cap of the verifier and the other token budgets are still estimates. They change when more runs give data.</p></dd>
         </div>
         <div>
           <dt>Two reviews run at the top level</dt>

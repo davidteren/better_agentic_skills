@@ -439,8 +439,16 @@ def later_fix_round(record, line):
 
 
 NOTICE_FIELDS = ("context_tokens", "tool_uses", "duration_ms")
+# The orchestrator fills these, or edits them in the returns file before it records.
+NOT_CONTENT = {"gate_model", "gate_effort", "pr", "tools_used", "tools_skipped", *COST_FIELDS, *BILLED_FIELDS}
+# The "Verify step" of ORCHESTRATOR.md leaves out a verifier line whose outcome starts with this text.
+SAME_RECORD = "same record:"
 SAME_HINT = ("If you did not record this hand-back before, this file is the record of an earlier hand-back: "
-             "write the line with record-missing.")
+             "write the line with record-missing. If the same helper wrote that earlier record, start --outcome with "
+             "\"%s\"." % SAME_RECORD)
+MISSING_REPEAT = ("already recorded: %s %s, no helper id. No line was written: runs.jsonl holds a record-missing line "
+                  "with the same content. If this is another hand-back, add what is different at "
+                  "the end of --outcome and run it again.")
 MISSING_SAME = ("already recorded: %s %s %s. No line was written: runs.jsonl holds a line of this helper id with the "
                 "same number flags. If no line there is for this hand-back (compare its outcome), run "
                 "record-missing one time without --helper-id.")
@@ -448,15 +456,25 @@ OTHER_NUMBERS = ("%s: runs.jsonl holds a line with this group, role and ended_at
                  "call (context_tokens, tool_uses, duration_ms) differ from that line. record adds no line, so that "
                  "one hand-back does not count two times. Check the numbers of this call against the notice of "
                  "the helper. If runs.jsonl holds a line of this group, role and helper id with these numbers, this "
-                 "hand-back is recorded: continue. If not, the helper handed back again and kept its ended_at: "
+                 "hand-back is recorded: continue. If not, the helper handed back again with the same record: "
                  "write the line of this hand-back with record-missing, with the same number flags and the "
-                 "helper id.")
+                 "helper id, and start its --outcome with \"" + SAME_RECORD + "\".")
 
 
 def other_notice(record, line):
     """True when the call and the line both hold a number of the helper's notice, and one differs."""
     return any(record.get(key) is not None and line.get(key) is not None and record[key] != line[key]
                for key in NOTICE_FIELDS)
+
+
+def same_notice(record, line):
+    """True when the call and the line hold the same three numbers: they are from one notice."""
+    return all(record.get(key) is not None and record[key] == line.get(key) for key in NOTICE_FIELDS)
+
+
+def other_content(record, line):
+    """True when a field that only the helper fills differs: the helper wrote its record again."""
+    return any(record.get(key) != line.get(key) for key in (set(record) | set(line)) - NOT_CONTENT)
 
 
 def same_message(record):
@@ -467,15 +485,17 @@ def same_message(record):
 def recorded_state(runs_path, record):
     """Return (state, old_helper_id). state is "new", "same", "earlier-helper" or "other-numbers".
 
-    A line with the same group, role and ended_at is the same hand-back record, unless its fix_rounds or a
-    cost number says otherwise (see below). It is the record of an earlier helper when this call names a
-    helper id and the line holds another id or none.
-    When this call names no helper id, the two cannot be told apart, and the line counts as the same.
+    A line with the same group, role and ended_at is the same hand-back record, unless its fix_rounds, its
+    content or a cost number says otherwise (see below). It is the record of an earlier helper when this
+    call names a helper id and the line holds another id or none. When this call names no helper id, the
+    two helpers cannot be told apart, and the line counts as a line of the same helper.
     A line with the same ended_at and a lower fix_rounds is an earlier hand-back, not this one. This holds
     for any helper id.
-    It is "other-numbers" when the call and the line both hold a cost number of the helper's notice
-    (context_tokens, tool_uses, duration_ms) and one differs from the line with this ended_at: one hand-back
-    has one notice, so this is another hand-back that kept its ended_at.
+    A line with other content (other_content) is an earlier hand-back too, when no helper id says that the
+    record is from another helper, and the three cost numbers do not show one and the same notice.
+    It is "other-numbers" when the content is the same, the call and the line both hold a cost number of
+    the helper's notice (context_tokens, tool_uses, duration_ms), and one differs: one hand-back has one
+    notice, so this is another hand-back that left the same record.
     Each line is read before the answer: a line that is the same wins over an earlier line that is not.
     """
     found = None
@@ -489,6 +509,8 @@ def recorded_state(runs_path, record):
         new_id = record.get("helper_id")
         if new_id is not None and old_id != new_id:
             found = found or ("earlier-helper", old_id)
+        elif other_content(record, line) and not same_notice(record, line):
+            continue  # the helper wrote its record again and kept its ended_at: this line is an earlier hand-back
         elif other_notice(record, line):
             found = found or ("other-numbers", old_id)
         else:
@@ -870,6 +892,8 @@ def cmd_record_missing(args, now=None):
                 if (line.get("group"), line.get("role"), line.get("helper_id"), line.get("context_tokens"),
                         line.get("tool_uses"), line.get("duration_ms")) == key:
                     return 0, MISSING_SAME % (args.group, args.role, args.helper_id)
+        elif any(dict(line, ended_at=record["ended_at"]) == record for line in read_lines(runs)):
+            return 0, MISSING_REPEAT % (args.group, args.role)
         line = line_for(record, load_schema(role))
         append_line(runs, line)
     return 0, line

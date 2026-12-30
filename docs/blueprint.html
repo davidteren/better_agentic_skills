@@ -94,7 +94,7 @@
   .work.wide { grid-template-columns: 880px minmax(0, 1fr); }
   #full .wrap { max-width: 1340px; }
   .map { position: relative; margin: 0 auto; }
-  .map svg.wires { position: absolute; inset: 0; overflow: visible; }
+  .map svg.wires { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
   .edge { fill: none; stroke: var(--dim); stroke-width: 1.7; opacity: 0.75; }
   .hit { fill: none; stroke: transparent; stroke-width: 13; cursor: pointer; pointer-events: stroke; }
   .edge.on { stroke: var(--fg); stroke-width: 3.2; opacity: 1; }
@@ -136,6 +136,7 @@
     #full .head, .panel:not(.open) { padding-left: 0.5rem; padding-right: 0.5rem; }
     .node { scroll-margin-top: 7rem; }
     .work:has(.panel.open) { padding-bottom: 60vh; }
+    html:has(.panel.open) { scroll-padding-bottom: 60vh; }   /* a stage that gets the focus stays above the sheet */
     .panel.open { position: fixed; z-index: 6; left: 0; right: 0; bottom: 0; max-height: 58vh; overflow-y: auto; background: var(--bg-2); padding: 1rem 1.2rem 1.5rem; }
   }
   @media (min-width: 48rem) { .work:not(.wide) { grid-template-columns: 351px minmax(0, 1fr); } .panel { position: sticky; top: 5.5rem; max-height: calc(100vh - 7rem); overflow-y: auto; padding-right: 0.7rem; padding-left: 0.7rem; } }
@@ -548,13 +549,14 @@
     map.querySelectorAll('[data-e]').forEach(function (p) { p.classList.toggle('on', !!on[p.dataset.e]); });
     map.querySelectorAll('[data-l]').forEach(function (t) { t.classList.toggle('on', !!on[t.dataset.l]); });
   }
+  function nodeOf(what) { return what === null || what.who ? null : map.querySelector('[data-id="' + (typeof what === 'number' ? D.edges[what].from : what) + '"]'); }
   function pick(what) {
-    var inPanel = panel.contains(document.activeElement);
+    var inPanel = panel.contains(document.activeElement), sheet = matchMedia('(max-width: 47.99rem)').matches, was = nodeOf(picked), now = nodeOf(what);
     picked = what; render(); mark();
-    // The sheet covers the lower half of a small screen, so bring the stage above it.
-    if (what !== null && !what.who && matchMedia('(max-width: 47.99rem)').matches)
-      map.querySelector('[data-id="' + (typeof what === 'number' ? D.edges[what].from : what) + '"]').scrollIntoView({ block: 'start' });
-    if (inPanel) panel.querySelector('h2').focus({ preventScroll: true });   // the button that had the focus is gone
+    // On a small screen the panel is a sheet over the lower half: show the stage above it, and move the focus into it and back.
+    if (sheet && now) now.scrollIntoView({ block: 'start' });
+    if (sheet && what === null && was) was.focus({ preventScroll: true });
+    else if (inPanel || sheet) panel.querySelector('h2').focus({ preventScroll: true });   // the button that had the focus is gone
   }
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && picked !== null) pick(null); });
 

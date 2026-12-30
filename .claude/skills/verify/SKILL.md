@@ -69,7 +69,7 @@ then run the stop step. Open `http://127.0.0.1:<port>/` in the browser.
    `node tools/film/render.mjs run` and `node tools/film/render.mjs inside` (it needs a Mac, Node 22, Google Chrome and
    ffmpeg). After a change to the dialogue, `tools/film/sound.py` must record it first. That costs money: ask the owner.
 5. Open `/blueprint.html`. Click "Next" until the button says "Start again". Expect "12 of 12", and jobs 1, 2 and 3 with
-   the word "Merged". Click "Back", then "Play". Expect "12 of 12" and the button "Play" again. Click a stage on the full map. Expect its name as the heading of the panel. Play the film
+   the word "Merged". Click "Back", then "Play". Expect "12 of 12" and the button "Play" again. Click "Set up", "Prepare" and "Plan" on the full map with the mouse, not from code. Expect the name of each one as the heading of the panel. Play the film
    there, and expect voices. Then do step 3 on this page.
 
 Stop it. This works from a new shell, and it stops the process only when the start time is still the same:

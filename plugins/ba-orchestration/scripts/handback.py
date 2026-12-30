@@ -440,14 +440,15 @@ def later_fix_round(record, line):
 
 NOTICE_FIELDS = ("context_tokens", "tool_uses", "duration_ms")
 # The orchestrator fills these, or edits them in the returns file before it records.
-NOT_CONTENT = {"helper_id", "turns", "gate_model", "gate_effort", "pr", "tools_used", "tools_skipped",
-               *NOTICE_FIELDS, *BILLED_FIELDS}
+NOT_CONTENT = {"gate_model", "gate_effort", "pr", "tools_used", "tools_skipped", *COST_FIELDS, *BILLED_FIELDS}
 # The "Verify step" of ORCHESTRATOR.md leaves out a verifier line whose outcome starts with this text.
 SAME_RECORD = "same record:"
 SAME_HINT = ("If you did not record this hand-back before, this file is the record of an earlier hand-back: "
-             "write the line with record-missing, and start its --outcome with \"%s\"." % SAME_RECORD)
+             "write the line with record-missing. If the same helper wrote that earlier record, start --outcome with "
+             "\"%s\"." % SAME_RECORD)
 MISSING_REPEAT = ("already recorded: %s %s, no helper id. No line was written: runs.jsonl holds a record-missing line "
-                  "with the same content. If this is another hand-back, say so in --outcome and run it again.")
+                  "with the same content. If this is another hand-back, add what is different at "
+                  "the end of --outcome and run it again.")
 MISSING_SAME = ("already recorded: %s %s %s. No line was written: runs.jsonl holds a line of this helper id with the "
                 "same number flags. If no line there is for this hand-back (compare its outcome), run "
                 "record-missing one time without --helper-id.")

@@ -9,7 +9,7 @@ A second hand-back that kept its old `ended_at` keeps its content (issue #125).
 - `handback.py record` adds a full line when a record keeps the `ended_at` of a line of the same helper but its content differs. This also works with no cost numbers. Before, it answered "already recorded" or refused the record, and the findings and the fix rounds were lost. `pr`, `tools_used` and `tools_skipped` do not count as content, because the orchestrator edits them in the file.
 - `record` still refuses a record with the same content and other cost numbers. The orchestrator now starts the outcome of its `record-missing` line with "same record:". The verify step leaves that line out, so a verified group stays verified.
 - `record-missing` without a helper id writes no second line when a line has the same content in each field but `ended_at`.
-- Left as it is: a second hand-back with the same content and no cost numbers. Nothing shows that it is not a repeat of the call, and no content is lost. The answer "already recorded" says what to do.
+- Left as it is: a second hand-back with the same content and no cost numbers. Nothing shows that it is not a repeat of the call. Only its count, its cost and a changed `pr`, `tools_used` or `tools_skipped` can be missing. The answer "already recorded" says what to do.
 
 ## 0.12.0 (30 Dec 2026)
 

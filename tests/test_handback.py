@@ -1044,6 +1044,14 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         self.assertTrue(again.stdout.startswith("already recorded"), again.stdout + again.stderr)
         self.assertEqual(len(self.lines(folder)), 1)
 
+    def test_a_file_edited_after_its_recording_with_the_same_numbers_adds_no_line(self):
+        folder = self.make_run()
+        self.record_valid(folder)
+        numbers = ["--context-tokens", 262000, "--tool-uses", 140, "--duration-ms", 5400000, "--helper-id", "a1b2c3"]
+        again = run("record", folder, self.returns_file(folder, outcome="edited"), *numbers)
+        self.assertTrue(again.stdout.startswith("already recorded"), again.stdout + again.stderr)
+        self.assertEqual(len(self.lines(folder)), 1)
+
     def test_a_second_record_that_fails_the_check_is_not_called_recorded(self):
         folder = self.make_run()
         run("record", folder, self.returns_file(folder), "--helper-id", "a1b2c3")

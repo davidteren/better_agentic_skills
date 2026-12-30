@@ -1,0 +1,65 @@
+.claude-plugin/marketplace.json
+  s_6175f37b017864::t_438040b25ae766 17-21
+AGENTS.md
+  s_6175f37b017864::t_233b44d2b5e629 5,16-18,31,43
+ORCHESTRATION.md
+  s_6175f37b017864::t_86d042eed65eb1 1-157
+README.md
+  s_6175f37b017864::t_b09e682c8bba8d 3,7,9,11-15,17,24,26,28-30
+UTILITIES.md
+  s_6175f37b017864::t_d190b036bbf672 1-40
+plugins/ba-orchestration/README.md
+  s_6175f37b017864::t_05a6c9228d1e3c 12,16,62
+plugins/ba-orchestration/docs/LEARNINGS.md
+  s_6175f37b017864::t_711f3941315bdc 11
+plugins/ba-utils/.claude-plugin/plugin.json
+  s_6175f37b017864::t_1662b3cb12f638 1-9
+plugins/ba-utils/CHANGELOG.md
+  s_6175f37b017864::t_1f598664b5a86f 1-6
+plugins/ba-utils/LICENSE
+  s_6175f37b017864::t_4f50ae358c87be 1-22
+plugins/ba-utils/README.md
+  s_6175f37b017864::t_15c93dd0657acf 1-27
+plugins/ba-utils/skills/ba-session-end/SKILL.md
+  s_6175f37b017864::t_6d15e7ea8b6be0 1-279
+plugins/ba-utils/skills/ba-session-end/scripts/session_stats.py
+  s_6175f37b017864::t_2b293c03a919fe 1-233
+tests/test_gate_wiring.py
+  s_6175f37b017864::t_eef92d8dda2524 176
+tests/test_land_wiring.py
+  s_6175f37b017864::t_ce2728bcd7f1cc 170
+tests/test_learn.py
+  s_6175f37b017864::t_cadd80530fc13b 957
+tests/test_learn_wiring.py
+  s_6175f37b017864::t_90e536c164f6a8 77,128
+tests/test_manifests.py
+  s_6175f37b017864::t_3e67c44faafc61 48,52,57-58
+tests/test_model_roles.py
+  s_6175f37b017864::t_0fbeeb9f508dcd 147,214,252
+tests/test_owner_name.py
+  s_6175f37b017864::t_d39df9e2143c06 25
+tests/test_project_skills.py
+  s_6175f37b017864::t_c3694b1695ec72 40
+tests/test_resources.py
+  s_6175f37b017864::t_8baafaee666493 958
+tests/test_session_stats.py
+  s_6175f37b017864::t_79bea0d1ad621e 1-58
+tests/test_verify_step.py
+  s_6175f37b017864::t_05a105bed0a46c 41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0e745faab12a4f4d125b6631b089d719e54fde5b",
+  "prompts": {},
+  "sessions": {
+    "s_6175f37b017864": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "23476869-0048-47be-9eeb-72159876b4e9",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

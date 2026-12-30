@@ -39,7 +39,8 @@ There is no install step. Scripts and tests use the Python standard library only
 | `evals/orchestration/` | A sample project and a fixture run folder for checks with no model |
 | `.claude/skills/verify/` | The project skill `verify`: it checks the plugins, their scripts and the website on sample data. It is not part of a plugin |
 | `tests/` | Checks for the manifests, the skills, the agents, the config script and the rule text |
-| `docs/` | The GitHub Pages website: one static `index.html` and a `.nojekyll` file |
+| `docs/` | The GitHub Pages website: a static `index.html`, `blueprint.html` (a run step by step and the full map, with its content in one JSON block), the shared `site.css`, `site.js` and `icons.svg`, the promo `run.mp4` (main page) with its captions `run.vtt`, the longer film `inside.mp4` (on `blueprint.html`), their posters, and a `.nojekyll` file |
+| `tools/film/` | The source of the films: one page for each film (`run.html` and `inside.html`, each with its words in a `.lines.js` file), what they share (`film.css`, `film.js`), `render.mjs <film>`, which saves a film into `docs/` (it needs a Mac, Node 22, Google Chrome and ffmpeg), and `sound.py`, which records the voices through OpenRouter. That costs money, so it needs the owner's yes. `STORYBOARDS.md` lists the films, made and planned |
 | `CHANGELOG.md` | One section per `ba-orchestration` version. `ba-project` and `ba-utils` have their own in their plugin folders |
 | `LICENSE` | The MIT licence (a copy is in each plugin folder) |
 
@@ -52,6 +53,7 @@ There is no install step. Scripts and tests use the Python standard library only
 - **Public repo.** The repo is public. Never change its visibility without the owner's typed yes in chat.
 - **No personal data.** No prompt text, client names, private paths beyond `~/Projects/...`, or secrets. Session data stays in the private `better_agentic` repo.
 - **Skill names.** Every skill of a plugin starts with `ba-`. Orchestration skills start with `ba-orchestration-`. The one exception is the project skill `.claude/skills/verify/`: Claude Code finds it by the name `verify`, and from version 2.1.286 runs it before each commit, except for changes to docs or tests only. An agent file in `plugins/<plugin>/agents/` starts with `ba-`, and its `name` equals the file name.
+- **Film size.** A film in `docs/` may be up to 10 MB, because a film of 1 MB is blurry. Every other file stays under 1 MB. Git keeps every version of a film, so commit only a finished one.
 - **Issues.** Track work in this repository's issues. Issue #5 lists the open decisions from the first run. Older history (better_agentic issue #110 and its sub-issues) is in the owner's private `better_agentic` repository, which a public reader cannot open.
 - **Bump the plugin version** in `plugin.json` when a skill changes behaviour, and add a line for it to the changelog of that plugin.
 

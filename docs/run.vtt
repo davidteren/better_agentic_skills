@@ -1,0 +1,49 @@
+WEBVTT
+
+00:00:00.500 --> 00:00:02.580
+<v You>I have nine open issues.
+
+00:00:03.600 --> 00:00:09.200
+<v Guide>Give them all to Claude Code. Issues that change the same code become one job.
+
+00:00:09.900 --> 00:00:11.500
+<v Guide>Type one command.
+
+00:00:12.900 --> 00:00:14.980
+<v Guide>Then go and do something else.
+
+00:00:17.200 --> 00:00:19.920
+<v Guide>The strongest model writes the plans.
+
+00:00:20.900 --> 00:00:24.580
+<v Guide>This job would delete data, so it waits for you.
+
+00:00:25.100 --> 00:00:27.100
+<v Guide>A cheaper model builds.
+
+00:00:28.300 --> 00:00:30.620
+<v Guide>Reviews look for problems.
+
+00:00:31.600 --> 00:00:33.360
+<v Guide>The builder fixes them.
+
+00:00:34.700 --> 00:00:37.260
+<v Guide>Clean work becomes a pull request.
+
+00:00:37.700 --> 00:00:40.980
+<v Guide>And a fresh pair of eyes checks it against the plan.
+
+00:00:42.400 --> 00:00:44.960
+<v You>So I come back to one summary.
+
+00:00:45.300 --> 00:00:48.340
+<v Guide>Three are ready. One needs your answer.
+
+00:00:48.900 --> 00:00:49.700
+<v You>Yes.
+
+00:00:50.000 --> 00:00:51.680
+<v Guide>And it merges.
+
+00:00:52.400 --> 00:00:57.360
+<v Guide>One go-ahead. One summary. Better agentic skills.

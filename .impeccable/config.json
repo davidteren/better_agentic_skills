@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-12-02T17:01:25.859Z",
         "reason": "Claude triage: every flagged container insets its text through its children (section padding 3.5rem+, table cells 1rem 1.2rem, step items 1.1rem top, fact cells 1.5rem); the border-top lines are section dividers, checked in the rendered page"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/blueprint.html"
+        ],
+        "createdAt": "2026-12-30T08:17:24.807Z",
+        "reason": "Claude triage: the flagged section.alt gets clamp(3.6rem, 8vw, 6.5rem) top and bottom padding from the shared docs/site.css, checked in the rendered page"
       }
     ]
   }

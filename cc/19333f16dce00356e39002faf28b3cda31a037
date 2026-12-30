@@ -1,0 +1,21 @@
+docs/blueprint.html
+  s_ce14c6f92a7e58::t_abe40c6283d145 97,139,552,554,556-559
+.claude/skills/verify/SKILL.md
+  s_ce14c6f92a7e58::t_ee55daa40cec3f 72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cc19333f16dce00356e39002faf28b3cda31a037",
+  "prompts": {},
+  "sessions": {
+    "s_ce14c6f92a7e58": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "44c4b960-b22f-402c-941c-a35b38dfa6f0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

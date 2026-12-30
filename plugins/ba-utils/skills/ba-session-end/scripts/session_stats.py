@@ -96,9 +96,12 @@ def claude_stats(session_id):
                 if name.startswith("mcp__"):
                     mcp[name.split("__")[1]] += 1
             # Streaming writes one line per content block with the same usage; count once.
-            if m.get("id") in seen or not m.get("usage"):
+            # A line with no id and no request id is counted on its own.
+            key = m.get("id") or o.get("requestId")
+            if key in seen or not m.get("usage"):
                 continue
-            seen.add(m.get("id"))
+            if key:
+                seen.add(key)
             u, model = m["usage"], m.get("model", "unknown")
             if model == "<synthetic>":
                 continue
@@ -223,7 +226,7 @@ def main():
         **{k: dict(s[k].most_common()) for k in ("tools", "skills", "commands", "plugins", "mcp_servers", "subagents")},
         **{k: s[k] for k in ("unpriced_models", "cost_source", "subagent_tokens", "usage_incomplete") if k in s},
     }
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    os.makedirs(os.path.dirname(OUT) or ".", exist_ok=True)
     with open(OUT, "a", encoding="utf-8") as f:
         f.write(json.dumps(record) + "\n")
     print(json.dumps({"written_to": OUT, "cost_usd": record["cost_usd"], "tokens": record["tokens"],

@@ -63,13 +63,21 @@ class SessionStatsTest(unittest.TestCase):
         with open(os.path.join(folder, "s2.jsonl"), "w", encoding="utf-8") as f:
             f.write(json.dumps(assistant("m1", usage={"input_tokens": 1_000_000})))
         out = os.path.join(self.tmp.name, "stats.jsonl")
-        env = dict(os.environ, HOME=self.tmp.name, AGENT_STATS_FILE=out,
+        env = dict(os.environ, HOME=self.tmp.name, AGENT_STATS_FILE="stats.jsonl",
                    CLAUDE_CONFIG_DIR=os.path.join(self.tmp.name, "config"))
         subprocess.run([sys.executable, PATH, "--agent", "claude", "--session-id", "s2", "--name", "n"],
-                       env=env, check=True, capture_output=True)
+                       env=env, cwd=self.tmp.name, check=True, capture_output=True)
         with open(out, encoding="utf-8") as f:
             record = json.loads(f.read())
         self.assertEqual((record["name"], record["cost_usd"]), ("n", 4.0))
+
+    def test_lines_without_an_id_are_each_counted(self):
+        folder = os.path.join(self.tmp.name, ".claude", "projects", "p")
+        os.makedirs(folder)
+        line = assistant(None, usage={"input_tokens": 1_000_000})
+        with open(os.path.join(folder, "s3.jsonl"), "w", encoding="utf-8") as f:
+            f.write("\n".join(json.dumps(x) for x in (line, line, dict(line, requestId="r"), dict(line, requestId="r"))))
+        self.assertEqual(session_stats.claude_stats("s3")["models"]["claude-opus-5-5"]["calls"], 3)
 
     def test_unknown_model_has_no_price(self):
         self.assertIsNone(session_stats.price_for("gpt-9"))

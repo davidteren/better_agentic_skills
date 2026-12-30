@@ -1,0 +1,21 @@
+plugins/ba-utils/skills/ba-session-end/scripts/session_stats.py
+  s_6175f37b017864::t_f35d26623d6e5c 99-101,103-104,229
+tests/test_session_stats.py
+  s_6175f37b017864::t_564181764f7cc7 66,69,74-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5b031767f2be54d4a31414cc5643fadf6d743ec5",
+  "prompts": {},
+  "sessions": {
+    "s_6175f37b017864": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "23476869-0048-47be-9eeb-72159876b4e9",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

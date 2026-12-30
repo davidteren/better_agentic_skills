@@ -60,17 +60,17 @@ fi
 Ready when it prints `200`. If not, the server did not start: read `~/.cache/ba-verify/site-<port>.log`,
 then run the stop step. Open `http://127.0.0.1:<port>/` in the browser.
 
-1. Read the page. Expect the heading "One go-ahead. One summary." and no error in the console. The page has a special
-   hyphen in "go-ahead", so search for "One summary.".
+1. Read the page. Expect the heading "Better agentic skills", one section for each of the three plugins, and no error in
+   the console.
 2. Click the theme button at the top right. Expect its label to change between "Dark" and "Light", with the colours.
 3. Set the width to 375. Expect no sideways scroll of the page.
-4. On the same page, scroll to the film. Expect it to play without sound. Click "Play with sound". Expect it to start again
-   with voices and music. After a change to the sample run, make the films again with
-   `node tools/film/render.mjs run` and `node tools/film/render.mjs inside` (it needs a Mac, Node 22, Google Chrome and
-   ffmpeg). After a change to the dialogue, `tools/film/sound.py` must record it first. That costs money: ask the owner.
-5. Open `/blueprint.html`. Click "Next" until the button says "Start again". Expect "12 of 12", and jobs 1, 2 and 3 with
-   the word "Merged". Click "Back", then "Play". Expect "12 of 12" and the button "Play" again. Click "Set up", "Prepare" and "Plan" on the full map with the mouse, not from code. Expect the name of each one as the heading of the panel. Play the film
-   there, and expect voices. Then do step 3 on this page.
+4. Open `/orchestration.html`. Expect the heading "One go-ahead. One summary." (it has a special hyphen, so search for
+   "One summary."). Scroll to the first film. Expect it to play without sound. Click "Play with sound". Expect it to start again
+   with voices and music. Scroll on: the films about the run folder and the setup play without sound. After a change to the sample run, make the films again with
+   `node tools/film/render.mjs <film>` for each film (it needs Node 22, Chrome and ffmpeg; a new sound needs a Mac). After a change to the dialogue, `tools/film/sound.py` must record it first. That costs money: ask the owner.
+5. Open `/blueprint.html`. Expect the first film to play without sound. Click "Next" until the button says "Start again". Expect "12 of 12", and jobs 1, 2 and 3 with
+   the word "Merged". Click "Back". Expect "11 of 12". Click "Set up", "Prepare" and "Plan" on the full map with the mouse, not from code. Expect the name of each one as the heading of the panel. Play the film
+   under "Follow one job from start to finish", and expect voices. Then do step 3 on this page.
 
 Stop it. This works from a new shell, and it stops the process only when the start time is still the same:
 

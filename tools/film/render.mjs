@@ -1,4 +1,5 @@
 // Save <name>.html as docs/<name>.mp4 with its poster docs/<name>.jpg. It needs Node 22 or later, Google Chrome and ffmpeg. No packages.
+// On Linux, name the browser: CHROME=/path/to/chromium node tools/film/render.mjs setup. A film without sound renders there too. New sound needs a Mac.
 // New sound: SOUND=<folder>/inside.wav node tools/film/render.mjs inside (sound.py makes that file). Without SOUND, a film keeps the sound that it has.
 // The film: node tools/film/render.mjs run        Single frames, to look at: node tools/film/render.mjs run <folder> 2 14 40
 import { spawn } from 'node:child_process';
@@ -7,15 +8,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const HERE = fileURLToPath(new URL('.', import.meta.url)), DOCS = join(HERE, '../../docs'), FPS = 50, TABS = 8, POSTER = { run: 39.6, inside: 64.5 };
+const HERE = fileURLToPath(new URL('.', import.meta.url)), DOCS = join(HERE, '../../docs'), FPS = 50, TABS = 8, POSTER = { run: 39.6, inside: 64.5, setup: 13.5, folder: 29.4, work: 28 };
 const PICTURE = ['-preset', 'slow', '-tune', 'animation', '-crf', '20', '-g', '250'], VOICE = ['-c:a', 'aac_at', '-b:a', '160k'];   // aac_at is the AAC encoder of macOS
 const COLOUR = ['-vf', 'scale=out_range=tv:out_color_matrix=bt709,format=yuv420p', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'];   // the normal colours of HD video, so yellow stays the same yellow
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const ROOT_USER = process.getuid?.() === 0 ? ['--no-sandbox'] : [];   // Chrome does not start as root (a cloud container) with its sandbox
 const [film, folder, ...times] = process.argv.slice(2);
 if (!film || !existsSync(join(HERE, film + '.html'))) { console.error('Name a film: node tools/film/render.mjs run'); process.exit(1); }
 
 const profile = mkdtempSync(join(tmpdir(), 'film-'));
-const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', '--hide-scrollbars', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+const chrome = spawn(CHROME, ['--headless=new', ...ROOT_USER, '--remote-debugging-port=0', '--hide-scrollbars', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 try {
   const port = await new Promise((ok, no) => {
     let log = ''; chrome.stderr.on('data', d => { log += d; const m = log.match(/127\.0\.0\.1:(\d+)/); if (m) ok(m[1]); });
@@ -53,5 +55,5 @@ try {
   }
 } finally {
   await new Promise(ok => { if (chrome.exitCode !== null) return ok(); chrome.on('exit', ok); chrome.kill(); });
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
 }

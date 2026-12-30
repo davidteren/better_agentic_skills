@@ -13,7 +13,7 @@
   paint();
 })();
 
-// The promo plays one time when it comes into view, without sound, because browsers block sound before a click.
+// The promo and the silent films play one time when they come into view. The promo starts without sound, because browsers block sound before a click.
 // The button starts it again with sound. The longer film waits for its play button. It stays still for a viewer who asks for less motion.
 (function () {
   var button = document.getElementById('sound'), film = document.querySelector('.film video[muted]');

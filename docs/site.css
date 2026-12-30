@@ -75,6 +75,28 @@ h3 { font-size: 1.45rem; line-height: 1.3; letter-spacing: -0.015em; }
 .film video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #1d1e1f; border-radius: 6px; border: 1px solid #44494b; }
 .film figcaption { color: var(--dim); font-size: 1rem; padding-top: 0.8rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.4rem; }
 
+/* The pages about orchestration have a second row of links */
+.sub { background: var(--bg-2); border-bottom: 1px solid var(--line); }
+.sub .wrap { display: flex; gap: 0.2rem 1.5rem; overflow-x: auto; scrollbar-width: none; }
+.sub a { white-space: nowrap; text-decoration: none; padding: 0.75rem 0 0.55rem; border-bottom: 3px solid transparent; }
+.sub a:hover { border-color: var(--dim); }
+.sub a[aria-current] { border-color: var(--fg); font-weight: 700; }
+.sub .where { font-weight: 800; }
+
+/* The three plugins, side by side and equal */
+.hero.plain { background: var(--hero); }
+.plugins { list-style: none; margin: 0; padding: 0 0 clamp(2.6rem, 6vw, 4.8rem); display: grid; gap: 1.2rem; }
+@media (min-width: 56rem) { .plugins { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.plugins a { display: flex; flex-direction: column; gap: 0.5rem; height: 100%; padding: 1.4rem 1.5rem 1.2rem; border-radius: 6px; background: var(--bar); color: #fff; text-decoration: none; box-shadow: inset 0 0 0 1px var(--bar-edge); }
+.plugins a:hover b { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 0.18em; }
+.plugins b { font-size: 1.8rem; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; }
+.plugins span { font-size: 1.12rem; line-height: 1.45; color: #dcdfe0; }
+.plugins code { background: none !important; padding: 0; margin-top: auto; padding-top: 0.6rem; color: var(--sign); }
+.go { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.6rem; margin: 2rem 0 0; }
+.go a:not(.btn) { font-weight: 700; }
+.film + .more { margin-top: 1rem; }
+.install.below { margin-top: clamp(2.6rem, 5vw, 4rem); }
+
 section { padding: clamp(3.6rem, 8vw, 6.5rem) 0; }
 section.alt { background: var(--bg-2); }
 section.alt :not(pre) > code { background: var(--bg); }

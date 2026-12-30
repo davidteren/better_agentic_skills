@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Film: from issues to merged</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass+Mono:wght@400..700&family=Overpass:wght@400..900&display=swap">
+<link rel="stylesheet" href="film.css">
+<link rel="stylesheet" href="screens.css">
+</head>
+<body>
+<script src="film.js"></script>
+<script src="work.lines.js"></script>
+<script src="screens.js"></script>
+<script>
+// The source of docs/work.mp4. Open it in a browser to watch it. render.mjs saves it as a film.
+wall('From issues<br>to merged.', 0, 1.9);
+
+/* The issues */
+const ISSUES = [['Total is off by a cent', 0], ['Export as CSV', 1], ['Typo in the help', 2], ['Tax rounds twice', 0], ['Drop legacy_id', 3], ['Export needs dates', 1], ['Help link is old', 2], ['Pick export columns', 1], ['Refund total is wrong', 0]];
+const gh = win('Issues: myapp', 1.9, 6.6, 'paper');
+ISSUES.forEach(([text], i) => {
+  const y = 66 + i * 50; enter(put('', '', gh, 30, y + 6, 'width:24px;height:24px;border-radius:50%;border:5px solid #0a7a42'), 2.8 + i * .12); enter(put('t', text, gh, 72, y, 'font-weight:700'), 2.8 + i * .12);
+  enter(put('t dim', '#' + (12 + i), gh, 470, y), 2.8 + i * .12); enter(put('pill', 'release-1.2', gh, 940, y - 1, 'background:#dfe2e3;font-size:21px;padding:10px 14px 6px'), 2.8 + i * .12);
+});
+
+/* Prepare: the nine issues move into four jobs */
+const pre = win('Claude Code', 6.6, 12.6);
+type('/ba-orchestration-prepare release-1.2', pre, 74, 7.5);
+JOBS.forEach((name, i) => {
+  const y = 176 + i * 66, a = 9.3 + i * .15, d = put('dot', String(i + 1), pre, 734, y); d.style.setProperty('--j', `var(--j${i + 1})`);
+  enter(d, a + .7); enter(put('t b', name, pre, 794, y + 5, 'font-size:30px'), a + .7);
+});
+ISSUES.forEach(([text, job], i) => {
+  const left = ISSUES.slice(0, i).filter(o => o[1] === job).reduce((x, o) => x + o[0].length * 9.9 + 42, 34), c = put('pill', text, pre, 0, 0, 'font-size:20px;padding:12px 14px 7px;background:var(--j' + (job + 1) + ');color:var(--ink)');
+  const from = `translate(${34 + (i % 3) * 300}px, ${190 + (i / 3 | 0) * 62}px)`, to = `translate(${left}px, ${178 + job * 66}px)`;
+  show(c, 8.6 + i * .03); move(c, 'transform', from, [[9.3 + i * .04, 10.2 + i * .04, to]], MOVE);
+});
+enter(put('t', 'Start it with:', pre, 34, 456, 'font-weight:600'), 11); enter(put('t mono', '/ba-orchestration-run myapp/2026-02-01-sample', pre, 220, 457, 'font-weight:600;color:var(--y)'), 11);
+
+/* The run: large rows, and each one fills from left to right */
+const run = win('Claude Code, a new session', 12.6, 32.4);
+type('/ba-orchestration-run myapp/2026-02-01-sample', run, 74, 13.6);
+const STAGES = ['Plan', 'Build', 'Review', 'Pull request', 'Verify'], W = 696, S = W / 5;
+STAGES.forEach((s, i) => show(put('t b dim', s, run, 420 + i * S, 166, `width:${S}px;text-align:center;font-size:22px`), 15.8));
+// [second, how many stages are full, the words in the row, the colour of the words' back]
+const GO = [
+  [[17.6, .5, 'Planner'], [20.6, 1, 'Plan ready'], [21.6, 1.5, 'Builder'], [24.4, 2.5, 'Two reviews'], [25.8, 1.6, '2 problems', 'var(--j4)'], [27.2, 3.5, 'Pull request #41'], [29.4, 4.5, 'Verifier'], [30.6, 5, 'Matches the plan', 'var(--j2)']],
+  [[20.8, .5, 'Planner'], [24.2, 1.5, 'Builder'], [27, 2.5, 'Two reviews'], [28.4, 3.5, 'Pull request #42'], [29.8, 4.5, 'Verifier'], [31, 5, 'Matches the plan', 'var(--j2)']],
+  [[22.8, .5, 'Planner'], [26, 1.5, 'Builder'], [28.2, 2.5, 'One review'], [29.8, 3.5, 'Pull request #43'], [31.2, 4, 'Small and safe: ready', 'var(--j2)']],
+  [[17.9, .5, 'Planner'], [21.4, .5, 'Needs your answer', 'var(--y)']],
+];
+GO.forEach((steps, i) => {
+  const y = 204 + i * 76, d = put('dot', String(i + 1), run, 30, y + 9); d.style.setProperty('--j', `var(--j${i + 1})`); enter(d, 15.4 + i * .1);
+  enter(put('t b', JOBS[i], run, 88, y + 14, 'font-size:27px'), 15.4 + i * .1);
+  const lane = put('', '', run, 420, y, `width:${W}px;height:62px;border-radius:8px;background:#2a2c2d;overflow:hidden`); enter(lane, 15.6 + i * .1);
+  const fill = put('', '', lane, 0, 0, `width:100%;height:100%;transform-origin:0 50%;background:var(--j${i + 1})`);
+  move(fill, 'transform', 'scaleX(0)', steps.map(([t, n]) => [t, t + .9, `scaleX(${n / 5})`]), MOVE);
+  for (let n = 1; n < 5; n++) put('', '', lane, n * S - 1, 0, 'width:2px;height:100%;background:#111213');
+  steps.forEach(([t, n, text, back], k) => {
+    const x = Math.min(420 + n * S + 12, 1116 - 24 - text.length * 12.6), px = n >= 3.4 ? 420 + n * S - 24 - text.length * 12.8 - 12 : x;
+    const end = k + 1 < steps.length ? steps[k + 1][0] : 33.2, p = put('pill', text, run, px, y + 11, `font-size:23px;padding:11px 14px 7px;color:var(--ink);background:${back || '#fff'};box-shadow:0 0 0 3px #111213`);
+    show(p, t + .25, end); move(p, 'scale', '.8', [[t + .25, t + .55, '1']]);
+  });
+});
+
+/* One pull request */
+const pr = win('Pull request #41', 32.4, 38, 'paper');
+put('t b', 'Fix invoice rounding', pr, 30, 74, 'font-size:44px;letter-spacing:-.03em');
+['Total is off by a cent', 'Tax rounds twice', 'Refund total is wrong'].forEach((c, i) => {
+  const y = 156 + i * 58; enter(put('', '', pr, 32, y + 8, `width:18px;height:18px;border-radius:50%;background:${INK[0]}`), 33.5 + i * .3); enter(put('t', c, pr, 70, y, 'font-weight:600'), 33.5 + i * .3);
+});
+enter(put('t dim', '3 commits, one for each issue', pr, 70, 330), 34.4);
+['Checks passed', 'Two reviews passed', 'Review comments answered', 'Matches the plan'].forEach((c, i) => { enter(put('tick', '', pr, 640, 156 + i * 58), 34.8 + i * .3); enter(put('t', c, pr, 692, 156 + i * 58, 'font-weight:600'), 34.8 + i * .3); });
+put('rule', '', pr, 30, 392, 'right:30px'); enter(put('t b', 'Decisions for the owner', pr, 30, 410), 36.1); enter(put('t', 'Round the tax on the sum. The other option: on each line.', pr, 30, 450), 36.1);
+
+/* The summary */
+const DONE = '#bfe8cf', sum = win('reports/SUMMARY.md', 38, 43.6, 'paper');
+JOBS.forEach((name, i) => {
+  const y = 82 + i * 108, a = 38.8 + i * .3, d = put('dot', String(i + 1), sum, 30, y + 4); d.style.setProperty('--j', INK[i]); enter(d, a);
+  enter(put('t b', name, sum, 100, y + 4, 'font-size:35px'), a); enter(put('t dim', i === 3 ? 'Delete legacy_id? It cannot be undone.' : 'Pull request #' + (41 + i), sum, 100, y + 48), a);
+  enter(put('pill' + (i === 3 ? ' you' : ''), i === 3 ? 'Needs your answer' : 'Ready to merge', sum, 850, y + 12, i === 3 ? '' : 'background:' + DONE), a); if (i < 3) put('rule', '', sum, 30, y + 96, 'right:30px');
+});
+
+/* The merges */
+const land = win('Claude Code', 43.6, 53.4);
+type('/ba-orchestration-land', land, 74, 44.5);
+[41, 42, 43].forEach((n, i) => {
+  const y = 180 + i * 104, a = 46.2 + i * 2; enter(put('t b', `Merge #${n}, ${JOBS[i]}?`, land, 34, y + 8, 'font-size:33px'), a);
+  const y1 = put('pill you', 'yes', land, 700, y + 4, 'font-size:30px'); show(y1, a + .7); move(y1, 'scale', '.5', [[a + .7, a + 1, '1.15'], [a + 1, a + 1.2, '1']]);
+  enter(put('tick', '', land, 860, y + 9), a + 1.3); enter(put('t b', 'Merged', land, 910, y + 8, 'font-size:33px;color:var(--j2)'), a + 1.3);
+});
+
+wall('Nine issues.<br>Three merges.<br>One question.', 53.4, 0);
+</script>
+</body>
+</html>

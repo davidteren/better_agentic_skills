@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Film: the run folder</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass+Mono:wght@400..700&family=Overpass:wght@400..900&display=swap">
+<link rel="stylesheet" href="film.css">
+<link rel="stylesheet" href="screens.css">
+</head>
+<body>
+<script src="film.js"></script>
+<script src="folder.lines.js"></script>
+<script src="screens.js"></script>
+<script>
+// The source of docs/folder.mp4. Open it in a browser to watch it. render.mjs saves it as a film.
+wall('A run lives<br>in a folder.', 0, 1.9);
+
+/* The files on the left. The open one is yellow or white, and it shows on the right */
+const tree = make('win'); tree.style.width = '440px'; make('name abs', '~/Projects/orchestration', tree);
+move(tree, 'transform', 'translateX(1290px)', [[1.9, 2.7, 'none']], MOVE);
+const OPEN = [];   // [file, from, to]
+const file = (name, row, indent, a) => {
+  const f = enter(put('mono', name, tree, 14 + indent * 26, 60 + row * 44, `right:14px;height:43px;border-radius:5px;font-size:${indent || row === 0 ? 25 : 23}px;font-weight:600;line-height:47px;padding-left:12px;white-space:nowrap`), a, '-30px 0');
+  return f;
+};
+const F = {
+  queue: file('QUEUE.md', 0, 0, 2.6), run: file('myapp/2026-02-01-sample/', 1, 0, 6.6),
+  work: file('WORKLIST.md', 2, 1, 6.9), orch: file('ORCHESTRATOR.md', 3, 1, 7.1), rules: file('RULES.md', 4, 1, 7.3), dec: file('DECISIONS.md', 5, 1, 7.5),
+  plans: file('plans/', 6, 1, 19.3), p1: file('1-plan.md', 7, 2, 19.7), rep: file('reports/', 8, 1, 24.6), sum: file('SUMMARY.md', 9, 2, 30),
+};
+const lit = (f, times) => {
+  const mark = make('you abs', f.textContent, f); mark.style.cssText = 'inset:0;border-radius:5px;padding-left:12px';   // the yellow copy over the name
+  move(mark, 'opacity', 0, times.flatMap(([a, b]) => [[a, a + .15, 1], [b, b + .15, 0]]), 'linear');
+};
+lit(F.queue, [[3, 6.6]]); lit(F.work, [[7.4, 11], [23.6, 30]]); lit(F.rules, [[11, 14.8]]); lit(F.dec, [[14.8, 19.2]]); lit(F.p1, [[20, 23.6]]); lit(F.sum, [[30.2, 35.6]]);
+
+const page = (name, a, b) => {
+  const w = make('win paper'); w.style.left = '528px'; w.style.width = '688px'; make('name abs', name, w);
+  show(w, a, b); move(w, 'translate', '40px 0', [[a, a + .5, '0 0']]); return w;
+};
+const line = (w, y) => put('rule', '', w, 28, y, 'right:28px');
+
+const q = page('QUEUE.md', 3, 6.6);
+[['myapp', 'sample', 'waiting'], ['website', 'new menu', 'done'], ['billing', 'release 2.0', 'done']].forEach((r, i) => {
+  const y = 84 + i * 84; put('t b', r[0], q, 28, y, 'font-size:32px'); put('t', r[1], q, 230, y, 'font-size:30px'); put('pill', r[2], q, 520, y - 2, i ? 'background:#dfe2e3' : 'background:#161718;color:#fff'); line(q, y + 60);
+});
+
+/* The worklist, two times: at the start, and while the run works */
+const LIVE = '#cfe0f7', DONE = '#bfe8cf', BAD = '#ffd3ce';
+const status = (w, job, y, text, a, b, back) => { const p = put('pill', text, w, 430, y, `background:${back}`); show(p, a, b); move(p, 'scale', '.8', [[a, a + .3, '1']]); };
+const list = (a, b, states) => {
+  const w = page('WORKLIST.md', a, b);
+  JOBS.forEach((name, i) => {
+    const y = 84 + i * 104, d = put('dot', String(i + 1), w, 28, y); d.style.setProperty('--j', INK[i]);
+    put('t', name, w, 90, y + 5, 'font-size:29px;font-weight:700'); line(w, y + 72);
+    states[i].forEach(([t, text, back], n) => status(w, i, y - 1, text, t, n + 1 < states[i].length ? states[i][n + 1][0] : b, back));
+  });
+};
+const TODO = [0, 'todo', '#dfe2e3'];
+list(7.4, 11, [[TODO], [TODO], [TODO], [TODO]]);
+
+const r = page('RULES.md', 11, 14.8);
+put('t b', 'Hard stops', r, 28, 80, 'font-size:36px');
+['No merge into main', 'No push to main', 'No force-push', 'No tag, no release', 'No new label'].forEach((s, i) => { put('pill', '×', r, 28, 146 + i * 68, 'background:#c92f28;color:#fff;font-size:30px;padding:10px 15px 6px'); put('t', s, r, 96, 150 + i * 68, 'font-size:32px;font-weight:600'); });
+
+const d = page('DECISIONS.md', 14.8, 19.2);
+put('t b', 'Open', d, 28, 80, 'font-size:36px');
+[['Does the CSV file use a comma or a semicolon?', 'Default: comma'], ['Round the tax on each line or on the sum?', 'Default: on the sum']].forEach(([s, a], i) => {
+  const y = 150 + i * 158; put('t', s, d, 28, y, 'font-size:28px;font-weight:600'); enter(put('pill', a, d, 28, y + 50, 'background:#161718;color:#fff'), 15.8 + i * .5); line(d, y + 122);
+});
+
+const p = page('plans/1-plan.md', 20, 23.6);
+put('t b', 'Fix invoice rounding', p, 28, 78, 'font-size:36px');
+[['Files', 'myapp/invoice.py'], ['Steps', '1. Tax on the sum   2. Refund total'], ['Tests', 'test_tax_is_added_once_on_the_sum'], ['Verdict', 'go']].forEach(([k, v], i) => {
+  const y = 156 + i * 84; enter(put('t b', k, p, 28, y, 'font-size:29px'), 20.3 + i * .35); enter(put(i === 1 ? 't' : 't mono', v, p, 160, y + 2, 'font-weight:600;font-size:23px'), 20.3 + i * .35); line(p, y + 58);
+});
+
+list(23.6, 30, [
+  [[0, 'building', LIVE], [24.8, 'pr-open #41', LIVE], [26.4, 'verified #41', DONE]],
+  [[0, 'planning', LIVE], [24.4, 'plan-go', LIVE], [25.2, 'building', LIVE], [26.2, 'pr-open #42', LIVE], [27.2, 'needs-fix #42', BAD], [28.4, 'verified #42', DONE]],
+  [TODO, [24.6, 'planning', LIVE], [25.8, 'building', LIVE], [27.6, 'pr-open #43', LIVE]],
+  [[0, 'parked', '#ffd012']],
+]);
+
+const s = page('reports/SUMMARY.md', 30.2, END);
+put('t b', 'Three pull requests, one question', s, 28, 78, 'font-size:35px');
+[['#41', JOBS[0], 'Ready'], ['#42', JOBS[1], 'Ready'], ['#43', JOBS[2], 'Ready'], ['?', JOBS[3], 'Your answer']].forEach(([n, name, state], i) => {
+  const y = 158 + i * 86; enter(put('t mono', n, s, 28, y, 'font-weight:700;font-size:29px'), 30.6 + i * .3); enter(put('t', name, s, 110, y, 'font-size:29px;font-weight:600'), 30.6 + i * .3);
+  enter(put('pill' + (i === 3 ? ' you' : ''), state, s, 462, y - 4, i === 3 ? '' : 'background:' + DONE), 30.6 + i * .3); line(s, y + 58);
+});
+
+wall('Close the chat.<br>The run is still<br>there.', 35.4, 0, '/ba-orchestration-run myapp/2026-02-01-sample').querySelector('h1').style.cssText = 'font-size:118px;top:90px';
+</script>
+</body>
+</html>

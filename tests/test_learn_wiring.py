@@ -126,7 +126,7 @@ class LearnCloseTest(unittest.TestCase):
 
 class LearnDocsTest(unittest.TestCase):
     DOCS = [ROOT / "ORCHESTRATION.md", PLUGIN / "docs" / "README.md", PLUGIN / "docs" / "IMPROVEMENTS.md",
-            ROOT / "docs" / "index.html"]
+            ROOT / "docs" / "orchestration.html"]
 
     def test_the_docs_describe_the_step_without_the_coming_label(self):
         for path in self.DOCS:

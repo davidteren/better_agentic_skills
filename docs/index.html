@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Better agentic skills: hand Claude Code a whole batch of work</title>
-<meta name="description" content="A Claude Code plugin. One orchestrator session plans a batch of work on the strongest model, builds it on a cheaper one, checks it and opens the pull requests. You give one go-ahead and read one summary.">
+<title>Better agentic skills: plugins for Claude Code</title>
+<meta name="description" content="Three plugins for Claude Code: orchestrated runs for a list of issues, project setup for agents, and daily utilities. Each one works without the others.">
 <meta name="color-scheme" content="dark light">
 <script>
   // Set the theme before the first paint. The viewer's choice wins over the system setting.
@@ -18,6 +18,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Overpass+Mono:wght@400..700&family=Overpass:wght@400..900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="site.css">
+<script>
+  // These sections moved to the orchestration page. An old link still finds them.
+  if (/^#(how|why|stops|with|status)$/.test(location.hash)) location.replace('orchestration.html' + location.hash);
+</script>
 </head>
 <body>
 
@@ -25,11 +29,10 @@
   <div class="wrap">
     <a class="brand" href="index.html"><span><svg class="i" aria-hidden="true"><use href="icons.svg#arrow"/></svg></span>better agentic skills</a>
     <nav aria-label="Main">
-      <a href="index.html#how">How it works</a>
-      <a href="blueprint.html">See a run</a>
-      <a href="index.html#project">Prepare a project</a>
+      <a href="orchestration.html">Orchestration</a>
+      <a href="index.html#project">Project setup</a>
+      <a href="index.html#utils">Utilities</a>
       <a href="index.html#install">Install</a>
-      <a href="index.html#status">Limits</a>
       <a href="https://github.com/davidteren/better_agentic_skills">GitHub</a>
     </nav>
     <button class="theme" id="theme" type="button"><svg class="i" aria-hidden="true"><use href="icons.svg#theme"/></svg><span id="theme-label">Light</span></button>
@@ -37,112 +40,52 @@
 </header>
 
 <main id="top">
-  <div class="hero">
+  <div class="hero plain">
     <div class="wrap">
       <div class="top">
-        <h1>One go&#8209;ahead. One summary.</h1>
+        <h1>Better agentic skills</h1>
         <div>
-          <p>Hand Claude Code a whole list of issues. It groups the ones that change the same code, so you get fewer pull requests. It plans, builds and reviews each group. You read one page and decide what to merge.</p>
-          <div class="actions">
-            <a class="btn" href="#install">Install the plugin <svg class="i" aria-hidden="true"><use href="icons.svg#down"/></svg></a>
-            <a href="blueprint.html">Step through a run</a>
-          </div>
+          <p>Three plugins for Claude Code. Each one works without the others, so install only what you need.</p>
+          <div class="actions"><a class="btn" href="#install">Install a plugin <svg class="i" aria-hidden="true"><use href="icons.svg#down"/></svg></a></div>
         </div>
       </div>
-      <figure class="film">
-        <video src="run.mp4" poster="run.jpg" controls muted playsinline preload="metadata" aria-label="Promo film with two voices: nine issues become four jobs. Three of them become pull requests, and one waits for your answer."><track kind="captions" src="run.vtt" srclang="en" label="English"></video>
-        <figcaption><button class="btn" id="sound" type="button">Play with sound</button> <span>One minute, with voices and music made with AI. <a href="blueprint.html#inside">The longer film</a> follows one job through every step.</span></figcaption>
-      </figure>
+      <ul class="plugins">
+        <li><a href="#orchestration"><b>Orchestration</b><span>Hand over a list of issues, and come back to pull requests.</span><code>ba-orchestration</code></a></li>
+        <li><a href="#project"><b>Project setup</b><span>Get one project ready, so agents can run it and check it.</span><code>ba-project</code></a></li>
+        <li><a href="#utils"><b>Utilities</b><span>Small skills for daily work. The first one ends a session.</span><code>ba-utils</code></a></li>
+      </ul>
     </div>
   </div>
 
-  <section id="how">
+  <section id="orchestration">
     <div class="wrap">
       <div class="head">
-        <h2>A strong model plans. A cheaper one builds.</h2>
-        <p>A run has four steps, and the yellow ones are yours. <code>ba-orchestration</code> does the rest: one session, the orchestrator, starts a helper for each piece of work. It never merges into your main branch by default.</p>
+        <h2>Orchestration</h2>
+        <p>For a release, a label or a list of issues. One session plans the work on a strong model, builds it on a cheaper one, and opens the pull requests. You decide what merges.</p>
       </div>
-
-      <ol class="steps">
-        <li class="you">
-          <h3>Prepare</h3>
-          <p>The prepare skill groups the issues that change the same code. Each group is one job. It sets the order, picks a model and an effort level for each job, and writes a run folder.</p>
-          <p class="who"><code>/ba-orchestration-prepare</code></p>
-        </li>
-        <li>
-          <h3>Run</h3>
-          <p>You start the run in a new session. It plans each job, builds it in its own worktree, opens the pull request and answers the review bots. It does not stop to ask.</p>
-          <p class="who"><code>/ba-orchestration-run</code></p>
-        </li>
-        <li>
-          <h3>Check in</h3>
-          <p>You do not need to watch. When you want to know, the status skill shows every run from any folder: healthy, problem, or needs you.</p>
-          <p class="who"><code>/ba-orchestration-status</code></p>
-        </li>
-        <li class="you">
-          <h3>Review and merge</h3>
-          <p>One summary lists each pull request and each choice the run took, with the other option. Change what you want, then merge.</p>
-          <p class="who"><code>reports/SUMMARY.md</code></p>
-        </li>
-      </ol>
-
-      <div class="sub-head">
-        <h3>Nine issues, four pull requests</h3>
-        <p>Give it a label, a milestone or a list of issues. Issues that change the same code become one job. One job is one branch and one pull request, with one commit for each issue. You see the groups before the run starts.</p>
-      </div>
-      <div class="piles">
-        <p aria-hidden="true"><span>Your issues</span><span>One pull request each</span></p>
-        <ol>
-          <li style="--j: var(--j1)"><ul><li>Total is off by a cent</li><li>Tax rounds twice</li><li>Refund total is wrong</li></ul><strong><span class="num">1</span>Fix invoice rounding</strong></li>
-          <li style="--j: var(--j2)"><ul><li>Export as CSV</li><li>Export needs dates</li><li>Pick export columns</li></ul><strong><span class="num">2</span>Add a CSV export</strong></li>
-          <li style="--j: var(--j3)"><ul><li>Typo in the help</li><li>Help link is old</li></ul><strong><span class="num">3</span>Reword the help text</strong></li>
-          <li style="--j: var(--j4)"><ul><li>Drop legacy_id</li></ul><strong><span class="num">4</span>Delete an old column</strong></li>
-        </ol>
-      </div>
-      <p class="dim after">Do you want only one pull request for the full run? Choose an integration branch when you prepare it. The jobs merge into that branch, and you land one pull request into main.</p>
-
-      <div class="sub-head">
-        <h3>Who does what</h3>
-        <p>Each helper is an agent file in the plugin, with a model, an effort level and a cap on turns. The models are defaults. You can change them for each group.</p>
-      </div>
-      <div class="scroll" tabindex="0" role="region" aria-label="Who does what table">
-        <table class="table">
-          <thead><tr><th>Role</th><th>Default model</th><th>Turn cap</th><th>What it does</th></tr></thead>
-          <tbody>
-            <tr><td><svg class="i" aria-hidden="true"><use href="icons.svg#orchestrator"/></svg>Orchestrator</td><td data-h="Default model">one tier below strongest, medium</td><td data-h="Turn cap">none</td><td>Starts the helpers, tracks the state, runs two of the reviews and opens the pull requests. It is the session you start.</td></tr>
-            <tr><td><svg class="i" aria-hidden="true"><use href="icons.svg#planner"/></svg>Planner</td><td data-h="Default model">strongest, high</td><td data-h="Turn cap">90</td><td>Finds the code, reproduces each defect, and writes a plan a cheaper model can build from. It gives one recommendation for every choice.</td></tr>
-            <tr><td><svg class="i" aria-hidden="true"><use href="icons.svg#builder"/></svg>Builder</td><td data-h="Default model">one tier below strongest, medium</td><td data-h="Turn cap">200</td><td>Builds from the plan, one commit for each item. Runs the tests, fixes what the reviews find, and answers the review bots.</td></tr>
-            <tr><td><svg class="i" aria-hidden="true"><use href="icons.svg#verifier"/></svg>Verifier</td><td data-h="Default model">middle tier, medium</td><td data-h="Turn cap">40</td><td>Reads the pull request with a fresh context and checks it against the plan, file by file.</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="sub-head">
-        <h3>A run lives in a folder, not in a chat</h3>
-        <p>The run folder is outside your repository, so nothing from a run lands in your code. A run that stops can resume from these files alone. The default place is <code>~/Projects/orchestration</code>. The setup skill can put it anywhere, such as on your desktop.</p>
-      </div>
-      <ul class="tree">
-        <li><code>~/Projects/orchestration/myapp/2026-02-01-sample/</code></li>
-        <li><code>WORKLIST.md</code><span>The one status table: groups, items, models, plan state, pull requests.</span></li>
-        <li><code>ORCHESTRATOR.md</code><span>How this run works, and the one command that starts or resumes it.</span></li>
-        <li><code>RULES.md</code><span>The rules for every planner, builder and verifier, and the hard stops.</span></li>
-        <li><code>DECISIONS.md</code><span>Open questions with a default each, and the choices the run took.</span></li>
-        <li><code>HANDOFF.md</code><span>For a new session: where the run is, the steps left, and the line to paste. The orchestrator keeps it current, unless <code>handoff</code> is <code>false</code>.</span></li>
-        <li><code>plans/</code><span>One plan per group, with the model that wrote it.</span></li>
-        <li><code>briefs/</code><span>One brief per helper: objective, output, tools, limits, stop rule.</span></li>
-        <li><code>returns/</code><span>One hand-back record per helper. A script checks each record.</span></li>
-        <li><code>reports/</code><span>The group reports, the summary for you, and a retro for the next run. The summary also holds the proposed improvements that the run learned from its reviews.</span></li>
-          <li><code>learn/</code><span>The lessons of the run: the findings that repeat, one proposal for each, and the drafts. Nothing is posted without your yes.</span></li>
-        <li><code>runs.jsonl</code><span>One line per helper: model, effort, tools used, pull request, cost.</span></li>
-      </ul>
+      <dl class="lines">
+        <div>
+          <dt>Before a run</dt>
+          <dd><p><code>/ba-orchestration-setup</code> Chooses where run folders go and what agents may do in a project.</p><p><code>/ba-orchestration-prepare</code> Groups the issues, picks a model for each group, and writes the run folder.</p></dd>
+        </div>
+        <div>
+          <dt>During a run</dt>
+          <dd><p><code>/ba-orchestration-run</code> Plans, builds, reviews and opens the pull requests.</p><p><code>/ba-orchestration-status</code> Shows every run: healthy, problem, or needs you.</p><p><code>/ba-orchestration-gate</code> Runs the reviews on one commit and records the result. It also works outside a run.</p></dd>
+        </div>
+        <div>
+          <dt>After a run</dt>
+          <dd><p><code>/ba-orchestration-land</code> Merges the pull requests in order, each one only on your typed yes.</p><p><code>/ba-orchestration-learn</code> Finds what the reviews found more than one time, and proposes a lasting fix.</p></dd>
+        </div>
+      </dl>
+      <p class="go"><a class="btn" href="orchestration.html">How orchestration works <svg class="i" aria-hidden="true"><use href="icons.svg#arrow"/></svg></a> <a href="blueprint.html">See a run in one minute</a></p>
     </div>
   </section>
 
   <section id="project" class="alt">
     <div class="wrap">
       <div class="head">
-        <h2>Is your project ready for agents?</h2>
-        <p>Another plugin, <code>ba-project</code>, sets up one project so that agents can work in it. It works on its own. You start each skill by hand, and you review what it wrote.</p>
+        <h2>Project setup</h2>
+        <p>Is your project ready for agents? <code>ba-project</code> sets up one project so that they can work in it. You start each skill by hand, and you review what it wrote.</p>
       </div>
       <dl class="lines">
         <div>
@@ -161,109 +104,16 @@
     </div>
   </section>
 
-  <section id="why">
+  <section id="utils">
     <div class="wrap">
       <div class="head">
-        <h2>Less of your attention. The same review bar.</h2>
-        <p>The plugin came out of a review of one developer's own coding-agent sessions. It fixes what that review found: too many stops, the costly model used for routine work, and rules that lived only in prose.</p>
+        <h2>Utilities</h2>
+        <p>Small skills that you use every day, in any project. They are in the plugin <code>ba-utils</code>, which starts with one skill.</p>
       </div>
       <dl class="lines">
         <div>
-          <dt>Fewer stops</dt>
-          <dd>
-            <p>A run never stops to ask. It takes the planner's recommendation and writes each choice, with the other option, under "Decisions" in the pull request. You change what you want before the merge.</p>
-            <p class="dim">In the author's sessions, 23% of typed prompts were "continue" or "yes".</p>
-          </dd>
-        </div>
-        <div>
-          <dt>Lower cost</dt>
-          <dd>
-            <p>The strongest model plans. Its plan holds enough detail for a cheaper model: the files, the order of commits, the tests to write. The cheaper model builds from it, and the main session stays small because helpers return only a few lines.</p>
-          </dd>
-        </div>
-        <div>
-          <dt>The same quality</dt>
-          <dd>
-            <p>Every pull request still passes the full gate, unless you skip a review on purpose: the local tests, a code review, a review against the plan, a third review that loops until it is clean, and a verifier that did not write the code.</p>
-          </dd>
-        </div>
-        <div>
-          <dt>Rules that are code</dt>
-          <dd>
-            <p>A script refuses a helper's record that skips a review without a reason. A turn cap ends a helper that loops, and a round cap ends a review that does not converge.</p>
-          </dd>
-        </div>
-        <div>
-          <dt>A record of every run</dt>
-          <dd>
-            <p>Each plan and report names the model that made it. Each helper records the tools it used and what it cost. The last step of a run writes what to do better next time.</p>
-          </dd>
-        </div>
-      </dl>
-    </div>
-  </section>
-
-  <section id="stops" class="alt">
-    <div class="wrap">
-      <div class="head">
-        <h2>What a run will not do.</h2>
-        <p>Every run has the hard stops below in its <code>RULES.md</code>. Every agent in the run follows them. They are rules, not a technical block.</p>
-      </div>
-      <div class="scroll" tabindex="0" role="region" aria-label="Hard stops table">
-        <table class="table">
-          <thead><tr><th>Hard stop</th><th>Switch</th><th>What it covers</th></tr></thead>
-          <tbody>
-            <tr><td>No merge into main</td><td data-h="Switch">allow_merge_main</td><td>Merging a pull request into the main branch. By default, only a run with an integration branch merges, and only into that branch.</td></tr>
-            <tr><td>No push to main</td><td data-h="Switch">allow_push_main</td><td>A push to the main branch.</td></tr>
-            <tr><td>No force-push</td><td data-h="Switch">allow_force_push</td><td>Any force-push, such as <code>--force</code> or <code>--force-with-lease</code>.</td></tr>
-            <tr><td>No tag</td><td data-h="Switch">allow_tags</td><td>Creating, changing, deleting or pushing a tag.</td></tr>
-            <tr><td>No release</td><td data-h="Switch">allow_releases</td><td>Creating, changing or deleting a release.</td></tr>
-            <tr><td>No new labels</td><td data-h="Switch">allow_new_labels</td><td>Creating a new label.</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="note">
-        <p><strong>To enforce the branch stops for real, protect the branch on GitHub.</strong> Branch protection or a ruleset can refuse a direct push, a force-push or a merge without review. A tag ruleset covers tags. Releases and labels have no such control. Deny rules in your Claude Code settings can add another layer.</p>
-        <p><strong>A project can allow some stops.</strong> On a greenfield project you may want agents to push to main and merge their own pull requests. Set <code>allow_push_main</code> and <code>allow_merge_main</code> in the project's <code>.ba-orchestration.yml</code>. The prepare skill writes the relaxed rule into the run's <code>RULES.md</code>.</p>
-        <p>The full list and every switch are in the <a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/README.md#hard-stops">plugin README</a>.</p>
-      </div>
-    </div>
-  </section>
-
-  <section id="with">
-    <div class="wrap">
-      <div class="head">
-        <h2>Install these with it.</h2>
-        <p>A run calls review skills and a code search tool from other projects. A run can go on without one: you name it in the run's decisions file, and the run records that review as skipped. Install all four for the best results, because each one catches a different kind of mistake.</p>
-      </div>
-      <dl class="lines">
-        <div>
-          <dt><a href="https://github.com/EveryInc/compound-engineering-plugin">Compound Engineering</a><small>Claude Code plugin, by Every</small></dt>
-          <dd>
-            <p>Gives <code>/ce-code-review</code>, the first review of each pull request. It looks for bugs, regressions and missing tests, with several reviewers that each read the change from one angle.</p>
-            <p class="dim">Without it: no code review before the pull request opens.</p>
-          </dd>
-        </div>
-        <div>
-          <dt><a href="https://github.com/davidteren/expectation-fit">Expectation Fit</a><small>Claude Code plugin</small></dt>
-          <dd>
-            <p>Gives <code>/fit-plan-assist</code> and <code>/fit-validate-plan</code> for the planner, and <code>/fit-review</code> for the built code. It looks for surprise: code that does not behave the way its name, the plan or the project's conventions say.</p>
-            <p class="dim">Without it: plans are not validated, and the code is not checked against the plan's intent.</p>
-          </dd>
-        </div>
-        <div>
-          <dt><a href="https://cubic.dev">cubic</a><small>Command-line tool and review service</small></dt>
-          <dd>
-            <p>Gives the <code>cubic review</code> command and the <code>/cubic-loop</code> skill. It is a third review that runs on your computer before each push, and loops until it is clean.</p>
-            <p class="dim">Without it: one less independent review. cubic is a paid service with its own terms.</p>
-          </dd>
-        </div>
-        <div>
-          <dt>A context retrieval tool<small>For example <a href="https://www.augmentcode.com">Augment</a>, as an MCP server</small></dt>
-          <dd>
-            <p>A planner must find the code that an issue is about. A tool that searches code by meaning finds it in fewer steps than exact search, and finds code that uses other words than the issue. The plugin's check looks for an MCP server named <code>auggie</code>, <code>augment</code> or <code>auggie-mcp</code>. Another MCP server that does the same job works too, and the check only warns about it.</p>
-            <p class="dim">Without it: helpers use exact search (<code>grep</code>, <code>rg</code>). Plans take longer and can miss code.</p>
-          </dd>
+          <dt>"I am done for today."</dt>
+          <dd><p><code>/ba-utils:ba-session-end</code> Closes out unfinished work, saves memory, records the cost, names the session, and archives it in the desktop app.</p></dd>
         </div>
       </dl>
     </div>
@@ -272,77 +122,22 @@
   <section id="install" class="alt">
     <div class="wrap">
       <div class="head">
-        <h2>Start with one small batch.</h2>
-        <p>You need Claude Code on macOS or Linux, <code>git</code>, a signed-in GitHub <code>gh</code> command and Python 3.9 or later. A run uses many tokens, so choose two or three small issues in one repository for the first run.</p>
+        <h2>Install</h2>
+        <p>You need Claude Code with plugin support. Add the marketplace one time, then install the plugins that you want. Start a new session after that, so it loads them.</p>
       </div>
       <div class="install">
         <div>
-          <p class="label">Add the marketplace and the plugin</p>
-          <div class="cmd"><pre><code><span class="p">$ </span>claude plugin marketplace add davidteren/better_agentic_skills
-<span class="p">$ </span>claude plugin install ba-orchestration@better-agentic-skills</code></pre></div>
-
-          <p class="label">Add the two review plugins</p>
-          <div class="cmd"><pre><code><span class="p">$ </span>claude plugin marketplace add EveryInc/compound-engineering-plugin
-<span class="p">$ </span>claude plugin install compound-engineering@compound-engineering-plugin
-<span class="p">$ </span>claude plugin marketplace add davidteren/expectation-fit
-<span class="p">$ </span>claude plugin install expectation-fit@expectation-fit-marketplace</code></pre></div>
-
-          <p class="label">Add <a href="https://cubic.dev">cubic</a>, sign in, then add its skill</p>
-          <div class="cmd"><pre><code><span class="p">$ </span>curl -fsSL https://cubic.dev/install | bash
-<span class="p">$ </span>cubic auth
-<span class="p">$ </span>cubic setup</code></pre></div>
-
-          <p class="label">Add a context retrieval tool. For Augment, install its <code>auggie</code> command first</p>
-          <div class="cmd"><pre><code><span class="p">$ </span>claude mcp add-json auggie --scope user '{"type":"stdio","command":"auggie","args":["--mcp"]}'</code></pre></div>
-
-          <p class="label">Set up. <code>/ba-orchestration-setup</code> writes the user file, and a project file when you want one. Short examples; edit them by hand at any time</p>
-          <div class="cmd"><pre><code># ~/.config/ba-orchestration/config.yml
-orchestration_folder: ~/Desktop/orchestration
-# HANDOFF.md in each run folder is on by default. Remove the # below to turn it off:
-# handoff: false
-
-# .ba-orchestration.yml in your project, kept out of git
-# Only for a greenfield project: agents may push to main and merge into it
-allow_push_main: true
-allow_merge_main: true</code></pre></div>
-
-          <p class="label">Also in this marketplace: <code>ba-project</code>. It writes a <code>verify</code> skill for your project from steps that ran, drafts its product, design and threat model documents, and proposes scheduled maintenance tasks. It works without the other plugins</p>
+          <p class="label">Add the marketplace</p>
+          <div class="cmd"><pre><code><span class="p">$ </span>claude plugin marketplace add davidteren/better_agentic_skills</code></pre></div>
+          <p class="label">Orchestration. It also needs review tools: <a href="orchestration.html#install">see its setup</a></p>
+          <div class="cmd"><pre><code><span class="p">$ </span>claude plugin install ba-orchestration@better-agentic-skills</code></pre></div>
+        </div>
+        <div>
+          <p class="label">Project setup</p>
           <div class="cmd"><pre><code><span class="p">$ </span>claude plugin install ba-project@better-agentic-skills</code></pre></div>
-
-          <p class="label">And <code>ba-utils</code>, for daily work. Its first skill ends a session: it closes out unfinished work, saves memory and records the cost</p>
+          <p class="label">Utilities</p>
           <div class="cmd"><pre><code><span class="p">$ </span>claude plugin install ba-utils@better-agentic-skills</code></pre></div>
         </div>
-
-        <div>
-          <h3>Your first run</h3>
-          <ol class="first">
-            <li><div><p>Start a new Claude Code session in your repository, so it loads the plugins.</p></div></li>
-            <li><div><p>Run <code>/ba-orchestration-setup</code>. Choose where run folders go and what this project allows during a run.</p><p class="dim">Runs use many sessions in many worktrees, so they share one folder outside every repository. Every hard stop applies unless you relax it in the project file.</p></div></li>
-            <li><div><p>Run <code>/ba-orchestration-prepare</code> and name the goal: a label, a milestone or a list of issues.</p><p class="dim">It checks what is installed. A missing item comes with its install command.</p></div></li>
-            <li><div><p>Read the run folder it wrote. Answer the open decisions in <code>DECISIONS.md</code>, or leave the defaults.</p></div></li>
-            <li><div><p>Start a new session with the start command it printed.</p></div></li>
-            <li><div><p>Come back to <code>reports/SUMMARY.md</code>. Review, change, merge. The land skill (<code>/ba-orchestration-land</code>) does the merges with you, one at a time, and only on your typed yes.</p></div></li>
-          </ol>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section id="status">
-    <div class="wrap">
-      <div class="head">
-        <h2>Where it stands.</h2>
-        <p>This is early work, and it says so. Each known limit is written down, here and in the repository.</p>
-      </div>
-      <div class="more">
-        <details><summary>Coming: a readiness check for each issue</summary><p>A run never stops to ask, so everything must be known up front. Before a run, the prepare step will rate each issue for enough context to do the work with high confidence. An issue that is not ready stays out, with a list of the facts it needs. <a href="https://github.com/davidteren/better_agentic_skills/issues/23">Issue #23</a> tracks it.</p></details>
-        <details><summary>Each run learns from its reviews</summary><p>Recursive self-improvement is a core part of the plan. At the close of a run, the learn skill (<code>/ba-orchestration-learn</code>) reads the verifier records, the retro and the review threads of each pull request. It finds the findings that repeat and proposes a lasting fix for each: a test, a lint rule, a project rule or a CI or branch-protection check. You accept or reject each one, and nothing is posted without your yes. Call it one more time after the merges.</p></details>
-        <details><summary>Bring your own reviews</summary><p>The three default reviews are a start, not a must. A project can name its own review skills, and its own skill to plan, build, verify or open the pull request. <a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/README.md#stage-skills-and-review-lenses">Stage skills and review lenses</a> has the settings and the limits.</p></details>
-        <details><summary>Built for Claude Code</summary><p>A run sets a model and an effort level for each helper, starts helpers from agent files, and resumes them. These are Claude Code features, so the orchestrator runs in Claude Code only; another agent can still read a run folder or do one job from a brief file.</p></details>
-        <details><summary>Some numbers are still estimates</summary><p>The turn caps of the planner and the builder, and the token budget of the verifier, come from measured runs. The turn cap of the verifier and the other token budgets are still estimates. They change when more runs give data.</p></details>
-        <details><summary>Two reviews run at the top level</summary><p><code>/ce-code-review</code> and <code>/fit-review</code> start their own reviewer agents, and a helper cannot start agents. So the orchestrator runs these two itself, on the builder's last commit. The gate skill (<code>/ba-orchestration-gate</code>) runs the reviews and writes a record for each head commit. In a run that this version prepares, the rules tell the orchestrator to open no pull request until the check of that record passes. No hook enforces this rule.</p></details>
-        <details><summary>Tested most in the desktop app</summary><p>The run and status skills use the Claude desktop app's session tools when they exist. They work in a plain terminal too, with less testing there.</p></details>
-        <details><summary>The paid checks are not run yet</summary><p>The free tests run on every change. A measured run of the verifier on a fixed sample project is planned.</p></details>
       </div>
     </div>
   </section>

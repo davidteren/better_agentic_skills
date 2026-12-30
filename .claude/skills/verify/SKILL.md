@@ -65,7 +65,8 @@ then run the stop step. Open `http://127.0.0.1:<port>/` in the browser.
 2. Click the theme button at the top right. Expect its label to change between "Dark" and "Light", with the colours.
 3. Set the width to 375. Expect no sideways scroll of the page.
 4. Open `/orchestration.html`. Expect the heading "One go-ahead. One summary." (it has a special hyphen, so search for
-   "One summary."). Scroll to the first film. Expect it to play without sound. Click "Play with sound". Expect it to start again
+   "One summary."). Scroll to the first film. Expect it to play with sound if you came from a click on
+   another page of the site, and muted if you opened the address directly. Click "Play with sound". Expect it to start again
    with voices and music. Scroll on: the films about the run folder and the setup play without sound. After a change to the sample run, make the films again with
    `node tools/film/render.mjs <film>` for each film (it needs Node 22, Chrome and ffmpeg; a new sound needs a Mac). After a change to the dialogue, `tools/film/sound.py` must record it first. That costs money: ask the owner.
 5. Open `/blueprint.html`. Expect the first film to play without sound. Click "Next" until the button says "Start again". Expect "12 of 12", and jobs 1, 2 and 3 with

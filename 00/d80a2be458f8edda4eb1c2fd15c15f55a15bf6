@@ -1,0 +1,19 @@
+plugins/ba-utils/skills/ba-session-end/SKILL.md
+  s_6175f37b017864::t_ead526d7e99b3c 65-86,88-91,156-159,232,237-238,270-271
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "00d80a2be458f8edda4eb1c2fd15c15f55a15bf6",
+  "prompts": {},
+  "sessions": {
+    "s_6175f37b017864": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "23476869-0048-47be-9eeb-72159876b4e9",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

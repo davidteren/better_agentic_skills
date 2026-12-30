@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=https://cubic.dev/schema/cubic-repository-config.schema.json
+version: 1
+
+reviews:
+  # Automatic AI reviews are off to save the shared review quota.
+  # Ask for one on a PR with: @cubic-dev-ai review this PR
+  # Later, "@cubic-dev-ai incremental review" covers only the new commits.
+  enabled: false

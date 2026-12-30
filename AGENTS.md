@@ -42,7 +42,9 @@ There is no install step. Scripts and tests use the Python standard library only
 ## Repo rules
 
 - **Pull requests.** Work on a branch and open a pull request into `main`. Never push to `main` directly after the first import. The owner merges.
-- **PR gate.** Before you open a pull request, run the test command above and fix every failure. After it opens, wait for CI and the review bots, then answer every review thread. The owner merges. The owner's own agents also follow his private global PR workflow.
+- **PR gate.** Before you open a pull request, run the test command above and fix every failure. After it opens, wait for CI and the review bots, then answer every review thread. The owner merges.
+- **Light review.** The owner waives the heavy review steps of his private global PR workflow in this repo. A code change gets one `/ce-code-review` before the pull request. A change to docs or config only needs the test command. A local cubic review (`cubic review` or `/cubic-loop` in local mode) is allowed, but not required. `/fit-review` and a second review round after opening run only when the owner asks.
+- **The cubic pull request agent runs on request only.** `cubic.yaml` turns off its automatic reviews, because they use a quota that other repos need. Do not wait for cubic, and do not post a `@cubic-dev-ai` review request unless the owner asks for one on that pull request.
 - **Public repo.** The repo is public. Never change its visibility without the owner's typed yes in chat.
 - **No personal data.** No prompt text, client names, private paths beyond `~/Projects/...`, or secrets. Session data stays in the private `better_agentic` repo.
 - **Skill names.** Every skill of a plugin starts with `ba-`. Orchestration skills start with `ba-orchestration-`. The one exception is the project skill `.claude/skills/verify/`: Claude Code finds it by the name `verify`, and from version 2.1.286 runs it before each commit, except for changes to docs or tests only. An agent file in `plugins/<plugin>/agents/` starts with `ba-`, and its `name` equals the file name.

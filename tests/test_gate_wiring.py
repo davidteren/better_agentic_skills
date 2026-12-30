@@ -173,7 +173,7 @@ class GateWiringTest(unittest.TestCase):
 
     def test_every_copy_of_the_check_rule_asks_for_a_lens_on_that_commit(self):
         # Issue #85: a record that holds only reviews of earlier commits does not pass.
-        copies = [ROOT / "README.md", PLUGIN / "README.md", PLUGIN / "docs" / "FILES.md",
+        copies = [ROOT / "ORCHESTRATION.md", PLUGIN / "README.md", PLUGIN / "docs" / "FILES.md",
                   PLUGIN / "scripts" / "gate_record.py", GATE, RULES]
         for path in copies:
             with self.subTest(path=path.name):

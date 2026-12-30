@@ -955,7 +955,7 @@ class RuleTest(unittest.TestCase):
         self.assertIn("`resources.py` (", files)
         self.assertIn("| `resources/` |", (P / "docs" / "README.md").read_text(encoding="utf-8"))
         self.assertIn("| Script | `scripts/resources.py` |", (P / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("- `resources.py`: ", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("- `resources.py`: ", (ROOT / "ORCHESTRATION.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

@@ -37,7 +37,7 @@ class ProjectSkillTest(unittest.TestCase):
                 self.assertIn("disable-model-invocation: true", skill(name)[0].splitlines())
                 self.assertIn("/ba-project:" + name, (PLUGIN / "README.md").read_text())
                 self.assertIn("`%s`" % name, (PLUGIN / "CHANGELOG.md").read_text())
-                self.assertIn("ba-project:" + name, (ROOT / "README.md").read_text())
+                self.assertIn("ba-project:" + name, (ROOT / "UTILITIES.md").read_text())
 
     def test_verify_rules(self):
         self.assert_rules("ba-project-verify", [

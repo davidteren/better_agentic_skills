@@ -22,7 +22,8 @@ LEGACY_FILES = {PLUGIN / "scripts" / "run_snapshot.py", PLUGIN / "scripts" / "ha
 
 
 def text_files():
-    for folder in (PLUGIN, ROOT / "evals", ROOT / "tests" / "fixtures"):
+    yield from (ROOT / "ORCHESTRATION.md", ROOT / "UTILITIES.md")
+    for folder in (ROOT / "plugins", ROOT / "evals", ROOT / "tests" / "fixtures"):
         for path in sorted(folder.rglob("*")):
             if path.is_file() and path.suffix in SUFFIXES and "__pycache__" not in path.parts:
                 yield path
@@ -48,7 +49,7 @@ class OwnerNameTest(unittest.TestCase):
     def test_the_name_is_gone(self):
         hits = []
         for path in text_files():
-            if path == PLUGIN / "LICENSE":  # the copyright line
+            if path.name == "LICENSE":  # the copyright line
                 continue
             for number, line in enumerate(read(path).splitlines(), 1):
                 if NAME.search(line) and not (path in LEGACY_FILES and line.startswith("LEGACY_")):

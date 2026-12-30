@@ -558,7 +558,9 @@ class PlanCheckTest(LearnCase):
                 ("Write to sam@example.com.client.io.", "an email address", "sam"),
                 ("echo x >/home/sam/log", "a home path", "sam"), ("/mnt/c/Users/sam/x", "a home path", "sam"),
                 (r"C:\\Users\\sam", "a home path", "sam"), ("_sam@client.com_", "an email address", "sam"),
-                ("__sam@client.com__", "an email address", "sam"), ("sam@example.com.au", "an email address", "sam"),
+                ("__sam@client.com__", "an email address", "sam"), ("sam@client.com--", "an email address", "sam"),
+                (r"c:\users\sam\x", "a home path", "sam"), ("<code>/Users/sam/x</code>", "a home path", "sam"),
+                ("<br>/home/sam/x", "a home path", "sam"), ("GET /home/dashboard", "a home path", "dashboard"), ("sam@example.com.au", "an email address", "sam"),
                 ("Ask sam.lee@client.co.uk now.", "an email address", "sam"), ("Use %s." % token, "a token", token)):
             with self.subTest(text=text):
                 code, out, err = self.plan(text)
@@ -568,7 +570,7 @@ class PlanCheckTest(LearnCase):
 
     def test_normal_plan_text_passes(self):
         for text in ("Change `app/views/home/index.html.erb` and `src/Users/list.ts` (#12, commit 0a1b2c3d).",
-                     "GET /users/1 and /users/sign_in", "Read `/Users/<name>/app` and `<worktree>/home/x`.",
+                     "GET /users/1 and /users/sign_in", "Read `/Users/<name>/app` and `home/x`.",
                      "uses: actions/checkout@v4.1.1, tool@1.2.3, `@property`, icon@2x.png",
                      "git@github.com:acme/app.git, noreply@acme.com, a@example.com, b@mail.example.org, c@acme.test"):
             with self.subTest(text=text):

@@ -69,7 +69,8 @@ customer or a class name. So the user reads each draft.
 check --plan is for the plan of a group, before its copy goes into the repository of the project (plan_dir). The
 names, the paths and the numbers of the project belong in a plan, so it looks only for a home folder path, an email
 address and a token. It passes a placeholder such as /Users/<name>, a route such as /users/1, git@ and noreply@, and
-the example domains. It prints the line and the kind, not the text. It does not know the name of a person or a
+the example domains. A route or a project path that starts with /home/ is refused too: write it without the first
+slash. It prints the line and the kind, not the text. It does not know the name of a person or a
 customer: the planner keeps those out.
 
 post runs the same check on learn/drafts/<KEY>.md (":" in KEY becomes "_"; the first line is
@@ -181,15 +182,15 @@ LEAKS = (
 )
 # For a plan. A route (/users/1), a folder of the project (views/home/x), a package (tool@1.2.3) and an image (a@2x.png)
 # are normal there, so these two are narrower than the ones of LEAKS. A compiler option (-I/Users/x) is still a path.
+# A route such as /home/index looks like a home folder, so it is refused: a false alarm costs less than a leak.
 PLAN_LEAKS = (
-    ("a home path", re.compile(r"(?:(?<![\w.)}\]\0])|(?<=[\s`'\"]-[A-Za-z]))(?:(?:/mnt/[a-z])?/Users/|/home/|[A-Z]:\\+Users\\+)\w"
+    ("a home path", re.compile(r"(?:(?<![\w.)}\]])|(?<=[\s`'\"]-[A-Za-z]))(?:(?:/mnt/[a-z])?/Users/|/home/|[A-Za-z]:[\\/]+[Uu]sers[\\/]+)\w"
                                r"|/var/folders/\w")),
     ("an email address", re.compile(r"(?<![\w.%+-])(?!(?:git|noreply)@)[\w.%+-]+@"
                                     r"(?!\d+x\.|(?:[\w-]+\.)*example\.(?:com|org|net)(?![A-Za-z0-9-]|\.\w))(?:[A-Za-z0-9-]+\.)+"
-                                    r"(?!(?:test|example|invalid)(?![A-Za-z0-9-]))[A-Za-z]{2,}(?![A-Za-z0-9-])", re.I)),
+                                    r"(?!(?:test|example|invalid)(?![A-Za-z0-9-]))[A-Za-z]{2,}(?![A-Za-z0-9])", re.I)),
     ("a token", TOKEN),
 )
-PLACEHOLDER = re.compile(r"<[\w -]+>")
 OTHER_REPO_NUMBER = re.compile(r"(?<![\w./-])([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)#\d+")
 NUMBER = re.compile(r"(?<![\w/])(?:#|GH-|(?:PR|pull request|issue)s?\s+#?)\d+", re.I)
 COMMIT_ID = re.compile(r"(?<![0-9A-Za-z])(?=[a-f]*[0-9])(?=[0-9]*[a-f])[0-9a-f]{7,40}(?![0-9A-Za-z])")
@@ -945,7 +946,7 @@ def leak_problems(run, text):
 
 def plan_problems(text):
     """Return one line for each private text in a plan. It never quotes the text: a report can repeat the line."""
-    place = PLACEHOLDER.sub("\0", decoded(text))  # <worktree>/home/x and /Users/<name> name no person
+    place = decoded(text)
     found = sorted({(place.count("\n", 0, match.start()) + 1, what)
                     for what, pattern in PLAN_LEAKS for match in pattern.finditer(place)})
     return ["line %d: %s" % entry for entry in found]

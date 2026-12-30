@@ -504,6 +504,11 @@ def run_config_path(run):
     return run / RUN_CONFIG_FILE
 
 
+RESTORE = ("Restore the run-config.yml from when this run was prepared. With no copy, remove what is left of the file, run "
+           "ba_config.py write-run --cwd <project folder> --run <run folder>, and compare the lenses and stage skills in "
+           "it with the ones this run was prepared with.")
+
+
 def _check_missing_run_config(path):
     """Only runs prepared before 0.9.0 had no run-config.yml and no section for stage skills."""
     rules = path.with_name("RULES.md")
@@ -517,7 +522,7 @@ def _check_missing_run_config(path):
         raise ConfigError(path, 0, "the file is missing and RULES.md cannot be read. Check both files.")
     heading = r" {0,3}##[ \t]+Stage skills and review lenses(?:[ \t]+#+)?"
     if any(re.fullmatch(heading, line.rstrip()) for line in text.splitlines()):
-        raise ConfigError(path, 0, "the file is missing. Restore the run-config.yml from when this run was prepared.")
+        raise ConfigError(path, 0, "the file is missing. " + RESTORE)
 
 
 def settings_of_run(run):
@@ -531,8 +536,7 @@ def settings_of_run(run):
     values = read_file(path, RUN_KEYS)
     if LENSES_KEY not in values:
         if os.path.lexists(path):
-            raise ConfigError(path, 0, "the file has no review_lenses line. "
-                                       "Restore the run-config.yml from when this run was prepared.")
+            raise ConfigError(path, 0, "the file has no review_lenses line. " + RESTORE)
         _check_missing_run_config(path)
     settings = dict.fromkeys(STAGE_KEYS)
     settings[LENSES_KEY] = DEFAULT_REVIEW_LENSES

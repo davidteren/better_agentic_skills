@@ -1,0 +1,21 @@
+AGENTS.md
+  s_7f8204dfef86ea::t_0c48326d3a6a1a 45-47
+cubic.yaml
+  s_7f8204dfef86ea::t_3c9e5b674bfc35 1-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0d5f3890f37504539b1a9475b96fffa66595537d",
+  "prompts": {},
+  "sessions": {
+    "s_7f8204dfef86ea": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f4cd8b93-c79d-4e13-af3a-08007e6ce1bd",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

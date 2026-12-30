@@ -504,9 +504,9 @@ def run_config_path(run):
     return run / RUN_CONFIG_FILE
 
 
-RESTORE = ("Restore the run-config.yml from when this run was prepared. With no copy, remove what is left of the file, run "
+RESTORE = ("Restore the run-config.yml from when this run was prepared. With no copy, rename what is left of the file, run "
            "ba_config.py write-run --cwd <project folder> --run <run folder>, and compare every setting in it with the "
-           "ones this run was prepared with, because the project file can be newer.")
+           "renamed file and with what this run was prepared with, because the project file can be newer.")
 
 
 def _check_missing_run_config(path):

@@ -180,7 +180,7 @@ class BudgetTextTest(unittest.TestCase):
         self.assertIn("a measure, not a stop", budget)
         self.assertIn('under "Notes for each group"', budget)
         self.assertIn("`reviews: N context tokens`, where N is the sum", budget)
-        self.assertIn("| One verifier | <60,000 context tokens, or the project's value> |", budget)
+        self.assertIn("| One verifier | <95,000 context tokens, or the project's value> |", budget)
 
     def test_retro_measures_and_sets_no_share(self):
         retro = read(TEMPLATES / "RETRO.md")

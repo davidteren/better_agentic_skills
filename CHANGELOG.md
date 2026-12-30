@@ -2,8 +2,11 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
-## 0.12.4 (30 Dec 2026)
+## 1.0.0 (30 Dec 2026)
 
+- A check looks at a group's plan before the builder commits its copy (`plan_dir`, issue #109). `learn.py check --plan` refuses a home folder path, an email address or a token, and gives the line without quoting it. The planner runs it before it returns, and the builder makes no copy when it refuses. It cannot find the name of a client or a person.
+- The cap of one verifier is 95,000 context tokens, not 60,000 (issue #48). In the last measured run, 13 of 14 verifiers passed the old cap, and 1 passes the new one. A run that is prepared already keeps the cap in its `WORKLIST.md`.
+- The front page, the website and `docs/README.md` say that a project can choose its own review lenses and stage skills (issue #105).
 - A run whose `RULES.md` has the section "Stage skills and review lenses" now stops at the dependency check if `run-config.yml` is missing. An older run without that section still uses the default lenses when it has no file (issue #106).
 - A run with `review_lenses: cubic-loop` alone still works. The builder runs the review before its first return, as in pull request #107 (issue #106).
 - `ba_config.py` refuses a `stage_build` skill that is also a review lens, in the project file and in `run-config.yml`. Before, the builder could record a review just by using the skill to build. When the default lenses would cause this problem, the dependency check suggests another judging lens (issue #106).

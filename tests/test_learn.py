@@ -543,6 +543,39 @@ class GroupTest(LearnCase):
         self.assertFalse((self.run_folder / "learn" / "groups.json").exists())
 
 
+class PlanCheckTest(LearnCase):
+    def plan(self, text):
+        path = self.run_folder / "plan.md"
+        path.write_text("# Plan\n\n%s\n" % text, encoding="utf-8")
+        return call("check", "--run", self.run_folder, "--plan", path)
+
+    def test_private_text_in_a_plan_is_refused_and_not_quoted(self):
+        token = "ghp_" + "a1B2" * 6
+        for text, kind, secret in (
+                ("Read `/Users/sam/app/x.py`.", "a home path", "sam"), ("In /home/sam/app.", "a home path", "sam"),
+                (r"In C:\Users\sam\app.", "a home path", "sam"), ("file:///Users/sam/x", "a home path", "sam"),
+                ("Ask sam.lee@client.co.uk now.", "an email address", "sam"), ("Use %s." % token, "a token", token)):
+            with self.subTest(text=text):
+                code, out, err = self.plan(text)
+                self.assertEqual(code, 1, out + err)
+                self.assertIn("refused: line 3: %s" % kind, out + err)
+                self.assertNotIn(secret, (out + err).replace(str(self.run_folder), ""))
+
+    def test_normal_plan_text_passes(self):
+        for text in ("Change `app/views/home/index.html.erb` and `src/Users/list.ts` (#12, commit 0a1b2c3d).",
+                     "GET /users/1 and /users/sign_in", "Read `/Users/<name>/app` and `<worktree>/home/x`.",
+                     "uses: actions/checkout@v4.1.1, tool@1.2.3, `@property`, icon@2x.png",
+                     "git@github.com:acme/app.git, noreply@acme.com, a@example.com, b@mail.example.org, c@acme.test"):
+            with self.subTest(text=text):
+                code, out, err = self.plan(text)
+                self.assertEqual(code, 0, out + err)
+
+    def test_a_plan_that_cannot_be_read_is_not_clean(self):
+        code, _, err = call("check", "--run", self.run_folder, "--plan", self.run_folder / "none.md")
+        self.assertEqual(code, 2)
+        self.assertIn("cannot read the plan", err)
+
+
 class LeakCheckTest(LearnCase):
     def setUp(self):
         super().setUp()

@@ -4,7 +4,7 @@
   learn.py fetch   --run DIR --repo OWNER/NAME [--pr N ...]
   learn.py collect --run DIR
   learn.py group   --run DIR
-  learn.py check   --run DIR FILE
+  learn.py check   --run DIR [--plan] FILE
   learn.py post    --run DIR --key KEY [--comment-on N]
 
 DIR is a run folder (it holds WORKLIST.md). Each command but post writes only in DIR/learn/.
@@ -65,6 +65,12 @@ project is saved. No edit of the draft helps there. Run the fetch that the line 
 If the reason stays (fetch stops after 50 pages of one list, and it does not repair a record), the
 user can post by hand. The check does not know a name in look-alike letters of another alphabet, a
 customer or a class name. So the user reads each draft.
+
+check --plan is for the plan of a group, before its copy goes into the repository of the project (plan_dir). The
+names, the paths and the numbers of the project belong in a plan, so it looks only for a home folder path, an email
+address and a token. It passes a placeholder such as /Users/<name>, a route such as /users/1, git@ and noreply@, and
+the example domains. It prints the line and the kind, not the text. It does not know the name of a person or a
+customer: the planner keeps those out.
 
 post runs the same check on learn/drafts/<KEY>.md (":" in KEY becomes "_"; the first line is
 "# <title>"), and only then makes one issue in the repository of the plugin, or one comment on the
@@ -171,6 +177,14 @@ LEAKS = (
     ("a home path", re.compile(r"(?:/Users/|/home/|[A-Z]:\\Users\\)[^\s/\\]+|/var/folders/\S*", re.I)),
     ("an email address", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")),
     ("an @name, which notifies a person", re.compile(r"(?<![\w/.@%+-])@[A-Za-z0-9][A-Za-z0-9-]*")),
+    ("a token", TOKEN),
+)
+# For a plan. A route (/users/1), a folder of the project (views/home/x), a package (tool@1.2.3) and an image (a@2x.png)
+# are normal there, so these two are narrower than the ones of LEAKS.
+PLAN_LEAKS = (
+    ("a home path", re.compile(r"(?<![\w.*>)}\]-])(?:/Users/|/home/|[A-Z]:\\Users\\)\w[^\s/\\]*|/var/folders/\w\S*")),
+    ("an email address", re.compile(r"(?<![\w.%+-])(?!(?:git|noreply)@)[\w.%+-]+@(?!\d+x\.|(?:[\w-]+\.)*example\.(?:com|org|net)\b)"
+                                    r"(?:[A-Za-z0-9-]+\.)+(?!(?:test|example|invalid)\b)[A-Za-z]{2,}\b", re.I)),
     ("a token", TOKEN),
 )
 OTHER_REPO_NUMBER = re.compile(r"(?<![\w./-])([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)#\d+")
@@ -926,12 +940,20 @@ def leak_problems(run, text):
     return [found[key] for key in sorted(found, key=lambda key: key[0])] + ([unknown] if unknown else [])
 
 
-def check(run, path):
+def plan_problems(text):
+    """Return one line for each private text in a plan. It never quotes the text: a report can repeat the line."""
+    place = decoded(text)
+    found = sorted({(place.count("\n", 0, match.start()) + 1, what)
+                    for what, pattern in PLAN_LEAKS for match in pattern.finditer(place)})
+    return ["line %d: %s" % entry for entry in found]
+
+
+def check(run, path, plan=False):
     try:
         text = Path(path).expanduser().read_text(encoding="utf-8")
     except (OSError, ValueError) as error:
-        return fail("cannot read the draft: %s" % error)
-    problems = leak_problems(run, text)
+        return fail("cannot read the %s: %s" % ("plan" if plan else "draft", error))
+    problems = plan_problems(text) if plan else leak_problems(run, text)
     for line in problems:
         refuse(line)
     if problems:
@@ -1033,6 +1055,7 @@ def main(argv=None):
             command.add_argument("--repo", required=True)
             command.add_argument("--pr", type=int, action="append", default=[])
         elif name == "check":
+            command.add_argument("--plan", action="store_true")
             command.add_argument("file")
         elif name == "post":
             command.add_argument("--key", required=True)
@@ -1050,7 +1073,7 @@ def main(argv=None):
         if args.command == "group":
             return group(args.run)
         if args.command == "check":
-            return check(args.run, args.file)
+            return check(args.run, args.file, args.plan)
         with post_lock(args.run):
             return post(args.run, args.key, args.comment_on)
     except (OSError, ValueError) as error:

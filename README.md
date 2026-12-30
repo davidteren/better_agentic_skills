@@ -55,6 +55,15 @@ claude plugin install ba-project@better-agentic-skills
 
 Other coding agents do not offer all of these. The portable part is the scripts and the run folder, which are plain Python and Markdown. Another agent can read a run folder, or do one job from a brief file. It cannot run the orchestrator.
 
+## Use your own reviews and skills
+
+The default reviews are `/ce-code-review`, `/fit-review` and `/cubic-loop`. A project can choose others in its `.ba-orchestration.yml`:
+
+- **Review lenses** (`review_lenses`): the review skills that each full group must pass. The run then needs only the plugins of the lenses in your list.
+- **Stage skills** (`stage_plan`, `stage_build`, `stage_verify`, `stage_open_pr`): your own skill for the main work of a stage.
+
+With neither, a run works as this page describes. The rules and the limits are in [Stage skills and review lenses](plugins/ba-orchestration/README.md#stage-skills-and-review-lenses).
+
 ## Before you start
 
 This section, the setup and the first run below are for `ba-orchestration`. For `ba-project` you need Claude Code with plugin support, and `gh` for two of its skills. See its [README](plugins/ba-project/README.md).

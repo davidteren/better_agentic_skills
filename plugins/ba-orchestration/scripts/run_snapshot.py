@@ -54,7 +54,7 @@ ANSWER_COLUMNS = ("owner's answer", LEGACY_ANSWER_COLUMN)
 QUEUE_WORDS = {NEEDS_OWNER: NEEDS_OWNER, "needs-owner": NEEDS_OWNER, "needs the owner": NEEDS_OWNER,
                LEGACY_QUEUE_WORD: NEEDS_OWNER, "waiting": "waiting", "running": "running", "done": "done"}
 # The defaults of docs/FILES.md. A run's own Budget table in WORKLIST.md wins.
-DEFAULT_CAPS = {"planner": 200000, "builder": 250000, "verifier": 60000}
+DEFAULT_CAPS = {"planner": 200000, "builder": 250000, "verifier": 95000}
 RUN_CAP_FACTOR = 1.5
 BUDGET_ROWS = {"one planner": "planner", "one builder": "builder", "one verifier": "verifier", "the whole run": "run"}
 STEPS = {

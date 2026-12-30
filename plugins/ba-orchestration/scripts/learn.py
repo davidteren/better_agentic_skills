@@ -180,13 +180,16 @@ LEAKS = (
     ("a token", TOKEN),
 )
 # For a plan. A route (/users/1), a folder of the project (views/home/x), a package (tool@1.2.3) and an image (a@2x.png)
-# are normal there, so these two are narrower than the ones of LEAKS.
+# are normal there, so these two are narrower than the ones of LEAKS. A compiler option (-I/Users/x) is still a path.
 PLAN_LEAKS = (
-    ("a home path", re.compile(r"(?<![\w.>)}\]])(?:/Users/|/home/|[A-Z]:\\Users\\)\w[^\s/\\]*|/var/folders/\w\S*")),
-    ("an email address", re.compile(r"(?<![\w.%+-])(?!(?:git|noreply)@)[\w.%+-]+@(?!\d+x\.|(?:[\w-]+\.)*example\.(?:com|org|net)\b(?!\.?[\w-]))"
-                                    r"(?:[A-Za-z0-9-]+\.)+(?!(?:test|example|invalid)\b)[A-Za-z]{2,}\b", re.I)),
+    ("a home path", re.compile(r"(?:(?<![\w.)}\]\0])|(?<=[\s`'\"]-[A-Za-z]))(?:(?:/mnt/[a-z])?/Users/|/home/|[A-Z]:\\+Users\\+)\w"
+                               r"|/var/folders/\w")),
+    ("an email address", re.compile(r"(?<![\w.%+-])(?!(?:git|noreply)@)[\w.%+-]+@"
+                                    r"(?!\d+x\.|(?:[\w-]+\.)*example\.(?:com|org|net)(?![A-Za-z0-9-]|\.\w))(?:[A-Za-z0-9-]+\.)+"
+                                    r"(?!(?:test|example|invalid)(?![A-Za-z0-9-]))[A-Za-z]{2,}(?![A-Za-z0-9-])", re.I)),
     ("a token", TOKEN),
 )
+PLACEHOLDER = re.compile(r"<[\w -]+>")
 OTHER_REPO_NUMBER = re.compile(r"(?<![\w./-])([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)#\d+")
 NUMBER = re.compile(r"(?<![\w/])(?:#|GH-|(?:PR|pull request|issue)s?\s+#?)\d+", re.I)
 COMMIT_ID = re.compile(r"(?<![0-9A-Za-z])(?=[a-f]*[0-9])(?=[0-9]*[a-f])[0-9a-f]{7,40}(?![0-9A-Za-z])")
@@ -942,7 +945,7 @@ def leak_problems(run, text):
 
 def plan_problems(text):
     """Return one line for each private text in a plan. It never quotes the text: a report can repeat the line."""
-    place = decoded(text)
+    place = PLACEHOLDER.sub("\0", decoded(text))  # <worktree>/home/x and /Users/<name> name no person
     found = sorted({(place.count("\n", 0, match.start()) + 1, what)
                     for what, pattern in PLAN_LEAKS for match in pattern.finditer(place)})
     return ["line %d: %s" % entry for entry in found]

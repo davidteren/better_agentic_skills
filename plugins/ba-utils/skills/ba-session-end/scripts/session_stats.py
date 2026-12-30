@@ -46,7 +46,8 @@ def claude_stats(session_id):
     session_id = session_id or os.environ.get("CLAUDE_CODE_SESSION_ID")
     if not session_id:
         sys.exit("No session id: pass --session-id or run inside Claude Code.")
-    main = glob.glob(os.path.join(HOME, ".claude/projects/*", session_id + ".jsonl"))
+    config = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(HOME, ".claude")
+    main = glob.glob(os.path.join(config, "projects", "*", session_id + ".jsonl"))
     if not main:
         sys.exit(f"No Claude transcript for session {session_id}.")
     files = main + glob.glob(os.path.join(main[0][:-6], "subagents", "*.jsonl"))

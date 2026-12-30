@@ -9,11 +9,11 @@ claude plugin marketplace add davidteren/better_agentic_skills
 claude plugin install ba-orchestration@better-agentic-skills
 ```
 
-The basics a run needs (operating system, Python, git, gh, models) and a first-run walkthrough are in [the root README](../../ORCHESTRATION.md#before-you-start).
+The basics a run needs (operating system, Python, git, gh, models) and a first-run walkthrough are in [the orchestration guide](../../ORCHESTRATION.md#before-you-start).
 
 ## Built for Claude Code
 
-A run sets a model and an effort level for each helper, starts helpers from agent files, and resumes them. These are Claude Code features, so the orchestrator runs only in Claude Code. The scripts and the run folder are plain Python and Markdown, and another agent can read them. See [Built for Claude Code](../../ORCHESTRATION.md#built-for-claude-code) in the root README.
+A run sets a model and an effort level for each helper, starts helpers from agent files, and resumes them. These are Claude Code features, so the orchestrator runs only in Claude Code. The scripts and the run folder are plain Python and Markdown, and another agent can read them. See [Built for Claude Code](../../ORCHESTRATION.md#built-for-claude-code) in the orchestration guide.
 
 Do not set `CLAUDE_CODE_SUBAGENT_MODEL` to a cheaper model. The review-gate lenses follow the session that starts them, so that variable would move the judges off the gate model. This precedence is read from the Claude Code docs and is not tested in a run. `/ce-code-review` and `/fit-review` start the lenses themselves, so no call or agent file of this plugin sets their model. The gate's model comes from the orchestrator, which switches its session to the gate model (`model_gate`, default `opus`) at `high` for the two reviews.
 

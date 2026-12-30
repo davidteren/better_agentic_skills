@@ -1,8 +1,11 @@
 import importlib.util
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PATH = os.path.join(ROOT, "plugins", "ba-utils", "skills", "ba-session-end", "scripts", "session_stats.py")
@@ -22,6 +25,10 @@ class SessionStatsTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.old_home = session_stats.HOME
         session_stats.HOME = self.tmp.name
+        env = mock.patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("CLAUDE_CONFIG_DIR", None)
 
     def tearDown(self):
         session_stats.HOME = self.old_home
@@ -49,6 +56,20 @@ class SessionStatsTest(unittest.TestCase):
         row = s["models"]["claude-opus-5-5"]
         self.assertEqual(row["calls"], 1)
         self.assertAlmostEqual(row["cost_usd"], 4.0)
+
+    def test_the_script_writes_a_record_from_a_moved_config_folder(self):
+        folder = os.path.join(self.tmp.name, "config", "projects", "p")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "s2.jsonl"), "w", encoding="utf-8") as f:
+            f.write(json.dumps(assistant("m1", usage={"input_tokens": 1_000_000})))
+        out = os.path.join(self.tmp.name, "stats.jsonl")
+        env = dict(os.environ, HOME=self.tmp.name, AGENT_STATS_FILE=out,
+                   CLAUDE_CONFIG_DIR=os.path.join(self.tmp.name, "config"))
+        subprocess.run([sys.executable, PATH, "--agent", "claude", "--session-id", "s2", "--name", "n"],
+                       env=env, check=True, capture_output=True)
+        with open(out, encoding="utf-8") as f:
+            record = json.loads(f.read())
+        self.assertEqual((record["name"], record["cost_usd"]), ("n", 4.0))
 
     def test_unknown_model_has_no_price(self):
         self.assertIsNone(session_stats.price_for("gpt-9"))

@@ -17,8 +17,8 @@ Run each command from the top of the repository.
 
 Look at the output and the exit code.
 
-1. `claude plugin validate plugins/ba-orchestration` and `claude plugin validate plugins/ba-project`. Expect "Validation
-   passed" from each one.
+1. `claude plugin validate plugins/ba-orchestration`, `claude plugin validate plugins/ba-project` and
+   `claude plugin validate plugins/ba-utils`. Expect "Validation passed" from each one.
 2. `claude plugin test plugins/ba-orchestration`. Expect `0 fail` and exit 0.
 
 ## Check the scripts

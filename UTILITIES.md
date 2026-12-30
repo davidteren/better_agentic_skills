@@ -7,7 +7,7 @@ They are written for Claude Code with Claude models, and are not yet tuned for o
 
 | Skill | What it does |
 |---|---|
-| `/ba-utils:ba-session-end` | Ends a session: closes out unfinished work, saves memory, records the cost and names the session. |
+| `/ba-utils:ba-session-end` | Ends a session: closes out unfinished work, saves memory, records the cost, names the session and archives it in the desktop app. |
 
 Details: [plugins/ba-utils/README.md](plugins/ba-utils/README.md).
 
@@ -38,3 +38,4 @@ claude plugin install ba-project@better-agentic-skills
 
 To update, run `claude plugin marketplace update better-agentic-skills`, then `claude plugin update <plugin>@better-agentic-skills`.
 Restart Claude Code to load the new version. To uninstall, run `claude plugin uninstall <plugin>@better-agentic-skills`.
+When you want none of the plugins, also run `claude plugin marketplace remove better-agentic-skills`.

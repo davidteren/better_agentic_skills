@@ -93,6 +93,8 @@ To uninstall:
 claude plugin uninstall ba-orchestration@better-agentic-skills
 ```
 
+When you want none of the plugins, also run `claude plugin marketplace remove better-agentic-skills`.
+
 Your run folders in the orchestration folder (default `~/Projects/orchestration/`) stay, and so do the config files.
 
 ## What a run will not do
@@ -151,6 +153,10 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - `land.py`: checks the merge order of the pull requests of a run against the stack, says if one pull request is ready to merge, and checks a merged one. It changes nothing on GitHub.
 
 [The plugin README](plugins/ba-orchestration/README.md#what-is-in-the-plugin) says more about each one.
+
+## Origin
+
+The skills started in the author's private `better_agentic` repository, mixed with personal session data. This public repository holds the skills without that data. The orchestration files came over on 30 Nov 2026 (its commit `6afab8c`), with their history under new commit ids. Issue [#5](https://github.com/davidteren/better_agentic_skills/issues/5) lists the open decisions from the first run.
 
 ## Changes
 

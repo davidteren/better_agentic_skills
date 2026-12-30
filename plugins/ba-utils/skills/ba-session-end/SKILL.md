@@ -15,7 +15,7 @@ say the true one.
 
 Use Opus only for a session with real value to save. That is one of these:
 
-- A long session: many hours of work, or a context that feels past about 200,000 tokens (the exact count comes later, in step 6).
+- A long session: many hours of work, or a context that feels past about 200,000 tokens (the exact count comes later, in step 5).
 - A session with commits or a pull request that are not merged yet.
 - A session that belongs to an orchestrated run.
 - A large or unclear uncommitted diff (more than about 200 changed lines, or changes you cannot explain in one sentence).
@@ -66,6 +66,8 @@ Do this first if this session is an orchestrator, or a planner or builder that a
 title starts with "Orchestrator:", the session was started with a run skill, or it works from a run folder in
 the orchestration folder
 (default `~/Projects/orchestration/`).
+
+If the run's close-out already ran and its lock is released, write nothing in the run folder: go to step 0.
 
 The aim: a new session resumes the run from the files alone, with no question and no lost work.
 
@@ -152,7 +154,7 @@ worktree.
 proposed action, and ask once: "Do these actions?" Offer **Yes, do all**, **Let me pick**,
 and **Keep session open**. On "keep open", stop here and do not archive.
 
-Do the approved actions now, except removing the worktree: that waits for step 8.
+Do the approved actions now, except removing the worktree: that waits for step 7.
 
 ## Then record the session
 
@@ -195,7 +197,7 @@ index that loads at the start of a session.
 - Do not put conversation text, diaries or code there.
 - Follow the user's own rules for these files (allowed names, size limits), when they have some.
 
-### 5. Generate the session name
+### 4. Generate the session name
 
 Compose the name `YYYYMMDD-Topic_Description`:
 
@@ -204,13 +206,13 @@ Compose the name `YYYYMMDD-Topic_Description`:
 - A session that continues an earlier one gets `_s2`, `_s3` and so on. Example:
   `20260516-Web_Search_Plugin_Migration_s2`.
 
-### 6. Record session stats
+### 5. Record session stats
 
 This is the only thing that writes `~/.agent-stats/sessions.jsonl`. It runs only when this
 skill runs, never in the background. Each line carries a `written_by` field that says so.
 Cost is an estimate from a price table, not a bill. The folder is safe to delete.
 
-Run the stats script with the name from step 5 and a one-line summary from step 1.
+Run the stats script with the name from step 4 and a one-line summary from step 1.
 Use `--agent claude` in Claude Code and `--agent grok` in Grok:
 
 ```
@@ -219,6 +221,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/ba-session-end/scripts/session_stats.py" \
 ```
 
 - In Grok, run `scripts/session_stats.py` from the folder of this skill.
+- When `CLAUDE_CONFIG_DIR` is set, the script reads the Claude transcripts from that folder.
 - The script finds the current session by itself (Claude: `CLAUDE_CODE_SESSION_ID`;
   Grok: `~/.grok/active_sessions.json` for the current folder). If it cannot, pass
   `--session-id`.
@@ -230,7 +233,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/skills/ba-session-end/scripts/session_stats.py" \
   listed in `unpriced_models`.
 - If the script fails, say so and show the error. Do not invent numbers.
 
-### 7. Present the exit handoff
+### 6. Present the exit handoff
 
 Output, in this order:
 
@@ -248,7 +251,7 @@ Output, in this order:
 
 Never run `/rename` yourself (it is interactive and user-only).
 
-### 8. Clean up and archive (last)
+### 7. Clean up and archive (last)
 
 Only if step 0 found nothing kept open, or the user approved closing anyway. An open pull
 request on a pushed branch does not count as kept open:

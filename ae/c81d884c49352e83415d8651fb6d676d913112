@@ -1,0 +1,25 @@
+plugins/ba-orchestration/README.md
+  s_7c61df46af6640::t_c81d0b267fba60 117
+plugins/ba-orchestration/scripts/ba_config.py
+  s_7c61df46af6640::t_feb43d0d4f6de4 508-509
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/README.md
+  s_7c61df46af6640::t_47d4c3a4b0bd86 26
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_7c61df46af6640::t_f3337dfe52d97c 13,44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "aec81d884c49352e83415d8651fb6d676d913112",
+  "prompts": {},
+  "sessions": {
+    "s_7c61df46af6640": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ee7259f4-0301-4649-992c-74f2a477755c",
+        "model": "unknown"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

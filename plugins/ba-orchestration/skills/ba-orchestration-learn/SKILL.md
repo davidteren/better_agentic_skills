@@ -48,9 +48,13 @@ posted. The copy of a finished run also stays at its old version.
 5. **Nothing of a project goes to the plugin.** A plugin lesson is written in general words: no name of the project,
    of a person or of a file of the project, no link and no number of the project. An item from a verifier record holds
    only a fixed sentence: never copy the note of the verifier (in `runs.jsonl` and `returns/*-verifier.json`) into a
-   plugin lesson. A draft that the leak check (`learn.py check`) refuses is not posted. A clean check is not a proof:
+   plugin lesson. The leak check (`learn.py check`) refuses a copied sentence and gives its line in the draft.
+   A single word, a part of a sentence or a paraphrase can pass. A refused draft is not posted. A clean check is not a proof:
    it knows only the names that it can read in the run folder. So read each draft for a customer, a class name or
    another private word too. Never change a draft only to get around a refusal: remove the text that it names.
+   A refusal for "a sentence from a verifier note" names only the line where the copied sentence starts. Compare the
+   text from that line on with the notes in the records, and remove the whole sentence. One exception to "never
+   change a draft": a common phrase, such as "not checked", with no fact of the project. Say it in other words.
 6. **A project lesson stays in the project.** Its draft change is in `learn/proposals.md` only. Never write it in a
    draft for the plugin.
 7. **Read only this computer.** Read the run folder that `run:` names and the other run folders beside it. Read no

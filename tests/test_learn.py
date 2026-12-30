@@ -555,6 +555,142 @@ class LeakCheckTest(LearnCase):
                                   "davidteren/better_agentic_skills#22.\n")
         self.assertEqual((code, out[:6]), (0, "clean:"))
 
+    def test_a_sentence_of_unit_evidence_is_refused_without_quoting_it(self):
+        # The file name alone identifies a verifier. An old draft can predate the fixed sentences.
+        record = {"pr": 7, "units": [{"unit": "U2", "status": "partly",
+                                     "evidence": "The check ran. The spool keeps a second copy! Is that expected?"}]}
+        (self.run_folder / "returns" / "A-verifier.json").write_text(json.dumps(record), encoding="utf-8")
+        for text in ("U2 partly: The spool keeps a second copy!",
+                     "> The **spool** keeps\n> a second  copy.",
+                     "The sp**oo**l keeps a %73econd COPY"):
+            with self.subTest(text=text):
+                self.assertEqual(self.draft("# A title\n\n" + text),
+                                 (1, "refused: line 3: a sentence from a verifier note\n", ""))
+
+    def test_a_sentence_after_closing_markdown_or_a_file_name_is_refused(self):
+        for first in ("_The first check ran._", "[The first check ran.]",
+                      "The patch touches worker.c.", "The patch touches x.h."):
+            with self.subTest(first=first):
+                note = first + " The spool keeps a second copy."
+                record = {"pr": 7, "units": [{"unit": "U2", "status": "partly", "evidence": note}]}
+                (self.run_folder / "returns" / "A-verifier.json").write_text(json.dumps(record), encoding="utf-8")
+                self.assertEqual(self.draft("# A title\n\nThe spool keeps a second copy."),
+                                 (1, "refused: line 3: a sentence from a verifier note\n", ""))
+
+    def test_a_call_of_one_word_is_refused_but_the_ordinary_word_is_allowed(self):
+        record = {"pr": 7, "role": "verifier", "units": [
+            {"unit": "U2", "status": "partly", "evidence": "+    rotatespool()"},
+            {"unit": "U3", "status": "done", "evidence": "+    open()"}]}
+        (self.run_folder / "runs.jsonl").write_text(json.dumps(record) + "\n", encoding="utf-8")
+        for text in ("U2 partly: + rotatespool()", "`rotatespool()`", "`open( )`"):
+            with self.subTest(text=text):
+                self.assertEqual(self.draft("# A title\n\n" + text),
+                                 (1, "refused: line 3: a sentence from a verifier note\n", ""))
+        self.assertEqual(self.draft("# Work done\n\nLeave this question open.")[0], 0)
+
+    def test_an_earlier_verifier_line_counts_even_for_a_done_unit(self):
+        before = {"group": "A", "role": "verifier", "pr": 7, "units": [
+            {"unit": "U1", "status": "done", "evidence": "+    return queue.peek(old_slot)"},
+            {"unit": "U2", "status": "done", "evidence": "+    clearStaleBuffer()"}]}
+        after = dict(before, units=[])
+        builder = {"group": "A", "role": "builder", "pr": 7, "outcome": "The new gate ran."}
+        (self.run_folder / "runs.jsonl").write_text(
+            "".join(json.dumps(row) + "\n" for row in (before, builder, after)), encoding="utf-8")
+        self.assertEqual(self.draft("# `return queue.peek(old_slot)`\n\nA finding."),
+                         (1, "refused: line 1: a sentence from a verifier note\n", ""))
+        self.assertEqual(self.draft("# A title\n\n`clearStaleBuffer()`")[0], 1)
+        self.assertEqual(self.draft("# A title\n\nThe new gate ran. Do not return queue.peek(old_slots).")[0], 0)
+
+    def test_the_other_verifier_notes_count_too(self):
+        note = "The buffer held both copies."
+        for fields in ({"out_of_scope": [{"file": "README.md", "noted": True, "evidence": note}]},
+                       {"out_of_scope": ["README.md: " + note]}, {"plan_copy": {"evidence": note}},
+                       {"tools_skipped": [{"reason": note}]}, {"hard_stops": [note]},
+                       {"unchecked_claims": ["First claim.", note]}, {"open_questions": [note]}, {"outcome": note}):
+            with self.subTest(fields=fields):
+                (self.run_folder / "runs.jsonl").write_text(
+                    json.dumps(dict(fields, role="verifier", pr=7)) + "\n", encoding="utf-8")
+                self.assertEqual(self.draft("# A title\n\n" + note),
+                                 (1, "refused: line 3: a sentence from a verifier note\n", ""))
+
+    def test_the_fixed_sentences_are_allowed_even_when_a_note_repeats_them(self):
+        path = self.run_folder / "returns" / "A-verifier.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        record["units"].append({"unit": "a long name", "status": "not done", "evidence": None})
+        record["hard_stops"] = ["Unit U2 is partly done.", "The spool stalled."]
+        record["open_questions"] = ["not done", "2 claims not checked.", "the plan", "hard stops", "done", " "]
+        path.write_text(json.dumps(record), encoding="utf-8")
+        self.assertEqual(call("collect", "--run", self.run_folder)[0], 0)
+        fixed = [item["text"] for item in self.items() if item["source"] == "verifier"]
+        self.assertEqual(len(fixed), 5)
+        self.assertEqual(self.draft("# Work done\n\n" + "\n".join(fixed))[0], 0)
+        self.assertEqual(self.draft("# A title\n\n" + fixed[0] + " The spool stalled.")[0], 1)
+
+    def test_a_fixed_sentence_is_allowed_with_other_formatting(self):
+        path = self.run_folder / "returns" / "A-verifier.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        record["open_questions"] = ["not checked", "Unit U2 is partly done.", "The spool stalled."]
+        path.write_text(json.dumps(record), encoding="utf-8")
+        for text in ("**2 claims** not checked.", "2 CLAIMS not checked", "2 claims\nnot checked.",
+                     "Unit `U2` is **partly done**."):
+            with self.subTest(text=text):
+                self.assertEqual(self.draft("# Work done\n\n" + text)[0], 0)
+        for text in ("The gate was **not** checked.", "**2 claims** not checked. The *spool* stalled."):
+            with self.subTest(text=text):
+                self.assertEqual(self.draft("# Work done\n\n" + text),
+                                 (1, "refused: line 3: a sentence from a verifier note\n", ""))
+
+    def test_a_call_with_the_words_of_a_fixed_sentence_is_refused(self):
+        for name, text in (("not_checked()", "2 claims: `not_checked()` returned false."),
+                           ("is_not_done()", "Unit U2: is_not_done() returned true."),
+                           ("done()", "Unit U2 is partly done()."), ("claims()", "2 `claims()` not checked.")):
+            with self.subTest(name=name):
+                record = {"pr": 7, "units": [{"unit": "U2", "status": "partly", "evidence": "+    " + name}]}
+                (self.run_folder / "returns" / "A-verifier.json").write_text(json.dumps(record), encoding="utf-8")
+                self.assertEqual(self.draft("# A title\n\n" + text),
+                                 (1, "refused: line 3: a sentence from a verifier note\n", ""))
+
+    def test_a_short_part_of_a_note_does_not_refuse_ordinary_text(self):
+        path = self.run_folder / "returns" / "A-verifier.json"
+        record = {"pr": 7, "units": [{"unit": "U2", "status": "done", "evidence": "+    return spool ? 1 : 0"}],
+                  "outcome": "Two units miss a test, i.e. the run. Spool leaks.", "open_questions": ["Plugin version: 0.8.16"]}
+        path.write_text(json.dumps(record), encoding="utf-8")
+        self.assertEqual(self.draft("# A title\n\nThe run had version 1.0 and then version 0.8.16.")[0], 0)
+        for text in ("`return spool ? 1 : 0`", "The spool leaks."):
+            with self.subTest(text=text):
+                self.assertEqual(self.draft("# A title\n\n" + text),
+                                 (1, "refused: line 3: a sentence from a verifier note\n", ""))
+
+    def test_a_unit_name_is_refused_and_a_unit_id_is_allowed(self):
+        for unit, code in (("Export of the ledger rows", 1), ("U10b", 0), ("3", 0), (3, 0), (None, 0)):
+            with self.subTest(unit=unit):
+                (self.run_folder / "returns" / "A-verifier.json").write_text(
+                    json.dumps({"pr": 7, "units": [{"unit": unit, "status": "done"}]}), encoding="utf-8")
+                self.assertEqual(self.draft("# A title\n\nThe export of the ledger rows, U10b and 3.")[0], code)
+
+    def test_a_sentence_without_its_label_is_refused(self):
+        for note in ("#12: the spool keeps a second copy", "The gate ran. tool error: The spool keeps a second copy.",
+                     "`src/worker.py:12`: The spool keeps a second copy.",
+                     "src/services/reports/monthly/spool_worker.py:12:4: The spool keeps a second copy."):
+            with self.subTest(note=note):
+                (self.run_folder / "returns" / "A-verifier.json").write_text(
+                    json.dumps({"pr": 7, "hard_stops": [note]}), encoding="utf-8")
+                self.assertEqual(self.draft("# A title\n\nThe spool keeps a second copy."),
+                                 (1, "refused: line 3: a sentence from a verifier note\n", ""))
+
+    def test_a_note_can_match_words_of_two_adjacent_fixed_sentences(self):
+        path = self.run_folder / "returns" / "A-verifier.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        record["outcome"] = "Done — 1 file"
+        record["open_questions"] = ["Done — extra 1 file"]
+        path.write_text(json.dumps(record), encoding="utf-8")
+        self.assertEqual(call("collect", "--run", self.run_folder)[0], 0)
+        fixed = {item["theme"]: item["text"] for item in self.items() if item["source"] == "verifier"}
+        start = "# A title\n\n" + fixed["run:unit-not-done"] + "\n"
+        self.assertEqual(self.draft(start + fixed["run:file-outside-plan"])[0], 0)
+        self.assertEqual(self.draft(start + "extra " + fixed["run:file-outside-plan"]),
+                         (1, "refused: line 3: a sentence from a verifier note\n", ""))
+
     def test_each_kind_of_leak_is_refused(self):
         token = "gh" + "p_" + "A" * 24
         cases = {
@@ -835,6 +971,19 @@ class PostTest(LearnCase):
         self.assertIn("the name of the project", out)
         self.gh.assert_not_called()
         self.assertFalse((self.run_folder / "learn" / "posted.jsonl").exists())
+
+    def test_post_checks_a_verifier_note_added_after_the_draft_passed(self):
+        draft = self.drafts / "brief-too-vague.md"
+        draft.write_text("# A title\n\nThe spool keeps a second copy.\n", encoding="utf-8")
+        self.assertEqual(call("check", "--run", self.run_folder, draft)[0], 0)
+        record = {"role": "verifier", "pr": 7, "units": [
+            {"unit": "U2", "status": "partly", "evidence": "_The first check ran._ The spool keeps a second copy."}]}
+        (self.run_folder / "runs.jsonl").write_text(json.dumps(record) + "\n", encoding="utf-8")
+        self.assertEqual(call("post", "--run", self.run_folder, "--key", "brief-too-vague"),
+                         (1, "refused: line 3: a sentence from a verifier note\n", ""))
+        self.gh.assert_not_called()
+        for path in ("learn/posted.jsonl", "github-writes.jsonl"):
+            self.assertFalse((self.run_folder / path).exists())
 
     def refused_post(self, reason):
         code, out, _ = call("post", "--run", self.run_folder, "--key", "brief-too-vague")

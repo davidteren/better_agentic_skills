@@ -2,6 +2,10 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.12.3 (30 Dec 2026)
+
+- `learn.py check` and `post` refuse a draft that repeats a sentence from a verifier note in `runs.jsonl` or `returns/*-verifier.json` (issue #123). The refusal gives the line of the draft without quoting the note. The fixed sentences of `collect` still pass.
+
 ## 0.12.2 (30 Dec 2026)
 
 A second hand-back that kept its old `ended_at` keeps its content (issue #125).

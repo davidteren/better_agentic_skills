@@ -662,7 +662,9 @@ class LeakCheckTest(LearnCase):
                                  (1, "refused: line 3: a sentence from a verifier note\n", ""))
 
     def test_a_sentence_without_its_label_is_refused(self):
-        for note in ("#12: the spool keeps a second copy", "The gate ran. tool error: The spool keeps a second copy."):
+        for note in ("#12: the spool keeps a second copy", "The gate ran. tool error: The spool keeps a second copy.",
+                     "`src/worker.py:12`: The spool keeps a second copy.",
+                     "src/services/reports/monthly/spool_worker.py:12:4: The spool keeps a second copy."):
             with self.subTest(note=note):
                 (self.run_folder / "returns" / "A-verifier.json").write_text(
                     json.dumps({"pr": 7, "hard_stops": [note]}), encoding="utf-8")

@@ -50,7 +50,7 @@ a name that is split by Markdown, HTML or a line break, or that is encoded. It r
 from a verifier note in runs.jsonl or returns/*-verifier.json, and gives the line without quoting it.
 It compares whole words across lines, ignoring case. It keeps the parentheses of a call like open()
 so that the word open alone can pass. A paraphrase or a part of a sentence can pass too. If a note says
-only "not checked", the check refuses "The gate was not checked." It allows the fixed sentences
+only "not checked", the check refuses "The gate was not checked.": rephrase it. It allows the fixed sentences
 from collect, such as "2 claims not checked."
 It changes nothing. A run of the plugin's own repository keeps its name, its numbers and its paths:
 the project folder has the name of the plugin, at least one pull request is saved, and each one is
@@ -119,7 +119,8 @@ NOTE_WORD = re.compile(r"[^\W_]+")
 # Keep "ok ? 1 : 0" together because "1 : 0" would also match "1.0". The last dot of "i.e." or "e.g."
 # belongs to the abbreviation. The dot after a file name such as worker.c can end a sentence.
 NOTE_END = re.compile(r"""(?<!\s)(?<!\b(?:i\.e|e\.g))[.!?]["'”’)\]`*_~]*\s+|\n+""", re.I)
-NOTE_LABEL = re.compile(r"^[^:]{1,40}:\s+")
+# A label such as "#12: ", "tool error: " or "src/worker.py:12: ".
+NOTE_LABEL = re.compile(r"^(?:[^:]{1,40}|[^:\s]+)(?::[0-9]+)*:\s+")
 EMPTY_PARENS = re.compile(r"(?<=\w)\s*\(\s*\)")
 # Only the fixed sentences of verifier_items, never a whole line that might also hold a note. It reads the words of a
 # draft with one space between them, so Markdown, letter case and a line break change nothing.

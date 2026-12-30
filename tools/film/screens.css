@@ -1,0 +1,19 @@
+/* What the films with mocked screens share: a window, a prompt, a list of files and the words at the bottom. */
+.win { left: 64px; top: 56px; width: 1152px; height: 520px; border-radius: 10px; background: #111213; box-shadow: inset 0 0 0 2px #4a4f52; overflow: hidden; }
+.win > .name { left: 0; top: 0; width: 100%; height: 52px; background: #2a2c2d; font-weight: 700; font-size: 23px; line-height: 56px; padding-left: 26px; color: #dcdfe0; }
+.win.paper { background: #fff; color: var(--ink); box-shadow: none; }
+.win.paper > .name { background: #dfe2e3; color: var(--ink); font-family: "Overpass Mono", monospace; font-weight: 600; }
+.t { font-size: 27px; line-height: 1.3; white-space: nowrap; }
+.mono { font-family: "Overpass Mono", monospace; font-variant-ligatures: none; font-size: 25px; }
+.b { font-weight: 800; }
+.dim { color: #aeb3b5; } .paper .dim { color: #53585b; }
+.prompt { left: 28px; right: 28px; height: 72px; border-radius: 8px; background: #2a2c2d; font: 600 30px/76px "Overpass Mono", monospace; font-variant-ligatures: none; padding-left: 26px; white-space: pre; overflow: hidden; }
+.prompt b { color: var(--y); font-weight: 600; }
+.hide { top: 0; bottom: 0; right: -900px; left: calc(26px + 2ch); background: inherit; border-left: 16px solid var(--y); }
+.say { left: 64px; right: 64px; top: 596px; height: 100px; display: flex; align-items: center; font-weight: 700; font-size: 35px; line-height: 1.2; letter-spacing: -0.015em; text-wrap: balance; }
+.you { background: var(--y); color: var(--ink); }
+.pill { white-space: nowrap; font-weight: 800; font-size: 25px; line-height: 1; border-radius: 6px; padding: 13px 18px 8px; }
+.dot { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 26px; line-height: 1; padding-top: 5px; background: var(--j); color: var(--ink); }
+.paper .dot { color: #fff; }
+.tick { width: 34px; height: 34px; border-radius: 50%; background: var(--j2) url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23161718" stroke-width="3.5"><path d="m6 12.5 4 4 8-9"/></svg>'); }
+.rule { height: 2px; background: #cfd3d4; }

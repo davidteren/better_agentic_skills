@@ -21,6 +21,7 @@
 <style>
   .intro { padding: clamp(1.6rem, 3vw, 2.2rem) 0 clamp(1.3rem, 2vw, 1.6rem); }
   .intro h1 { font-size: clamp(2.3rem, 4.6vw, 3.4rem); }
+  #steps { padding-top: clamp(3rem, 6vw, 4.6rem); }
   .intro p { margin: 0.6rem 0 0; font-size: 1.2rem; line-height: 1.5; color: var(--dim); }
 
   /* The sign: what happens now, in one line that you can read from far */
@@ -148,24 +149,54 @@
   <div class="wrap">
     <a class="brand" href="index.html"><span><svg class="i" aria-hidden="true"><use href="icons.svg#arrow"/></svg></span>better agentic skills</a>
     <nav aria-label="Main">
-      <a href="index.html#how">How it works</a>
-      <a href="blueprint.html" aria-current="page">See a run</a>
-      <a href="index.html#project">Prepare a project</a>
+      <a href="orchestration.html" aria-current="true">Orchestration</a>
+      <a href="index.html#project">Project setup</a>
+      <a href="index.html#utils">Utilities</a>
       <a href="index.html#install">Install</a>
-      <a href="index.html#status">Limits</a>
       <a href="https://github.com/davidteren/better_agentic_skills">GitHub</a>
     </nav>
     <button class="theme" id="theme" type="button"><svg class="i" aria-hidden="true"><use href="icons.svg#theme"/></svg><span id="theme-label">Light</span></button>
   </div>
 </header>
+<nav class="sub" aria-label="Orchestration"><div class="wrap">
+  <a class="where" href="orchestration.html">Orchestration</a>
+  <a href="orchestration.html#how">How it works</a>
+  <a href="blueprint.html" aria-current="page">See a run</a>
+  <a href="orchestration.html#files">The run folder</a>
+  <a href="orchestration.html#stops">Hard stops</a>
+  <a href="orchestration.html#with">Works with</a>
+  <a href="orchestration.html#install">Set up</a>
+  <a href="orchestration.html#status">Limits</a>
+</div></nav>
 
 <main>
   <div class="wrap">
     <div class="intro">
-      <h1>Follow four jobs through a run</h1>
+      <h1>See a run, from issues to merged</h1>
+      <p>One minute, with the screens that you see: nine issues, one start command, and three pull requests to merge.</p>
+    </div>
+      <figure class="film" id="film-work">
+        <video src="work.mp4" poster="work.jpg" controls muted playsinline preload="none" aria-label="Silent film: nine issues become four jobs, the run plans and builds them, and the owner merges three pull requests."></video>
+        <figcaption>58 seconds, no sound. The words are on the screen.</figcaption>
+      </figure>
+      <div class="more"><details><summary>Read the words of this film</summary>
+          <p>You have nine open issues for the next release.</p>
+          <p>Prepare puts the issues that change the same code into one job.</p>
+          <p>Start the run in a new session. Then do something else.</p>
+          <p>A strong model plans. Two planners can work at the same time.</p>
+          <p>Job 4 would delete data, so it stops and waits for you.</p>
+          <p>A cheaper model builds. The reviews send problems back.</p>
+          <p>A verifier compares the result with the plan.</p>
+          <p>Each job is one pull request, with one commit for each issue.</p>
+          <p>You come back to one summary.</p>
+          <p>The land skill merges a pull request only when you type yes.</p>
+      </details></div>
+
+    <div class="intro" id="steps">
+      <h2>Go through it at your own speed</h2>
       <p>Each row is one job, and it moves from left to right. Yellow means that it is your turn. Press Next.</p>
     </div>
-    <noscript><p>This page needs JavaScript. The same steps are in text on <a href="index.html#how">the main page</a>.</p></noscript>
+    <noscript><p>This page needs JavaScript. The same steps are in text on <a href="orchestration.html#how">the orchestration page</a>.</p></noscript>
 
     <div id="tour">
       <div class="now">
@@ -174,7 +205,6 @@
         <div class="ctl">
           <button class="btn second" id="prev" type="button"><svg class="i" aria-hidden="true"><use href="icons.svg#back"/></svg>Back</button>
           <button class="btn" id="next" type="button">Next <svg class="i" aria-hidden="true"><use href="icons.svg#arrow"/></svg></button>
-          <button class="btn second" id="play" type="button">Play</button>
           <span class="count" id="count"></span>
         </div>
       </div>
@@ -343,7 +373,7 @@
 
   /* The tour: one step at a time */
   (function () {
-    var T = D.tour, step = 0, timer = null, rows = [];
+    var T = D.tour, step = 0, rows = [];
     var cols = el('div', 'cols'), ol = el('ol');
     T.columns.forEach(function (id) {
       var s = stage[id], li = el('li', id === 'land' ? 'you' : '');
@@ -380,17 +410,9 @@
       $('prev').disabled = n === 0;
       $('next').firstChild.data = n === T.frames.length - 1 ? 'Start again ' : 'Next ';
     }
-    function stop() { clearInterval(timer); timer = null; $('play').textContent = 'Play'; $('words').setAttribute('aria-live', 'polite'); }
     function last() { return step === T.frames.length - 1; }
-    $('next').addEventListener('click', function () { stop(); show(last() ? 0 : step + 1); });
-    $('prev').addEventListener('click', function () { stop(); show(step - 1); });
-    $('play').addEventListener('click', function () {
-      if (timer) { stop(); return; }
-      $('words').setAttribute('aria-live', 'off');
-      show(last() ? 0 : step + 1); if (last()) { stop(); return; }
-      $('play').textContent = 'Pause';
-      timer = setInterval(function () { show(step + 1); if (last()) stop(); }, 6500);
-    });
+    $('next').addEventListener('click', function () { show(last() ? 0 : step + 1); });
+    $('prev').addEventListener('click', function () { show(step - 1); });
     show(0); $('words').setAttribute('aria-live', 'polite');
   })();
 

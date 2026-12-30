@@ -5,11 +5,21 @@ The colours have one meaning in all films: blue, green, purple and red are the f
 
 | Film | The question | Length | State |
 |---|---|---|---|
-| `run` | What do I get? | 58 s | Made, with voices and music. The promo on the main page. Its words are in `run.lines.js` |
+| `setup` | How do I start? | 31 s | Made, no sound. On `orchestration.html`. Its words are in `setup.lines.js` |
+| `folder` | What is in a run folder? | 39 s | Made, no sound. On `orchestration.html`. Its words are in `folder.lines.js` |
+| `work` | What do I see, from issues to merged? | 58 s | Made, no sound. On `blueprint.html`. Its words are in `work.lines.js` |
+| `run` | What do I get? | 58 s | Made, with voices and music. The promo on `orchestration.html`. Its words are in `run.lines.js` |
 | `inside` | What happens to one job? | 2 min 28 s | Made, with voices and music. It is on `blueprint.html`. The dialogue is in `inside.lines.js` |
 | `groups` | How do nine issues become four pull requests? | about 40 s | Storyboard |
 | `resume` | What happens when a run stops? | about 45 s | Storyboard |
 | `learn` | How does the next run get better? | about 45 s | Storyboard |
+
+## Films with no sound
+
+`setup`, `folder` and `work` show mocked screens, and the words are on the screen. They cost nothing to make: no voice, no
+music and no real run. To change one, edit its page or its `.lines.js` file, copy the words to the page of the website, and
+run `node tools/film/render.mjs <film>`. A test compares the words. The screens show the real commands, file names and
+status words of the plugin, so check them after a change to the plugin.
 
 ## `groups`
 

@@ -184,7 +184,7 @@ class LandDocsTest(unittest.TestCase):
         self.assertIn("With your yes it also removes the merged worktree, and it calls the learn skill", step)
         self.assertIn("Use a merge commit", step)
         self.assertIn("Skip this call if the land skill made it already.", after_the_run)
-        for path in (PLUGIN / "docs" / "README.md", ROOT / "docs" / "index.html"):
+        for path in (PLUGIN / "docs" / "README.md", ROOT / "docs" / "orchestration.html"):
             with self.subTest(path=path.name):
                 self.assertIn("/ba-orchestration-land", path.read_text(encoding="utf-8"))
         for path in (PLUGIN / "docs" / "README.md", PLUGIN / "README.md"):

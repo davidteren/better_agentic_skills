@@ -613,6 +613,42 @@ class CommandTest(ConfigTestCase):
         code, out, _err = self.main("write-run", "--cwd", str(self.repo), "--run", str(run))
         self.assertEqual((code, out), (0, "kept: %s exists\n" % path))
 
+    def test_a_build_skill_cannot_be_a_review_lens(self):
+        run = self.run_folder()
+        for text, line, name in (
+                ("stage_build: gr-check\nreview_lenses: gr-verify, gr-check\nroutine_lenses: gr-verify\n", 1, "gr-check"),
+                ("review_lenses: cubic-loop\nstage_build: cubic-loop\n", 2, "cubic-loop"),
+                ("stage_build: fit-review\n", 1, "fit-review")):
+            path = self.project_file(text)
+            for args in (("show",), ("run-settings",), ("write-run", "--run", str(run))):
+                with self.subTest(text=text, command=args[0]):
+                    code, out, err = self.main(*args, "--cwd", str(self.repo))
+                    self.assertEqual((code, out), (1, ""))
+                    self.assertIn("%s:%d: 'stage_build' names '%s', one of the review lenses" % (path, line, name), err)
+            self.assertFalse((run / "run-config.yml").exists())
+
+    def test_a_kept_run_config_cannot_use_the_build_skill_as_a_lens(self):
+        run = self.run_folder()
+        path = run / "run-config.yml"
+        text = "review_lenses: gr-verify\nstage_build: gr-verify\n"
+        path.write_text(text, encoding="utf-8")
+        for command in (("write-run", "--cwd", str(self.repo)), ("run-settings",)):
+            with self.subTest(command=command[0]):
+                code, out, err = self.main(*command, "--run", str(run))
+                self.assertEqual((code, out), (1, ""))
+                self.assertIn("%s:2: 'stage_build' names 'gr-verify'" % path, err)
+        self.assertEqual(path.read_text(encoding="utf-8"), text)
+
+    def test_a_run_with_only_the_builder_lens(self):
+        run = self.run_folder()
+        self.project_file("review_lenses: cubic-loop\n")
+        code, _out, err = self.main("write-run", "--cwd", str(self.repo), "--run", str(run))
+        self.assertEqual(code, 0, err)
+        code, out, err = self.main("run-settings", "--run", str(run))
+        self.assertEqual(code, 0, err)
+        self.assertIn("lens: cubic-loop (builder)", out)
+        self.assertNotIn("(judging)", out)
+
     def test_write_run_says_which_project_settings_a_kept_file_does_not_hold(self):
         run = self.run_folder()
         path = run / "run-config.yml"
@@ -638,6 +674,17 @@ class CommandTest(ConfigTestCase):
                     self.assertEqual((code, out), (1, ""))
                     self.assertIn("%s: the file has no review_lenses line" % path, err)
             self.assertEqual(path.read_text(encoding="utf-8"), text)
+
+    def test_a_cut_short_run_config_does_not_suggest_the_build_skill_as_a_lens(self):
+        run = self.run_folder()
+        path = run / "run-config.yml"
+        text = "stage_build: cubic-loop\n"
+        path.write_text(text, encoding="utf-8")
+        code, out, err = self.main("run-settings", "--run", str(run))
+        self.assertEqual((code, out), (1, ""))
+        self.assertIn("Restore the run-config.yml", err)
+        self.assertNotIn("review_lenses:", err)
+        self.assertEqual(path.read_text(encoding="utf-8"), text)
 
     def test_a_run_config_that_is_a_broken_link_is_not_valid(self):
         run = self.run_folder()
@@ -683,6 +730,26 @@ class CommandTest(ConfigTestCase):
                                           "stage_verify: built-in\nstage_open_pr: built-in\n"
                                           "routine lens: ce-code-review\nroutine lens: fit-review\n"
                                           "routine lens: cubic-loop\nroutine verify: false\n" % run))
+
+    def test_an_older_run_without_run_config_keeps_the_defaults(self):
+        run = self.run_folder()
+        self.project_file("review_lenses: gr-verify\n")
+        (run / "RULES.md").write_text("## Notes\nSee ## Stage skills and review lenses in the new rules.\n",
+                                      encoding="utf-8")
+        settings = ba_config.settings_of_run(run)
+        self.assertEqual(settings["review_lenses"], ba_config.DEFAULT_REVIEW_LENSES)
+        self.assertIsNone(settings["stage_build"])
+
+    def test_a_missing_run_config_with_the_stage_section_or_unreadable_rules(self):
+        run = self.run_folder()
+        for rules, reason in ((b"\xef\xbb\xbf## Stage skills and review lenses  \r\n", "Restore"),
+                              (b"\xff", "RULES.md cannot be read")):
+            with self.subTest(rules=rules):
+                (run / "RULES.md").write_bytes(rules)
+                code, out, err = self.main("run-settings", "--run", str(run))
+                self.assertEqual((code, out), (1, ""))
+                self.assertIn("%s: the file is missing" % (run / "run-config.yml"), err)
+                self.assertIn(reason, err)
 
     def test_run_settings_print_the_routine_lens_of_a_new_run(self):
         run = self.run_folder()

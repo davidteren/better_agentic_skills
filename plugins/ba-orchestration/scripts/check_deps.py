@@ -26,7 +26,8 @@ It reads, and writes nothing:
   the MCP servers.
 - PATH: the cubic command.
 - <run>/run-config.yml with --run, else the ba-orchestration user file and project file: the
-  review lenses and the stage skills.
+  review lenses and the stage skills. When run-config.yml is missing, ba_config.py checks
+  RULES.md to see if the run needs that file.
 
 Defaults: --claude-dir ~/.claude, --claude-json ~/.claude.json (both inside $CLAUDE_CONFIG_DIR
 when it is set),
@@ -214,7 +215,11 @@ def way_out(name, settings, settings_path):
         where = " (the lines %s)" % " and ".join(lines) if len(lines) > 1 else ""
         return "take %s out of %s%s" % (name, settings_path, where)
     # It is the only lens. The review_lenses line cannot be empty, and run-config.yml cannot go without the line.
-    if Path(settings_path).name == ba_config.RUN_CONFIG_FILE:
+    build = settings["stage_build"]
+    if build in ba_config.DEFAULT_REVIEW_LENSES:
+        text = ("replace %s with an installed judging lens other than %s in %s "
+                "(in review_lenses and, if set, routine_lenses)" % (name, build, settings_path))
+    elif Path(settings_path).name == ba_config.RUN_CONFIG_FILE:
         text = "put the default lenses in the review_lenses line of %s (%s)" \
                % (settings_path, ", ".join(ba_config.DEFAULT_REVIEW_LENSES))
     else:

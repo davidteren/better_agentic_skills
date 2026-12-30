@@ -37,10 +37,11 @@ the project file only and has no default. The prepare skill reads it when a run 
 These keys are valid in the project file only. `review_lenses` names the review skills that
 the gate of a run must run (default: ce-code-review, fit-review, cubic-loop). `stage_plan`,
 `stage_build`, `stage_verify` and `stage_open_pr` each name one skill for the main work of
-that stage (default: the built-in steps). The prepare skill freezes these values of a run
-into run-config.yml in the run folder (write-run). The scripts of the run read that file, so
-a later change of the project file does not change a run. A run folder with no run-config.yml
-uses the defaults. A run-config.yml with no review_lenses line is not valid.
+that stage (default: the built-in steps). The skill of stage_build cannot be a review lens.
+The prepare skill freezes these values into run-config.yml in the run folder (write-run). The
+scripts of the run read that file, so a later change of the project file does not change a run.
+Only an older run without the stage skills section in RULES.md can use the defaults when the
+file is missing. A run-config.yml with no review_lenses line is not valid.
 
 `routine_lenses` and `routine_verify` are valid in the project file only, and write-run freezes them too.
 `routine_lenses` names the lenses of a routine group (RULES.md of a run says which group is routine). Each
@@ -160,6 +161,7 @@ class ConfigError(Exception):
 def parse(text, path, allowed):
     """Return the settings in text as a dict. Raise ConfigError on the first problem."""
     values, first = {}, True
+    build_line = 0
     for number, raw in enumerate(text.splitlines(), start=1):
         if "\t" in raw:
             raise ConfigError(path, number, "a tab; use spaces only")
@@ -193,6 +195,14 @@ def parse(text, path, allowed):
         if key in values:
             raise ConfigError(path, number, "the key '%s' is set twice" % key)
         values[key] = _value(rest.strip(), key, path, number)
+        if key == "stage_build":
+            build_line = number
+    # The builder records both jobs in tools_used. A build would count as a review.
+    lenses = values.get(LENSES_KEY, DEFAULT_REVIEW_LENSES if allowed == PROJECT_KEYS else ())
+    if build_line and values["stage_build"] in lenses:
+        raise ConfigError(path, build_line, "'stage_build' names '%s', one of the review lenses. Choose another "
+                                            "build skill or take the stage_build line out."
+                          % values["stage_build"])
     return values
 
 
@@ -494,6 +504,21 @@ def run_config_path(run):
     return run / RUN_CONFIG_FILE
 
 
+def _check_missing_run_config(path):
+    """Only runs prepared before 0.9.0 had no run-config.yml and no section for stage skills."""
+    rules = path.with_name("RULES.md")
+    if not os.path.lexists(rules):
+        return
+    try:
+        text = rules.read_text(encoding="utf-8-sig") if rules.is_file() else None
+    except (OSError, UnicodeDecodeError):
+        text = None
+    if text is None:
+        raise ConfigError(path, 0, "the file is missing and RULES.md cannot be read. Check both files.")
+    if any(line.rstrip() == "## Stage skills and review lenses" for line in text.splitlines()):
+        raise ConfigError(path, 0, "the file is missing. Restore the run-config.yml from when this run was prepared.")
+
+
 def settings_of_run(run):
     """Return the settings of one run, in the form of settings_of_project.
 
@@ -503,9 +528,11 @@ def settings_of_run(run):
     """
     path = run_config_path(run)
     values = read_file(path, RUN_KEYS)
-    if LENSES_KEY not in values and os.path.lexists(path):
-        raise ConfigError(path, 0, "the file has no review_lenses line. Write the review lenses of the run in it. "
-                                   "The default is: %s: %s" % (LENSES_KEY, ", ".join(DEFAULT_REVIEW_LENSES)))
+    if LENSES_KEY not in values:
+        if os.path.lexists(path):
+            raise ConfigError(path, 0, "the file has no review_lenses line. "
+                                       "Restore the run-config.yml from when this run was prepared.")
+        _check_missing_run_config(path)
     settings = dict.fromkeys(STAGE_KEYS)
     settings[LENSES_KEY] = DEFAULT_REVIEW_LENSES
     settings[ROUTINE_VERIFY_KEY] = False

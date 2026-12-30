@@ -111,9 +111,10 @@ stage_open_pr: gr-docs
 - A lens or a stage skill must have a `SKILL.md` in your skills, in the skills of the project or in a plugin that is on. The dependency check shows a skill that is built into Claude Code as missing.
 - With no `fit-review` in the list, a planner makes no Expectation Fit call. It writes a "Second opinion" section in the plan instead.
 - **`stage_plan`, `stage_build`, `stage_verify` and `stage_open_pr`** name one skill each. That skill does the main work of its stage. The rules of the run still hold, and they win where the skill differs.
+- The skill of `stage_build` cannot be a review lens of the run. The builder records both calls in `tools_used`, so the build alone could look like a review.
 - A `stage_open_pr` skill writes the body and opens the pull request. It must not commit, so a step that writes docs into the branch does not work at this stage yet.
 - A missing lens can be skipped with a reason ("Run without a dependency"). A missing stage skill cannot be skipped: install it, or take its line out.
-- The prepare skill copies the settings into `run-config.yml` in the run folder. A later change of the project file does not reach that run.
+- The prepare skill copies the settings into `run-config.yml` in the run folder. A later change of the project file does not reach that run. If the file goes missing, restore the copy from when you prepared the run.
 - `ba_config.py show` prints the lenses and the stage skills of the project. `ba_config.py run-settings --run <run folder>` prints those of a run.
 
 ### Routine and full groups

@@ -54,7 +54,8 @@ class StageWiringTest(unittest.TestCase):
         self.assertLess(text.index("\n## %s\n" % HEADING), text.index("\n## Rules for a planner\n"))
         self.assert_holds("RULES.md", section(text, HEADING), [
             "run-config.yml", "run-settings", "Stage skill:", "this file wins", "each later-commit call",
-            "`tools_used`"])
+            "The gate record has no `cubic-loop` entry", "If `stage_build` names `cubic-loop`, the builder records it "
+            "only as a stage skill in its hand-back", "Put the skill in `tools_used`", "put it in `tools_skipped`"])
 
     def test_both_orchestrators_hold_the_same_added_text(self):
         added = []

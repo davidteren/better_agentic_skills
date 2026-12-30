@@ -2,6 +2,12 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 0.12.4 (30 Dec 2026)
+
+- A run whose `RULES.md` has the section "Stage skills and review lenses" now stops at the dependency check if `run-config.yml` is missing. An older run without that section still uses the default lenses when it has no file (issue #106).
+- A run with `review_lenses: cubic-loop` alone still works. The builder runs the review before its first return, as in pull request #107 (issue #106).
+- `ba_config.py` refuses a `stage_build` skill that is also a review lens, in the project file and in `run-config.yml`. Before, the builder could record a review just by using the skill to build. When the default lenses would cause this problem, the dependency check suggests another judging lens (issue #106).
+
 ## 0.12.3 (30 Dec 2026)
 
 - `learn.py check` and `post` refuse a draft that repeats a sentence from a verifier note in `runs.jsonl` or `returns/*-verifier.json` (issue #123). The refusal gives the line of the draft without quoting the note. The fixed sentences of `collect` still pass.

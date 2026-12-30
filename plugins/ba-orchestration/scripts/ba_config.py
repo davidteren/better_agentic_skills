@@ -515,7 +515,8 @@ def _check_missing_run_config(path):
         text = None
     if text is None:
         raise ConfigError(path, 0, "the file is missing and RULES.md cannot be read. Check both files.")
-    if any(line.rstrip() == "## Stage skills and review lenses" for line in text.splitlines()):
+    heading = r" {0,3}##[ \t]+Stage skills and review lenses(?:[ \t]+#+)?"
+    if any(re.fullmatch(heading, line.rstrip()) for line in text.splitlines()):
         raise ConfigError(path, 0, "the file is missing. Restore the run-config.yml from when this run was prepared.")
 
 

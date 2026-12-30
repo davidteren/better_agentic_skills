@@ -159,6 +159,7 @@ Check 4 only warns. A stale checkout does not stop a run.
      `needs owner (dependency check: run settings not valid)`, and name the file to fix. A line "Dependency check
      did not run" in `DECISIONS.md` does not waive it. If `RULES.md` has the section "Stage skills and review lenses"
      and `run-config.yml` is missing, tell the owner to restore the copy from when this run was prepared.
+     Give the same advice if the file has no `review_lenses` line.
    - Any other exit: the check did not run, so the required reviews are not known. Go on only when
      `DECISIONS.md` has a line "Dependency check did not run: <reason>" that the owner wrote; then say it in one
      line and continue. Else stop with the shape below, like exit 1: set the `QUEUE.md` row to

@@ -751,6 +751,18 @@ class CommandTest(ConfigTestCase):
                 self.assertIn("%s: the file is missing" % (run / "run-config.yml"), err)
                 self.assertIn(reason, err)
 
+    def test_missing_settings_with_indented_headings_and_code(self):
+        run = self.run_folder()
+        rules = run / "RULES.md"
+        for heading in (" ## Stage skills and review lenses", "  ## Stage skills and review lenses",
+                        "   ## Stage skills and review lenses", "##\tStage skills and review lenses ##"):
+            with self.subTest(heading=heading):
+                rules.write_text(heading + "\n", encoding="utf-8")
+                with self.assertRaisesRegex(ba_config.ConfigError, "Restore the run-config.yml"):
+                    ba_config.settings_of_run(run)
+        rules.write_text("    ## Stage skills and review lenses\n", encoding="utf-8")
+        self.assertEqual(ba_config.settings_of_run(run)["review_lenses"], ba_config.DEFAULT_REVIEW_LENSES)
+
     def test_run_settings_print_the_routine_lens_of_a_new_run(self):
         run = self.run_folder()
         self.main("write-run", "--cwd", str(self.repo), "--run", str(run))

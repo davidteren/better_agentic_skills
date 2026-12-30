@@ -24,7 +24,7 @@ WIRING = {
         "On any exit but 0, stop the prepare", '"Not applied:" line'],
     SKILLS / "ba-orchestration-run" / "SKILL.md": [
         'check_deps.py" --cwd <repository> --run "<run folder>"', "run settings not valid", "does not waive it",
-        "stage skill missing"],
+        "stage skill missing", "if the file has no `review_lenses` line"],
     GATE: ["git symbolic-ref --quiet --short HEAD", "If one differs, the lens changed the branch or the working tree"],
     SKILLS / "ba-orchestration-status" / "SKILL.md": [
         "in place of `ce-code-review`, `fit-review` and `cubic-loop`", "the stage skill of its role"],
@@ -54,6 +54,7 @@ class StageWiringTest(unittest.TestCase):
         self.assertLess(text.index("\n## %s\n" % HEADING), text.index("\n## Rules for a planner\n"))
         self.assert_holds("RULES.md", section(text, HEADING), [
             "run-config.yml", "run-settings", "Stage skill:", "this file wins", "each later-commit call",
+            "missing or has no `review_lenses` line", "restore the copy from when this run was prepared",
             "The gate record has no `cubic-loop` entry", "If `stage_build` names `cubic-loop`, the builder records it "
             "only as a stage skill in its hand-back", "Put the skill in `tools_used`", "put it in `tools_skipped`"])
 

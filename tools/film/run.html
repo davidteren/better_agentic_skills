@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Film: four jobs, one run</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass+Mono:wght@400..700&family=Overpass:wght@400..900&display=swap">
+<link rel="stylesheet" href="film.css">
+<style>
+  .plate { z-index: 1; width: 330px; height: 72px; left: 0; top: 0; border-radius: 6px; background: #111213; color: #fff; display: flex; align-items: center; gap: 16px; padding: 0 18px; font-weight: 700; font-size: 25px; letter-spacing: -0.01em; white-space: nowrap; transform-origin: 0 0; }
+  .plate i, .disc { font-style: normal; display: grid; place-items: center; border-radius: 50%; background: var(--j); color: var(--ink); font-weight: 800; line-height: 1; padding-top: 0.14em; }
+  .plate i { width: 42px; height: 42px; font-size: 25px; flex: none; }
+  .issue { left: 0; top: 0; border-radius: 6px; font-weight: 700; font-size: 27px; line-height: 1; padding: 15px 18px 10px; white-space: nowrap; }
+  .col { top: 172px; width: 160px; text-align: center; font-weight: 700; font-size: 23px; }
+  .col.you { color: var(--ink); } .col.you span { background: var(--y); border-radius: 4px; padding: 5px 12px 1px; }
+  .rail, .ran { height: 10px; border-radius: 5px; left: 440px; width: 760px; background: #43484a; }
+  .ran { background: var(--j); transform-origin: 0 50%; }
+  .disc { width: 60px; height: 60px; left: -30px; top: -30px; font-size: 34px; box-shadow: 0 0 0 7px var(--wall); }
+  .stop { width: 72px; height: 72px; left: -36px; top: -36px; border-radius: 8px; background: var(--y); color: var(--ink); display: grid; place-items: center; font-weight: 800; font-size: 50px; line-height: 1; padding-top: 0.14em; }
+  .tag { white-space: nowrap; font-size: 24px; font-weight: 700; line-height: 1; padding: 10px 14px 6px; border-radius: 5px; background: #f5f5f3; color: var(--ink); }
+  .cmd { left: 64px; top: 520px; width: 1152px; height: 116px; border-radius: 8px; background: var(--ink); color: #fff; font: 600 46px/116px "Overpass Mono", monospace; padding-left: 38px; white-space: pre; }
+  .cmd b { color: var(--y); font-weight: 600; }
+  .cover { background: var(--ink); height: 80px; top: 18px; right: 20px; left: 98px; border-left: 24px solid var(--y); }
+  .sheet { background: #fff; color: var(--ink); left: 490px; top: 0; width: 790px; height: 720px; }
+  .line { left: 56px; right: 56px; height: 104px; border-top: 2px solid #cfd3d4; display: flex; align-items: center; gap: 22px; font-weight: 700; font-size: 30px; }
+  .line i { font-style: normal; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 50%; color: #fff; font-weight: 800; padding-top: 5px; background: var(--d); }
+  .line span { margin-left: auto; font-weight: 400; font-size: 26px; white-space: nowrap; }
+  .line.ask span { background: var(--y); font-weight: 700; border-radius: 4px; padding: 8px 14px 3px; }
+</style>
+</head>
+<body>
+<script src="film.js"></script>
+<script src="run.lines.js"></script>
+<script>
+// The source of docs/run.mp4. Open it in a browser to watch it. render.mjs saves it as a film.
+END = LENGTH;
+const JOBS = ['Fix invoice rounding', 'Add a CSV export', 'Reword the help text', 'Delete an old column'];
+const COLS = ['Plan', 'Build', 'Review', 'Pull request', 'Verify', 'Merge'];
+const X = i => i < 0 ? 440 : 500 + i * 140, Y = i => 278 + i * 106;
+SHIFT = 5.2;   // the opening with the issues is before this
+
+/* The board, from second 11 */
+COLS.forEach((name, i) => {
+  const c = make('col' + (i === 5 ? ' you' : '')); make('', name, c, 'span'); c.style.left = X(i) - 80 + 'px';
+  show(c, 10.6 + i * .08);
+});
+// [second, stage]. -1 is the start of the line.
+const TRIPS = [
+  [[12.2, 0], [19.6, 1], [23, 2], [26.4, 1], [29.6, 3], [32.6, 4]],
+  [[15.8, 0], [23.2, 1], [29.8, 2], [32.8, 3], [34.6, 4]],
+  [[19.8, 0], [29.9, 1], [33.2, 2], [35.2, 3]],
+  [[12.5, 0]],
+];
+const LAND = 43.4;
+JOBS.forEach((_, i) => {
+  const j = `var(--j${i + 1})`, y = Y(i), rail = make('rail'), ran = make('ran'), car = make('');
+  rail.style.top = ran.style.top = y - 5 + 'px'; ran.style.setProperty('--j', j);
+  move(rail, 'transform', 'scaleX(0)', [[10.4 + i * .1, 11.3 + i * .1, 'scaleX(1)']]); rail.style.transformOrigin = '0 50%';
+  const trips = TRIPS[i].concat([[LAND + i * .35, i === 3 ? 1 : 5]]);
+  const at = c => `translate(${X(c)}px, ${y}px)`, part = c => `scaleX(${(X(c) - 440) / 760})`;
+  move(car, 'transform', at(-1), trips.map(([t, c]) => [t, t + 1.1, at(c)]), MOVE);
+  move(ran, 'transform', 'scaleX(0)', trips.map(([t, c]) => [t, t + 1.1, part(c)]), MOVE);
+  car.style.cssText += 'left:0;top:0';
+  const disc = make('disc abs', String(i + 1), car); disc.style.setProperty('--j', j);
+  move(disc, 'scale', '0', [[10.8 + i * .1, 11.4 + i * .1, '1']]);
+  if (i === 3) {                                   // job 4 stops, and waits for the owner
+    const stop = make('stop abs', '!', car);
+    move(stop, 'scale', '0', [[15.9, 16.4, '1.25'], [16.4, 16.8, '1'], [LAND + .7, LAND + 1, '0']]);
+  }
+});
+// Who works, and on what. x is a stage, row is a job.
+const tag = (text, row, col, a, b, yellow) => {
+  const t = make('tag', text); t.style.cssText = `left:${X(col) + 48}px;top:${Y(row) - 21}px`; if (yellow) t.style.background = 'var(--y)';
+  show(t, a, b); move(t, 'translate', '-14px 0', [[a, a + .5, '0 0']]);
+};
+tag('Planner', 0, 0, 13.3, 19.6); tag('Planner', 3, 0, 13.6, 15.7);
+tag('Needs your answer', 3, 0, 16.4, 37, true);
+tag('Planner', 1, 0, 16.9, 23.1);
+tag('Builder', 0, 1, 20.7, 23); tag('Planner', 2, 0, 20.9, 26.5); tag('Waits for a builder', 2, 0, 26.7, 29.8);
+tag('2 problems', 0, 2, 24, 26.3); tag('Builder', 1, 1, 24.3, 29.7);
+tag('Builder', 0, 1, 27.5, 29.5); tag('Builder', 2, 1, 31, 33.1);
+tag('Verifier', 0, 4, 33.7, 37);
+
+/* The titles of the board */
+title('The strongest model writes the plans.', 11.8, 15.4);
+title('Job 4 would delete data. It stops and waits for you.', 15.6, 19.2).style.fontSize = '46px';
+title('A cheaper model builds.', 19.4, 22.7);
+title('Reviews look for problems.', 22.9, 26);
+title('The builder fixes them.', 26.2, 29.2);
+title('Clean work becomes a pull request.', 29.4, 32.2);
+title('A fresh pair of eyes checks it.', 32.4, 36.8);
+
+/* One summary */
+const sum = make('yellow'); sum.style.zIndex = 2; move(sum, 'transform', 'translateY(720px)', [[36.8, 37.7, 'none'], [42.2, 43, 'translateY(720px)']], MOVE);
+const back = make('abs', '', sum, 'h1'); back.innerHTML = 'You come back to one summary.'; back.style.width = '390px';
+const sheet = make('sheet abs', '', sum);
+const sh = make('abs', 'Summary', sheet, 'h1'); sh.style.left = '56px';
+JOBS.forEach((name, i) => {
+  const l = make('line abs' + (i === 3 ? ' ask' : ''), '', sheet); l.style.top = 168 + i * 104 + 'px';
+  l.style.setProperty('--d', ['#0b63ce', '#0a7a42', '#8a3fc0', '#c92f28'][i]);
+  make('', String(i + 1), l, 'i'); l.append(name); make('', i === 3 ? 'Needs your answer' : 'Ready to merge', l, 'span');
+  show(l, 37.9 + i * .3); move(l, 'translate', '0 18px', [[37.9 + i * .3, 38.5 + i * .3, '0 0']]);
+});
+title('You type yes. Then it merges.', 43, 46.4);
+
+/* The opening: one yellow wall. It leaves to the left, and the four plates stay */
+const wall = make('yellow'); move(wall, 'transform', 'none', [[9.4, 10.5, 'translateX(-1280px)']], MOVE);
+const open = (html, a, b) => { const h = make('big abs', '', wall, 'h1'); h.innerHTML = html; if (a) show(h, a, b); else move(h, 'opacity', 1, [[b - .2, b, 0]], 'linear'); if (a) move(h, 'translate', '0 40px', [[a, a + .7, '0 0']]); };
+SHIFT = 0;
+open('You have<br>nine issues.', 0, 3.4);
+SHIFT = 5.2;
+open('They become<br>four jobs.', -1.7, 4.4);
+open('Type one<br>command.', 4.5, 7.5);
+open('Then leave.', 7.6, 11);
+const cmd = make('cmd abs', '', wall); cmd.innerHTML = '<b>&gt; </b>/ba-orchestration-run';
+move(cmd, 'translate', '0 220px', [[4.6, 5.2, '0 0']]);
+const cover = make('cover abs', '', cmd); move(cover, 'transform', 'none', [[5.3, 6.9, 'translateX(588px)']], 'steps(21)');
+cmd.style.overflow = 'hidden';
+JOBS.forEach((name, i) => {
+  const p = make('plate'), a = -1.1 + i * .12; p.style.setProperty('--j', `var(--j${i + 1})`);
+  make('', String(i + 1), p, 'i'); p.append(name);
+  const first = `translate(${64 + (i % 2) * 520}px, ${400 + (i >> 1) * 124}px) scale(1.42)`, row = `translate(56px, ${Y(i) - 36}px)`;
+  const up = `translate(${860}px, ${64 + i * 92}px)`;
+  move(p, 'transform', 'translate(0, 0) scale(0)', [[a - .01, a, first], [4.3 + i * .06, 5.1 + i * .06, up], [9.5 + i * .07, 10.6 + i * .07, row]]);
+});
+
+// Nine issues. The ones that change the same code go together, and a plate covers each pile.
+const ISSUES = [['Total is off by a cent', 0, 0, 0], ['Export as CSV', 1, 380, 0], ['Typo in the help', 2, 760, 0], ['Tax rounds twice', 0, 760, 70], ['Drop legacy_id', 3, 0, 70], ['Export needs dates', 1, 380, 70], ['Help link is old', 2, 380, 140], ['Pick export columns', 1, 760, 140], ['Refund total is wrong', 0, 0, 140]];
+SHIFT = 0;
+ISSUES.forEach(([text, job, x, y], i) => {
+  const c = make('issue', text), t = .4 + i * .09, seat = ISSUES.slice(0, i).filter(o => o[1] === job).length;
+  c.style.setProperty('--j', `var(--j${job + 1})`);
+  move(c, 'transform', `translate(${64 + x}px, 780px)`, [[t, t + .7, `translate(${64 + x}px, ${400 + y}px)`], [3.2 + i * .04, 4 + i * .04, `translate(${64 + (job % 2) * 520 + 20 + seat * 26}px, ${400 + (job >> 1) * 124 + 12 + seat * 12}px)`]], MOVE);
+  move(c, 'backgroundColor', '#161718', [[2.3, 2.6, `var(--j${job + 1})`]], 'linear'); move(c, 'color', '#fff', [[2.3, 2.6, '#161718']], 'linear');
+  move(c, 'opacity', 1, [[4.3, 4.5, 0]], 'linear');
+});
+SHIFT = 5.2;
+
+/* The end */
+const end = make('yellow'); end.style.zIndex = 3; move(end, 'transform', 'translateX(1280px)', [[46.4, 47.3, 'none']], MOVE);
+const last = make('big abs', '', end, 'h1'); last.innerHTML = 'One go-ahead.<br>One summary.'; last.style.top = '190px'; last.style.fontSize = '150px';
+const name = make('abs', 'better agentic skills', end); name.style.cssText = 'left:68px;bottom:60px;font-weight:800;font-size:34px';
+</script>
+</body>
+</html>

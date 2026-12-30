@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Check the plugins, their scripts and the website of this repository on sample data, with no model call. Use after a change to a plugin script, a schema, a template, the run pane mod or docs/index.html.
+description: Check the plugins, their scripts and the website of this repository on sample data, with no model call. Use after a change to a plugin script, a schema, a template, the run pane mod or a page in docs/.
 ---
 
 # Verify better_agentic_skills
@@ -64,6 +64,13 @@ then run the stop step. Open `http://127.0.0.1:<port>/` in the browser.
    hyphen in "go-ahead", so search for "One summary.".
 2. Click the theme button at the top right. Expect its label to change between "Dark" and "Light", with the colours.
 3. Set the width to 375. Expect no sideways scroll of the page.
+4. On the same page, scroll to the film. Expect it to play without sound. Click "Play with sound". Expect it to start again
+   with voices and music. After a change to the sample run, make the films again with
+   `node tools/film/render.mjs run` and `node tools/film/render.mjs inside` (it needs a Mac, Node 22, Google Chrome and
+   ffmpeg). After a change to the dialogue, `tools/film/sound.py` must record it first. That costs money: ask the owner.
+5. Open `/blueprint.html`. Click "Next" until the button says "Start again". Expect "12 of 12", and jobs 1, 2 and 3 with
+   the word "Merged". Click a stage on the full map. Expect its name as the heading of the panel. Play the film
+   there, and expect voices. Then do step 3 on this page.
 
 Stop it. This works from a new shell, and it stops the process only when the start time is still the same:
 

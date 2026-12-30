@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>See a run, step by step: better agentic skills</title>
+<meta name="description" content="Follow four jobs through an orchestrated run, one step at a time. Then use the full map: each stage, who does the work, and where a job can go next.">
+<meta name="color-scheme" content="dark light">
+<script>
+  // Set the theme before the first paint. The viewer's choice wins over the system setting.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('theme'); } catch (e) {}
+    if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass+Mono:wght@400..700&family=Overpass:wght@400..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
+<style>
+  .open { padding: clamp(1.6rem, 3vw, 2.2rem) 0 clamp(1.3rem, 2vw, 1.6rem); }
+  .open h1 { font-size: clamp(2.3rem, 4.6vw, 3.4rem); }
+  .open p { margin: 0.6rem 0 0; font-size: 1.2rem; line-height: 1.5; color: var(--dim); }
+
+  /* The sign: what happens now, in one line that you can read from far */
+  .now { background: var(--bar); color: #fff; border-radius: 6px 6px 0 0; box-shadow: inset 0 0 0 1px var(--bar-edge); padding: 1.3rem 1.7rem 1.2rem; display: grid; gap: 0.8rem 2.5rem; }
+  .now h2 { font-size: clamp(1.55rem, 3vw, 2.3rem); line-height: 1.15; }
+  .now .text { margin: 0.5rem 0 0; font-size: 1.12rem; line-height: 1.5; color: #dcdfe0; max-width: 80ch; }
+  .now :focus-visible { outline-color: var(--sign); }
+  .yours { align-self: start; border-radius: 4px; padding: 0.8rem 1.1rem 0.7rem; line-height: 1.35; background: #34383a; min-width: 13rem; transition: background 0.3s, color 0.3s; }
+  .yours[data-on] { background: var(--sign); color: var(--on-sign); }
+  .yours b { display: block; font-size: 1.2rem; }
+  .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7rem; }
+  .ctl .btn { background: #fff; color: #161718; padding: 0.7rem 1.1rem; }
+  .ctl .btn.second { background: #34383a; color: #fff; }
+  .ctl .count { margin-left: 0.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  @media (min-width: 56rem) { .now { grid-template-columns: minmax(0, 1fr) auto; } .now .words { min-height: 5.6rem; } }
+
+  /* The board: a row for each job, a column for each stage */
+  .board { border: 1px solid var(--line); border-top: 0; border-radius: 0 0 6px 6px; --n: 7; }
+  .cols, .job { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); }
+  .cols > ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+  .cols li { text-align: center; padding: 0.8rem 0.3rem 0.6rem; line-height: 1.25; }
+  .cols li b { display: block; font-size: 1.12rem; width: max-content; margin: 0 auto; padding: 0.1rem 0.5rem 0; border-radius: 3px; }
+  .cols li span { color: var(--dim); font-size: 0.95rem; }
+  .cols li .i { display: block; margin: 0 auto 0.4rem; width: 1.6rem; height: 1.6rem; }
+  .cols li.you b { background: var(--sign); color: var(--on-sign); }
+  .job { border-top: 1px solid var(--line); align-items: start; }
+  .job h3 { font-size: 1.12rem; line-height: 1.3; letter-spacing: -0.01em; display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0.7rem; align-items: center; padding: 0.95rem 0 0 1.2rem; min-height: 3.6rem; }
+  .job h3 small { display: block; font-size: 0.95rem; font-weight: 400; letter-spacing: 0; color: var(--dim); }
+  .track { position: relative; height: 6.1rem; }
+  .track::before, .track .ran { content: ""; position: absolute; top: 1.9rem; height: 6px; border-radius: 3px; }
+  .track::before { left: calc(50% / var(--n)); right: calc(50% / var(--n)); background: var(--line); }
+  .ran { left: calc(50% / var(--n)); right: calc(50% / var(--n)); background: var(--j); transform-origin: left; transform: scaleX(calc(var(--at) / (var(--n) - 1))); transition: transform 0.9s var(--ease); }
+  .slide { position: absolute; inset: 0; transform: translateX(calc(var(--at) * 100% / var(--n))); transition: transform 0.9s var(--ease); pointer-events: none; }
+  .here { width: calc(100% / var(--n)); text-align: center; }
+  .here .num { margin: 0.85rem auto 0; width: 2.5rem; height: 2.5rem; font-size: 1.3rem; box-shadow: 0 0 0 4px var(--bg); transition: background 0.3s; }
+  .here .note { all: unset; display: inline-block; margin-top: 0.45rem; font-size: 0.98rem; line-height: 1.25; max-width: 95%; padding: 0.1rem 0.3rem 0; border-radius: 3px; }
+  .job[data-s="wait"] .here .num { background: var(--bg); color: var(--fg); box-shadow: inset 0 0 0 3px var(--j), 0 0 0 4px var(--bg); }
+  .job[data-s="wait"] .note { color: var(--dim); }
+  .job[data-s="you"] .here .num, .job[data-s="you"] .note { background: var(--sign); color: var(--on-sign); }
+  .job[data-s="you"] .here .num { border-radius: 4px; }
+  .job[data-s="you"] .note { font-weight: 700; }
+  .note .stage { display: none; }
+  .word { color: var(--dim); margin: 1rem 0 0; }
+
+  @media (max-width: 61.99rem) {
+    .cols { display: none; }
+    .job { grid-template-columns: minmax(0, 1fr); padding: 0.7rem 1rem 0.6rem; }
+    .job h3 { padding: 0; min-height: 0; }
+    .job h3 small { display: inline; margin-left: 0.6rem; }
+    .track { height: auto; padding-top: 1.2rem; }
+    .track::before, .track .ran { top: 0.5rem; left: 0; right: 0; }
+    .slide { display: none; }
+    .ran { transform: scaleX(calc((var(--at) + 0.5) / var(--n))); }
+    .plain { display: block; line-height: 1.35; }
+    .job[data-s="you"] .plain { background: var(--sign); color: var(--on-sign); border-radius: 3px; width: max-content; max-width: 100%; padding: 0.15rem 0.5rem 0.05rem; }
+  }
+  @media (min-width: 62rem) { .plain { display: none; } }
+  @media (max-width: 47.99rem) {
+    .now { padding: 1rem 1.1rem; gap: 0.8rem; }
+    .now .words { min-height: 10rem; }
+    .now h2 { font-size: 1.4rem; }
+    .ctl { gap: 0.5rem; }
+    .ctl .btn { padding: 0.6rem 0.8rem; font-size: 1rem; gap: 0.4rem; }
+    .ctl .count { margin-left: auto; }
+    .now .text { font-size: 1.05rem; line-height: 1.42; }
+    .yours { padding: 0.45rem 0.8rem 0.35rem; }
+    .yours b { display: inline; font-size: 1rem; }
+  }
+
+  /* The full map */
+  .work { display: grid; gap: 2rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
+  .work.wide { grid-template-columns: 880px minmax(0, 1fr); }
+  #full .wrap { max-width: 1340px; }
+  .map { position: relative; margin: 0 auto; }
+  .map svg.wires { position: absolute; inset: 0; overflow: visible; }
+  .edge { fill: none; stroke: var(--dim); stroke-width: 1.7; opacity: 0.75; }
+  .hit { fill: none; stroke: transparent; stroke-width: 13; cursor: pointer; pointer-events: stroke; }
+  .edge.on { stroke: var(--fg); stroke-width: 3.2; opacity: 1; }
+  .map.sel .edge:not(.on) { opacity: 0.25; }
+  .lab { font: 500 13.5px/1 var(--sans); fill: var(--dim); }
+  .lab.on { fill: var(--fg); font-weight: 700; }
+  .node { position: absolute; text-align: left; background: var(--bg); border: 1px solid var(--dim); border-radius: 4px; padding: 3px 10px 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+  .node b { font-size: 1.05rem; line-height: 1.2; }
+  .node span { font-size: 0.92rem; line-height: 1.25; color: var(--dim); white-space: nowrap; }
+  .work:not(.wide) .node span { font-size: 0.86rem; letter-spacing: -0.01em; }
+  .node .i { width: 15px; height: 15px; margin-right: 5px; vertical-align: -2px; }
+  .node:hover, .node[aria-pressed="true"], .node.near { border-color: var(--fg); box-shadow: 0 0 0 2px var(--fg); }
+  .node.you { background: var(--sign); border-color: var(--sign); color: var(--on-sign); }
+  .node.you span { color: inherit; }
+  .node.you:hover, .node.you[aria-pressed="true"], .node.you.near { border-color: var(--bg-2); box-shadow: 0 0 0 3px var(--fg); }
+  .box { justify-content: flex-start; background: none; border: 2px solid var(--dim); }
+  .box > div { display: flex; justify-content: space-between; align-items: baseline; padding: 7px 4px 0; }
+
+  .panel { min-width: 0; border-top: 3px solid var(--fg); padding-top: 1rem; }
+  .panel h2 { font-size: 1.8rem; }
+  .panel h2:focus { outline: none; }
+  .panel h3 { margin: 1.4rem 0 0.3rem; font-size: 1.08rem; letter-spacing: 0; }
+  .panel p { margin: 0.5rem 0 0; }
+  .panel ul { margin: 0; padding: 0; list-style: none; }
+  .panel .does { list-style: disc; padding-left: 1.2rem; line-height: 1.5; }
+  .panel .does li { margin-top: 0.45rem; }
+  .panel .who { color: var(--dim); }
+  .pick { display: block; width: calc(100% + 1.2rem); margin: 0 -0.6rem; text-align: left; background: none; border: 0; border-radius: 3px; padding: 0.45rem 0.6rem 0.35rem; line-height: 1.4; font-weight: 700; }
+  .pick .i { margin-right: 0.5rem; }
+  .pick:hover { background: var(--line); }
+  .pick small { display: block; font-size: 1rem; font-weight: 400; color: var(--dim); }
+  .panel h2 + ul { margin-top: 0.7rem; }
+  .back { background: none; border: 0; padding: 0 0 0.6rem; font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.22em; }
+  .files { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .files code { background: var(--bg) !important; }
+
+  @media (max-width: 47.99rem) {
+    #full .wrap { padding: 0 10px; }
+    #full .head, .panel:not(.open) { padding-left: 0.5rem; padding-right: 0.5rem; }
+    .node { scroll-margin-top: 7rem; }
+    .work:has(.panel.open) { padding-bottom: 60vh; }
+    .panel.open { position: fixed; z-index: 6; left: 0; right: 0; bottom: 0; max-height: 58vh; overflow-y: auto; background: var(--bg-2); padding: 1rem 1.2rem 1.5rem; }
+  }
+  @media (min-width: 48rem) { .work:not(.wide) { grid-template-columns: 351px minmax(0, 1fr); } .panel { position: sticky; top: 5.5rem; max-height: calc(100vh - 7rem); overflow-y: auto; padding-right: 0.7rem; padding-left: 0.7rem; } }
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <a class="brand" href="index.html"><span><svg class="i" aria-hidden="true"><use href="icons.svg#arrow"/></svg></span>better agentic skills</a>
+    <nav aria-label="Main">
+      <a href="index.html#how">How it works</a>
+      <a href="blueprint.html" aria-current="page">See a run</a>
+      <a href="index.html#project">Prepare a project</a>
+      <a href="index.html#install">Install</a>
+      <a href="index.html#status">Limits</a>
+      <a href="https://github.com/davidteren/better_agentic_skills">GitHub</a>
+    </nav>
+    <button class="theme" id="theme" type="button"><svg class="i" aria-hidden="true"><use href="icons.svg#theme"/></svg><span id="theme-label">Light</span></button>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="open">
+      <h1>Follow four jobs through a run</h1>
+      <p>Each row is one job, and it moves from left to right. Yellow means that it is your turn. Press Next.</p>
+    </div>
+    <noscript><p>This page needs JavaScript. The same steps are in text on <a href="index.html#how">the main page</a>.</p></noscript>
+
+    <div id="tour">
+      <div class="now">
+        <div class="words" id="words"><h2 id="title"></h2><p class="text" id="text"></p></div>
+        <p class="yours" id="yours" style="margin:0">You do now: <b id="you"></b></p>
+        <div class="ctl">
+          <button class="btn second" id="prev" type="button"><svg class="i" aria-hidden="true"><use href="icons.svg#back"/></svg>Back</button>
+          <button class="btn" id="next" type="button">Next <svg class="i" aria-hidden="true"><use href="icons.svg#arrow"/></svg></button>
+          <button class="btn second" id="play" type="button">Play</button>
+          <span class="count" id="count"></span>
+        </div>
+      </div>
+      <div class="board" id="board"></div>
+      <p class="word">The plugin's files call a job a "group": one or more issues that change the same code.</p>
+    </div>
+  </div>
+
+  <section id="inside">
+    <div class="wrap">
+      <div class="head">
+        <h2>Follow one job from start to finish.</h2>
+        <p>This film takes two and a half minutes. It shows the parts in between: the skills that plan, the run folder outside your worktrees, the reviews that send work back, and the lessons for the next run.</p>
+      </div>
+      <figure class="film">
+        <video src="inside.mp4" poster="inside.jpg" controls playsinline preload="none" aria-label="Film with two voices: one job goes through grouping, planning, the plan check, the build, the reviews, the pull request, the verifier and the learn step."></video>
+        <figcaption>Press play for two voices and quiet music, both made with AI. All the words are on the screen too.</figcaption>
+      </figure>
+      <div class="more"><details><summary>Read the dialogue</summary>
+          <p><strong>You:</strong> I have nine open issues. I don’t want nine pull requests.</p>
+          <p><strong>Guide:</strong> You don’t need them. The prepare skill puts issues that change the same code into one job.</p>
+          <p><strong>Guide:</strong> So nine issues become four jobs, and each job is one pull request.</p>
+          <p><strong>You:</strong> And where does it keep all of this?</p>
+          <p><strong>Guide:</strong> In one run folder, outside your repository.</p>
+          <p><strong>Guide:</strong> Each job gets its own worktree, and they all share the same plans, rules and reports.</p>
+          <p><strong>Guide:</strong> If the run stops, a new session picks up from those files.</p>
+          <p><strong>You:</strong> So who writes the plan?</p>
+          <p><strong>Guide:</strong> A planner, on the strongest model. It reads the code, and it makes the bug happen first.</p>
+          <p><strong>Guide:</strong> It gets advice from a skill, /fit-plan-assist. Then it writes the plan: the files, the steps and the tests.</p>
+          <p><strong>You:</strong> What if the plan is wrong?</p>
+          <p><strong>Guide:</strong> The plan gets a review too. Another skill, /fit-validate-plan, looks for surprises and gaps.</p>
+          <p><strong>Guide:</strong> If the answer is “revise first”, the planner fixes the plan. Nobody builds before it passes.</p>
+          <p><strong>Guide:</strong> Now a builder takes over, on a cheaper model. It follows the plan, with one commit for each issue.</p>
+          <p><strong>Guide:</strong> It runs the tests and pushes the branch.</p>
+          <p><strong>You:</strong> Then it opens the pull request?</p>
+          <p><strong>Guide:</strong> Not yet. Two reviews come first. One looks for bugs, and the other for code that surprises the reader.</p>
+          <p><strong>Guide:</strong> This time they find two problems, so the work goes back and the builder fixes both.</p>
+          <p><strong>Guide:</strong> Then a third review runs in a loop, until nothing serious is left.</p>
+          <p><strong>You:</strong> And now the pull request?</p>
+          <p><strong>Guide:</strong> Yes. A record names the exact commit that passed, and the pull request opens.</p>
+          <p><strong>Guide:</strong> The builder waits for the checks, and it answers every review comment.</p>
+          <p><strong>Guide:</strong> Last, a verifier with fresh eyes compares the result with the plan.</p>
+          <p><strong>You:</strong> And everything that the reviews found? Is that lost?</p>
+          <p><strong>Guide:</strong> No. The learn skill collects the findings that repeat.</p>
+          <p><strong>Guide:</strong> For each one it proposes a lasting fix, such as a test or a lint rule.</p>
+          <p><strong>Guide:</strong> You say yes or no, and each yes makes the next run better.</p>
+          <p><strong>You:</strong> So I give one go-ahead, and I read one summary.</p>
+          <p><strong>Guide:</strong> And you decide what merges.</p>
+      </details></div>
+    </div>
+  </section>
+
+  <section id="full" class="alt">
+    <div class="wrap">
+      <div class="head">
+        <h2>The full map</h2>
+        <p>Every stage, and every way out of it. Select a stage or a line to see what happens there, who does it, and where a job goes next.</p>
+      </div>
+      <div class="work" id="work">
+        <div class="map" id="map" role="group" aria-label="Map of the stages"></div>
+        <aside class="panel" id="panel" aria-label="Details"></aside>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>
+      <p><b>better_agentic_skills</b> is a Claude Code plugin marketplace with three plugins: ba-orchestration, ba-utils and ba-project. Open source under the MIT licence, for macOS and Linux.</p>
+      <p>Found a problem, or a run that went wrong? <a href="https://github.com/davidteren/better_agentic_skills/issues">Open an issue</a>.</p>
+    </div>
+    <ul>
+      <li><a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/README.md">Plugin README</a></li>
+      <li><a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/docs/README.md">How runs work</a></li>
+      <li><a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/docs/FILES.md">Files in a run folder</a></li>
+      <li><a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/docs/TURNS.md">What happens in a turn</a></li>
+      <li><a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/docs/LEARNINGS.md">Learnings from each run</a></li>
+      <li><a href="https://github.com/davidteren/mutineer">Mutineer, by the same author</a></li>
+    </ul>
+  </div>
+</footer>
+
+<!-- The content of this page. tests/test_blueprint.py checks it against the plugin. -->
+<script type="application/json" id="data">
+{
+  "workers": {
+    "owner": {"name": "You", "does": "Prepare the run, start it, read one summary, and decide each merge.", "model": "No model. These steps wait for you."},
+    "orchestrator": {"name": "Orchestrator", "does": "Starts the helpers, tracks the state, runs the two judging reviews and opens the pull requests. It plans nothing and builds nothing itself.", "model": "One tier below the strongest model, medium effort. It switches to the gate model for the two reviews."},
+    "planner": {"name": "Planner", "does": "Reads the issues and the code, and writes a plan that a cheaper model can build from.", "model": "The strongest model, high effort.", "turns": 90},
+    "builder": {"name": "Builder", "does": "Builds one job from its plan in its own worktree. It owns every commit of the branch.", "model": "One tier below the strongest model, medium effort.", "turns": 200},
+    "verifier": {"name": "Verifier", "does": "Checks a pull request against its plan with a fresh context. It changes nothing.", "model": "The middle tier, medium effort.", "turns": 40}
+  },
+  "stages": [
+    {"id": "setup", "name": "Set up", "who": ["owner"], "line": "You, one time", "skill": "ba-orchestration-setup", "sum": "You choose where the run folders live, and which hard stops a project relaxes.", "does": ["Do this one time for each computer and each project.", "The choices go into the config files. The next run that you prepare uses them."], "files": [".ba-orchestration.yml"]},
+    {"id": "prepare", "name": "Prepare", "who": ["owner"], "line": "You, with a skill", "skill": "ba-orchestration-prepare", "sum": "You give a goal, such as a release or a list of issues. The skill turns it into a run folder.", "does": ["Groups the issues by the code that they change.", "Sets the build order, and a model and an effort for each job.", "Marks each job as routine or full. This decides how much review it gets.", "Ends with the one command that starts the run."], "files": ["WORKLIST.md", "ORCHESTRATOR.md", "RULES.md", "DECISIONS.md", "QUEUE.md"]},
+    {"id": "run", "name": "The run", "who": ["orchestrator"], "line": "One session, no questions", "skill": "ba-orchestration-run", "sum": "One orchestrator session takes every job from issue to pull request. It never stops to ask you.", "does": ["It takes the option that the planner recommends, and writes each choice down for you.", "Each helper writes its details to files and returns a few lines, so the main session stays small.", "A run that stops can go on from its folder. The same command starts it and resumes it.", "By default it never merges into the main branch, pushes to it, tags, releases or force-pushes.", "To look in at any time, use /ba-orchestration-status."], "files": ["STATE.md", "HANDOFF.md", "runs.jsonl"]},
+    {"id": "start", "in": "run", "name": "Check and lock", "who": ["orchestrator"], "line": "Orchestrator", "sum": "The session checks that it can run, then locks the run folder, so that no second orchestrator works on it.", "does": ["Checks that the session is new and on the right model, and that the plugins it needs are there.", "Reads the state of each job. Finished work does not start again.", "Asks at most one question, and only here: how to plan when the usage of the planning model is low or out."], "files": ["LOCK", "STATE.md"], "status": ["todo"]},
+    {"id": "plan", "in": "run", "name": "Plan", "who": ["planner"], "line": "Planner", "sum": "One planner for each job finds the code and writes the plan. At most two planners work at the same time.", "does": ["Reproduces each defect with a failing test or a probe before it plans the fix.", "Names the files, the order of the commits and the tests to write.", "Recommends one option for every choice, and names the other one.", "Checks the plan with /fit-validate-plan. A plan that must be revised goes back to the planner before a build.", "Ends with a verdict: go, or no-go."], "files": ["plans/", "returns/"], "status": ["planning", "plan-go", "plan-no-go"]},
+    {"id": "parked", "in": "run", "side": true, "name": "Parked", "who": ["owner"], "line": "Waits for you", "sum": "The plan holds a choice that cannot be undone, such as a delete of stored data. The run does not take it.", "does": ["The job stops here, and the other jobs go on.", "You write your answer in the file, then start the run again.", "A parked choice that does not block the build does not stop the job. Its pull request opens without that choice."], "files": ["DECISIONS.md"], "status": ["parked"]},
+    {"id": "build", "in": "run", "name": "Build", "who": ["builder"], "line": "Builder", "sum": "A builder works from the plan in a fresh worktree, with one commit for each item.", "does": ["At most two builders work at the same time, and only on jobs that do not touch the same code.", "Runs the local tests before each push.", "Pushes the branch and returns. It does not open the pull request.", "Comes back here to fix what the reviews find."], "files": ["reports/", "returns/"], "status": ["building"]},
+    {"id": "gate", "in": "run", "name": "Review", "who": ["orchestrator", "builder"], "line": "Orchestrator, builder", "skill": "ba-orchestration-gate", "sum": "No pull request opens until a gate record names the pushed commit and no serious finding is open.", "does": ["The orchestrator runs two judging reviews on the gate model: /ce-code-review and /fit-review.", "The builder reads the gate report and applies the findings. Then it runs /cubic-loop until that review is clean.", "A script checks the record. It refuses a commit that no review looked at, and an open P0 or P1 finding.", "A routine job gets one judging review by default."], "files": ["gates/", "reports/"], "status": ["building"]},
+    {"id": "pr", "in": "run", "name": "Pull request", "who": ["orchestrator", "builder"], "line": "Orchestrator, builder", "sum": "The orchestrator opens the pull request. The builder then brings it to green.", "does": ["The builder waits for CI and the review bots, and replies on every thread.", "New commits go through the gate again before each push.", "A job gets at most three fix rounds."], "files": ["github-writes.jsonl", "reports/"], "status": ["pr-open #N"]},
+    {"id": "blocked", "in": "run", "side": true, "name": "Blocked", "who": ["owner"], "line": "Waits for you", "sum": "The job cannot go on without you. The other jobs continue.", "does": ["A review loop did not end: a thread is still open after three rounds, or two rounds in a row closed none.", "Or a helper failed twice, or a judging review did not finish twice.", "The summary gives the cause. Fix it, set the job back, and start the run again."], "files": ["WORKLIST.md"], "status": ["blocked", "blocked: review-loop"]},
+    {"id": "verify", "in": "run", "name": "Verify", "who": ["verifier"], "line": "Verifier", "sum": "The report of a builder is a claim. A verifier that did not write the code checks the pull request against the plan.", "does": ["Gives each unit of the plan one status: done, partly or not done.", "Names each changed file that the plan does not name, and each broken hard stop.", "It does not run the tests. CI does that.", "One fix round, then one second check. After that the job ends as it is, and the summary says so."], "files": ["reports/"], "status": ["verified #N", "needs-fix #N"]},
+    {"id": "close", "in": "run", "name": "Close the run", "who": ["orchestrator"], "line": "Orchestrator", "skill": "ba-orchestration-learn", "sum": "This stage runs one time, when no job can go further.", "does": ["Collects the lessons of the run, and proposes a lasting fix for each finding that repeats. It posts nothing.", "Merges all branches in a scratch clone, to test the merge order.", "Writes the summary and the retro, and releases the lock."], "files": ["learn/", "reports/SUMMARY.md", "reports/RETRO.md"], "status": ["skipped"]},
+    {"id": "review", "name": "Your summary", "who": ["owner"], "line": "You", "sum": "You read one summary. It starts with what needs you.", "does": ["Answer the parked questions, and look at the blocked jobs.", "Read each choice that the run took, with the other option. Change what you want.", "Accept or reject each proposed improvement."], "files": ["reports/SUMMARY.md", "DECISIONS.md"]},
+    {"id": "land", "name": "Merge", "who": ["owner"], "line": "You", "skill": "ba-orchestration-land", "sum": "The land skill merges with you, one pull request at a time, in the tested order.", "does": ["Before each merge it checks CI, the review threads and the gate record.", "It merges only when you type a yes for that pull request.", "A run with an integration branch is different: the orchestrator merges the jobs into that branch, and you land the one pull request from it."], "files": ["land/"], "status": ["merged"]}
+  ],
+  "edges": [
+    {"from": "setup", "to": "prepare", "why": "The config files are in place."},
+    {"from": "prepare", "to": "start", "why": "You start the run in a new session with /ba-orchestration-run."},
+    {"from": "start", "to": "plan", "why": "The lock is held, and the job has a planning model."},
+    {"from": "start", "to": "build", "why": "The issue already states the cause and the fix, so the job needs no plan."},
+    {"from": "plan", "to": "build", "label": "plan ready", "why": "The verdict is go, the plan check passed, and a builder is free."},
+    {"from": "plan", "to": "parked", "why": "A choice cannot be undone, and it blocks the build."},
+    {"from": "plan", "to": "close", "why": "The verdict is no-go. The job is not built, and the summary gives the reason."},
+    {"from": "build", "to": "gate", "label": "branch pushed", "why": "The local tests pass, and the branch is pushed."},
+    {"from": "gate", "to": "build", "up": true, "label": "problems", "why": "The reviews found something. The builder gets the path of the report and fixes it."},
+    {"from": "gate", "to": "pr", "label": "reviews pass", "why": "The gate record names the pushed commit, and no P0 or P1 finding is open."},
+    {"from": "pr", "to": "gate", "up": true, "label": "new commits", "why": "Fixes for CI or for the review bots get a review before they are pushed."},
+    {"from": "pr", "to": "blocked", "why": "The fix rounds do not close the open threads."},
+    {"from": "pr", "to": "verify", "label": "checks green", "why": "CI is green, and the job has a plan to check against."},
+    {"from": "pr", "to": "close", "why": "A routine job, or a job with no plan, gets no verifier by default."},
+    {"from": "verify", "to": "pr", "up": true, "label": "fix it", "why": "A part of the plan is missing, or a file has no reason. The builder gets one fix round."},
+    {"from": "verify", "to": "close", "label": "complete", "why": "The pull request holds every unit of the plan, or the job used its one fix round."},
+    {"from": "parked", "to": "review", "why": "The question goes at the top of the summary, with the recommended answer."},
+    {"from": "blocked", "to": "review", "why": "The cause goes into the summary."},
+    {"from": "close", "to": "review", "why": "The run ends. The queue says that it is done, or that it needs you."},
+    {"from": "review", "to": "start", "why": "You answered a question or fixed a cause. The same command starts the run again, and only the open work goes on."},
+    {"from": "review", "to": "land", "why": "You are happy with a pull request."}
+  ],
+  "tour": {
+    "jobs": ["Fix invoice rounding", "Add a CSV export", "Reword the help text", "Delete an old column"],
+    "issues": [3, 3, 2, 1],
+    "columns": ["list", "plan", "build", "gate", "pr", "verify", "land"],
+    "frames": [
+      {"title": "Nine issues become four jobs.", "text": "The prepare skill puts issues that change the same code in one job. One job is one pull request, so you get at most four, not nine. It also sets the order and picks a model for each job.", "you": "Prepare the run", "at": [["list", "wait", "Not started"], ["list", "wait", "Not started"], ["list", "wait", "Not started"], ["list", "wait", "Not started"]]},
+      {"title": "You start the run, then you leave.", "text": "One command starts one session: the orchestrator. It gives the work to helpers and keeps track of all four jobs. It does not stop to ask you.", "you": "Type one command", "at": [["list", "wait", "Waits for a planner"], ["list", "wait", "Waits for a planner"], ["list", "wait", "Waits for a planner"], ["list", "wait", "Waits for a planner"]]},
+      {"title": "The strongest model plans.", "text": "A planner reads the code, makes the bug happen, and writes a plan. At most two planners work at the same time, so jobs 2 and 3 wait.", "you": "Nothing", "at": [["plan", "live", "Planner finds the cause"], ["list", "wait", "Waits for a planner"], ["list", "wait", "Waits for a planner"], ["plan", "live", "Planner reads the code"]]},
+      {"title": "Job 4 stops. It would delete data.", "text": "A delete cannot be undone, so the run does not decide it. The job waits for your answer. The other jobs go on.", "you": "Nothing yet", "at": [["plan", "live", "Planner writes the plan"], ["plan", "live", "Planner reads the code"], ["list", "wait", "Waits for a planner"], ["plan", "you", "Stopped: needs your answer"]]},
+      {"title": "A cheaper model builds.", "text": "The plan names the files, the steps and the tests. So the model that builds can be a cheaper one. This is where a run saves money.", "you": "Nothing", "at": [["build", "live", "Builder follows the plan"], ["plan", "live", "Planner writes the plan"], ["plan", "live", "Planner writes the plan"], ["plan", "you", "Needs your answer"]]},
+      {"title": "Reviews come before the pull request.", "text": "The orchestrator runs two reviews on the finished branch. They find two problems in job 1.", "you": "Nothing", "at": [["gate", "live", "2 problems found"], ["build", "live", "Builder follows the plan"], ["plan", "wait", "Plan ready, waits for a builder"], ["plan", "you", "Needs your answer"]]},
+      {"title": "Problems go back to the builder.", "text": "The builder fixes both, then runs a third review until it is clean. No pull request opens while a serious problem is open.", "you": "Nothing", "at": [["build", "live", "Builder fixes 2 problems"], ["build", "live", "Builder follows the plan"], ["plan", "wait", "Plan ready, waits for a builder"], ["plan", "you", "Needs your answer"]]},
+      {"title": "A clean job becomes a pull request.", "text": "The orchestrator opens it. The builder then answers the automatic checks and the review bots.", "you": "Nothing", "at": [["pr", "live", "Builder answers the checks"], ["gate", "live", "Reviews are running"], ["build", "live", "Builder follows the plan"], ["plan", "you", "Needs your answer"]]},
+      {"title": "A fresh pair of eyes checks it.", "text": "A verifier did not write the code. It compares the pull request with the plan. Job 3 is small and safe, so it gets one review and skips this step.", "you": "Nothing", "at": [["verify", "live", "Verifier compares it with the plan"], ["pr", "live", "Builder answers the checks"], ["gate", "live", "One review is enough"], ["plan", "you", "Needs your answer"]]},
+      {"title": "One piece is missing in job 2.", "text": "The plan names a file that the pull request does not change. The builder gets one more round, then a second verifier looks.", "you": "Nothing", "at": [["verify", "done", "Matches the plan"], ["verify", "live", "1 file is missing"], ["pr", "done", "Ready, no verifier needed"], ["plan", "you", "Needs your answer"]]},
+      {"title": "You come back to one summary.", "text": "It lists three pull requests, each choice that the run made, and one question about job 4.", "you": "Read one page", "at": [["verify", "done", "Ready for you"], ["verify", "done", "Fixed, ready for you"], ["pr", "done", "Ready for you"], ["plan", "you", "Needs your answer"]]},
+      {"title": "You decide each merge.", "text": "The land skill checks each pull request again, and merges it only when you type yes. You also answer the question and start the run again. Only job 4 goes on.", "you": "Type yes for each merge", "at": [["land", "done", "Merged"], ["land", "done", "Merged"], ["land", "done", "Merged"], ["build", "live", "You said yes, so it goes on"]]}
+    ]
+  }
+}
+</script>
+
+<script src="site.js"></script>
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById('data').textContent);
+  var $ = function (id) { return document.getElementById(id); };
+  var SVG = 'http://www.w3.org/2000/svg';
+  var stage = {}; D.stages.forEach(function (s) { stage[s.id] = s; });
+
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+  function svg(tag, at) { var e = document.createElementNS(SVG, tag); for (var k in at) e.setAttribute(k, at[k]); return e; }
+  function icon(name) { var s = svg('svg', { 'class': 'i', 'aria-hidden': 'true' }); s.append(svg('use', { href: 'icons.svg#' + name })); return s; }
+
+  /* The tour: one step at a time */
+  (function () {
+    var T = D.tour, step = 0, timer = null, rows = [];
+    var cols = el('div', 'cols'), ol = el('ol');
+    T.columns.forEach(function (id) {
+      var s = stage[id], li = el('li', id === 'land' ? 'you' : '');
+      li.append(icon(s ? s.who[0] : 'owner'), el('b', '', s ? s.name : 'Your list'), el('span', '', s ? D.workers[s.who[0]].name : ''));
+      ol.append(li);
+    });
+    cols.append(el('div'), ol); cols.setAttribute('aria-hidden', 'true'); $('board').append(cols);
+    T.jobs.forEach(function (name, i) {
+      var row = el('div', 'job'), h = el('h3'), track = el('div', 'track'), slide = el('div', 'slide'), here = el('div', 'here');
+      row.style.setProperty('--j', 'var(--j' + (i + 1) + ')');
+      var words = el('span', '', name); words.append(el('small', '', T.issues[i] + (T.issues[i] === 1 ? ' issue' : ' issues')));
+      h.append(el('span', 'num', String(i + 1)), words);
+      var note = el('span', 'note'), plain = el('span', 'plain');
+      here.append(el('span', 'num', String(i + 1)), note); slide.append(here); slide.setAttribute('aria-hidden', 'true');
+      track.append(el('div', 'ran'), slide, plain); row.append(h, track); $('board').append(row);
+      rows.push({ row: row, note: note, plain: plain });
+    });
+    // The board is a picture. This line gives the same state to a screen reader.
+    var spoken = el('p'); spoken.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)'; $('board').append(spoken);
+
+    function show(n) {
+      step = n;
+      var f = T.frames[n];
+      $('title').textContent = f.title; $('text').textContent = f.text; $('you').textContent = f.you;
+      $('yours').toggleAttribute('data-on', !/^Nothing/.test(f.you));
+      f.at.forEach(function (a, i) {
+        var r = rows[i], col = T.columns.indexOf(a[0]), where = a[0] === 'list' ? 'Your list' : stage[a[0]].name;
+        r.row.style.setProperty('--at', col); r.row.dataset.s = a[1];
+        r.note.textContent = a[2]; r.plain.textContent = '';
+        r.plain.append(el('b', '', where + ': '), a[2]);
+      });
+      spoken.textContent = f.at.map(function (a, i) { return T.jobs[i] + ': ' + a[2] + '.'; }).join(' ');
+      $('count').textContent = (n + 1) + ' of ' + T.frames.length;
+      $('prev').disabled = n === 0;
+      $('next').firstChild.data = n === T.frames.length - 1 ? 'Start again ' : 'Next ';
+    }
+    function stop() { clearInterval(timer); timer = null; $('play').textContent = 'Play'; $('words').setAttribute('aria-live', 'polite'); }
+    function last() { return step === T.frames.length - 1; }
+    $('next').addEventListener('click', function () { stop(); show(last() ? 0 : step + 1); });
+    $('prev').addEventListener('click', function () { stop(); show(step - 1); });
+    $('play').addEventListener('click', function () {
+      if (timer) { stop(); return; }
+      $('words').setAttribute('aria-live', 'off');
+      show(last() ? 0 : step + 1); $('play').textContent = 'Pause';
+      timer = setInterval(function () { show(step + 1); if (last()) stop(); }, 6500);
+    });
+    show(0); $('words').setAttribute('aria-live', 'polite');
+  })();
+
+  /* The full map, in two layouts. Wide: you, the run, you. Small: the same from top to bottom. */
+  var map = $('map'), panel = $('panel'), work = $('work'), L = null, picked = null;
+  var spine = D.stages.filter(function (s) { return s.in && !s.side; }).map(function (s) { return s.id; });
+
+  // Commands in the text are shown as code.
+  function rich(e, text) {
+    text.split(/(\/(?:ba|ce|fit|cubic)-[a-z-]+[a-z])/).forEach(function (part, i) { e.append(i % 2 ? el('code', '', part) : part); });
+    return e;
+  }
+  function layout(wide) {
+    var r = {}, h = 54, gap = 36;
+    if (wide) {
+      var top = 24;
+      r.run = [186, top, 496, 42 + spine.length * (h + gap) - gap + 16];
+      spine.forEach(function (id, i) { r[id] = [238, top + 42 + i * (h + gap), 232, h]; });
+      r.parked = [526, r.plan[1], 140, h]; r.blocked = [526, r.pr[1], 140, h];
+      r.setup = [0, r.start[1], 150, h]; r.prepare = [0, r.plan[1], 150, h];
+      r.review = [728, r.pr[1], 152, h]; r.land = [728, r.close[1], 152, h];
+      return { w: 880, h: r.run[1] + r.run[3], r: r, lane: [221, 204], bus: 705 };
+    }
+    r.setup = [14, 0, 222, h]; r.prepare = [14, h + 26, 222, h];
+    var y = 2 * h + 26 + 30;
+    r.run = [14, y, 329, 40 + spine.length * (h + gap) - gap + 14];
+    spine.forEach(function (id, i) { r[id] = [52, y + 40 + i * (h + gap), 184, h]; });
+    r.parked = [252, r.plan[1], 80, h]; r.blocked = [252, r.pr[1], 80, h];
+    y += r.run[3] + 30;
+    r.review = [52, y, 184, h]; r.land = [52, y + h + 30, 184, h];
+    return { w: 351, h: y + 2 * h + 30, r: r, lane: [40, 26], bus: 338, small: true };
+  }
+  function route(e) {
+    var a = L.r[e.from], b = L.r[e.to], ax = a[0] + a[2] / 2, bx = b[0] + b[2] / 2, am = a[1] + a[3] / 2, bm = b[1] + b[3] / 2;
+    var k = e.from + '>' + e.to, pair = D.edges.some(function (o) { return o.from === e.to && o.to === e.from; });
+    if (k === 'review>start') return L.small
+      ? [[a[0], am], [5, am], [5, bm + 14], [b[0], bm + 14]]
+      : [[ax, a[1]], [ax, 6], [bx, 6], [bx, b[1]]];
+    if (k === 'prepare>start') return L.small ? [[bx, a[1] + a[3]], [bx, b[1]]] : [[a[0] + a[2], am], [168, am], [168, bm], [b[0], bm]];
+    if (stage[e.to].side) return [[a[0] + a[2], am], [b[0], am]];
+    if (stage[e.from].side) return L.small
+      ? [[a[0] + a[2], am], [L.bus, am], [L.bus, bm], [b[0] + b[2], bm]]
+      : e.from === 'blocked' ? [[a[0] + a[2], am], [b[0], am]] : [[a[0] + a[2], am], [L.bus, am], [L.bus, bm], [b[0], bm]];
+    if (k === 'close>review' && !L.small) return [[a[0] + a[2], am], [L.bus, am], [L.bus, bm], [b[0], bm]];
+    var i = spine.indexOf(e.from), j = spine.indexOf(e.to);
+    if (i > -1 && j - i > 1) {           // a job that skips stages goes along the left
+      var x = L.lane[j - i > 4 ? 1 : 0], out = e.from === 'start' ? 6 : -6;
+      return [[a[0], am + out], [x, am + out], [x, bm + (j - i > 4 ? 8 : -6)], [b[0], bm + (j - i > 4 ? 8 : -6)]];
+    }
+    var off = pair ? (e.up ? -9 : 9) : 0;
+    return e.up ? [[ax + off, a[1]], [ax + off, b[1] + b[3]]] : [[ax + off, a[1] + a[3]], [ax + off, b[1]]];
+  }
+  function path(p) {
+    var d = 'M' + p[0];
+    for (var i = 1; i < p.length - 1; i++) {
+      var q = p[i], r = [p[i - 1], p[i + 1]].map(function (n) {
+        var len = Math.hypot(n[0] - q[0], n[1] - q[1]), c = Math.min(8, len / 2) / (len || 1);
+        return [q[0] + (n[0] - q[0]) * c, q[1] + (n[1] - q[1]) * c];
+      });
+      d += 'L' + r[0] + 'Q' + q + ' ' + r[1];
+    }
+    return d + 'L' + p[p.length - 1];
+  }
+  function whoLine(s) {
+    var line = el('span');
+    s.who.forEach(function (w) { line.append(icon(w)); });
+    line.append(s.line);
+    return line;
+  }
+  function draw() {
+    map.textContent = '';
+    map.style.width = L.w + 'px'; map.style.height = L.h + 'px';
+    var wires = svg('svg', { width: L.w, height: L.h, 'aria-hidden': 'true', 'class': 'wires' });
+    wires.innerHTML = '<defs><marker id="tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0.5L7.5 4L0 7.5z" fill="context-stroke"/></marker></defs>';
+    D.stages.forEach(function (s) {
+      var r = L.r[s.id], b = el('button', 'node');
+      b.type = 'button'; b.dataset.id = s.id;
+      b.style.cssText = 'left:' + r[0] + 'px;top:' + r[1] + 'px;width:' + r[2] + 'px;height:' + r[3] + 'px';
+      if (s.who[0] === 'owner') b.classList.add('you');
+      if (s.id === 'run') { b.classList.add('box'); var d = el('div'); d.append(el('b', '', s.name)); if (!L.small) d.append(whoLine(s)); b.append(d); }
+      else if (L.small && s.side) { b.append(el('b', '', s.name)); b.setAttribute('aria-label', s.name + ', ' + s.line); }
+      else b.append(el('b', '', s.name), whoLine(s));
+      b.addEventListener('click', function () { pick(s.id); });
+      map.append(b);
+      if (s.id === 'run') map.append(wires);   // the lines go over the box and under the stages
+    });
+    D.edges.forEach(function (e, i) {
+      var p = route(e), d = path(p), hit = svg('path', { d: d, 'class': 'hit' });
+      hit.addEventListener('click', function () { pick(i); });
+      wires.append(svg('path', { d: d, 'class': 'edge', 'data-e': i, 'marker-end': 'url(#tip)' }), hit);
+      if (e.label) {
+        var t = svg('text', { x: p[0][0] + (e.up ? -8 : 8), y: (p[0][1] + p[1][1]) / 2 + 5, 'class': 'lab', 'data-l': i, 'text-anchor': e.up ? 'end' : 'start' });
+        t.textContent = e.label; wires.append(t);
+      }
+    });
+    mark();
+  }
+
+  /* The panel. picked is null, a stage id, the number of a line, or {who: worker}. */
+  function edgeName(e) { return stage[e.from].name + ' \u2192 ' + stage[e.to].name; }
+  function list(title, items) {
+    if (!items.length) return;
+    var ul = el('ul'); if (title) panel.append(el('h3', '', title)); panel.append(ul);
+    items.forEach(function (it) {
+      var li = el('li'), b = el('button', 'pick'); b.type = 'button';
+      if (it.icon) b.append(icon(it.icon));
+      b.append(it.name); if (it.why) b.append(rich(el('small'), it.why));
+      b.addEventListener('click', function () { pick(it.go); });
+      li.append(b); ul.append(li);
+    });
+  }
+  function files(title, names) {
+    if (!names || !names.length) return;
+    var d = el('div', 'files'); names.forEach(function (n) { d.append(el('code', '', n)); });
+    panel.append(el('h3', '', title), d);
+  }
+  function stageItem(s) { return { name: s.name, icon: s.who[0], go: s.id }; }
+  function head(title) { var h = el('h2', '', title); h.tabIndex = -1; panel.append(h); }
+  function render() {
+    panel.textContent = ''; panel.scrollTop = 0;
+    panel.classList.toggle('open', picked !== null);
+    if (picked === null) {
+      head('Who does the work');
+      list('', Object.keys(D.workers).map(function (w) { return { name: D.workers[w].name, icon: w, why: D.workers[w].does, go: { who: w } }; }));
+      return;
+    }
+    var back = el('button', 'back', 'Close'); back.type = 'button'; back.addEventListener('click', function () { pick(null); }); panel.append(back);
+    if (picked.who) {
+      var w = D.workers[picked.who];
+      head(w.name); panel.append(el('p', '', w.does), el('p', 'who', w.model + (w.turns ? ' It stops after ' + w.turns + ' turns.' : '')));
+      list('Works in', D.stages.filter(function (s) { return s.who.indexOf(picked.who) > -1; }).map(stageItem));
+    } else if (typeof picked === 'number') {
+      var e = D.edges[picked];
+      head(edgeName(e)); panel.append(rich(el('p'), e.why));
+      list('Stages', [stageItem(stage[e.from]), stageItem(stage[e.to])]);
+    } else {
+      var s = stage[picked];
+      head(s.name); panel.append(rich(el('p'), s.sum));
+      var ul = el('ul', 'does'); s.does.forEach(function (t) { ul.append(rich(el('li'), t)); }); panel.append(ul);
+      if (picked === 'run') list('Stages in the run', D.stages.filter(function (o) { return o.in; }).map(stageItem));
+      list('Where a job goes next', D.edges.filter(function (o) { return o.from === picked; }).map(function (o) { return { name: stage[o.to].name, why: o.why, icon: 'arrow', go: D.edges.indexOf(o) }; }));
+      if (s.skill) files('Skill', ['/' + s.skill]);
+      files('Files', s.files);
+      files('Status in WORKLIST.md', s.status);
+    }
+  }
+  function mark() {
+    var near = {}, on = {};
+    D.edges.forEach(function (e, i) {
+      if (picked === i) { on[i] = near[e.from] = near[e.to] = true; }
+      if (e.from === picked || e.to === picked) on[i] = true;
+    });
+    if (picked && picked.who) D.stages.forEach(function (s) { if (s.who.indexOf(picked.who) > -1) near[s.id] = true; });
+    map.classList.toggle('sel', Object.keys(on).length > 0);
+    map.querySelectorAll('.node').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.id === picked); b.classList.toggle('near', !!near[b.dataset.id]); });
+    map.querySelectorAll('[data-e]').forEach(function (p) { p.classList.toggle('on', !!on[p.dataset.e]); });
+    map.querySelectorAll('[data-l]').forEach(function (t) { t.classList.toggle('on', !!on[t.dataset.l]); });
+  }
+  function pick(what) {
+    var inPanel = panel.contains(document.activeElement);
+    picked = what; render(); mark();
+    // The sheet covers the lower half of a small screen, so bring the stage above it.
+    if (what !== null && !what.who && matchMedia('(max-width: 47.99rem)').matches)
+      map.querySelector('[data-id="' + (typeof what === 'number' ? D.edges[what].from : what) + '"]').scrollIntoView({ block: 'start' });
+    if (inPanel) panel.querySelector('h2').focus({ preventScroll: true });   // the button that had the focus is gone
+  }
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && picked !== null) pick(null); });
+
+  function fit() {
+    var wide = work.clientWidth >= 1180;
+    if (!L || !L.small !== wide) { work.classList.toggle('wide', wide); L = layout(wide); draw(); }
+    map.style.zoom = Math.min(1, map.parentNode.clientWidth / L.w);   // a phone narrower than 375
+  }
+  render(); fit(); addEventListener('resize', fit);
+})();
+</script>
+</body>
+</html>

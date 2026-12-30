@@ -27,7 +27,7 @@ def text_files():
         for path in sorted(folder.rglob("*")):
             if path.is_file() and path.suffix in SUFFIXES and "__pycache__" not in path.parts:
                 yield path
-    yield from (ROOT / "README.md", ROOT / "AGENTS.md", ROOT / "docs" / "index.html")
+    yield from (ROOT / "README.md", ROOT / "AGENTS.md", *sorted((ROOT / "docs").glob("*.html")))
 
 
 def read(path):

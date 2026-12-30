@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ba-orchestration: orchestrated runs for Claude Code</title>
+<title>Better agentic skills: hand Claude Code a whole batch of work</title>
 <meta name="description" content="A Claude Code plugin. One orchestrator session plans a batch of work on the strongest model, builds it on a cheaper one, checks it and opens the pull requests. You give one go-ahead and read one summary.">
 <meta name="color-scheme" content="dark light">
 <script>
@@ -16,362 +16,62 @@
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wdth,wght@0,62..125,100..900;1,62..125,100..900&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-<style>
-  /* Night shift: ink blue, lamp amber, periwinkle. Dark is the default look; light gets the same care. */
-  :root {
-    --bg: #f0f2fa;
-    --bg-2: #fbfcff;
-    --bg-3: #e1e6f4;
-    --border: #b8c1dd;
-    --fg: #151d3b;
-    --fg-dim: #46507c;
-    --accent: #2a3fb5;
-    --on-accent: #f6f8ff;
-    --link: #2a3fb5;
-    --live: #2a3fb5;
-    --live-wash: #dde3ff;
-    --done: #151d3b;
-    --on-done: #f6f8ff;
-    --warn: #a3222f;
-    --warn-wash: #ffe0e2;
-    --note-wash: #fff1d6;
-    --note-line: #d9a23c;
-    --maxw: 1240px;
-    --radius: 3px;
-    --sans: "Archivo", "Helvetica Neue", Arial, sans-serif;
-    --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
-    --ease: cubic-bezier(.16, 1, .3, 1);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #0f1730;
-      --bg-2: #162042;
-      --bg-3: #1f2c57;
-      --border: #33427a;
-      --fg: #eef1fc;
-      --fg-dim: #b6c0e2;
-      --accent: #ffc56b;
-      --on-accent: #2b1d04;
-      --link: #ffd595;
-      --live: #b9c6ff;
-      --live-wash: #26356d;
-      --done: #ffc56b;
-      --on-done: #2b1d04;
-      --warn: #ffa3a8;
-      --warn-wash: #4b1f2d;
-      --note-wash: #2b2a3a;
-      --note-line: #8a6a2c;
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: #0f1730;
-    --bg-2: #162042;
-    --bg-3: #1f2c57;
-    --border: #33427a;
-    --fg: #eef1fc;
-    --fg-dim: #b6c0e2;
-    --accent: #ffc56b;
-    --on-accent: #2b1d04;
-    --link: #ffd595;
-    --live: #b9c6ff;
-    --live-wash: #26356d;
-    --done: #ffc56b;
-    --on-done: #2b1d04;
-    --warn: #ffa3a8;
-    --warn-wash: #4b1f2d;
-    --note-wash: #2b2a3a;
-    --note-line: #8a6a2c;
-  }
-
-  *, *::before, *::after { box-sizing: border-box; }
-  html { scroll-behavior: smooth; scroll-padding-top: 5rem; scrollbar-color: var(--border) var(--bg); }
-  body {
-    margin: 0; background: var(--bg); color: var(--fg);
-    font: 400 1.0625rem/1.6 var(--sans); font-stretch: 100%;
-    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
-  }
-  ::selection { background: var(--accent); color: var(--on-accent); }
-  a { color: var(--link); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
-  a:hover { text-decoration-thickness: 2px; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--radius); }
-  code, pre, kbd { font-family: var(--mono); font-size: 0.86em; }
-  :not(pre) > code { background: var(--bg-3); padding: 0.1em 0.38em; border-radius: var(--radius); white-space: nowrap; }
-  strong { font-weight: 700; }
-
-  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 clamp(1.1rem, 3.2vw, 2.5rem); }
-
-  /* Display type: the wide, heavy cut of Archivo */
-  h1, h2, h3 { font-family: var(--sans); font-stretch: 114%; font-weight: 800; letter-spacing: -0.03em; text-wrap: balance; margin: 0; }
-  h1 { font-size: clamp(2.5rem, 5.5vw, 4.7rem); line-height: 0.96; letter-spacing: -0.04em; text-wrap: wrap; }
-  h1 span { display: block; }
-  h2 { font-size: clamp(2rem, 4vw, 3.1rem); line-height: 1; }
-  h3 { font-size: 1.3rem; line-height: 1.3; letter-spacing: -0.02em; font-stretch: 108%; font-weight: 700; }
-
-  /* Top bar */
-  .bar { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--border); }
-  .bar .wrap { display: flex; align-items: center; gap: 1.5rem; min-height: 4rem; }
-  .brand { display: flex; align-items: center; gap: 0.7rem; color: var(--fg); text-decoration: none; font-stretch: 112%; font-weight: 800; letter-spacing: -0.02em; font-size: 1.1rem; white-space: nowrap; }
-  .mark { width: 1.9rem; height: 1.9rem; background: var(--accent); color: var(--on-accent); border-radius: var(--radius); display: grid; place-items: center; flex: none; }
-  .mark svg { width: 1.15rem; height: 1.15rem; }
-  .bar nav { display: flex; gap: 1.6rem; margin-left: auto; overflow-x: auto; scrollbar-width: none; font-size: 0.95rem; }
-  .bar nav::-webkit-scrollbar { display: none; }
-  .bar nav a { color: var(--fg-dim); text-decoration: none; white-space: nowrap; padding: 0.4rem 0; }
-  .bar nav a:hover { color: var(--fg); }
-  .theme {
-    display: inline-flex; align-items: center; gap: 0.5rem; flex: none; cursor: pointer;
-    font: 500 0.82rem/1 var(--mono); color: var(--fg); background: transparent;
-    border: 1px solid var(--border); border-radius: var(--radius); padding: 0.6rem 0.8rem;
-  }
-  .theme:hover { border-color: var(--fg-dim); }
-  .theme svg { width: 0.9rem; height: 0.9rem; }
-  @media (max-width: 44rem) {
-    .bar .wrap { flex-wrap: wrap; gap: 0.4rem 1rem; padding-top: 0.6rem; padding-bottom: 0.3rem; }
-    .brand { margin-right: auto; }
-    .bar nav { order: 3; width: 100%; margin-left: 0; gap: 1.3rem; }
-  }
-
-  /* Hero */
-  .hero { display: grid; gap: 3rem; padding: clamp(3rem, 7vw, 6rem) 0 clamp(3rem, 6vw, 5rem); align-items: center; }
-  @media (min-width: 64rem) { .hero { grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); gap: 4rem; } }
-  .hero .sub { font-size: clamp(1.3rem, 2.2vw, 1.6rem); line-height: 1.3; font-stretch: 106%; font-weight: 600; letter-spacing: -0.015em; margin: 1.6rem 0 1rem; max-width: 26ch; }
-  .hero .lede { color: var(--fg-dim); margin: 0 0 2rem; max-width: 52ch; }
-  .actions { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
-  .btn {
-    display: inline-flex; align-items: center; gap: 1.6rem; text-decoration: none;
-    background: var(--accent); color: var(--on-accent); font-weight: 700; font-stretch: 106%;
-    padding: 1rem 1.15rem 1rem 1.3rem; border-radius: var(--radius);
-    transition: transform 0.25s var(--ease);
-  }
-  .btn svg { width: 1rem; height: 1rem; transition: transform 0.25s var(--ease); }
-  .btn:hover svg { transform: translateY(3px); }
-  .btn:active { transform: scale(0.98); }
-  .fine { color: var(--fg-dim); font-size: 0.86rem; margin: 1.4rem 0 0; }
-
-  /* The run board */
-  .board { margin: 0; background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-  .board-top { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.8rem 1.1rem; border-bottom: 1px solid var(--border); font: 500 0.8rem/1.3 var(--mono); color: var(--fg-dim); }
-  .board-top b { color: var(--fg); font-weight: 500; }
-  .replay { font: 500 0.78rem/1 var(--mono); color: var(--fg); background: transparent; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.45rem 0.65rem; cursor: pointer; }
-  .replay:hover { border-color: var(--fg-dim); }
-  .phases { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--border); list-style: none; margin: 0; padding: 0; }
-  .phases li { padding: 0.75rem 1.1rem; font-size: 0.86rem; color: var(--fg-dim); border-left: 1px solid var(--border); position: relative; transition: color 0.4s var(--ease), background 0.4s var(--ease); }
-  .phases li:first-child { border-left: 0; }
-  .phases button { all: unset; display: block; margin: -0.75rem -1.1rem; padding: 0.75rem 1.1rem; cursor: pointer; }
-  .phases button:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
-  .phases li:not([data-on="now"]):hover { color: var(--fg); }
-  .phases li[data-on="past"] { color: var(--fg); }
-  .phases li[data-on="now"] { color: var(--on-accent); background: var(--accent); font-weight: 700; }
-  .rows { width: 100%; border-collapse: collapse; }
-  .rows th { text-align: left; font: 500 0.74rem/1 var(--mono); color: var(--fg-dim); padding: 0.75rem 1.1rem; border-bottom: 1px solid var(--border); }
-  .rows td { padding: 0.95rem 1.1rem; border-bottom: 1px solid var(--border); vertical-align: top; font-size: 0.98rem; }
-  .rows td:first-child { font: 500 0.86rem/1.6 var(--mono); width: 3.2rem; color: var(--fg-dim); }
-  .rows .who { display: block; color: var(--fg-dim); font-size: 0.84rem; min-height: 1.4em; }
-  .rows td:last-child, .rows th:last-child { text-align: right; width: 9.5rem; }
-  .chip { display: inline-block; font: 500 0.78rem/1 var(--mono); font-variant-numeric: tabular-nums; padding: 0.42rem 0.55rem; border-radius: var(--radius); white-space: nowrap; background: var(--live-wash); color: var(--live); transition: background 0.4s var(--ease), color 0.4s var(--ease); }
-  .chip[data-s="idle"] { background: transparent; color: var(--fg-dim); box-shadow: inset 0 0 0 1px var(--border); }
-  .chip[data-s="warn"] { background: var(--warn-wash); color: var(--warn); }
-  .chip[data-s="done"] { background: var(--done); color: var(--on-done); }
-  .board-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem; align-items: center; padding: 0.95rem 1.1rem; min-height: 4.4rem; font-size: 0.95rem; }
-  .board-foot .say { color: var(--fg-dim); }
-  .board-foot .say strong, .board-foot .say code { color: var(--fg); }
-  .you { font: 500 0.78rem/1 var(--mono); color: var(--fg-dim); white-space: nowrap; }
-  .you b { color: var(--fg); font-weight: 500; }
-  @media (max-width: 30rem) {
-    .rows td:last-child, .rows th:last-child { width: auto; }
-    .rows th, .rows td { padding-left: 0.6rem; padding-right: 0.6rem; }
-    .rows td:first-child { width: 2rem; }
-    .phases li { padding: 0.65rem 0.6rem; font-size: 0.78rem; }
-    .phases button { margin: -0.65rem -0.6rem; padding: 0.65rem 0.6rem; }
-    .board-foot { grid-template-columns: 1fr; }
-  }
-
-  /* Facts strip */
-  .facts { display: grid; grid-template-columns: repeat(2, 1fr); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin: 0; }
-  @media (min-width: 56rem) { .facts { grid-template-columns: repeat(4, 1fr); } }
-  .facts div { padding: 1.5rem 1.25rem; display: flex; align-items: baseline; gap: 0.9rem; border-left: 1px solid var(--border); }
-  .facts div:first-child { border-left: 0; padding-left: 0; }
-  @media (max-width: 55.99rem) { .facts div:nth-child(odd) { border-left: 0; padding-left: 0; } .facts div:nth-child(n+3) { border-top: 1px solid var(--border); } }
-  .facts dt { font: 500 1.9rem/1 var(--mono); font-variant-numeric: tabular-nums; }
-  .facts dd { margin: 0; color: var(--fg-dim); font-size: 0.92rem; line-height: 1.35; }
-
-  /* Sections */
-  section { padding: clamp(3.5rem, 8vw, 6.5rem) 0; border-top: 1px solid var(--border); }
-  section.facts-band { padding: 0; border-top: 0; }
-  .head { display: grid; gap: 1.25rem 4rem; margin-bottom: clamp(2rem, 4vw, 3.5rem); align-items: end; }
-  @media (min-width: 56rem) { .head { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-  .head p { margin: 0; color: var(--fg-dim); max-width: 54ch; font-size: 1.1rem; line-height: 1.55; }
-
-  /* Steps: a real sequence */
-  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2.5rem 2rem; counter-reset: step; }
-  @media (min-width: 40rem) { .steps { grid-template-columns: repeat(2, 1fr); } }
-  @media (min-width: 68rem) { .steps { grid-template-columns: repeat(4, 1fr); } }
-  .steps li { counter-increment: step; border-top: 2px solid var(--fg); padding-top: 1.1rem; }
-  .steps li::before { content: counter(step, decimal-leading-zero); display: block; font: 500 0.82rem/1 var(--mono); color: var(--accent); margin-bottom: 1rem; }
-  .steps p { margin: 0.6rem 0 1rem; color: var(--fg-dim); font-size: 0.98rem; }
-  .steps .who { font-size: 0.86rem; color: var(--fg); margin: 0; }
-
-  /* Tables */
-  .scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-2); }
-  .table { width: 100%; border-collapse: collapse; min-width: 38rem; }
-  .table th { text-align: left; font: 500 0.74rem/1 var(--mono); color: var(--fg-dim); padding: 0.95rem 1.2rem; background: var(--bg-3); }
-  .table td { padding: 1rem 1.2rem; border-top: 1px solid var(--border); vertical-align: top; font-size: 0.98rem; }
-  .table td:first-child { font-weight: 700; white-space: nowrap; }
-  .table .m { font: 500 0.84rem/1.7 var(--mono); white-space: nowrap; }
-  .sub-head { margin: clamp(3rem, 6vw, 4.5rem) 0 1.5rem; display: grid; gap: 0.6rem 4rem; align-items: end; }
-  @media (min-width: 56rem) { .sub-head { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-  .sub-head p { margin: 0; color: var(--fg-dim); max-width: 54ch; }
-
-  /* Run folder */
-  .tree { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-2); }
-  .tree li { display: grid; gap: 0.1rem 1.5rem; padding: 0.8rem 1.2rem; border-top: 1px solid var(--border); }
-  .tree li:first-child { border-top: 0; background: var(--bg-3); }
-  @media (min-width: 44rem) { .tree li { grid-template-columns: 15rem minmax(0, 1fr); align-items: baseline; } .tree li:first-child { grid-template-columns: 1fr; } }
-  .tree li > code { background: none; padding: 0; font-size: 0.86rem; color: var(--fg); white-space: normal; overflow-wrap: anywhere; }
-  .tree span { color: var(--fg-dim); font-size: 0.96rem; }
-
-  /* Rows: heading left, body right */
-  .lines { margin: 0; }
-  .lines > div { display: grid; gap: 0.5rem 4rem; padding: 1.8rem 0; border-top: 1px solid var(--border); }
-  .lines > div:last-child { border-bottom: 1px solid var(--border); }
-  @media (min-width: 56rem) { .lines > div { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); } }
-  .lines dt { font-stretch: 108%; font-weight: 700; font-size: 1.45rem; line-height: 1.3; letter-spacing: -0.02em; }
-  .lines dt a { color: var(--fg); }
-  .lines dt small { display: block; font: 400 0.92rem/1.4 var(--sans); font-stretch: 100%; letter-spacing: 0; color: var(--fg-dim); margin-top: 0.5rem; }
-  .lines dd { margin: 0; max-width: 60ch; }
-  .lines dd p { margin: 0 0 0.6rem; }
-  .lines dd p:last-child { margin: 0; }
-  .lines .dim { color: var(--fg-dim); font-size: 0.95rem; }
-
-  /* Notes */
-  .note { border: 1px solid var(--note-line); background: var(--note-wash); border-radius: var(--radius); padding: 1.2rem 1.4rem; max-width: 62rem; margin-top: 1.5rem; }
-  .note p { margin: 0; max-width: 72ch; }
-  .note p + p { margin-top: 0.6rem; }
-
-  /* Install */
-  .install { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3rem 4rem; }
-  @media (min-width: 60rem) { .install { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); } }
-  .install h3 { margin-bottom: 0.9rem; }
-  .install .label { font-size: 0.92rem; color: var(--fg-dim); margin: 1.6rem 0 0.6rem; }
-  .install .label:first-of-type { margin-top: 0; }
-  .cmd { position: relative; background: var(--bg-2); border: 1px solid var(--border); border-radius: var(--radius); }
-  .cmd pre { margin: 0; padding: 1rem 5.2rem 1rem 1.1rem; overflow-x: auto; line-height: 1.75; font-size: 0.84rem; scrollbar-color: var(--border) var(--bg-2); }
-  .cmd pre code { font-size: inherit; }
-  .cmd .p { color: var(--accent); user-select: none; }
-  .cmd button { position: absolute; top: 0.6rem; right: 0.6rem; font: 500 0.76rem/1 var(--mono); color: var(--fg); background: var(--bg-3); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.55rem 0.7rem; cursor: pointer; }
-  .cmd button:hover { border-color: var(--fg-dim); }
-  .first { list-style: none; counter-reset: first; margin: 0; padding: 0; }
-  .first li { counter-increment: first; display: grid; grid-template-columns: 2.2rem minmax(0, 1fr); padding: 1rem 0; border-top: 1px solid var(--border); }
-  .first li:first-child { border-top: 0; padding-top: 0; }
-  .first li::before { content: counter(first); font: 500 0.86rem/1.9 var(--mono); color: var(--accent); }
-  .first p { margin: 0; }
-  .first .dim { color: var(--fg-dim); font-size: 0.95rem; margin-top: 0.3rem; }
-
-  footer { border-top: 1px solid var(--border); padding: 2.5rem 0 4rem; color: var(--fg-dim); font-size: 0.94rem; }
-  footer .wrap { display: grid; gap: 1.5rem 4rem; }
-  @media (min-width: 56rem) { footer .wrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-  footer p { margin: 0 0 0.5rem; max-width: 56ch; }
-  footer b { color: var(--fg); }
-  footer ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem 2rem; }
-
-  @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    *, *::before, *::after { transition: none !important; }
-  }
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Overpass+Mono:wght@400..700&family=Overpass:wght@400..900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="site.css">
 </head>
 <body>
 
 <header class="bar">
   <div class="wrap">
-    <a class="brand" href="#top">
-      <span class="mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M4 6h10M4 12h16M4 18h7"/></svg>
-      </span>
-      ba-orchestration
-    </a>
-    <nav aria-label="Sections">
-      <a href="#how">How a run works</a>
-      <a href="#why">Why use it</a>
-      <a href="#stops">Hard stops</a>
-      <a href="#with">Install with it</a>
-      <a href="#install">Install</a>
-      <a href="#status">Where it stands</a>
+    <a class="brand" href="index.html"><span><svg class="i" aria-hidden="true"><use href="icons.svg#arrow"/></svg></span>better agentic skills</a>
+    <nav aria-label="Main">
+      <a href="index.html#how">How it works</a>
+      <a href="blueprint.html">See a run</a>
+      <a href="index.html#project">Prepare a project</a>
+      <a href="index.html#install">Install</a>
+      <a href="index.html#status">Limits</a>
       <a href="https://github.com/davidteren/better_agentic_skills">GitHub</a>
     </nav>
-    <button class="theme" id="theme" type="button" aria-label="Colour theme: Dark. Switch">
-      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg>
-      <span id="theme-label">Dark</span>
-    </button>
+    <button class="theme" id="theme" type="button"><svg class="i" aria-hidden="true"><use href="icons.svg#theme"/></svg><span id="theme-label">Light</span></button>
   </div>
 </header>
 
 <main id="top">
-  <div class="wrap">
-
-    <div class="hero">
-      <div>
-        <h1><span>One go&#8209;ahead.</span> <span>One summary.</span></h1>
-        <p class="sub">Hand Claude Code a whole batch of work, then come back to pull requests.</p>
-        <p class="lede">ba-orchestration is a Claude Code plugin for a release, a set of issues or a stage. One orchestrator session plans each group on the strongest model, builds it on a cheaper one, checks it against the plan, and opens the pull requests. It never merges into your main branch. You do.</p>
-        <div class="actions">
-          <a class="btn" href="#install">Install the plugin
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M8 2v11M3 8.5l5 5 5-5"/></svg>
-          </a>
-          <a href="#how">See how a run works</a>
+  <div class="hero">
+    <div class="wrap">
+      <div class="top">
+        <h1>One go&#8209;ahead. One summary.</h1>
+        <div>
+          <p>Hand Claude Code a whole list of issues. It groups the ones that change the same code, so you get fewer pull requests. It plans, builds and reviews each group. You read one page and decide what to merge.</p>
+          <div class="actions">
+            <a class="btn" href="#install">Install the plugin <svg class="i" aria-hidden="true"><use href="icons.svg#down"/></svg></a>
+            <a href="blueprint.html">Step through a run</a>
+          </div>
         </div>
-        <p class="fine">Open source under the MIT licence. Works in the Claude desktop app and in a terminal, on macOS and Linux.</p>
       </div>
-
-      <figure class="board" aria-label="A sample run, from the start command to the summary">
-        <div class="board-top"><span><b>WORKLIST.md</b> in a sample run</span><button class="replay" id="replay" type="button">Replay</button></div>
-        <ol class="phases" id="phases">
-          <li><button type="button">Plan</button></li><li><button type="button">Build</button></li><li><button type="button">Verify</button></li><li><button type="button">Summary</button></li>
-        </ol>
-        <table class="rows">
-          <thead><tr><th>Group</th><th>Work</th><th>Status</th></tr></thead>
-          <tbody>
-            <tr><td>A</td><td>Invoice rounding fixes<span class="who" id="w0"></span></td><td><span class="chip" id="s0" data-s="idle">waiting</span></td></tr>
-            <tr><td>B</td><td>CSV export options<span class="who" id="w1"></span></td><td><span class="chip" id="s1" data-s="idle">waiting</span></td></tr>
-            <tr><td>C</td><td>Date format setting<span class="who" id="w2"></span></td><td><span class="chip" id="s2" data-s="idle">waiting</span></td></tr>
-          </tbody>
-        </table>
-        <div class="board-foot">
-          <span class="say" id="say" aria-live="off"></span>
-          <span class="you">You: <b id="you">start the run</b></span>
-        </div>
+      <figure class="film">
+        <video src="run.mp4" poster="run.jpg" controls muted playsinline preload="metadata" aria-label="Promo film with two voices: nine issues become four jobs. Three of them become pull requests, and one waits for your answer."><track kind="captions" src="run.vtt" srclang="en" label="English"></video>
+        <figcaption><button class="btn" id="sound" type="button">Play with sound</button> <span>One minute, with voices and music made with AI. <a href="blueprint.html#inside">The longer film</a> follows one job through every step.</span></figcaption>
       </figure>
     </div>
-
   </div>
-
-  <section class="facts-band">
-    <div class="wrap">
-      <dl class="facts">
-        <div><dt>0</dt><dd>questions asked<br>during a run</dd></div>
-        <div><dt>3</dt><dd>helper roles: planner,<br>builder, verifier</dd></div>
-        <div><dt>6</dt><dd>hard stops a<br>project can relax</dd></div>
-        <div><dt>1</dt><dd>summary to read<br>before you merge</dd></div>
-      </dl>
-    </div>
-  </section>
 
   <section id="how">
     <div class="wrap">
       <div class="head">
-        <h2>Plan high. Build low. Check before done.</h2>
-        <p>A run has four steps. You act in the first and the last. Between them, the orchestrator starts a helper for each job, and each helper writes its details to a file and returns a few lines.</p>
+        <h2>A strong model plans. A cheaper one builds.</h2>
+        <p>A run has four steps, and the yellow ones are yours. <code>ba-orchestration</code> does the rest: one session, the orchestrator, starts a helper for each piece of work. It never merges into your main branch by default.</p>
       </div>
 
       <ol class="steps">
-        <li>
+        <li class="you">
           <h3>Prepare</h3>
-          <p>The prepare skill reads the issues and groups them by the code they change. It sets the order, gives each group a model and an effort level, and writes a run folder.</p>
+          <p>The prepare skill groups the issues that change the same code. Each group is one job. It sets the order, picks a model and an effort level for each job, and writes a run folder.</p>
           <p class="who"><code>/ba-orchestration-prepare</code></p>
         </li>
         <li>
           <h3>Run</h3>
-          <p>You start the run in a new session. It plans each group, builds it in its own worktree, opens the pull request and answers the review bots. It does not stop to ask.</p>
+          <p>You start the run in a new session. It plans each job, builds it in its own worktree, opens the pull request and answers the review bots. It does not stop to ask.</p>
           <p class="who"><code>/ba-orchestration-run</code></p>
         </li>
         <li>
@@ -379,12 +79,27 @@
           <p>You do not need to watch. When you want to know, the status skill shows every run from any folder: healthy, problem, or needs you.</p>
           <p class="who"><code>/ba-orchestration-status</code></p>
         </li>
-        <li>
+        <li class="you">
           <h3>Review and merge</h3>
           <p>One summary lists each pull request and each choice the run took, with the other option. Change what you want, then merge.</p>
           <p class="who"><code>reports/SUMMARY.md</code></p>
         </li>
       </ol>
+
+      <div class="sub-head">
+        <h3>Nine issues, four pull requests</h3>
+        <p>Give it a label, a milestone or a list of issues. Issues that change the same code become one job. One job is one branch and one pull request, with one commit for each issue. You see the groups before the run starts.</p>
+      </div>
+      <div class="piles">
+        <p aria-hidden="true"><span>Your issues</span><span>One pull request each</span></p>
+        <ol>
+          <li style="--j: var(--j1)"><ul><li>Total is off by a cent</li><li>Tax rounds twice</li><li>Refund total is wrong</li></ul><strong><span class="num">1</span>Fix invoice rounding</strong></li>
+          <li style="--j: var(--j2)"><ul><li>Export as CSV</li><li>Export needs dates</li><li>Pick export columns</li></ul><strong><span class="num">2</span>Add a CSV export</strong></li>
+          <li style="--j: var(--j3)"><ul><li>Typo in the help</li><li>Help link is old</li></ul><strong><span class="num">3</span>Reword the help text</strong></li>
+          <li style="--j: var(--j4)"><ul><li>Drop legacy_id</li></ul><strong><span class="num">4</span>Delete an old column</strong></li>
+        </ol>
+      </div>
+      <p class="dim after">Do you want only one pull request for the full run? Choose an integration branch when you prepare it. The jobs merge into that branch, and you land one pull request into main.</p>
 
       <div class="sub-head">
         <h3>Who does what</h3>
@@ -394,10 +109,10 @@
         <table class="table">
           <thead><tr><th>Role</th><th>Default model</th><th>Turn cap</th><th>What it does</th></tr></thead>
           <tbody>
-            <tr><td>Orchestrator</td><td class="m">one tier below strongest, medium</td><td class="m">none</td><td>Starts the helpers, tracks the state, and records each decision. It is the session you start.</td></tr>
-            <tr><td>Planner</td><td class="m">strongest, high</td><td class="m">90</td><td>Finds the code, reproduces each defect, and writes a plan a cheaper model can build from. It gives one recommendation for every choice.</td></tr>
-            <tr><td>Builder</td><td class="m">one tier below strongest, medium</td><td class="m">200</td><td>Builds from the plan, one commit per item. Runs the tests and the reviews, then opens the pull request. As a subagent it leaves <code>/ce-code-review</code> and <code>/fit-review</code> to the orchestrator.</td></tr>
-            <tr><td>Verifier</td><td class="m">middle tier, medium</td><td class="m">40</td><td>Reads the pull request with a fresh context and checks it against the plan, file by file.</td></tr>
+            <tr><td><svg class="i" aria-hidden="true"><use href="icons.svg#orchestrator"/></svg>Orchestrator</td><td data-h="Default model">one tier below strongest, medium</td><td data-h="Turn cap">none</td><td>Starts the helpers, tracks the state, runs two of the reviews and opens the pull requests. It is the session you start.</td></tr>
+            <tr><td><svg class="i" aria-hidden="true"><use href="icons.svg#planner"/></svg>Planner</td><td data-h="Default model">strongest, high</td><td data-h="Turn cap">90</td><td>Finds the code, reproduces each defect, and writes a plan a cheaper model can build from. It gives one recommendation for every choice.</td></tr>
+            <tr><td><svg class="i" aria-hidden="true"><use href="icons.svg#builder"/></svg>Builder</td><td data-h="Default model">one tier below strongest, medium</td><td data-h="Turn cap">200</td><td>Builds from the plan, one commit for each item. Runs the tests, fixes what the reviews find, and answers the review bots.</td></tr>
+            <tr><td><svg class="i" aria-hidden="true"><use href="icons.svg#verifier"/></svg>Verifier</td><td data-h="Default model">middle tier, medium</td><td data-h="Turn cap">40</td><td>Reads the pull request with a fresh context and checks it against the plan, file by file.</td></tr>
           </tbody>
         </table>
       </div>
@@ -420,6 +135,29 @@
           <li><code>learn/</code><span>The lessons of the run: the findings that repeat, one proposal for each, and the drafts. Nothing is posted without your yes.</span></li>
         <li><code>runs.jsonl</code><span>One line per helper: model, effort, tools used, pull request, cost.</span></li>
       </ul>
+    </div>
+  </section>
+
+  <section id="project" class="alt">
+    <div class="wrap">
+      <div class="head">
+        <h2>Is your project ready for agents?</h2>
+        <p>Another plugin, <code>ba-project</code>, sets up one project so that agents can work in it. It works on its own. You start each skill by hand, and you review what it wrote.</p>
+      </div>
+      <dl class="lines">
+        <div>
+          <dt>"It says it works. Did it run the app?"</dt>
+          <dd><p><code>/ba-project:ba-project-verify</code></p><p>Runs your app, then writes a <code>verify</code> skill from the steps that worked: how to start it, what to check and how to stop it. Start with this one.</p></dd>
+        </div>
+        <div>
+          <dt>"Its choices do not fit my project."</dt>
+          <dd><p><code>/ba-project:ba-project-principles</code></p><p>Drafts your product, design and security documents from what the project already says. Each line names its source.</p></dd>
+        </div>
+        <div>
+          <dt>"I forget the regular upkeep."</dt>
+          <dd><p><code>/ba-project:ba-project-routines</code></p><p>Measures the upkeep that the project needs, then proposes at most three scheduled tasks. It creates one only on your typed yes.</p></dd>
+        </div>
+      </dl>
     </div>
   </section>
 
@@ -465,7 +203,7 @@
     </div>
   </section>
 
-  <section id="stops">
+  <section id="stops" class="alt">
     <div class="wrap">
       <div class="head">
         <h2>What a run will not do.</h2>
@@ -475,12 +213,12 @@
         <table class="table">
           <thead><tr><th>Hard stop</th><th>Switch</th><th>What it covers</th></tr></thead>
           <tbody>
-            <tr><td>No merge into main</td><td class="m">allow_merge_main</td><td>Merging a pull request into the main branch. By default, only a run with an integration branch merges, and only into that branch.</td></tr>
-            <tr><td>No push to main</td><td class="m">allow_push_main</td><td>A push to the main branch.</td></tr>
-            <tr><td>No force-push</td><td class="m">allow_force_push</td><td>Any force-push, such as <code>--force</code> or <code>--force-with-lease</code>.</td></tr>
-            <tr><td>No tag</td><td class="m">allow_tags</td><td>Creating, changing, deleting or pushing a tag.</td></tr>
-            <tr><td>No release</td><td class="m">allow_releases</td><td>Creating, changing or deleting a release.</td></tr>
-            <tr><td>No new labels</td><td class="m">allow_new_labels</td><td>Creating a new label.</td></tr>
+            <tr><td>No merge into main</td><td data-h="Switch">allow_merge_main</td><td>Merging a pull request into the main branch. By default, only a run with an integration branch merges, and only into that branch.</td></tr>
+            <tr><td>No push to main</td><td data-h="Switch">allow_push_main</td><td>A push to the main branch.</td></tr>
+            <tr><td>No force-push</td><td data-h="Switch">allow_force_push</td><td>Any force-push, such as <code>--force</code> or <code>--force-with-lease</code>.</td></tr>
+            <tr><td>No tag</td><td data-h="Switch">allow_tags</td><td>Creating, changing, deleting or pushing a tag.</td></tr>
+            <tr><td>No release</td><td data-h="Switch">allow_releases</td><td>Creating, changing or deleting a release.</td></tr>
+            <tr><td>No new labels</td><td data-h="Switch">allow_new_labels</td><td>Creating a new label.</td></tr>
           </tbody>
         </table>
       </div>
@@ -531,7 +269,7 @@
     </div>
   </section>
 
-  <section id="install">
+  <section id="install" class="alt">
     <div class="wrap">
       <div class="head">
         <h2>Start with one small batch.</h2>
@@ -570,6 +308,9 @@ allow_merge_main: true</code></pre></div>
 
           <p class="label">Also in this marketplace: <code>ba-project</code>. It writes a <code>verify</code> skill for your project from steps that ran, drafts its product, design and threat model documents, and proposes scheduled maintenance tasks. It works without the other plugins</p>
           <div class="cmd"><pre><code><span class="p">$ </span>claude plugin install ba-project@better-agentic-skills</code></pre></div>
+
+          <p class="label">And <code>ba-utils</code>, for daily work. Its first skill ends a session: it closes out unfinished work, saves memory and records the cost</p>
+          <div class="cmd"><pre><code><span class="p">$ </span>claude plugin install ba-utils@better-agentic-skills</code></pre></div>
         </div>
 
         <div>
@@ -593,40 +334,16 @@ allow_merge_main: true</code></pre></div>
         <h2>Where it stands.</h2>
         <p>This is early work, and it says so. Each known limit is written down, here and in the repository.</p>
       </div>
-      <dl class="lines">
-        <div>
-          <dt>Coming: a readiness check for each issue</dt>
-          <dd><p>A run never stops to ask, so everything must be known up front. Before a run, the prepare step will rate each issue for enough context to do the work with high confidence. An issue that is not ready stays out, with a list of the facts it needs. <a href="https://github.com/davidteren/better_agentic_skills/issues/23">Issue #23</a> tracks it.</p></dd>
-        </div>
-        <div>
-          <dt>Each run learns from its reviews</dt>
-          <dd><p>Recursive self-improvement is a core part of the plan. At the close of a run, the learn skill (<code>/ba-orchestration-learn</code>) reads the verifier records, the retro and the review threads of each pull request. It finds the findings that repeat and proposes a lasting fix for each: a test, a lint rule, a project rule or a CI or branch-protection check. You accept or reject each one, and nothing is posted without your yes. Call it one more time after the merges.</p></dd>
-        </div>
-        <div>
-          <dt>Bring your own reviews</dt>
-          <dd><p>The three default reviews are a start, not a must. A project can name its own review skills, and its own skill to plan, build, verify or open the pull request. <a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/README.md#stage-skills-and-review-lenses">Stage skills and review lenses</a> has the settings and the limits.</p></dd>
-        </div>
-        <div>
-          <dt>Built for Claude Code</dt>
-          <dd><p>A run sets a model and an effort level for each helper, starts helpers from agent files, and resumes them. These are Claude Code features, so the orchestrator runs in Claude Code only; another agent can still read a run folder or do one job from a brief file.</p></dd>
-        </div>
-        <div>
-          <dt>Some numbers are still estimates</dt>
-          <dd><p>The turn caps of the planner and the builder, and the token budget of the verifier, come from measured runs. The turn cap of the verifier and the other token budgets are still estimates. They change when more runs give data.</p></dd>
-        </div>
-        <div>
-          <dt>Two reviews run at the top level</dt>
-          <dd><p><code>/ce-code-review</code> and <code>/fit-review</code> start their own reviewer agents, and a helper cannot start agents. So the orchestrator runs these two itself, on the builder's last commit. The gate skill (<code>/ba-orchestration-gate</code>) runs the reviews and writes a record for each head commit. In a run that this version prepares, the rules tell the orchestrator to open no pull request until the check of that record passes. No hook enforces this rule.</p></dd>
-        </div>
-        <div>
-          <dt>Tested most in the desktop app</dt>
-          <dd><p>The run and status skills use the Claude desktop app's session tools when they exist. They work in a plain terminal too, with less testing there.</p></dd>
-        </div>
-        <div>
-          <dt>The paid checks are not run yet</dt>
-          <dd><p>The free tests run on every change. A measured run of the verifier on a fixed sample project is planned.</p></dd>
-        </div>
-      </dl>
+      <div class="more">
+        <details><summary>Coming: a readiness check for each issue</summary><p>A run never stops to ask, so everything must be known up front. Before a run, the prepare step will rate each issue for enough context to do the work with high confidence. An issue that is not ready stays out, with a list of the facts it needs. <a href="https://github.com/davidteren/better_agentic_skills/issues/23">Issue #23</a> tracks it.</p></details>
+        <details><summary>Each run learns from its reviews</summary><p>Recursive self-improvement is a core part of the plan. At the close of a run, the learn skill (<code>/ba-orchestration-learn</code>) reads the verifier records, the retro and the review threads of each pull request. It finds the findings that repeat and proposes a lasting fix for each: a test, a lint rule, a project rule or a CI or branch-protection check. You accept or reject each one, and nothing is posted without your yes. Call it one more time after the merges.</p></details>
+        <details><summary>Bring your own reviews</summary><p>The three default reviews are a start, not a must. A project can name its own review skills, and its own skill to plan, build, verify or open the pull request. <a href="https://github.com/davidteren/better_agentic_skills/blob/main/plugins/ba-orchestration/README.md#stage-skills-and-review-lenses">Stage skills and review lenses</a> has the settings and the limits.</p></details>
+        <details><summary>Built for Claude Code</summary><p>A run sets a model and an effort level for each helper, starts helpers from agent files, and resumes them. These are Claude Code features, so the orchestrator runs in Claude Code only; another agent can still read a run folder or do one job from a brief file.</p></details>
+        <details><summary>Some numbers are still estimates</summary><p>The turn caps of the planner and the builder, and the token budget of the verifier, come from measured runs. The turn cap of the verifier and the other token budgets are still estimates. They change when more runs give data.</p></details>
+        <details><summary>Two reviews run at the top level</summary><p><code>/ce-code-review</code> and <code>/fit-review</code> start their own reviewer agents, and a helper cannot start agents. So the orchestrator runs these two itself, on the builder's last commit. The gate skill (<code>/ba-orchestration-gate</code>) runs the reviews and writes a record for each head commit. In a run that this version prepares, the rules tell the orchestrator to open no pull request until the check of that record passes. No hook enforces this rule.</p></details>
+        <details><summary>Tested most in the desktop app</summary><p>The run and status skills use the Claude desktop app's session tools when they exist. They work in a plain terminal too, with less testing there.</p></details>
+        <details><summary>The paid checks are not run yet</summary><p>The free tests run on every change. A measured run of the verifier on a fixed sample project is planned.</p></details>
+      </div>
     </div>
   </section>
 </main>
@@ -634,7 +351,7 @@ allow_merge_main: true</code></pre></div>
 <footer>
   <div class="wrap">
     <div>
-      <p><b>ba-orchestration</b> is the first plugin in <a href="https://github.com/davidteren/better_agentic_skills">better_agentic_skills</a>, a Claude Code plugin marketplace.</p>
+      <p><b>better_agentic_skills</b> is a Claude Code plugin marketplace with three plugins: ba-orchestration, ba-utils and ba-project. Open source under the MIT licence, for macOS and Linux.</p>
       <p>Found a problem, or a run that went wrong? <a href="https://github.com/davidteren/better_agentic_skills/issues">Open an issue</a>.</p>
     </div>
     <ul>
@@ -648,25 +365,8 @@ allow_merge_main: true</code></pre></div>
   </div>
 </footer>
 
+<script src="site.js"></script>
 <script>
-  // Theme toggle. Default: the system setting. After a click: the viewer's choice.
-  (function () {
-    var root = document.documentElement, btn = document.getElementById('theme'), label = document.getElementById('theme-label');
-    function current() {
-      var t = root.getAttribute('data-theme');
-      if (t) return t;
-      return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    }
-    function paint() { var name = current() === 'dark' ? 'Dark' : 'Light'; label.textContent = name; btn.setAttribute('aria-label', 'Colour theme: ' + name + '. Switch'); }
-    btn.addEventListener('click', function () {
-      var next = current() === 'dark' ? 'light' : 'dark';
-      root.setAttribute('data-theme', next);
-      try { localStorage.setItem('theme', next); } catch (e) {}
-      paint();
-    });
-    paint();
-  })();
-
   // Copy buttons. The "$ " prompt is not copied.
   document.querySelectorAll('.cmd').forEach(function (box) {
     if (!navigator.clipboard) return;
@@ -686,75 +386,6 @@ allow_merge_main: true</code></pre></div>
     });
     box.appendChild(b);
   });
-
-  // The run board: one pass through a sample run, then it rests on the end state.
-  (function () {
-    var frames = [
-      { p: -1, you: 'start the run',
-        s: [['waiting', 'idle'], ['waiting', 'idle'], ['waiting', 'idle']], w: ['3 issues', '2 issues', '1 issue'],
-        say: 'You run <code>/ba-orchestration-run</code> in a new session.' },
-      { p: 0, you: 'away',
-        s: [['planning', 'live'], ['planning', 'live'], ['waiting', 'idle']], w: ['planner, strongest model', 'planner, strongest model', 'waits for a planner'],
-        say: 'Two planners read the issues and the code. Each one writes a plan. The third group waits for a free planner.' },
-      { p: 1, you: 'away',
-        s: [['building', 'live'], ['plan-go', 'live'], ['plan-go', 'live']], w: ['builder, cheaper model', 'plan ready', 'plan ready'],
-        say: 'The third plan is ready too. A builder on a cheaper model builds group A from its plan.' },
-      { p: 1, you: 'away',
-        s: [['PR #41', 'live'], ['building', 'live'], ['plan-go', 'live']], w: ['reviews passed', 'builder, cheaper model', 'plan ready'],
-        say: 'Group A has a pull request. The builder answers the review bots.' },
-      { p: 2, you: 'away',
-        s: [['verified #41', 'done'], ['needs-fix #42', 'warn'], ['PR #43', 'live']], w: ['matches its plan', 'verifier: one file missing', 'reviews passed'],
-        say: 'A verifier finds a file that the plan names and pull request 42 does not change.' },
-      { p: 2, you: 'away',
-        s: [['verified #41', 'done'], ['verified #42', 'done'], ['verified #43', 'done']], w: ['matches its plan', 'fixed, matches its plan', 'matches its plan'],
-        say: 'The builder fixes it. All three pull requests match their plans.' },
-      { p: 3, you: 'read, then merge',
-        s: [['verified #41', 'done'], ['verified #42', 'done'], ['verified #43', 'done']], w: ['matches its plan', 'fixed, matches its plan', 'matches its plan'],
-        say: '<strong>Done.</strong> One summary lists three pull requests and each choice the run took.' }
-    ];
-    var phases = document.querySelectorAll('#phases li'), timer = null;
-    function show(fr) {
-      phases.forEach(function (li, i) {
-        if (i === fr.p) { li.setAttribute('data-on', 'now'); li.setAttribute('aria-current', 'step'); }
-        else if (i < fr.p) { li.setAttribute('data-on', 'past'); li.removeAttribute('aria-current'); }
-        else { li.removeAttribute('data-on'); li.removeAttribute('aria-current'); }
-      });
-      fr.s.forEach(function (pair, i) {
-        var chip = document.getElementById('s' + i);
-        chip.textContent = pair[0]; chip.setAttribute('data-s', pair[1]);
-        document.getElementById('w' + i).textContent = fr.w[i];
-      });
-      document.getElementById('say').innerHTML = fr.say;
-      document.getElementById('you').textContent = fr.you;
-    }
-    var btn = document.getElementById('replay');
-    function stop() { clearInterval(timer); timer = null; btn.textContent = 'Replay'; }
-    function play() {
-      clearInterval(timer);
-      var i = 0;
-      show(frames[0]);
-      btn.textContent = 'Skip';
-      timer = setInterval(function () {
-        i += 1;
-        show(frames[i]);
-        if (i === frames.length - 1) stop();
-      }, 2600);
-    }
-    btn.addEventListener('click', function () {
-      document.getElementById('say').setAttribute('aria-live', 'polite');
-      if (timer) { stop(); show(frames[frames.length - 1]); } else play();
-    });
-    // A click on a phase stops the replay and jumps to the last frame of that phase.
-    phases.forEach(function (li, p) {
-      li.querySelector('button').addEventListener('click', function () {
-        var last = 0;
-        frames.forEach(function (fr, i) { if (fr.p === p) last = i; });
-        stop(); show(frames[last]);
-      });
-    });
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) show(frames[frames.length - 1]);
-    else play();
-  })();
 </script>
 </body>
 </html>

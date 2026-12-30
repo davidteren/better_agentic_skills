@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Film: inside a run</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass+Mono:wght@400..700&family=Overpass:wght@400..900&display=swap">
+<link rel="stylesheet" href="film.css">
+<style>
+  .rail, .ran { left: 100px; top: 53px; height: 8px; width: 1080px; border-radius: 4px; background: #43484a; transform-origin: 0 50%; }
+  .ran { background: var(--j1); }
+  .stop { top: 86px; width: 150px; text-align: center; font-size: 22px; font-weight: 700; color: #9da2a5; }
+  .disc { left: -23px; top: -23px; width: 46px; height: 46px; border-radius: 50%; background: var(--j1); color: var(--ink); display: grid; place-items: center; font-weight: 800; font-size: 26px; line-height: 1; padding-top: 5px; box-shadow: 0 0 0 6px var(--wall); }
+  .say { left: 64px; right: 64px; bottom: 34px; font-size: 32px; line-height: 1.25; font-weight: 600; display: flex; align-items: center; min-height: 84px; text-wrap: balance; }
+  .say.you span { background: var(--y); color: var(--ink); border-radius: 6px; padding: 14px 22px 8px; }
+  .folder { left: 856px; top: 146px; width: 360px; height: 430px; background: #111213; border-radius: 8px; box-shadow: inset 0 0 0 2px #5c6265; padding: 20px 24px; }
+  .folder b { font-size: 28px; line-height: 1.2; display: block; }
+  .folder small { font-size: 19px; color: #bcc0c2; }
+  .file { left: 14px; width: 332px; height: 44px; border-radius: 4px; font: 500 22px/46px "Overpass Mono", monospace; padding-left: 12px; }
+  .card { border-radius: 8px; background: #2a2c2d; padding: 20px 26px 14px; font-size: 25px; }
+  .card b { display: block; font-size: 32px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; }
+  .card small { font-size: 23px; color: #bcc0c2; }
+  .skill { font: 600 27px/1 "Overpass Mono", monospace; background: #f5f5f3; color: var(--ink); border-radius: 6px; padding: 15px 18px 13px; white-space: nowrap; }
+  .chip { white-space: nowrap; font-weight: 700; font-size: 25px; line-height: 1; border-radius: 6px; padding: 14px 17px 9px; background: #2a2c2d; color: #fff; }
+  .row { font-size: 27px; font-weight: 600; line-height: 1; white-space: nowrap; display: flex; align-items: center; gap: 14px; }
+  .row i { width: 26px; height: 26px; border-radius: 50%; border: 5px solid #6d7275; flex: none; margin-top: -5px; }
+  .row.ok i { border: 0; background: var(--j2) url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23161718" stroke-width="3.500"><path d="m6 12.500 4 4 8-9"/></svg>'); }
+  .row.bad i { border: 0; background: var(--j4) url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23161718" stroke-width="3.500"><path d="m7 7 10 10M17 7 7 17"/></svg>'); }
+  .mono { font: 500 24px/1.5 "Overpass Mono", monospace; white-space: pre; }
+  .paper { background: #fff; color: var(--ink); border-radius: 6px; padding: 24px 28px; }
+  .paper b { font-size: 30px; letter-spacing: -0.02em; display: block; line-height: 1.2; margin-bottom: 14px; }
+  .bar { height: 12px; border-radius: 6px; background: #c9cdce; margin-top: 17px; }
+  .stamp { font-weight: 800; font-size: 38px; line-height: 1; border-radius: 6px; padding: 17px 22px 10px; white-space: nowrap; color: var(--ink); }
+  svg { overflow: visible; left: 0; top: 0; }
+  path.w { fill: none; stroke: #9da2a5; stroke-width: 4; stroke-dasharray: 1; stroke-linecap: round; }
+</style>
+</head>
+<body>
+<script src="film.js"></script>
+<script src="inside.lines.js"></script>
+<script src="inside.times.js"></script>
+<script>
+// The source of docs/inside.mp4. Open it in a browser to watch it. render.mjs saves it as a film.
+const T = {};
+LINES.forEach(([id]) => { [T[id], T[id + '.']] = TIMES[id]; });   // when the voice says it
+END = TIMES.END;
+const on = (id, part = 0) => T[id] + (T[id + '.'] - T[id]) * part;   // a moment in a line: 0 is its start, 1 its end
+
+LINES.forEach(([id, who, text], i) => {
+  const s = make('say ' + who); make('', '', s, 'span').innerHTML = text.replace(/\/[a-z-]+/g, '<span style="white-space:nowrap">$&</span>'); if (id === 'last') s.style.color = 'var(--ink)';
+  s.style.zIndex = 5; show(s, T[id] - .1, i + 1 < LINES.length ? T[LINES[i + 1][0]] - .1 : END);
+});
+
+/* The line at the top: where job 1 is */
+const STOPS = ['Group', 'Plan', 'Check plan', 'Build', 'Review', 'Pull request', 'Verify', 'Learn'], SX = i => 100 + i * 1080 / 7;
+const ran = (make('rail'), make('ran')), car = make('');
+car.style.cssText = 'left:0;top:0';
+make('disc abs', '1', car);
+const way = [['jobs', .3, 0], ['planner', 0, 1], ['validate', 0, 2], ['revise', .12, 1], ['revise', .72, 2], ['builder', 0, 3], ['gate', .1, 4], ['found', .4, 3], ['cubic', 0, 4], ['record', .55, 5], ['verify', .1, 6], ['learn', .2, 7], ['yes', .55, 0]];
+move(car, 'transform', `translate(${SX(0)}px, 57px)`, way.map(([l, p, i]) => [on(l, p), on(l, p) + .9, `translate(${SX(i)}px, 57px)`]), MOVE);
+move(ran, 'transform', 'scaleX(0)', way.map(([l, p, i]) => [on(l, p), on(l, p) + .9, `scaleX(${i / 7})`]), MOVE);
+STOPS.forEach((name, i) => {
+  const s = make('stop', name); s.style.left = SX(i) - 75 + 'px';
+  move(s, 'color', '#9da2a5', way.flatMap(([l, p, j], n) => j === i ? [[on(l, p) + .3, on(l, p) + .6, '#ffffff']].concat(way[n + 1] ? [[on(way[n + 1][0], way[n + 1][1]), on(way[n + 1][0], way[n + 1][1]) + .3, '#9da2a5']] : []) : []), 'linear');
+});
+
+const put = (el, x, y, w, h) => { el.style.left = x + 'px'; el.style.top = y + 'px'; if (w) el.style.width = w + 'px'; if (h) el.style.height = h + 'px'; return el; };
+const rise = (el, a, b) => { show(el, a, b); move(el, 'translate', '0 22px', [[a, a + .6, '0 0']]); return el; };
+const pop = (el, a, b) => { show(el, a, b); move(el, 'scale', '.6', [[a, a + .45, '1']]); return el; };
+const line = (d, a, b, colour) => {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  s.setAttribute('width', 1280); s.setAttribute('height', 720); p.setAttribute('d', d); p.setAttribute('pathLength', 1); p.setAttribute('class', 'w'); if (colour) p.style.stroke = colour;
+  s.append(p); document.body.append(s); move(p, 'strokeDashoffset', 1.02, [[a, a + .8, 0]]); show(s, a, b); return s;
+};
+const row = (kind, text, x, y, a, b) => { const r = put(make('row ' + kind), x, y); make('', '', r, 'i'); r.append(text); return rise(r, a, b); };
+
+/* 1. Issues to jobs */
+const ISSUES = [['Total is off by a cent', 0, 0, 0], ['Export as CSV', 1, 400, 0], ['Typo in the help', 2, 740, 0], ['Tax rounds twice', 0, 740, 90], ['Drop legacy_id', 3, 0, 90], ['Export needs dates', 1, 400, 90], ['Help link is old', 2, 400, 180], ['Pick export columns', 1, 740, 180], ['Refund total is wrong', 0, 0, 180]];
+const JOBS = ['Fix invoice rounding', 'Add a CSV export', 'Reword the help text', 'Delete an old column'], out1 = on('where', .9);
+const prep = put(make('skill', '/ba-orchestration-prepare'), 64, 160); pop(prep, on('group', .28), out1);
+ISSUES.forEach(([text, job, x, y], i) => {
+  const c = put(make('chip', text), 0, 0), j = `var(--j${job + 1})`, seat = ISSUES.slice(0, i).filter(o => o[1] === job).length, a = on('ask', .08) + i * .12, g = on('group', .5) + i * .06;
+  move(c, 'transform', `translate(${150 + x}px, 740px)`, [[a, a + .7, `translate(${150 + x}px, ${238 + y}px)`], [g, g + .9, `translate(${64 + seat * 300}px, ${250 + job * 84}px)`]], MOVE);
+  move(c, 'backgroundColor', '#2a2c2d', [[g, g + .4, j]], 'linear'); move(c, 'color', '#ffffff', [[g, g + .4, '#161718']], 'linear');
+  move(c, 'opacity', 1, [[on('jobs', .25), on('jobs', .25) + .3, 0]], 'linear');
+});
+JOBS.forEach((name, i) => {
+  const c = put(make('chip', `${name}`), 64, 250 + i * 84), n = ISSUES.filter(o => o[1] === i).length, a = on('jobs', .28) + i * .08;
+  c.style.cssText += `background:var(--j${i + 1});color:var(--ink);width:340px`; show(c, a, out1);
+  const pr = put(make('chip', `1 pull request, ${n} ${n === 1 ? 'issue' : 'issues'}`), 560, 250 + i * 84), l = line(`M416 ${273 + i * 84}H548`, on('jobs', .5) + i * .1, out1, `var(--j${i + 1})`);
+  rise(pr, on('jobs', .58) + i * .1, out1);
+});
+
+/* 2. The run folder stays on the right from here on */
+const folder = make('folder'); make('', 'Run folder', folder, 'b'); make('', '~/Projects/orchestration', folder, 'small');
+const leave = on('end') - .2; show(folder, on('folder', .1), leave); move(folder, 'translate', '420px 0', [[on('folder', .1), on('folder', .1) + .9, '0 0']]);
+const FILES = { 'WORKLIST.md': [on('trees', .55)], 'RULES.md': [on('trees', .65)], 'plans/': [on('trees', .45), on('assist', .72), on('revise', .4)], 'gates/': [on('record', .2)], 'reports/': [on('trees', .75), on('validate', .7), on('found', .1), on('verify', .75)], 'learn/': [on('propose', .3)] };
+Object.keys(FILES).forEach((name, i) => {
+  const f = put(make('file abs', name, folder), 14, 112 + i * 50);
+  move(f, 'color', '#9da2a5', FILES[name].slice(0, 1).map(t => [t, t + .2, '#ffffff']), 'linear');
+  move(f, 'backgroundColor', 'rgba(245, 245, 243, 0)', FILES[name].flatMap(t => [[t, t + .15, 'rgba(245, 245, 243, .42)'], [t + .7, t + 1.5, 'rgba(245, 245, 243, 0)']]), 'linear');
+});
+// A file flies from the place where a helper wrote it into the folder.
+const fly = (text, x, y, name, id, part) => {
+  const c = put(make('skill', text), 0, 0), t = on(id, part) - .75, to = 146 + 112 + Object.keys(FILES).indexOf(name) * 50;
+  c.style.background = 'var(--j1)'; c.style.zIndex = 3;
+  move(c, 'transform', `translate(${x}px, ${y}px) scale(1)`, [[t, t + .85, `translate(900px, ${to}px) scale(.55)`]], MOVE); show(c, t - .55, t + .95);
+};
+const repo = put(make('card', ''), 64, 150, 640, 420), outR = on('who', .8); repo.style.cssText += 'background:none;box-shadow:inset 0 0 0 2px #5c6265'; make('', 'Your repository', repo, 'b'); rise(repo, on('folder', .3), outR);
+[0, 1, 2].forEach(i => {
+  const c = put(make('chip', 'Worktree, job ' + (i + 1)), 100, 262 + i * 98, 300); c.style.cssText += `background:var(--j${i + 1});color:var(--ink)`;
+  rise(c, on('trees', .05) + i * .15, outR); line(`M412 ${285 + i * 98}C600 ${285 + i * 98} 650 361 844 361`, on('trees', .4) + i * .12, outR, `var(--j${i + 1})`);
+});
+const again = put(make('chip', 'New session'), 440, 508); again.style.background = '#f5f5f3'; again.style.color = 'var(--ink)'; pop(again, on('resume', .35), outR);
+
+/* A helper: who it is, and on which model */
+const helper = (name, model, a, b) => { const c = put(make('card'), 64, 150, 330); make('', name, c, 'b'); make('', model, c, 'small'); return rise(c, a, b); };
+
+/* 3. Plan */
+const outP = on('wrong', .8);
+helper('Planner', 'strongest model', on('planner', .05), outP);
+row('ok', 'Reads the code', 72, 284, on('planner', .5), outP);
+row('ok', 'Makes the bug happen', 72, 334, on('planner', .72), outP);
+const probe = put(make('card'), 440, 150, 370, 150); make('mono', 'test: 3 x 3.335\nexpected 10.01\ngot      10.00', probe); probe.style.boxShadow = 'inset 0 0 0 3px var(--j4)'; pop(probe, on('planner', .78), outP);
+pop(put(make('skill', '/fit-plan-assist'), 64, 440), on('assist', .12), outP);
+fly('invoice-plan.md', 440, 440, 'plans/', 'assist', .72);
+
+/* 4. Check the plan */
+const outC = T.builder - .1, plan = put(make('paper'), 64, 150, 330, 420); make('', 'Plan for job 1', plan, 'b');
+['Files', 'Steps', 'Tests'].forEach((t, i) => { const h = make('', t, plan); h.style.cssText = 'font-weight:700;margin-top:18px;line-height:1.1'; [86, 64].forEach(w => { const b = make('bar', '', h); b.style.cssText = `width:${w - i * 9}%;margin-top:9px`; }); });
+rise(plan, on('validate', .02), outC);
+pop(put(make('skill', '/fit-validate-plan'), 440, 160), on('validate', .45), outC);
+row('bad', 'The refund has no test', 446, 262, on('validate', .85), on('revise', .5));
+const no = put(make('stamp', 'Revise first'), 440, 330); no.style.background = 'var(--j4)'; pop(no, on('revise', .08), on('revise', .5));
+row('ok', 'The refund has a test', 446, 262, on('revise', .52), outC);
+const go = put(make('stamp', 'Go'), 440, 330); go.style.background = 'var(--j2)'; pop(go, on('revise', .72), outC);
+
+/* 5. Build */
+const outB = on('ready', .85);
+helper('Builder', 'a cheaper model', on('builder', .05), outB);
+const tree = put(make('chip', 'Worktree, job 1'), 440, 160); tree.style.cssText += 'background:var(--j1);color:var(--ink)'; pop(tree, on('builder', .2), outB);
+line('M96 420H760', on('builder', .5), outB, 'var(--j1)');
+['Total', 'Tax', 'Refund'].forEach((t, i) => {
+  const d = put(make('disc', ''), 150 + i * 210, 397), a = on('builder', .62) + i * .35; pop(d, a, outB);
+  const l = put(make('row', t), 150 + i * 210, 462); l.style.width = 'max-content'; rise(l, a + .1, outB);
+});
+row('ok', 'Tests pass', 72, 284, on('tests', .25), outB); row('ok', 'Branch pushed', 72, 334, on('tests', .7), outB);
+
+/* 6. Reviews */
+const outG = T.record - .1;
+const half = T.cubic - .1;
+pop(put(make('skill', '/ce-code-review'), 64, 160), on('gate', .4), half); const w1 = put(make('row', 'Looks for bugs'), 68, 232); rise(w1, on('gate', .45), half);
+pop(put(make('skill', '/fit-review'), 440, 160), on('gate', .66), half); const w2 = put(make('row', 'Looks for surprises'), 444, 232); rise(w2, on('gate', .72), half);
+[['Zero is not handled', 'Zero is handled', 330], ['The name hides a write', 'The name says that it writes', 394]].forEach(([t, fixed, y], i) => { row('bad', t, 72, y, on('found', .05) + i * .3, on('found', .66) + i * .3); row('ok', fixed, 72, y, on('found', .68) + i * .3, half); });
+const back = put(make('chip', 'Back to the builder'), 500, 354); back.style.cssText += 'background:#f5f5f3;color:var(--ink)'; pop(back, on('found', .42), half);
+pop(put(make('skill', '/cubic-loop'), 64, 160), on('cubic', .05), outG);
+[['Round 1: one problem', 'bad'], ['Round 2: one problem', 'bad'], ['Round 3: nothing serious', 'ok']].forEach(([t, k], i) => row(k, t, 72, 270 + i * 64, on('cubic', .25 + i * .26), outG));
+
+/* 7. Pull request */
+const outV = on('after', .9);
+fly('commit 4f2a9c passed', 64, 200, 'gates/', 'record', .3);
+const pr = put(make('paper'), 64, 150, 640, 400); make('', 'Pull request: Fix invoice rounding', pr, 'b'); rise(pr, on('record', .5), outV);
+const pend = (t, y, a) => { const r = row('', t, 96, y, on('record', .75), a); r.style.color = 'var(--ink)'; const k = row('ok', t, 96, y, a, outV); k.style.color = 'var(--ink)'; };
+pend('Automatic checks', 262, on('bots', .35)); pend('Three review comments', 330, on('bots', .8)); pend('Verifier: matches the plan', 398, on('verify', .7));
+
+/* 8. Learn */
+const outL = leave;
+pop(put(make('skill', '/ba-orchestration-learn'), 64, 160), on('learn', .15), outL);
+['Zero is not handled', 'Zero is not handled', 'Zero is not handled'].forEach((t, i) => {
+  const c = put(make('chip', t), 0, 0), a = on('learn', .3) + i * .15; c.style.cssText += 'background:var(--j4);color:var(--ink)';
+  show(c, a, outL); move(c, 'transform', `translate(64px, ${250 + i * 64}px)`, [[on('learn', .7), on('learn', .7) + .8, `translate(${64 + i * 14}px, ${250 + i * 14}px)`]], MOVE);
+});
+line('M206 348V390', on('propose', .1), outL);
+const prop = put(make('paper'), 64, 402, 560, 150); make('', 'Add a test for zero amounts', prop, 'b'); rise(prop, on('propose', .2), outL); prop.style.paddingBottom = '10px';
+const yes = put(make('stamp abs', 'Yes', prop), 26, 74); yes.style.cssText += 'background:var(--y);font-size:32px'; move(yes, 'scale', '1', [[on('yes', .25), on('yes', .25) + .12, '.9'], [on('yes', .25) + .12, on('yes', .25) + .5, '1.12']]);
+const nope = put(make('stamp abs', 'No', prop), 136, 74); nope.style.cssText += 'background:#e4e6e6;font-size:32px'; move(nope, 'opacity', 1, [[on('yes', .3), on('yes', .3) + .3, .3]], 'linear');
+
+/* The end */
+const end = make('yellow'); end.style.zIndex = 4; move(end, 'transform', 'translateX(1280px)', [[on('end') - .3, on('end') + .6, 'none']], MOVE);
+const big = make('big abs', '', end, 'h1'); big.innerHTML = 'One go-ahead.<br>One summary.'; big.style.cssText = 'top:150px;font-size:150px';
+document.querySelectorAll('.say').forEach((s, i) => { if (LINES[i][0] === 'end') s.firstChild.style.cssText = 'background:var(--ink);color:#fff'; });
+</script>
+</body>
+</html>

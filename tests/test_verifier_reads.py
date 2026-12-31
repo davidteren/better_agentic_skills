@@ -140,6 +140,9 @@ class VerifierReadsTest(unittest.TestCase):
         self.assertNotIn("read only the plan, the diff and the report", self.brief)
         self.assertIn("gives one command that prints your part", self.agent)
         self.assertIn("If the brief gives no command", self.agent)
+        self.assertIn("the diff files and the text of the plan copy (rule 3) in the temp folder", rule(self.verifier, 2))
+        self.assertIn("a copy of the diff and of the plan copy in the temp folder", self.agent)
+        self.assertIn("(`gh pr diff`, `gh pr view`, `gh api`, the scripts", self.agent)
         for heading in PRINTED:
             with self.subTest(heading=heading):
                 self.assertIn(heading, self.agent)

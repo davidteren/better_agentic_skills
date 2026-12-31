@@ -120,6 +120,7 @@ class PlanDirTest(unittest.TestCase):
         lines = brief.splitlines()
         check = next(index for index, line in enumerate(lines) if "The file check:" in line)
         self.assertIn("Plan copy in the repository: `none`.", lines[check + 1])
+        self.assertIn("--plan-copy-text", lines[check + 1])
 
     def test_the_hard_stop_names_the_one_exception(self):
         self.assertIn("- Never commit the run folder or any file from it. The one exception is the plan copy of "
@@ -135,10 +136,38 @@ class PlanDirTest(unittest.TestCase):
         for phrase in ("--plan-copy", "`plan_copy`", "`same`", "`differs`", "`missing`", "`not compared`",
                        'If the check prints no "plan copy:" line', "A line that only names the file is no reason",
                        'add "the plan copy <path> was not compared with the plan" to `open_questions`',
-                       "a line of the plan is no evidence for a unit"):
+                       "a line of the plan is no evidence for a unit",
+                       "--plan-copy-text", '-H "Accept: application/vnd.github.raw"', "the head commit of the highest",
+                       "If the text file is there after the command",
+                       "If the text file is not there, the read failed",
+                       'add "the text of the plan copy was not read: <the message of `gh`>" to `open_questions`',
+                       'does not hold "Not Found" and the check then prints `missing`, write the state `not compared`'):
             self.assertIn(phrase, text)
         self.assertIn("no plan copy is `differs` or `missing` with no reason", rule("Rules for a verifier", 8))
         self.assertIn("the state of the plan copy", rule("Rules for a verifier", 9))
+
+    def test_the_read_command_keeps_the_text_and_deletes_it_when_the_read_fails(self):
+        command = next(part for part in rule("Rules for a verifier", 3).split("`") if "gh api " in part)
+        for slot, value in (("<repository>", "o/r"), ("<that path>", "docs/plans/run-A-plan.md"),
+                            ("<head commit>", "abc123"), ("<project>", "app"), ("<run folder>", "run"),
+                            ("<group>", "A")):
+            command = command.replace(slot, value)
+        self.assertIn('"repos/o/r/contents/docs/plans/run-A-plan.md?ref=abc123"', command)
+        for name, body in (("the read works", "echo '# Plan'"),
+                           ("the read fails", "echo '{\"message\":\"Not Found\"}'\n"
+                                              "echo 'gh: Not Found (HTTP 404)' >&2\nexit 1")):
+            with self.subTest(name), tempfile.TemporaryDirectory() as tools, tempfile.TemporaryDirectory() as texts:
+                gh = Path(tools) / "gh"
+                gh.write_text("#!/bin/sh\n%s\n" % body, encoding="utf-8")
+                gh.chmod(0o755)
+                env = dict(os.environ, PATH=tools + os.pathsep + os.environ["PATH"], TMPDIR=texts)
+                result = subprocess.run(["sh", "-c", command], env=env, capture_output=True, text=True)
+                found = {path.name: path.read_text(encoding="utf-8") for path in Path(texts).iterdir()}
+                if name == "the read works":
+                    self.assertEqual(found, {"app-run-A-plan-copy.md": "# Plan\n"}, result.stderr)
+                else:
+                    self.assertEqual(found, {})
+                    self.assertIn("Not Found", result.stderr)
 
     def test_the_texts_of_the_script_and_the_rule_agree(self):
         self.assertEqual(len(self.states()), 4)

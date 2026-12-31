@@ -18,6 +18,8 @@ The three most expensive helpers:
 | Group | Role | Model | Context tokens | Tool uses | Minutes | Partial |
 |---|---|---|---|---|---|---|
 
+Orchestrator session: <turns n, billed input n, cache read n, cache write n, output n, asked <model>, ran <ran_models>; or "not recorded, <why>">. Not counted: the turns after the line was written, the child agents of the gate reviews and each other subagent, an earlier session of a resumed run, and compaction requests.
+
 Helpers that passed a cap in the "Budget" table: <list, or "none">.
 
 The usage limit: how many hours did the limit cost? <hours from the limit stop to the next start, the model, and which groups waited; or "no limit stop">.

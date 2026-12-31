@@ -269,6 +269,19 @@ class CostDocsTest(unittest.TestCase):
         for name in ("context_tokens", "tool_uses", "turns", "duration_ms", "partial"):
             self.assertIn(name, runs)
 
+    def test_real_model_and_orchestrator_text(self):
+        for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
+            text = (T / name).read_text()
+            step = text.split("\n8. ", 1)[1].split("\n9. ", 1)[0]
+            self.assertIn("`ran_models` holds the model ids of the transcript", step, name)
+            close = section(text, "## Phase 3: close")
+            self.assertIn("copy the whole `real model:` block", close, name)
+            self.assertIn("record-orchestrator", close, name)
+        self.assertIn("Orchestrator session:", section((T / "RETRO.md").read_text(), "## What cost the most"))
+        runs = section((P / "docs" / "FILES.md").read_text(), "## `runs.jsonl`")
+        for name in ("`ran_models`", "record-orchestrator", "`real model:`", "`orchestrator sessions:`"):
+            self.assertIn(name, runs)
+
 
 if __name__ == "__main__":
     unittest.main()

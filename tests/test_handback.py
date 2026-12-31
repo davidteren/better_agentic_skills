@@ -1461,9 +1461,12 @@ class HandbackDocsTest(unittest.TestCase):
         files = section_text((P / "docs" / "FILES.md").read_text(), "## `runs.jsonl`")
         blocks = json_blocks(rules) + json_blocks(files)
         self.assertGreaterEqual(len(json_blocks(rules)), 2)
-        self.assertEqual(len(json_blocks(files)), 1)
+        self.assertEqual(len(json_blocks(files)), 2)
         for block in blocks:
-            self.assertEqual(handback.check_record(json.loads(block))[1], [], block)
+            record = json.loads(block)
+            errors = (handback.check_value(record, handback.load_schema("orchestrator"))
+                      if record["role"] == "orchestrator" else handback.check_record(record)[1])
+            self.assertEqual(errors, [], block)
 
     def test_rule_text_is_present(self):
         sentence = "Make no change to `WORKLIST.md` for this helper before step 4, step 5 or step 6 is done."

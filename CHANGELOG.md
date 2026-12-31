@@ -2,6 +2,11 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 1.1.0 (1 Jan 2027)
+
+- A run records the model that each helper really ran on (issue #129). `transcript_cost.py` writes the model ids of the transcript in the new field `ran_models` of the `runs.jsonl` line. The cost report prints a `real model:` block, which names each helper that ran on another model than its brief asked for, and the run summary copies it. A line without the field still works.
+- `runs.jsonl` can hold one line for each orchestrator session (issue #34). `transcript_cost.py record-orchestrator` reads the transcript of the session and writes the line. The cost report prints it in its own `orchestrator sessions:` block, apart from the run total. The line does not count the subagents of the session or the turns after the command.
+
 ## 1.0.0 (30 Dec 2026)
 
 - A check looks at a group's plan before the builder commits its copy (`plan_dir`, issue #109). `learn.py check --plan` refuses a home folder path, an email address or a token, and gives the line without quoting it. The planner runs it before it returns, and the builder makes no copy when it refuses. It cannot find the name of a client or a person.

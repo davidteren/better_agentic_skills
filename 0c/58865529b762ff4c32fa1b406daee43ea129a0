@@ -1,0 +1,25 @@
+plugins/ba-orchestration/schema/orchestrator-return.schema.json
+  s_107aa5de8811ec::t_f8e594432e7c25 1-125
+plugins/ba-orchestration/scripts/transcript_cost.py
+  s_107aa5de8811ec::t_765372df855315 8,14-20,54-58,76,147,151-152,178-179,273-312,322-326,329-333
+tests/test_handback.py
+  s_107aa5de8811ec::t_d4cbb923667a67 478,484-487,1162-1173
+tests/test_transcript_cost.py
+  s_107aa5de8811ec::t_dd7a1f49a1b188 76-146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0c58865529b762ff4c32fa1b406daee43ea129a0",
+  "prompts": {},
+  "sessions": {
+    "s_107aa5de8811ec": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1b3f7a7-b853-4ada-9613-6249075149dd",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -426,6 +426,7 @@ Lines written before plugin version 0.3.0 have fewer fields, and readers must ac
 ```
 
 - It has the fields of the example and no other field. It has no `group` and no `written_by`. `pr` is always null.
+- `model` or `effort` is `unknown` when the session could not read it. The token counts are still there.
 - `helper_id` is the session id. A second call for the same session writes no line.
 - It counts only the transcript lines of that session id, because a transcript can start with copies of an earlier session.
 - Not counted: the turns after the line was written, the child agents of the gate reviews and each other subagent, an earlier session of a resumed run, and compaction requests.

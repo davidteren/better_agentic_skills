@@ -483,6 +483,8 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
     def test_shared_fields_are_equal(self):
         roles = ROLES + ("orchestrator",)
         schemas = {role: handback.load_schema(role)["properties"] for role in roles}
+        # A terminal session can run with an effort that it cannot read. A helper always has one from its brief.
+        self.assertEqual(schemas["orchestrator"]["effort"]["enum"].pop(), "unknown")
         for one in roles:
             for other in roles:
                 if one >= other:

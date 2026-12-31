@@ -38,13 +38,14 @@
       ]
     },
     "effort": {
-      "description": "The effort that the orchestrator session was started on.",
+      "description": "The effort that the orchestrator session was started on, or unknown when the session could not read it.",
       "enum": [
         "low",
         "medium",
         "high",
         "xhigh",
-        "max"
+        "max",
+        "unknown"
       ]
     },
     "pr": {

@@ -113,6 +113,16 @@ class TranscriptCostTest(unittest.TestCase):
         self.assertEqual(self.orchestrator(folder, path, "A").returncode, 0)
         self.assertEqual([json.loads(text)["helper_id"] for text in runs.read_text().splitlines()], ["B", "A"])
 
+    def test_record_orchestrator_accepts_an_unknown_model_and_effort(self):
+        folder = self.run_folder()
+        result = self.orchestrator(folder, self.two_sessions(folder), "B", model="unknown", effort="unknown")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        line = json.loads((folder / "runs.jsonl").read_text())
+        self.assertEqual((line["model"], line["effort"], line["turns"], line["billed_input"]),
+                         ("unknown", "unknown", 3, 3))
+        typo = self.orchestrator(folder, self.two_sessions(folder), "A", effort="hihg")
+        self.assertEqual(typo.returncode, 1, typo.stdout)
+
     def test_record_orchestrator_holds_the_runs_lock_from_the_check_to_the_write(self):
         import handback
         folder = self.run_folder()

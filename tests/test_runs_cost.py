@@ -284,6 +284,7 @@ class CostDocsTest(unittest.TestCase):
             close = section(text, "## Phase 3: close")
             self.assertIn("copy the whole `real model:` block", close, name)
             self.assertIn("record-orchestrator", close, name)
+            self.assertIn("Give `unknown` for a model or an effort", close, name)
         self.assertIn("Orchestrator session:", section((T / "RETRO.md").read_text(), "## What cost the most"))
         runs = section((P / "docs" / "FILES.md").read_text(), "## `runs.jsonl`")
         for name in ("`ran_models`", "record-orchestrator", "`real model:`", "`orchestrator sessions:`"):

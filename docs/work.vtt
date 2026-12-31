@@ -1,0 +1,40 @@
+WEBVTT
+
+00:00:02.400 --> 00:00:05.040
+<v You>Nine open issues for the next release.
+
+00:00:06.900 --> 00:00:11.300
+<v Guide>Prepare puts the ones that change the same code into one job.
+
+00:00:13.000 --> 00:00:17.240
+<v Guide>Start the run in a new session. Then do something else.
+
+00:00:17.700 --> 00:00:20.260
+<v Guide>A strong model writes the plans.
+
+00:00:20.900 --> 00:00:24.820
+<v Guide>The fourth job would delete data, so it waits for you.
+
+00:00:25.100 --> 00:00:29.340
+<v Guide>A cheaper model builds, and the reviews send problems back.
+
+00:00:29.700 --> 00:00:32.980
+<v Guide>A verifier compares the result with the plan.
+
+00:00:33.300 --> 00:00:34.260
+<v You>What do I get?
+
+00:00:34.600 --> 00:00:38.920
+<v Guide>One pull request for each job, with a commit for each issue.
+
+00:00:39.300 --> 00:00:41.780
+<v Guide>And one summary of the full run.
+
+00:00:44.400 --> 00:00:46.240
+<v You>Does it merge on its own?
+
+00:00:46.600 --> 00:00:50.200
+<v Guide>No. You type yes for each pull request.
+
+00:00:54.400 --> 00:00:58.720
+<v Guide>Nine issues. Three merges. One question left.

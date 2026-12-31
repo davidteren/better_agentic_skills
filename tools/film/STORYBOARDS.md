@@ -5,7 +5,7 @@ The colours have one meaning in all films: blue, green, purple and red are the f
 
 | Film | The question | Length | State |
 |---|---|---|---|
-| `setup` | How do I start? | 32 s | Made, with voices and music. On `orchestration.html`. Its words are in `setup.lines.js` |
+| `setup` | How do I start? | 33 s | Made, with voices and music. On `orchestration.html`. Its words are in `setup.lines.js` |
 | `folder` | What is in a run folder? | 41 s | Made, with voices and music. On `orchestration.html`. Its words are in `folder.lines.js` |
 | `work` | What do I see, from issues to merged? | 60 s | Made, with voices and music. On `blueprint.html`. Its words are in `work.lines.js` |
 | `run` | What do I get? | 58 s | Made, with voices and music. The promo on `orchestration.html`. Its words are in `run.lines.js` |
@@ -53,6 +53,8 @@ names and status words of the plugin, so check them after a change to the plugin
 - `sound.py` records the words in `<film>.lines.js` with Eleven v4 through OpenRouter, for about 15 cents for each full take. "You" is the voice `liam`, and "Guide" is `matilda`. In `inside`, the picture takes its timing from the voices. In the other films, the picture has fixed times, and each line starts at its own second.
 - Listen to each new recording and to each new song, from start to end. One take said "Claude" with the vowel of "code". One song had a hidden voice that advertised a music shop, and it was thrown away.
 - The music of `inside` is a song from Lyria 4 (10 cents for each song). The prompt: "Slow ambient pulse. Warm analogue synth pads, gentle plucked arpeggio, almost no drums. 84 BPM, hopeful and calm. Instrumental only, no vocals. It plays quietly under a spoken explainer film, so keep it sparse, with an even level and a short clean ending."
+- `setup`, `folder` and `work` use the end of the song of `inside`, so they sound like one set.
+- "Job" as the first word of a line sounded like the name in the Bible. Write "The fourth job", not "Job four".
 - The music of `run` is also from Lyria 4: "Optimistic, precise, clockwork-like electronic groove, like trains that leave on time. Kick, rim clicks, muted synth plucks, warm bass, small bell accents. 118 BPM, major key. Strictly instrumental: no vocals, no spoken words, no voice tags, no vocal chops. About 60 seconds, then one clear final chord that rings out."
 - Music stays quiet under the voice, with no singing. Keep the music file out of this repository, and add it only as part of the film. Most music licences do not let other people copy the track on its own.
 - A film is 1920 x 1080 with 50 frames for each second. Compressed to 1 MB, it looks blurry and sounds dull.

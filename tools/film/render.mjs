@@ -55,5 +55,6 @@ try {
   }
 } finally {
   await new Promise(ok => { if (chrome.exitCode !== null) return ok(); chrome.on('exit', ok); chrome.kill(); });
+  chrome.stderr.destroy();   // a crash helper of Chrome can keep this pipe open, and then the script does not end
   try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch { console.warn('Chrome still uses ' + profile); }   // the film is ready, so this is not a failure
 }

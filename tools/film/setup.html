@@ -23,7 +23,7 @@ type('claude plugin install ba-orchestration@better-agentic-skills', term, 260, 
 put('tick', '', term, 34, 354); enter(term.lastChild, 6); enter(put('t', 'Plugin installed', term, 84, 354), 6);
 
 /* The session: a command, two questions and the result */
-const chat = win('Claude Code, in ~/Projects/myapp', 6.6, 27.2);
+const chat = win('Claude Code, in ~/Projects/myapp', 6.6, 28.9);
 type('/ba-orchestration-setup', chat, 74, 7.8);
 const ask = (question, options, a, b, picked) => {
   const q = put('', '', chat, 28, 172, 'width:1096px;height:320px'); show(q, a, b); move(q, 'translate', '0 26px', [[a, a + .5, '0 0']]);
@@ -36,20 +36,20 @@ const ask = (question, options, a, b, picked) => {
   });
   return q;
 };
-ask('Where do run folders go?', [['~/Projects/orchestration', 'recommended'], ['~/Desktop/orchestration'], ['Another place']], 10, 14.5, 0);
-const may = ask('What may agents do in this project?', [['push to main', 'off'], ['merge into main', 'off'], ['force-push', 'off'], ['create tags', 'off'], ['publish releases', 'off'], ['create labels', 'off']], 14.6, 19.3);
-const ok = put('t', 'Write these files?', chat, 28, 172, 'font-size:34px;font-weight:800'); show(ok, 19.4, 23.4);
-const yes = put('pill you', 'Yes', chat, 360, 170); show(yes, 20, 23.4); move(yes, 'scale', '.6', [[20, 20.4, '1.15'], [20.4, 20.7, '1']]);
+ask('Where do run folders go?', [['~/Projects/orchestration', 'recommended'], ['~/Desktop/orchestration'], ['Another place']], 10, 14.8, 0);
+const may = ask('What may agents do in this project?', [['push to main', 'off'], ['merge into main', 'off'], ['force-push', 'off'], ['create tags', 'off'], ['publish releases', 'off'], ['create labels', 'off']], 14.9, 20.9);
+const ok = put('t', 'Write these files?', chat, 28, 172, 'font-size:34px;font-weight:800'); show(ok, 21, 24.8);
+const yes = put('pill you', 'Yes', chat, 360, 170); show(yes, 21.6, 24.8); move(yes, 'scale', '.6', [[21.6, 22, '1.15'], [22, 22.3, '1']]);
 ['~/.config/ba-orchestration/config.yml', '~/Projects/orchestration/README.md', '~/Projects/orchestration/QUEUE.md'].forEach((f, i) => {
-  const a = 20.8 + i * .4, l = put('', '', chat, 28, 244 + i * 70); show(l, a, 23.4); move(l, 'translate', '-24px 0', [[a, a + .5, '0 0']]);
+  const a = 22.4 + i * .4, l = put('', '', chat, 28, 244 + i * 70); show(l, a, 24.8); move(l, 'translate', '-24px 0', [[a, a + .5, '0 0']]);
   put('tick', '', l, 0, 0); put('t mono', f, l, 54, 1, 'font-size:29px;font-weight:600');
 });
 ['compound-engineering', 'expectation-fit', 'cubic', 'a context retrieval tool'].forEach((f, i) => {
-  const a = 23.7 + i * .3; enter(put('tick', '', chat, 28, 180 + i * 62), a, '-24px 0'); enter(put('t', f, chat, 82, 180 + i * 62, 'font-size:31px;font-weight:600'), a, '-24px 0');
+  const a = 25.1 + i * .3; enter(put('tick', '', chat, 28, 180 + i * 62), a, '-24px 0'); enter(put('t', f, chat, 82, 180 + i * 62, 'font-size:31px;font-weight:600'), a, '-24px 0');
 });
-enter(put('t b', 'Every required plugin and tool is found.', chat, 28, 438, 'font-size:31px'), 25.1);
+enter(put('t b', 'Every required plugin and tool is found.', chat, 28, 438, 'font-size:31px'), 26.8);
 
-wall('Ready for<br>the first run.', 27.4, 0, '/ba-orchestration-prepare');
+wall('Ready for<br>the first run.', 28.9, 0, '/ba-orchestration-prepare');
 </script>
 </body>
 </html>

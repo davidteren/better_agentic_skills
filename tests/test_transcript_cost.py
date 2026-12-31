@@ -143,6 +143,12 @@ class TranscriptCostTest(unittest.TestCase):
         result = self.orchestrator(self.temp(), path, "B")
         self.assertEqual(result.returncode, 2)
         self.assertIn("not a run folder", result.stderr)
+        runs.write_bytes(b"\xff\n")
+        result = self.orchestrator(folder, path, "B")
+        self.assertEqual(result.returncode, 2, result.stdout)
+        self.assertIn("runs.jsonl", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(runs.read_bytes(), b"\xff\n")
 
     def test_fixture_sums_assistant_usage_once(self):
         counts, skipped, seen = transcript_cost.read_transcript(FIXTURE)

@@ -20,11 +20,11 @@ numbers that --pr gives. A number that it cannot read (for example the number of
 collect writes learn/items.jsonl new, one lesson item on each line, from "What to change next run"
 in reports/RETRO.md, from the verifier records (the lines of runs.jsonl and returns/*-verifier.json)
 and from the saved pull requests. The same fact in two records is one item. An item from a verifier
-record holds a fixed sentence with a count or a unit id: the note of the verifier stays in the
-record. A second record of a group (a fix round) gives no second item for the same unit or the same
-kind of count. It gives each item an id that stays the same, and it sets the theme of the facts that
-it knows (a "run:" key). It prints the theme keys that this run and the other runs use, so that the
-sort can use them again.
+record holds a fixed sentence: with a count or a unit id, or one of two sentences on the plan copy.
+The note of the verifier stays in the record. A second record of a group (a fix round) gives no
+second item for the same unit or the same kind of count. It gives each item an id that stays the
+same, and it sets the theme of the facts that it knows (a "run:" key). It prints the theme keys that
+this run and the other runs use, so that the sort can use them again.
 
 group reads the items and learn/themes.json (written by a model: {"<id>": {"theme": "<key>",
 "scope": "plugin" or "project"}}; the theme "none" means no lesson), of this run and of each
@@ -133,7 +133,10 @@ EMPTY_PARENS = re.compile(r"(?<=\w)\s*\(\s*\)")
 # draft with one space between them, so Markdown, letter case and a line break change nothing.
 FIXED_SENTENCE = re.compile(r"\b(?:Unit (?:%s|in row [0-9]+ of the record) is (?:not|partly) done"
                             r"|[0-9]+ (?:files? changed that neither the plan nor the report names"
-                            r"|hard stops? broken|claims? not checked))\b" % UNIT_ID.pattern, re.I)
+                            r"|hard stops? broken|claims? not checked)"
+                            r"|The plan copy (?:differs from the plan|is missing from the diff))\b" % UNIT_ID.pattern, re.I)
+PLAN_COPY_FACTS = {"differs": "The plan copy differs from the plan.",
+                   "missing": "The plan copy is missing from the diff."}
 # shortcut: 50 pages for each list of a pull request and for the comments of one thread; a larger one stays "cut:".
 # Raise it when a real pull request gives that line (issue 122).
 PAGES = 50
@@ -465,8 +468,9 @@ def verifier_items(run):
             if place.endswith("-verifier.json"):
                 skipped.append("%s is not a record" % place)
             continue
-        # A verifier item has the scope "plugin", so its text is a fixed sentence with counts and a unit id only.
-        # The evidence, the file names and the claims stay in the record: they are text of the project (issue 88).
+        # A verifier item has the scope "plugin", so its text is a fixed sentence with counts and a unit id, or
+        # one of the two sentences on the plan copy. The evidence, the file names and the claims stay in the
+        # record: they are text of the project (issue 88).
         facts = []
         for row, unit in enumerate(record.get("units") or [], 1):
             if isinstance(unit, dict) and unit.get("status") != "done":
@@ -482,9 +486,14 @@ def verifier_items(run):
                                            ("run:unchecked-claim", record.get("unchecked_claims"), "claim", "not checked")):
             if entries:
                 facts.append((theme, "count", "%s %s." % (count(len(entries), word), rest)))
-        # The id is a hash of the unit as the record names it or of the word "count", not of the sentence. So a second
-        # record of a group (a fix round) with another status, count or row order is the same item, and the first
-        # record that is read gives the sentence.
+        # A copy that the builder's report gives a reason for ("noted") is no lesson, like a noted file.
+        copy = record.get("plan_copy")
+        state = copy.get("state") if isinstance(copy, dict) else None
+        if isinstance(state, str) and state in PLAN_COPY_FACTS and not copy.get("noted"):
+            facts.append(("run:plan-copy-not-same", "state", PLAN_COPY_FACTS[state]))
+        # The id is a hash of the unit as the record names it or of the word "count" or "state", not of the
+        # sentence. So a second record of a group (a fix round) with another status, count or row order is the same
+        # item, and the first record that is read gives the sentence.
         for theme, key, text in facts:
             found.append({"id": item_id("verifier", record.get("group"), theme, key), "source": "verifier",
                           "group": record.get("group"), "pr": record.get("pr"), "text": text,

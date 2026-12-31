@@ -167,6 +167,27 @@ class RunsCostTest(unittest.TestCase):
         self.assertIn("\nreal model: ran_models on 0 of 4 lines\n  not known on 4: ", text)
         self.assertNotIn("differs on", text)
 
+    def test_orchestrator_sessions_are_apart_from_the_helpers(self):
+        groups = {"A": {"merged": True, "items": 1}, "B": {"merged": False, "items": 1}}
+        helpers = [{"group": group, "role": role, "model": "Opus 5.6", "written_by": "helper", "partial": False,
+                    "context_tokens": tokens, "tool_uses": 5, "duration_ms": 60000}
+                   for group, role, tokens in (("A", "planner", 10), ("A", "builder", 30), ("B", "planner", 20))]
+        session = {"role": "orchestrator", "model": "Opus 5.6", "effort": "medium", "pr": None, "helper_id": "s1",
+                   "turns": 42, "billed_input": 1200, "cache_read_tokens": 900000, "cache_write_tokens": 80000,
+                   "ran_models": ["claude-opus-5-6", "claude-sonnet-5-6"]}
+        plain = runs_cost.summarise(helpers, groups)
+        with_session = runs_cost.summarise([session] + helpers, groups)
+        self.assertEqual((plain.pop("orchestrator"), with_session.pop("orchestrator")), ([], [session]))
+        self.assertEqual(with_session, plain)
+        text = runs_cost.render("myapp/run", dict(plain, orchestrator=[session]), [], 0)
+        block = ("orchestrator sessions: 1 (not in the lines count, not in the run total)\n"
+                 "  s1 | Opus 5.6, effort medium | ran claude-opus-5-6, claude-sonnet-5-6 | turns 42 | "
+                 "billed_input 1200 | cache_read_tokens 900000 | cache_write_tokens 80000 | output_tokens -\n")
+        self.assertIn(block, text)
+        none = "orchestrator sessions: none recorded\n"
+        self.assertEqual(runs_cost.render("myapp/run", dict(plain, orchestrator=[]), [], 0),
+                         text.replace(block, none))
+
     def test_items_come_from_items_closed(self):
         records = [{"group": "A", "role": "builder", "items_closed": ["#1", "#2", "#3", "#4"],
                     "context_tokens": 400000}]

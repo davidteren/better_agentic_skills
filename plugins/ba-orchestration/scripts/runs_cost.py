@@ -14,6 +14,8 @@ For each run it prints the helper rows, the run total, the three largest
 helpers by context tokens, and the cost per merged item (from WORKLIST.md).
 The "real model" block compares the model that each brief asked for with
 ran_models, the model ids that transcript_cost.py read in the transcript.
+The lines of the orchestrator sessions print in their own block. The counts,
+the run total and the tables are for the lines of the helpers only.
 
 context_tokens is the helper's context size at its last step, as the harness
 reports it. It is not the billed total.
@@ -35,6 +37,8 @@ from pathlib import Path
 
 import ba_config
 
+ORCHESTRATOR_ROLE = "orchestrator"
+ORCHESTRATOR_NUMBERS = ("turns", "billed_input", "cache_read_tokens", "cache_write_tokens", "output_tokens")
 NOTE = "context_tokens is the helper's context size at its last step. It is not the billed total."
 
 
@@ -141,6 +145,8 @@ def _ran_models(record):
 
 
 def summarise(records, groups):
+    orchestrator = [r for r in records if r.get("role") == ORCHESTRATOR_ROLE]
+    records = [r for r in records if r.get("role") != ORCHESTRATOR_ROLE]
     rows = []
     for record in records:
         rows.append({
@@ -209,7 +215,7 @@ def summarise(records, groups):
     }
     return {"rows": rows, "total": total, "largest": largest, "per_item": per_item,
             "not_merged": not_merged, "unknown_items": unknown_items, "counts": counts,
-            "groups": groups, "differs": differs}
+            "groups": groups, "differs": differs, "orchestrator": orchestrator}
 
 
 def _show(value):
@@ -246,6 +252,19 @@ def _real_model(summary):
     return out
 
 
+def _orchestrator_sessions(records):
+    if not records:
+        return ["orchestrator sessions: none recorded"]
+    out = ["orchestrator sessions: %d (not in the lines count, not in the run total)" % len(records)]
+    for record in records:
+        parts = [_show(record.get("helper_id")),
+                 "%s, effort %s" % (_show(record.get("model")), _show(record.get("effort"))),
+                 "ran %s" % _show(_ran_models(record))]
+        parts += ["%s %s" % (key, _show(number(record, key))) for key in ORCHESTRATOR_NUMBERS]
+        out.append("  " + " | ".join(parts))
+    return out
+
+
 def render(run_name, summary, bad_lines, skipped_rows):
     counts, total = summary["counts"], summary["total"]
     out = ["== %s" % run_name]
@@ -266,6 +285,8 @@ def render(run_name, summary, bad_lines, skipped_rows):
     out.extend(_table(header, [[_show(row[key]) for key in header] for row in summary["rows"]]))
     out.append("")
     out.extend(_real_model(summary))
+    out.append("")
+    out.extend(_orchestrator_sessions(summary["orchestrator"]))
     out.append("")
     if summary["largest"]:
         out.append("three largest helpers by context tokens:")

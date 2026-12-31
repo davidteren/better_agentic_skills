@@ -462,6 +462,9 @@ def is_verifier(place, record):
 def verifier_items(run):
     """Return (the items of each verifier record, one line for each record that cannot be read)."""
     records, skipped = read_records(run)
+    rules = run / "RULES.md"
+    # Before 1.2.0 the verifier did not read the copy at the head commit, so its `missing` can be an unchanged copy.
+    read_head = rules.is_file() and "--plan-copy-text" in rules.read_text(encoding="utf-8", errors="replace")
     found = []
     for place, record in records:
         if not is_verifier(place, record):
@@ -489,7 +492,8 @@ def verifier_items(run):
         # A copy that the builder's report gives a reason for ("noted") is no lesson, like a noted file.
         copy = record.get("plan_copy")
         state = copy.get("state") if isinstance(copy, dict) else None
-        if isinstance(state, str) and state in PLAN_COPY_FACTS and not copy.get("noted"):
+        if (isinstance(state, str) and state in PLAN_COPY_FACTS and not copy.get("noted")
+                and (state != "missing" or read_head)):
             facts.append(("run:plan-copy-not-same", "state", PLAN_COPY_FACTS[state]))
         # The id is a hash of the unit as the record names it or of the word "count" or "state", not of the
         # sentence. So a second record of a group (a fix round) with another status, count or row order is the same

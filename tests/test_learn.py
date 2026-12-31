@@ -142,6 +142,7 @@ class CollectTest(LearnCase):
         path = self.run_folder / "returns" / "A-verifier.json"
         record = json.loads(path.read_text(encoding="utf-8"))
         differs, missing = "The plan copy differs from the plan.", "The plan copy is missing from the diff."
+        (self.run_folder / "RULES.md").write_text("Add `--plan-copy-text`.\n", encoding="utf-8")
 
         def copy(state, noted=False, evidence=None):
             return {"path": "docs/plans/secret-A-plan.md", "state": state, "noted": noted, "evidence": evidence}
@@ -159,6 +160,23 @@ class CollectTest(LearnCase):
                 self.assertNotIn("secret", json.dumps(found))
                 self.assertEqual([(item["scope"], item["text"]) for item in found
                                   if item["theme"] == "run:plan-copy-not-same"], [("plugin", text) for text in texts])
+
+    def test_missing_from_a_verifier_that_did_not_read_the_head_is_no_item(self):
+        # Before 1.2.0 `missing` could also be a copy that a lower pull request added and this one did not change.
+        path = self.run_folder / "returns" / "A-verifier.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        rules = self.run_folder / "RULES.md"
+        for name, text, state, count in (("older rules", "Add `--plan-copy`.\n", "missing", 0),
+                                         ("no rules file", None, "missing", 0),
+                                         ("older rules, differs", "Add `--plan-copy`.\n", "differs", 1)):
+            with self.subTest(name):
+                rules.unlink(missing_ok=True)
+                if text is not None:
+                    rules.write_text(text, encoding="utf-8")
+                record["plan_copy"] = {"path": "docs/plans/A-plan.md", "state": state, "noted": False, "evidence": None}
+                path.write_text(json.dumps(record), encoding="utf-8")
+                self.assertEqual(call("collect", "--run", self.run_folder)[0], 0)
+                self.assertEqual(len([item for item in self.items() if item["theme"] == "run:plan-copy-not-same"]), count)
 
     def test_a_second_record_with_another_copy_state_is_no_second_item(self):
         path = self.run_folder / "returns" / "A-verifier.json"
@@ -703,6 +721,7 @@ class LeakCheckTest(LearnCase):
     def test_the_plan_copy_sentences_are_allowed(self):
         path = self.run_folder / "returns" / "A-verifier.json"
         record = json.loads(path.read_text(encoding="utf-8"))
+        (self.run_folder / "RULES.md").write_text("Add `--plan-copy-text`.\n", encoding="utf-8")
         for state, sentence in (("differs", "The plan copy differs from the plan."),
                                 ("missing", "The plan copy is missing from the diff.")):
             with self.subTest(state):

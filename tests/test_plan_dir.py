@@ -5,6 +5,7 @@ import io
 import json
 import shutil
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -141,7 +142,9 @@ class PlanDirTest(unittest.TestCase):
                        "If the text file is there after the command",
                        "If the text file is not there, the read failed",
                        'add "the text of the plan copy was not read: <the message of `gh`>" to `open_questions`',
-                       'does not hold "Not Found" and the check then prints `missing`, write the state `not compared`'):
+                       'does not hold "Not Found", the check then prints `missing` and the diff does not name the copy as '
+                       "a changed file, write the state `not compared`",
+                       "A copy that the diff deletes or renames stays `missing`"):
             self.assertIn(phrase, text)
         self.assertIn("no plan copy is `differs` or `missing` with no reason", rule("Rules for a verifier", 8))
         self.assertIn("the state of the plan copy", rule("Rules for a verifier", 9))
@@ -161,13 +164,25 @@ class PlanDirTest(unittest.TestCase):
                 gh.write_text("#!/bin/sh\n%s\n" % body, encoding="utf-8")
                 gh.chmod(0o755)
                 env = dict(os.environ, PATH=tools + os.pathsep + os.environ["PATH"], TMPDIR=texts)
-                result = subprocess.run(["sh", "-c", command], env=env, capture_output=True, text=True)
+                saved = Path(texts) / "app-run-A-plan-copy.md"
+                saved.write_text("an older text", encoding="utf-8")
+                saved.chmod(0o644)
+                result = subprocess.run(["sh", "-c", "umask 022; " + command], env=env, capture_output=True, text=True)
+                if saved.exists():  # other users of the computer cannot read a private plan
+                    self.assertEqual(saved.stat().st_mode & 0o777, 0o600)
                 found = {path.name: path.read_text(encoding="utf-8") for path in Path(texts).iterdir()}
                 if name == "the read works":
                     self.assertEqual(found, {"app-run-A-plan-copy.md": "# Plan\n"}, result.stderr)
                 else:
                     self.assertEqual(found, {})
                     self.assertIn("Not Found", result.stderr)
+
+    def test_only_the_user_can_read_the_files_that_the_verifier_saves(self):
+        text = section("Rules for a verifier")
+        writes = [part for part in text.split("`") if re.search(r"(?:gh|cat) .* > ", part)]
+        self.assertEqual(len(writes), 4, writes)
+        for command in writes:
+            self.assertIn("(umask 077; ", command)
 
     def test_the_texts_of_the_script_and_the_rule_agree(self):
         self.assertEqual(len(self.states()), 4)

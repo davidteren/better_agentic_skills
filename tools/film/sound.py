@@ -23,7 +23,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 MODEL = "elevenlabs/eleven-v4"
 VOICES = {"you": "liam", "guide": "matilda"}
-MUSIC = {"run": -25, "inside": -29}  # LUFS. The voices are at -16
+MUSIC = {"run": -25}  # LUFS, and -29 for each other film. The voices are at -16
 FIRST, REST, TURN, TAIL = 0.6, 0.5, 0.45, 4.0  # seconds: before the first line, between parts, between speakers, after the end
 
 

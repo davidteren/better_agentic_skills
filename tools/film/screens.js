@@ -1,7 +1,8 @@
-// What the films with mocked screens share. These films have no sound: the words are on the screen, from <film>.lines.js.
+// What the films with mocked screens share. The words at the bottom are the dialogue, from <film>.lines.js.
 END = LENGTH;
-SAY.forEach(([at, text], i) => {
-  const s = make('say', text); s.style.zIndex = 4; show(s, at, i + 1 < SAY.length ? SAY[i + 1][0] : LENGTH);
+const SAYS = LINES.map(([, who, text, at], i) => {
+  const s = make('say ' + (who === 'you' ? 'asks' : '')); make('', text, s, 'span'); s.style.zIndex = 7; show(s, at - .1, i + 1 < LINES.length ? LINES[i + 1][3] - .1 : END);
+  return [s, at];
 });
 const put = (cls, text, to, x, y, css = '') => { const e = make(cls + ' abs', text, to); e.style.cssText = `left:${x}px;top:${y}px;${css}`; return e; };
 const enter = (e, a, from = '0 18px') => { show(e, a); move(e, 'translate', from, [[a, a + .5, '0 0']]); return e; };
@@ -23,7 +24,8 @@ const wall = (html, a, b, small) => {
   const w = make('yellow'); w.style.zIndex = 6;
   const h = make('big abs', '', w, 'h1'); h.innerHTML = html; h.style.top = '150px';
   if (a) move(w, 'transform', 'translateX(1280px)', [[a, a + .9, 'none']], MOVE); else move(w, 'transform', 'none', [[b, b + .8, 'translateX(-1280px)']], MOVE);
-  if (small) { const c = make('mono abs', small, w); c.style.cssText = 'left:66px;bottom:84px;font-size:32px;font-weight:600;background:var(--ink);color:#fff;padding:18px 24px 14px;border-radius:8px'; }
+  SAYS.forEach(([s, at]) => { if (a ? at >= a : at < b) s.classList.add('ink'); });   // words on the yellow wall
+  if (small) { const c = make('mono abs', small, w); c.style.cssText = 'left:66px;bottom:176px;font-size:32px;font-weight:600;background:var(--ink);color:#fff;padding:18px 24px 14px;border-radius:8px'; }
   return w;
 };
 const JOBS = ['Fix invoice rounding', 'Add a CSV export', 'Reword the help text', 'Delete an old column'];

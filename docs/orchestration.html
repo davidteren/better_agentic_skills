@@ -59,8 +59,8 @@
         </div>
       </div>
       <figure class="film">
-        <video src="run.mp4" poster="run.jpg" controls data-sound playsinline preload="metadata" aria-label="Promo film with two voices: nine issues become four jobs. Three of them become pull requests, and one waits for your answer."><track kind="captions" src="run.vtt" srclang="en" label="English"></video>
-        <figcaption><button class="btn" id="sound" type="button">Play with sound</button> <span>One minute, with voices and music made with AI. <a href="blueprint.html#inside">The longer film</a> follows one job through every step.</span></figcaption>
+        <video src="run.mp4" poster="run.jpg" controls data-auto playsinline preload="metadata" aria-label="Promo film with two voices: nine issues become four jobs. Three of them become pull requests, and one waits for your answer."><track kind="captions" src="run.vtt" srclang="en" label="English"></video>
+        <figcaption><button class="btn sound" type="button">Play with sound</button> <span>One minute, with voices and music made with AI. <a href="blueprint.html#inside">The longer film</a> follows one job through every step.</span></figcaption>
       </figure>
     </div>
   </div>
@@ -136,17 +136,22 @@
         <p>The run folder is outside your repository, so nothing from a run lands in your code. A run that stops can resume from these files alone. The default place is <code>~/Projects/orchestration</code>. The setup skill can put it anywhere, such as on your desktop.</p>
       </div>
       <figure class="film" id="film-folder">
-        <video src="folder.mp4" poster="folder.jpg" controls muted playsinline preload="none" aria-label="Silent film: the files of a run folder open one after the other, from the queue to the summary."></video>
-        <figcaption>39 seconds, no sound. The words are on the screen.</figcaption>
+        <video src="folder.mp4" poster="folder.jpg" controls data-auto playsinline preload="none" aria-label="Film with two voices: the files of a run folder open one after the other, from the queue to the summary."><track kind="captions" src="folder.vtt" srclang="en" label="English"></video>
+        <figcaption><button class="btn sound" type="button">Play with sound</button> <span>41 seconds, with voices and music made with AI.</span></figcaption>
       </figure>
-      <div class="more"><details><summary>Read the words of this film</summary>
-          <p>One folder holds the runs of all your projects. QUEUE.md lists them.</p>
-          <p>Each run gets its own folder. WORKLIST.md is its one status table.</p>
-          <p>RULES.md holds the hard stops. Every helper reads them.</p>
-          <p>DECISIONS.md holds the open questions. Each has a default, so the run does not wait.</p>
-          <p>The run starts. Each planner writes one plan: the files, the steps and the tests.</p>
-          <p>The worklist changes while the helpers work.</p>
-          <p>At the end, you read one file.</p>
+      <div class="more"><details><summary>Read the dialogue and the screens</summary>
+          <p><strong>You:</strong> Where does a run keep its work?</p>
+          <p><strong>Guide:</strong> In one folder. The queue lists every run.</p>
+          <p><strong>Guide:</strong> Each run has its own folder, with one worklist.</p>
+          <p><strong>Guide:</strong> The rules hold the hard stops for every helper.</p>
+          <p><strong>You:</strong> What if it has a question?</p>
+          <p><strong>Guide:</strong> It writes it down, and uses the default.</p>
+          <p><strong>Guide:</strong> Each planner writes a plan: files, steps and tests.</p>
+          <p><strong>Guide:</strong> While the helpers work, the worklist shows the state of each job.</p>
+          <p><strong>You:</strong> And what do I read?</p>
+          <p><strong>Guide:</strong> One file: the summary.</p>
+          <p><strong>Guide:</strong> Close the chat. The run is still there.</p>
+          <p>On the screen: The folder <code>~/Projects/orchestration</code> has <code>QUEUE.md</code> and one folder for each run, with <code>WORKLIST.md</code>, <code>ORCHESTRATOR.md</code>, <code>RULES.md</code>, <code>DECISIONS.md</code>, <code>plans/</code> and <code>reports/</code>. Each file opens. In the worklist, job 2 goes from planning to building, <code>pr-open #42</code>, <code>needs-fix #42</code> and <code>verified #42</code>, and job 4 is parked. <code>SUMMARY.md</code> shows three pull requests that are ready and one question. The last screen has the command that resumes the run.</p>
       </details></div>
 
       <div class="sub-head"><h3>Every file</h3></div>
@@ -282,16 +287,20 @@
         <p>You need Claude Code on macOS or Linux, <code>git</code>, a signed-in GitHub <code>gh</code> command and Python 3.9 or later. A run uses many tokens, so choose two or three small issues in one repository for the first run.</p>
       </div>
       <figure class="film" id="film-setup">
-        <video src="setup.mp4" poster="setup.jpg" controls muted playsinline preload="none" aria-label="Silent film: install the plugin, run the setup command, answer two questions, and check the tools."></video>
-        <figcaption>31 seconds, no sound. The words are on the screen.</figcaption>
+        <video src="setup.mp4" poster="setup.jpg" controls data-auto playsinline preload="none" aria-label="Film with two voices: install the plugin, run the setup command, answer two questions, and check the tools."><track kind="captions" src="setup.vtt" srclang="en" label="English"></video>
+        <figcaption><button class="btn sound" type="button">Play with sound</button> <span>33 seconds, with voices and music made with AI.</span></figcaption>
       </figure>
-      <div class="more"><details><summary>Read the words of this film</summary>
-          <p>Add the marketplace, then install the plugin.</p>
-          <p>Type the setup command in your project.</p>
-          <p>It asks where run folders go. Pick a place outside your repositories.</p>
-          <p>It asks what agents may do in this project. Leave all six off, and every hard stop stays.</p>
-          <p>Say yes, and it writes three small files. It never overwrites one.</p>
-          <p>Then it checks the tools that a run needs. A missing one comes with its install command.</p>
+      <div class="more"><details><summary>Read the dialogue and the screens</summary>
+          <p><strong>You:</strong> How do I start?</p>
+          <p><strong>Guide:</strong> In the terminal, add the marketplace and install the plugin.</p>
+          <p><strong>Guide:</strong> Then type the setup command in your project.</p>
+          <p><strong>Guide:</strong> Where do run folders go? Somewhere outside your repositories.</p>
+          <p><strong>You:</strong> Can agents push to main?</p>
+          <p><strong>Guide:</strong> Only if you turn it on. All six start off.</p>
+          <p><strong>Guide:</strong> Say yes, and it writes three small files.</p>
+          <p><strong>Guide:</strong> It checks your tools, and shows how to install a missing one.</p>
+          <p><strong>You:</strong> So now I can start a run.</p>
+          <p>On the screen: Two terminal commands add the marketplace and install <code>ba-orchestration</code>. In Claude Code, somebody types <code>/ba-orchestration-setup</code> and picks <code>~/Projects/orchestration</code>. Six switches are off: push to main, merge into main, force-push, create tags, publish releases and create labels. The setup writes <code>config.yml</code>, <code>README.md</code> and <code>QUEUE.md</code>, and finds every tool that a run needs. The next command is <code>/ba-orchestration-prepare</code>.</p>
       </details></div>
       <div class="install below">
         <div>

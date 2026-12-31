@@ -1,0 +1,28 @@
+WEBVTT
+
+00:00:00.400 --> 00:00:01.840
+<v You>How do I start?
+
+00:00:02.500 --> 00:00:06.420
+<v Guide>In the terminal, add the marketplace and install the plugin.
+
+00:00:06.900 --> 00:00:09.860
+<v Guide>Then type the setup command in your project.
+
+00:00:10.200 --> 00:00:14.760
+<v Guide>Where do run folders go? Somewhere outside your repositories.
+
+00:00:15.100 --> 00:00:17.020
+<v You>Can agents push to main?
+
+00:00:17.300 --> 00:00:20.900
+<v Guide>Only if you turn it on. All six start off.
+
+00:00:21.300 --> 00:00:24.660
+<v Guide>Say yes, and it writes three small files.
+
+00:00:25.000 --> 00:00:28.680
+<v Guide>It checks your tools, and shows how to install a missing one.
+
+00:00:29.500 --> 00:00:31.580
+<v You>So now I can start a run.

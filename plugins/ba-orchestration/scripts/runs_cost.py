@@ -130,10 +130,21 @@ def _words(text):
     return Counter(re.findall(r"[a-z0-9]+", text.lower()))
 
 
+def _version(model):
+    """The version numbers in order. A date, a "1m" and the "-v1:0" at the end of a provider id are not versions."""
+    return re.findall(r"(?<![a-z0-9])\d{1,2}(?![a-z0-9])", re.sub(r"-v\d+:\d+$", "", model.lower()))
+
+
 def model_differs(asked, ran_models):
-    """True when a ran model does not hold each word of the asked model: "Opus 5.6" fits claude-opus-5-6."""
+    """True when a ran model lacks a word of the asked model or has another version.
+
+    "Opus 5.6" fits claude-opus-5-6. "Opus 5" does not fit claude-opus-5-6. "Opus" fits each version.
+    """
     wanted = _words(asked) if isinstance(asked, str) else None
-    return not wanted or any(wanted - _words(ran) for ran in ran_models)
+    if not wanted:
+        return True
+    version = _version(asked)
+    return any(wanted - _words(ran) or (version and version != _version(ran)) for ran in ran_models)
 
 
 def _ran_models(record):

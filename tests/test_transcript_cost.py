@@ -113,6 +113,22 @@ class TranscriptCostTest(unittest.TestCase):
         self.assertEqual(self.orchestrator(folder, path, "A").returncode, 0)
         self.assertEqual([json.loads(text)["helper_id"] for text in runs.read_text().splitlines()], ["B", "A"])
 
+    def test_record_orchestrator_holds_the_runs_lock_from_the_check_to_the_write(self):
+        import handback
+        folder = self.run_folder()
+        path, runs = self.two_sessions(folder), folder / "runs.jsonl"
+        with handback.runs_lock(runs):
+            process = subprocess.Popen(
+                [sys.executable, str(SCRIPT), "record-orchestrator", str(folder), str(path), "--model", "Opus 5.6",
+                 "--effort", "medium", "--helper-id", "B"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.addCleanup(process.kill)
+            with self.assertRaises(subprocess.TimeoutExpired):
+                process.wait(2)
+            line = '{"role":"orchestrator","helper_id":"B"}\n'
+            runs.write_text(line)
+        self.assertEqual(process.wait(30), 0)
+        self.assertEqual(runs.read_text(), line)
+
     def test_record_orchestrator_without_a_model_writes_no_ran_models(self):
         folder = self.run_folder()
         result = self.orchestrator(folder, self.write(folder, turn("m1", sessionId="B")), "B")

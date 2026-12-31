@@ -441,7 +441,7 @@ python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py
 ```
 
 - It prints one run: the helper rows, the run total, the three largest helpers, and the cost per merged item. It writes nothing.
-- The `real model:` block names each helper line whose real model differs from the model of its brief. It also says for how many lines the real model is not known.
+- The `real model:` block names each helper line whose real model differs from the model of its brief. The version must be the same: "Opus 5" does not fit `claude-opus-5-6`. A name with no version, such as "Opus", fits each version. It also says for how many lines the real model is not known.
 - The `orchestrator sessions:` block prints each orchestrator line with its billed fields, or "none recorded". `lines:`, `written by the orchestrator:` and the `run total:` line count helper lines only.
 - Give it a project folder or a whole orchestration folder (also a copy in another repository) to print every run below it. With no folder it reads the orchestration folder from the config files (default `~/Projects/orchestration`).
 - A group counts as merged only when its `WORKLIST.md` status is `merged`. In main-branch mode the run never sets it, because you merge after the run. Set it by hand after you merge, then run the report again.

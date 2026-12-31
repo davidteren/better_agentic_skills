@@ -131,6 +131,13 @@ class RunsCostTest(unittest.TestCase):
                 ("Opus 5.5", ["claude-opus-5-1"], True),
                 ("Sonnet 3.5", ["claude-3-5-sonnet-20241022"], False),
                 ("Opus 5.6", ["claude-opus-5-6", "claude-sonnet-5-6"], True),
+                ("Opus 5", ["claude-opus-5-5"], True),
+                ("Opus 5", ["claude-opus-4-5-20251101"], True),
+                ("Opus 5.4", ["claude-opus-4-5"], True),
+                ("Opus 5", ["claude-opus-5"], False),
+                ("Opus", ["claude-opus-5-6"], False),
+                ("Opus 4.5", ["us.anthropic.claude-opus-4-5-20251101-v1:0"], False),
+                ("Opus 5.6", ["claude-opus-5-6[1m]"], False),
                 (None, ["claude-opus-5-6"], True),
                 ("", ["claude-opus-5-6"], True)):
             self.assertIs(runs_cost.model_differs(asked, ran), differs, (asked, ran))

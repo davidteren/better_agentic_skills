@@ -12,6 +12,8 @@ orchestration folder of the config files (see ba_config.py; the default is
 
 For each run it prints the helper rows, the run total, the three largest
 helpers by context tokens, and the cost per merged item (from WORKLIST.md).
+The "real model" block compares the model that each brief asked for with
+ran_models, the model ids that transcript_cost.py read in the transcript.
 
 context_tokens is the helper's context size at its last step, as the harness
 reports it. It is not the billed total.
@@ -28,6 +30,7 @@ import json
 import os
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 import ba_config
@@ -119,6 +122,24 @@ def _sum(values):
     return sum(values) if values else None
 
 
+def _words(text):
+    return Counter(re.findall(r"[a-z0-9]+", text.lower()))
+
+
+def model_differs(asked, ran_models):
+    """True when a ran model does not hold each word of the asked model: "Opus 5.6" fits claude-opus-5-6."""
+    wanted = _words(asked) if isinstance(asked, str) else None
+    return not wanted or any(wanted - _words(ran) for ran in ran_models)
+
+
+def _ran_models(record):
+    """The list of the line, or None when the real model is not known."""
+    value = record.get("ran_models")
+    if isinstance(value, list) and value and all(isinstance(model, str) for model in value):
+        return value
+    return None
+
+
 def summarise(records, groups):
     rows = []
     for record in records:
@@ -133,7 +154,11 @@ def summarise(records, groups):
             "minutes": _minutes(number(record, "duration_ms")),
             "partial": record.get("partial") if isinstance(record.get("partial"), bool) else None,
             "written_by": record.get("written_by"),
+            "ran_models": _ran_models(record),
         })
+    not_known = [row for row in rows if row["ran_models"] is None]
+    differs = [{key: row[key] for key in ("group", "role", "model", "ran_models")} for row in rows
+               if row["ran_models"] and model_differs(row["model"], row["ran_models"])]
     with_tokens = [row for row in rows if row["context_tokens"] is not None]
     total = {
         "context_tokens": _sum(row["context_tokens"] for row in rows),
@@ -178,10 +203,13 @@ def summarise(records, groups):
         "no_written_by": sum(1 for r in records if "written_by" not in r),
         "with_tokens": len(with_tokens),
         "partial": sum(1 for r in records if r.get("partial") is True),
+        "with_ran_models": len(rows) - len(not_known),
+        "no_transcript": sum(1 for row in not_known if row["turns"] is None),
+        "read_no_model": sum(1 for row in not_known if row["turns"] is not None),
     }
     return {"rows": rows, "total": total, "largest": largest, "per_item": per_item,
             "not_merged": not_merged, "unknown_items": unknown_items, "counts": counts,
-            "groups": groups}
+            "groups": groups, "differs": differs}
 
 
 def _show(value):
@@ -189,6 +217,8 @@ def _show(value):
         return "-"
     if isinstance(value, bool):
         return "true" if value else "false"
+    if isinstance(value, list):
+        return ", ".join(value)
     return str(value)
 
 
@@ -198,6 +228,22 @@ def _table(header, rows):
         widths = [max(w, len(c)) for w, c in zip(widths, row)]
     return ["  ".join(cell.ljust(width) for cell, width in zip(line, widths)).rstrip()
             for line in [header] + rows]
+
+
+def _real_model(summary):
+    counts, differs = summary["counts"], summary["differs"]
+    line = "real model: ran_models on %d of %d lines" % (counts["with_ran_models"], counts["lines"])
+    if counts["with_ran_models"]:
+        line += " | differs on %d" % len(differs)
+    out = [line]
+    for row in differs:
+        out.append("  %s %s: asked %s, ran %s" % tuple(
+            _show(row[key]) for key in ("group", "role", "model", "ran_models")))
+    not_known = counts["no_transcript"] + counts["read_no_model"]
+    if not_known:
+        out.append("  not known on %d: no transcript read %d | transcript read, no model %d"
+                   % (not_known, counts["no_transcript"], counts["read_no_model"]))
+    return out
 
 
 def render(run_name, summary, bad_lines, skipped_rows):
@@ -216,8 +262,10 @@ def render(run_name, summary, bad_lines, skipped_rows):
         out.append("worklist rows skipped: %d" % skipped_rows)
     out.append("")
     header = ["group", "role", "model", "effort", "context_tokens", "tool_uses", "turns", "minutes",
-              "partial", "written_by"]
+              "partial", "written_by", "ran_models"]
     out.extend(_table(header, [[_show(row[key]) for key in header] for row in summary["rows"]]))
+    out.append("")
+    out.extend(_real_model(summary))
     out.append("")
     if summary["largest"]:
         out.append("three largest helpers by context tokens:")

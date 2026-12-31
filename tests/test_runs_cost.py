@@ -1,6 +1,7 @@
 """Check the cost report (plugins/ba-orchestration/scripts/runs_cost.py) and the cost rule text."""
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -122,6 +123,49 @@ class RunsCostTest(unittest.TestCase):
         self.assertIn("run total: context_tokens 150000 (from 2 of 2 lines) | tool_uses 65 | minutes 40.0",
                       result.stdout)
         self.assertIn("per merged item: no group is merged in WORKLIST.md", result.stdout)
+
+    def test_model_differs(self):
+        for asked, ran, differs in (
+                ("Fable 5.2", ["claude-fable-5-2"], False),
+                ("Opus 5.5", ["claude-opus-5-6"], True),
+                ("Opus 5.5", ["claude-opus-5-1"], True),
+                ("Sonnet 3.5", ["claude-3-5-sonnet-20241022"], False),
+                ("Opus 5.6", ["claude-opus-5-6", "claude-sonnet-5-6"], True),
+                (None, ["claude-opus-5-6"], True),
+                ("", ["claude-opus-5-6"], True)):
+            self.assertIs(runs_cost.model_differs(asked, ran), differs, (asked, ran))
+
+    def test_real_model_block(self):
+        ran = ["claude-sonnet-5-6", "claude-opus-5-6"]
+        base = {"group": "A", "role": "builder", "model": "Opus 5.6"}
+        summary = runs_cost.summarise([
+            dict(base, role="planner", ran_models=["claude-opus-5-6"], turns=2),
+            dict(base, ran_models=ran, turns=9),
+            dict(base),
+            dict(base, turns=3),
+            dict(base, ran_models=[], turns=None),
+            dict(base, ran_models=None),
+        ], None)
+        self.assertEqual(summary["differs"], [dict(base, ran_models=ran)])
+        counts = summary["counts"]
+        self.assertEqual((counts["with_ran_models"], counts["no_transcript"], counts["read_no_model"]), (2, 3, 1))
+        text = runs_cost.render("myapp/run", summary, [], 0)
+        self.assertIn("\nreal model: ran_models on 2 of 6 lines | differs on 1\n"
+                      "  A builder: asked Opus 5.6, ran claude-sonnet-5-6, claude-opus-5-6\n"
+                      "  not known on 4: no transcript read 3 | transcript read, no model 1\n", text)
+        table = [line for line in text.splitlines() if re.match(r"A  +(planner|builder) ", line)]
+        self.assertEqual([re.split(r"  +", line)[-1] for line in table],
+                         ["claude-opus-5-6", ", ".join(ran), "-", "-", "-", "-"])
+
+    def test_real_model_block_with_each_line_known(self):
+        text = runs_cost.render("myapp/run", runs_cost.summarise(
+            [{"group": "A", "model": "Opus 5.6", "ran_models": ["claude-opus-5-6"]}], None), [], 0)
+        self.assertIn("\nreal model: ran_models on 1 of 1 lines | differs on 0\n\n", text)
+
+    def test_real_model_block_with_no_list(self):
+        text = runs_cost.report((NEW / "runs.jsonl").resolve())
+        self.assertIn("\nreal model: ran_models on 0 of 4 lines\n  not known on 4: ", text)
+        self.assertNotIn("differs on", text)
 
     def test_items_come_from_items_closed(self):
         records = [{"group": "A", "role": "builder", "items_closed": ["#1", "#2", "#3", "#4"],

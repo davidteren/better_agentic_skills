@@ -1,0 +1,39 @@
+docs/blueprint.html
+  s_ce14c6f92a7e58::t_08bef5d4302194 187
+docs/folder.vtt
+  s_ce14c6f92a7e58::t_09bfc5a6749e10 1-34
+docs/orchestration.html
+  s_ce14c6f92a7e58::t_9e870ae76e21af 291
+docs/setup.vtt
+  s_ce14c6f92a7e58::t_8a8ff32eb0ef56 1-28
+docs/work.vtt
+  s_ce14c6f92a7e58::t_65110f4164b548 1-40
+tools/film/STORYBOARDS.md
+  s_ce14c6f92a7e58::t_d8f50b8d804ece 8,56-57
+tools/film/folder.lines.js
+  s_ce14c6f92a7e58::t_9beed66987886b 10-12
+tools/film/render.mjs
+  s_ce14c6f92a7e58::t_5c7e55019e6134 58
+tools/film/setup.html
+  s_ce14c6f92a7e58::t_22f2db5c956a3c 26,39-42,44,48,50,52
+tools/film/setup.lines.js
+  s_ce14c6f92a7e58::t_9c646beab735a9 3,7-13
+tools/film/work.lines.js
+  s_ce14c6f92a7e58::t_f2135e7c579928 9-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8421fdd4fa17d7dd51a7a5def4bfa2608e7523d5",
+  "prompts": {},
+  "sessions": {
+    "s_ce14c6f92a7e58": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "44c4b960-b22f-402c-941c-a35b38dfa6f0",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

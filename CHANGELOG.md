@@ -2,6 +2,11 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 1.2.0 (1 Jan 2027)
+
+- The file check compares the plan copy also when a pull request only edits it or does not change it (issue #110). The verifier reads the text of the copy at the head commit with one `gh api` call and gives it to `plan_coverage.py --plan-copy-text`. If the read fails, the check compares only a copy that the diff adds as a whole file, and the verifier writes an open question. After a failed read with a message other than "Not Found", a copy that the diff does not name gets the state `not compared`, not `missing`. A run that is prepared already keeps the rules in its `RULES.md`.
+- `learn.py collect` gives one item when the plan copy differs from the plan or is missing, and the builder's report gives no reason (issue #110). The item holds a fixed sentence and the theme `run:plan-copy-not-same`.
+
 ## 1.1.0 (1 Jan 2027)
 
 - A run records the model that each helper really ran on (issue #129). `transcript_cost.py` writes the model ids of the transcript in the new field `ran_models` of the `runs.jsonl` line. The cost report prints a `real model:` block, which names each helper that ran on another model than its brief asked for, and the run summary copies it. A line without the field still works.

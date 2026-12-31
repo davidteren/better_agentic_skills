@@ -23,7 +23,56 @@ def run(*args):
     return subprocess.run([sys.executable, str(SCRIPT)] + list(args), capture_output=True, text=True)
 
 
+def turn(message_id, model=None, **fields):
+    """One assistant line of a transcript, with 1 token in each billed field."""
+    message = {"id": message_id, "role": "assistant",
+               "usage": {"input_tokens": 1, "cache_read_input_tokens": 1,
+                         "cache_creation_input_tokens": 1, "output_tokens": 1}}
+    if model:
+        message["model"] = model
+    return json.dumps(dict(fields, type="assistant", message=message))
+
+
 class TranscriptCostTest(unittest.TestCase):
+    def temp(self):
+        folder = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, str(folder), True)
+        return folder
+
+    def write(self, folder, *lines):
+        path = folder / "transcript.jsonl"
+        path.write_text("\n".join(lines) + "\n")
+        return path
+
+    def test_ran_models_most_turns_first(self):
+        path = self.write(self.temp(), turn("m1", "claude-sonnet-5-6"), turn("m1", "claude-sonnet-5-6"),
+                          turn("m1", "claude-sonnet-5-6"), turn("m2", "claude-opus-5-6"),
+                          turn("m3", "<synthetic>"), turn("m4", "claude-opus-5-6"))
+        counts, _skipped, _seen = transcript_cost.read_transcript(path)
+        self.assertEqual(counts["ran_models"], ["claude-opus-5-6", "claude-sonnet-5-6"])
+        self.assertEqual(counts["turns"], 3)
+
+    def test_apply_writes_ran_models(self):
+        folder = self.temp()
+        path = self.write(folder, turn("m1", "claude-opus-5-6"), turn("m2", "claude-opus-5-6"))
+        runs = folder / "runs.jsonl"
+        earlier = {"helper_id": "h1", "turns": 1}
+        runs.write_text(json.dumps(earlier) + "\n" + json.dumps({"helper_id": "h1"}) + "\n")
+        result = run("apply", runs, path, "--helper-id", "h1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = [json.loads(line) for line in runs.read_text().splitlines()]
+        self.assertEqual(lines[0], earlier)
+        self.assertEqual(lines[1]["ran_models"], ["claude-opus-5-6"])
+
+    def test_apply_without_a_model_writes_no_field(self):
+        runs = self.temp() / "runs.jsonl"
+        runs.write_text('{"helper_id":"h1"}\n')
+        result = run("apply", runs, FIXTURE, "--helper-id", "h1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        line = json.loads(runs.read_text())
+        self.assertEqual(line["turns"], 3)
+        self.assertNotIn("ran_models", line)
+
     def test_fixture_sums_assistant_usage_once(self):
         counts, skipped, seen = transcript_cost.read_transcript(FIXTURE)
         self.assertEqual(counts, {
@@ -32,6 +81,7 @@ class TranscriptCostTest(unittest.TestCase):
             "cache_read_tokens": 10,
             "cache_write_tokens": 42,
             "output_tokens": 10,
+            "ran_models": [],
         })
         self.assertEqual(skipped, [8])
         self.assertEqual(seen, set())
@@ -45,6 +95,7 @@ class TranscriptCostTest(unittest.TestCase):
             "cache_read_tokens": 10,
             "cache_write_tokens": 42,
             "output_tokens": 10,
+            "ran_models": [],
             "skipped_lines": [8],
         })
 

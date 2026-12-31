@@ -445,6 +445,25 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         for key in ("billed_input", "cache_read_tokens", "cache_write_tokens", "output_tokens"):
             self.assertNotIn(key, line)
 
+    def test_record_drops_ran_models_a_helper_wrote(self):
+        folder = self.make_run()
+        path = self.returns_file(folder, ran_models=["claude-opus-5-6"])
+        self.assertEqual(run("check", path).returncode, 0)
+        self.assertEqual(run("record", folder, path, "--helper-id", "h1").returncode, 0)
+        self.assertNotIn("ran_models", self.lines(folder)[0])
+
+    def test_a_line_filled_from_the_transcript_is_still_the_same_record(self):
+        folder = self.make_run()
+        path = self.returns_file(folder)
+        self.assertEqual(run("record", folder, path, "--helper-id", "h1").returncode, 0)
+        line = dict(self.lines(folder)[0], turns=3, billed_input=9, cache_read_tokens=8, cache_write_tokens=7,
+                    output_tokens=6, ran_models=["claude-opus-5-6"])
+        (folder / "runs.jsonl").write_text(json.dumps(line) + "\n")
+        again = run("record", folder, path, "--helper-id", "h1")
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertTrue(again.stdout.startswith("already recorded:"), again.stdout)
+        self.assertEqual(self.lines(folder), [line])
+
     def test_true_is_not_an_integer(self):
         self.assertEqual(len(handback.check_value(True, {"type": ["integer", "null"]})), 1)
         record = dict(load("planner-valid-1"), schema_version=True)

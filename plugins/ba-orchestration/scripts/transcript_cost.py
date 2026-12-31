@@ -18,6 +18,11 @@ line for a request id counts. When both are absent, each assistant line counts. 
 `<synthetic>` is an error or an interrupt, not a turn, and its usage is not
 added.
 
+ran_models holds the model ids of the counted turns, the one with the most
+turns first. apply writes it too. The list is for the whole transcript, also on
+the line of a resumed helper. When no counted turn names a model, count prints
+an empty list and apply writes no ran_models.
+
 Token fields are summed from that message's usage.
 cache_creation_input_tokens is the cache write. When that field is absent, the
 ephemeral 5-minute and 1-hour counts are summed instead. They are not added on
@@ -51,6 +56,7 @@ import os
 import stat
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 import handback
@@ -128,8 +134,12 @@ def ids_in(obj):
 
 
 def read_transcript(path):
-    """Return (counts, skipped_lines, helper_ids). Raises ValueError."""
+    """Return (counts, skipped_lines, helper_ids). Raises ValueError.
+
+    counts holds each key of FIELDS, and ran_models: the model ids of the counted turns, most turns first.
+    """
     counts = {key: 0 for key in FIELDS}
+    models = Counter()
     skipped = []
     seen_ids = set()
     seen_turns = set()
@@ -160,6 +170,10 @@ def read_transcript(path):
                 continue
             seen_turns.add(key)
         counts["turns"] += 1
+        message = obj.get("message")
+        model = message.get("model") if isinstance(message, dict) else None
+        if isinstance(model, str) and model:
+            models[model] += 1
         usage = usage_of(obj)
         if usage is None:
             continue
@@ -169,6 +183,7 @@ def read_transcript(path):
         counts["output_tokens"] += _optional_int(usage, "output_tokens")
     if len(seen_ids) > 1:
         raise ValueError("the transcript names more than one helper: %s" % ", ".join(sorted(seen_ids)))
+    counts["ran_models"] = [model for model, _ in models.most_common()]
     return counts, skipped, seen_ids
 
 
@@ -217,6 +232,8 @@ def _apply_counts(path, helper_id, counts):
                     % (key, counts[key], earlier[key]))
     index, record = matches[-1]
     record.update(delta)
+    if counts.get("ran_models"):
+        record["ran_models"] = counts["ran_models"]
     lines[index] = json.dumps(record, separators=(",", ":"), ensure_ascii=False)
     payload = "\n".join(lines) + ("\n" if lines else "")
     mode = stat.S_IMODE(path.stat().st_mode)

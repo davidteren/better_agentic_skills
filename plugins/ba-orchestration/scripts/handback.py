@@ -401,6 +401,7 @@ def with_cost(record, context_tokens, tool_uses, duration_ms, helper_id):
     result = dict(record)
     for key in BILLED_FIELDS:
         result.pop(key, None)
+    result.pop("ran_models", None)
     result["helper_id"] = helper_id
     result["context_tokens"] = context_tokens
     result["tool_uses"] = tool_uses
@@ -440,7 +441,8 @@ def later_fix_round(record, line):
 
 NOTICE_FIELDS = ("context_tokens", "tool_uses", "duration_ms")
 # The orchestrator fills these, or edits them in the returns file before it records.
-NOT_CONTENT = {"gate_model", "gate_effort", "pr", "tools_used", "tools_skipped", *COST_FIELDS, *BILLED_FIELDS}
+NOT_CONTENT = {"gate_model", "gate_effort", "pr", "tools_used", "tools_skipped", "ran_models",
+               *COST_FIELDS, *BILLED_FIELDS}
 # The "Verify step" of ORCHESTRATOR.md leaves out a verifier line whose outcome starts with this text.
 SAME_RECORD = "same record:"
 SAME_HINT = ("If you did not record this hand-back before, this file is the record of an earlier hand-back: "

@@ -5,11 +5,19 @@ Usage:
 
   transcript_cost.py count <transcript>
   transcript_cost.py apply <runs.jsonl> <transcript> --helper-id <id>
+  transcript_cost.py record-orchestrator <run folder> <transcript> --model <model> --effort <effort> --helper-id <session id>
 
 count prints one JSON object and writes nothing.
 apply writes those fields onto the last line of runs.jsonl whose helper_id
 matches, and prints the same object. Earlier lines with that id are left as
 they are: a resumed helper keeps one line per hand-back.
+record-orchestrator writes one new line for the orchestrator session, with the
+role orchestrator, and prints it. It writes the whole line or no line. A second
+call for the same session writes no line. It counts only the transcript lines
+whose sessionId is the given session id, because a session transcript can start
+with copies of the lines of an earlier session. It refuses a transcript with no
+turn of that session, and the transcript of a helper. The turns after the call
+and the child agents of the session are not counted.
 
 A turn is one assistant API response. Claude Code writes one JSONL line per
 content block, and each line repeats the same message id and usage. Only the
@@ -43,9 +51,11 @@ apply and handback.py share the lock file runs.jsonl.lock, held from the
 read through the write. A hand-back that arrives while apply is replacing
 runs.jsonl is kept.
 
-Exit codes: 0 done. 1 apply found no line with that helper id. 2 bad use, a
-missing file, a usage value that is not an integer, a transcript that names
-a different helper, or a runs file that cannot be read or written.
+Exit codes: 0 done, or the orchestrator session is already recorded. 1 apply
+found no line with that helper id, or the orchestrator line does not fit its
+schema. 2 bad use, a missing file, a usage value that is not an integer, a
+transcript that names a different helper or that is not of the given session, a
+folder that is not a run folder, or a runs file that cannot be read or written.
 
 Python 3.9 or later, standard library only.
 """
@@ -63,6 +73,7 @@ import handback
 
 FIELDS = ("turns", "billed_input", "cache_read_tokens", "cache_write_tokens", "output_tokens")
 ID_KEYS = ("helper_id", "agentId")
+ORCHESTRATOR_ROLE = "orchestrator"
 
 
 def _int(value, label):
@@ -133,10 +144,12 @@ def ids_in(obj):
     return found
 
 
-def read_transcript(path):
+def read_transcript(path, session_id=None):
     """Return (counts, skipped_lines, helper_ids). Raises ValueError.
 
     counts holds each key of FIELDS, and ran_models: the model ids of the counted turns, most turns first.
+    With session_id, only the lines of that session count: a main session transcript can start with copies of
+    the lines of an earlier session. helper_ids still holds each helper id of the file.
     """
     counts = {key: 0 for key in FIELDS}
     models = Counter()
@@ -162,6 +175,8 @@ def read_transcript(path):
             if not isinstance(helper_id, str) or not helper_id:
                 raise ValueError("line %d: helper id must be text" % number)
             seen_ids.add(helper_id)
+        if session_id is not None and obj.get("sessionId") != session_id:
+            continue
         if not is_assistant(obj) or is_synthetic(obj):
             continue
         key = turn_key(obj)
@@ -255,6 +270,46 @@ def _apply_counts(path, helper_id, counts):
     return None
 
 
+def record_orchestrator(run_folder, transcript, model, effort, helper_id, now=None):
+    """Write the line of one orchestrator session. Return (exit code, text)."""
+    folder, message = handback.run_folder(run_folder)
+    if message:
+        return 2, message
+    transcript = Path(transcript)
+    if not transcript.is_file():
+        return 2, "record-orchestrator: no transcript file at %s. No line was written." % transcript
+    try:
+        counts, _skipped, seen_ids = read_transcript(transcript, session_id=helper_id)
+    except (OSError, ValueError) as error:
+        return 2, "record-orchestrator: %s: %s. No line was written." % (transcript, error)
+    if seen_ids:  # the lines of a subagent hold the session id of its parent, so they would count as the session
+        return 2, ("record-orchestrator: %s is the transcript of a helper, not of a session. No line was written."
+                   % transcript)
+    if not counts["turns"]:
+        return 2, ("record-orchestrator: %s holds no turn of the session %s. No line was written."
+                   % (transcript, helper_id))
+    record = {"schema_version": 1, "role": ORCHESTRATOR_ROLE, "model": model, "effort": effort, "pr": None,
+              "helper_id": helper_id, "ended_at": handback.now_text(now)}
+    record.update((key, counts[key]) for key in FIELDS)
+    if counts["ran_models"]:
+        record["ran_models"] = counts["ran_models"]
+    schema = handback.load_schema(ORCHESTRATOR_ROLE)
+    errors = handback.check_value(record, schema)
+    if errors:
+        return 1, "\n".join("record-orchestrator: %s" % error for error in errors)
+    runs = folder / "runs.jsonl"
+    try:
+        with handback.runs_lock(runs):
+            if any(line.get("role") == ORCHESTRATOR_ROLE and line.get("helper_id") == helper_id
+                   for line in handback.read_lines(runs)):
+                return 0, "already recorded: orchestrator %s. No line was written." % helper_id
+            line = handback.line_for(record, schema)
+            handback.append_line(runs, line)
+    except (OSError, UnicodeError) as error:
+        return 2, "record-orchestrator: %s: %s" % (runs, error)
+    return 0, line
+
+
 def main(argv):
     parser = argparse.ArgumentParser(description="Count billed tokens in a helper transcript.")
     sub = parser.add_subparsers(dest="command")
@@ -264,9 +319,18 @@ def main(argv):
     apply_.add_argument("runs")
     apply_.add_argument("transcript")
     apply_.add_argument("--helper-id", required=True)
+    orchestrator = sub.add_parser("record-orchestrator")
+    orchestrator.add_argument("run_folder")
+    orchestrator.add_argument("transcript")
+    for flag in ("--model", "--effort", "--helper-id"):
+        orchestrator.add_argument(flag, required=True)
     args = parser.parse_args(argv)
     if not args.command:
-        return 2, "usage: transcript_cost.py count <transcript> | apply <runs.jsonl> <transcript> --helper-id <id>"
+        return 2, ("usage: transcript_cost.py count <transcript> | apply <runs.jsonl> <transcript> --helper-id <id> | "
+                   "record-orchestrator <run folder> <transcript> --model <model> --effort <effort> "
+                   "--helper-id <session id>")
+    if args.command == "record-orchestrator":
+        return record_orchestrator(args.run_folder, args.transcript, args.model, args.effort, args.helper_id)
     transcript = Path(args.transcript)
     if not transcript.is_file():
         return 2, "%s: no such file" % transcript

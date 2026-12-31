@@ -475,15 +475,16 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
 
     def test_schemas_use_only_supported_keywords(self):
         files = sorted((P / "schema").glob("*.schema.json"))
-        self.assertEqual(len(files), 3)
+        self.assertEqual(len(files), 4)
         for path in files:
             for key in schema_keys(json.loads(path.read_text())):
                 self.assertIn(key, handback.SUPPORTED, "%s: %s" % (path.name, key))
 
     def test_shared_fields_are_equal(self):
-        schemas = {role: handback.load_schema(role)["properties"] for role in ROLES}
-        for one in ROLES:
-            for other in ROLES:
+        roles = ROLES + ("orchestrator",)
+        schemas = {role: handback.load_schema(role)["properties"] for role in roles}
+        for one in roles:
+            for other in roles:
                 if one >= other:
                     continue
                 for name in set(schemas[one]) & set(schemas[other]):
@@ -1157,6 +1158,18 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
     def missing(self, folder, *extra):
         return run("record-missing", folder, "--group", "C", "--role", "planner", "--model", "Fable 5.2",
                    "--effort", "high", "--outcome", "limit stop, plan complete", *extra)
+
+    def test_an_orchestrator_line_is_no_hand_back_and_stops_none(self):
+        folder = self.make_run()
+        session = {"schema_version": 1, "role": "orchestrator", "helper_id": "s1", "pr": None, "turns": 3}
+        self.assertEqual(handback.check_record(session)[1],
+                         ['record.role: must be "planner", "builder" or "verifier"'])
+        (folder / "runs.jsonl").write_text(json.dumps(session) + "\n")
+        recorded = run("record", folder, self.returns_file(folder))
+        self.assertEqual(recorded.returncode, 0, recorded.stderr)
+        missing = self.missing(folder, "--plan-path", "plans/C-plan.md")
+        self.assertEqual(missing.returncode, 0, missing.stderr)
+        self.assertEqual([line["role"] for line in self.lines(folder)], ["orchestrator", "builder", "planner"])
 
     def test_record_missing_planner(self):
         folder = self.make_run()

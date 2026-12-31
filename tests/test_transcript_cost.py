@@ -73,6 +73,77 @@ class TranscriptCostTest(unittest.TestCase):
         self.assertEqual(line["turns"], 3)
         self.assertNotIn("ran_models", line)
 
+    def two_sessions(self, folder):
+        return self.write(folder, *(
+            [turn("a%d" % n, "claude-sonnet-5-6", sessionId="A") for n in range(2)]
+            + [turn("b%d" % n, "claude-opus-5-6", sessionId="B") for n in range(3)]))
+
+    def orchestrator(self, run_folder, transcript, session, model="Opus 5.6", effort="medium"):
+        return run("record-orchestrator", run_folder, transcript, "--model", model, "--effort", effort,
+                   "--helper-id", session)
+
+    def run_folder(self):
+        folder = self.temp()
+        (folder / "WORKLIST.md").write_text("")
+        return folder
+
+    def test_a_session_id_leaves_out_the_lines_of_another_session(self):
+        path = self.two_sessions(self.temp())
+        for session, turns, models in (("B", 3, ["claude-opus-5-6"]), ("A", 2, ["claude-sonnet-5-6"]),
+                                       (None, 5, ["claude-opus-5-6", "claude-sonnet-5-6"])):
+            counts, _skipped, _seen = transcript_cost.read_transcript(path, session_id=session)
+            self.assertEqual((counts["turns"], counts["ran_models"]), (turns, models), session)
+
+    def test_record_orchestrator_writes_one_line_for_each_session(self):
+        folder = self.run_folder()
+        path, runs = self.two_sessions(folder), folder / "runs.jsonl"
+        result = self.orchestrator(folder, path, "B")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        line = json.loads(runs.read_text())
+        self.assertRegex(line.pop("ended_at"), r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertEqual(line, {
+            "schema_version": 1, "role": "orchestrator", "model": "Opus 5.6", "effort": "medium", "pr": None,
+            "helper_id": "B", "turns": 3, "billed_input": 3, "cache_read_tokens": 3, "cache_write_tokens": 3,
+            "output_tokens": 3, "ran_models": ["claude-opus-5-6"]})
+        before = runs.read_text()
+        again = self.orchestrator(folder, path, "B")
+        self.assertEqual((again.returncode, again.stdout),
+                         (0, "already recorded: orchestrator B. No line was written.\n"))
+        self.assertEqual(runs.read_text(), before)
+        self.assertEqual(self.orchestrator(folder, path, "A").returncode, 0)
+        self.assertEqual([json.loads(text)["helper_id"] for text in runs.read_text().splitlines()], ["B", "A"])
+
+    def test_record_orchestrator_without_a_model_writes_no_ran_models(self):
+        folder = self.run_folder()
+        result = self.orchestrator(folder, self.write(folder, turn("m1", sessionId="B")), "B")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("ran_models", json.loads((folder / "runs.jsonl").read_text()))
+
+    def test_record_orchestrator_refuses_and_writes_nothing(self):
+        folder = self.run_folder()
+        path, runs = self.two_sessions(folder), folder / "runs.jsonl"
+        runs.write_text('{"group":"A"}\n')
+        before = runs.read_text()
+        helper = folder / "helper.jsonl"
+        helper.write_text(turn("m1", sessionId="B", agentId="h1") + "\n")
+        bad = folder / "bad.jsonl"
+        bad.write_text('{"type":"assistant","sessionId":"B","message":{"usage":{"input_tokens":true}}}\n')
+        for transcript, session, model, code, text in (
+                (path, "C", "Opus 5.6", 2, "holds no turn of the session C"),
+                (path, "", "Opus 5.6", 2, "holds no turn of the session"),
+                (FIXTURE, "B", "Opus 5.6", 2, "holds no turn of the session B"),
+                (helper, "B", "Opus 5.6", 2, "is the transcript of a helper"),
+                (folder / "none.jsonl", "B", "Opus 5.6", 2, "no transcript file at"),
+                (bad, "B", "Opus 5.6", 2, "input_tokens must be an integer"),
+                (path, "B", "<model>", 1, "record-orchestrator: record.model: ")):
+            result = self.orchestrator(folder, transcript, session, model)
+            self.assertEqual(result.returncode, code, result.stderr)
+            self.assertIn(text, result.stderr)
+            self.assertEqual(runs.read_text(), before, text)
+        result = self.orchestrator(self.temp(), path, "B")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("not a run folder", result.stderr)
+
     def test_fixture_sums_assistant_usage_once(self):
         counts, skipped, seen = transcript_cost.read_transcript(FIXTURE)
         self.assertEqual(counts, {

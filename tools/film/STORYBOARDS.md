@@ -14,7 +14,7 @@ The colours have one meaning in all films: blue, green, purple and red are the f
 | `resume` | What happens when a run stops? | about 45 s | Storyboard |
 | `learn` | How does the next run get better? | about 45 s | Storyboard |
 
-Every film has dialogue and music. A test checks this.
+Every film has dialogue and music. A test checks that each file has a sound track. Only a person can hear if it is good.
 
 ## Films with mocked screens
 

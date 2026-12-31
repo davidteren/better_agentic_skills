@@ -67,8 +67,8 @@ then run the stop step. Open `http://127.0.0.1:<port>/` in the browser.
 4. Open `/orchestration.html`. Expect the heading "One go-ahead. One summary." (it has a special hyphen, so search for
    "One summary."). Scroll to the first film. Expect it to play with sound if you came from a click on
    another page of the site, and muted if you opened the address directly. Click "Play with sound". Expect it to start again
-   with voices and music. Scroll on: the films about the run folder and the setup
-   play too, and only one film plays at a time. After a change to the sample run, make the films again with
+   with voices and music. Scroll on: it goes on, and the next film does not
+   start. Pause it and scroll on: the films about the run folder and the setup play too, one at a time. After a change to the sample run, make the films again with
    `node tools/film/render.mjs <film>` for each film (it needs Node 22, Chrome and ffmpeg). After a change to the dialogue, `tools/film/sound.py` must record it first. That costs money: ask the owner.
 5. Open `/blueprint.html`. Expect the first film to play. Click "Next" until the button says "Start again". Expect "12 of 12", and jobs 1, 2 and 3 with
    the word "Merged". Click "Back". Expect "11 of 12". Click "Set up", "Prepare" and "Plan" on the full map with the mouse, not from code. Expect the name of each one as the heading of the panel. Play the film

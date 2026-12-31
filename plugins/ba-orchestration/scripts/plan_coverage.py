@@ -2,7 +2,7 @@
 """Check the file names of a pull request against the plan's "Units and files" table.
 
 Usage:
-  plan_coverage.py <plan.md> <pull-request.diff> [--run-name NAME] [--plan-copy PATH]
+  plan_coverage.py <plan.md> <pull-request.diff> [--run-name NAME] [--plan-copy PATH] [--plan-copy-text FILE]
 
 It reads the plan and the diff and prints one line per unit, then one line per
 placeholder path with the files it covers, then each changed file that the plan
@@ -27,6 +27,11 @@ A repository's own docs/plans/ is not a run-folder folder.
 docs/plans/2026-01-15-billing-fixes-A-plan.md. That file is then neither out of scope nor a
 run-folder file, and one line says if its text is the same as the plan.
 
+--plan-copy-text is a file with the whole text of the plan copy at the head commit of the pull
+request. The verifier saves it with one "gh api" read. The state is then "same" or "differs" from
+that text alone, also when the diff only edits the copy or does not name it. Without it, the check
+compares only a copy that the diff adds as a whole file.
+
 Exit codes:
   0 nothing found. Units the plan names no file for are listed as
     "not checked", and the last line counts them; they do not change the code.
@@ -43,7 +48,7 @@ import re
 import sys
 from pathlib import Path
 
-USE = "use: plan_coverage.py <plan.md> <pull-request.diff> [--run-name NAME] [--plan-copy PATH]"
+USE = "use: plan_coverage.py <plan.md> <pull-request.diff> [--run-name NAME] [--plan-copy PATH] [--plan-copy-text FILE]"
 RUN_ONLY_NAMES = ("ORCHESTRATOR.md", "WORKLIST.md", "runs.jsonl", "STATE.md", "LOCK", "LIMIT", "QUEUE.md",
                   "RULES.md", "DECISIONS.md", "SUMMARY.md", "RETRO.md",
                   "github-writes.jsonl", "HANDOFF.md")
@@ -202,7 +207,10 @@ def added_file_text(diff_text, path):
     return "\n".join(text)
 
 
-def plan_copy_state(plan_text, diff_text, changed, path):
+def plan_copy_state(plan_text, diff_text, changed, path, copy_text=None):
+    if copy_text is not None:
+        # The whole text at the head commit. One last newline does not count, as in the compare with a diff.
+        return "same" if re.sub(r"\n\Z", "", copy_text) == re.sub(r"\n\Z", "", plan_text) else "differs"
     if path not in changed or removes_file(diff_text, path):
         return "missing"
     text = added_file_text(diff_text, path)
@@ -291,13 +299,17 @@ def render(result, changed_count, why_not_checked=None):
     return (1 if found else 0), lines
 
 
-def check(plan_path, diff_path, run_name=None, plan_copy=None):
+def check(plan_path, diff_path, run_name=None, plan_copy=None, copy_text_path=None):
     if not plan_path.is_file():
         return 1, "not checked: no plan file at %s. Give the path of the plan in the run folder." % plan_path
     if not diff_path.is_file():
         return 1, "not checked: no diff file at %s. Save the diff of the pull request there first." % diff_path
+    if copy_text_path is not None and not copy_text_path.is_file():
+        return 1, ("not checked: no file with the text of the plan copy at %s. Save the text there first, or "
+                   "run the check again without --plan-copy-text when the read failed." % copy_text_path)
     plan_text = plan_path.read_text(encoding="utf-8")
     diff_text = diff_path.read_text(encoding="utf-8", errors="replace")
+    copy_text = None if copy_text_path is None else copy_text_path.read_text(encoding="utf-8", errors="replace")
     units = plan_units(plan_text)
     changed = changed_files(diff_text)
     why = None
@@ -309,7 +321,7 @@ def check(plan_path, diff_path, run_name=None, plan_copy=None):
         why = 'the "Units and files" table names no file. Check the units by reading the plan.'
     result = coverage(None if why else units, changed, run_name, plan_copy)
     if plan_copy is not None and changed:
-        result["plan_copy"] = (plan_copy_state(plan_text, diff_text, changed, plan_copy), plan_copy)
+        result["plan_copy"] = (plan_copy_state(plan_text, diff_text, changed, plan_copy, copy_text), plan_copy)
     code, lines = render(result, len(changed), why)
     return code, "\n".join(lines)
 
@@ -329,6 +341,8 @@ def build_parser():
     parser.add_argument("diff")
     parser.add_argument("--run-name")
     parser.add_argument("--plan-copy", help="the path of the plan copy, relative to the repository root")
+    parser.add_argument("--plan-copy-text", metavar="FILE",
+                        help="a file with the whole text of the plan copy at the head commit")
     return parser
 
 
@@ -346,10 +360,14 @@ def main(argv=None):
         print("--plan-copy is the path of the plan copy, relative to the repository root (got: %s)" % args.plan_copy,
               file=sys.stderr)
         return 2
+    if args.plan_copy_text is not None and args.plan_copy is None:
+        print("--plan-copy-text needs --plan-copy (got: %s)" % args.plan_copy_text, file=sys.stderr)
+        return 2
     try:
         plan_path = Path(args.plan).expanduser().resolve()
         diff_path = Path(args.diff).expanduser().resolve()
-        code, message = check(plan_path, diff_path, args.run_name, args.plan_copy)
+        copy_text_path = None if args.plan_copy_text is None else Path(args.plan_copy_text).expanduser().resolve()
+        code, message = check(plan_path, diff_path, args.run_name, args.plan_copy, copy_text_path)
     except Exception as error:  # a crash must never look like exit 1
         print("error: unexpected failure in check: %r" % (error,), file=sys.stderr)
         return 2

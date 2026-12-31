@@ -315,6 +315,9 @@ class PlanCopyTest(unittest.TestCase):
     TEXT = ("# Plan\n\n-- a/x.md\n++ b/x.md\n@@ x\ndiff --git a/x b/x\n\n## Units and files\n\n"
             "| Unit | Item | Files |\n|---|---|---|\n| U1 | #1 | `a.py` |\n")
 
+    EDIT = ("diff --git a/{0} b/{0}\nindex 1..2 100644\n--- a/{0}\n+++ b/{0}\n@@ -1,2 +1,2 @@\n-# Old\n+# Plan\n"
+            " text\n".format(COPY))
+
     def check(self, diff, *options, plan=None, newline="\n"):
         folder = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, str(folder), True)
@@ -323,6 +326,13 @@ class PlanCopyTest(unittest.TestCase):
         diff_path.write_bytes(diff.replace("\n", newline).encode("utf-8"))
         result = run(plan_path, diff_path, *options)
         return result.returncode, result.stdout + result.stderr
+
+    def text_check(self, diff, text, plan=None):
+        folder = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, str(folder), True)
+        path = folder / "copy.md"
+        path.write_bytes(text.encode("utf-8"))
+        return self.check(diff, "--plan-copy", self.COPY, "--plan-copy-text", str(path), plan=plan)
 
     def code(self):
         return added("a.py", "x = 1\n")
@@ -446,6 +456,63 @@ class PlanCopyTest(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("plan copy: not compared (the diff does not add the whole file): " + self.COPY, out)
         self.assertIn("\nfile check: nothing found (plan copy: not compared)\n", out)
+
+    def test_the_text_of_an_edited_copy_is_compared(self):
+        code, out = self.text_check(self.EDIT + self.code(), self.TEXT)
+        self.assertEqual(code, 0, out)
+        self.assertIn("plan copy: same as the plan: " + self.COPY, out)
+        self.assertIn("\nfile check: nothing found\n", out)
+        code, out = self.text_check(self.EDIT + self.code(), self.TEXT.replace("# Plan", "# The plan"))
+        self.assertEqual(code, 1, out)
+        self.assertIn("plan copy: differs from the plan: " + self.COPY, out)
+        self.assertIn("file check: findings (plan copy: 1)\n", out)
+
+    def test_the_text_is_compared_when_the_diff_does_not_name_the_copy(self):
+        code, out = self.text_check(self.code(), self.TEXT)
+        self.assertEqual(code, 0, out)
+        self.assertIn("plan copy: same as the plan: " + self.COPY, out)
+        self.assertNotIn("missing from the diff", out)
+        code, out = self.text_check(self.code(), "# Other\n")
+        self.assertEqual(code, 1, out)
+        self.assertIn("plan copy: differs from the plan: " + self.COPY, out)
+
+    def test_an_empty_text_differs(self):
+        code, out = self.text_check(self.EDIT + self.code(), "")
+        self.assertEqual(code, 1, out)
+        self.assertIn("plan copy: differs from the plan: " + self.COPY, out)
+
+    def test_line_ends_of_the_text_do_not_count(self):
+        lone = self.TEXT.replace("# Plan", "# Plan\rmore")
+        for name, text, plan, code, state in (
+                ("crlf", self.TEXT.replace("\n", "\r\n"), None, 0, "same as"),
+                ("no last newline", self.TEXT[:-1], None, 0, "same as"),
+                ("one more empty line", self.TEXT + "\n", None, 1, "differs from"),
+                ("a lone carriage return", lone, lone, 0, "same as")):
+            with self.subTest(name):
+                found, out = self.text_check(self.EDIT + self.code(), text, plan=plan)
+                self.assertEqual(found, code, out)
+                self.assertIn("plan copy: %s the plan: %s" % (state, self.COPY), out)
+
+    def test_the_text_wins_over_the_diff(self):
+        code, out = self.text_check(added(self.COPY, "# Old\n") + self.code(), self.TEXT)
+        self.assertEqual(code, 0, out)
+        self.assertIn("plan copy: same as the plan: " + self.COPY, out)
+
+    def test_the_text_option_needs_a_file_and_the_copy_path(self):
+        code, out = self.check(self.code(), "--plan-copy-text", str(PLAN))
+        self.assertEqual(code, 2, out)
+        self.assertIn("--plan-copy-text needs --plan-copy", out)
+        for name, path in (("no file", PLAN.parent / "no-such-file.md"), ("a folder", PLAN.parent)):
+            with self.subTest(name):
+                code, out = self.check(self.code(), "--plan-copy", self.COPY, "--plan-copy-text", str(path))
+                self.assertEqual(code, 1, out)
+                self.assertTrue(out.startswith("not checked: no file with the text of the plan copy at "), out)
+
+    def test_an_empty_diff_says_nothing_about_the_copy_with_the_text(self):
+        code, out = self.text_check("", self.TEXT)
+        self.assertEqual(code, 1, out)
+        self.assertIn("file check: not checked", out)
+        self.assertNotIn("plan copy:", out)
 
     def test_not_compared_is_counted_after_the_units(self):
         plan = self.TEXT + "| U2 | none | |\n"

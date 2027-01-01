@@ -381,7 +381,9 @@ class PlannerRecheckTest(unittest.TestCase):
         for part in ("When a note and its row in `DECISIONS.md` differ, the row wins.",
                      '"readiness gap: <item>, <point>, default: <the default>"',
                      "is not a readiness gap: park it as rule 7 says",
-                     "take no default, as prepare takes none there",
+                     "Take a default only when the item, the code or the project's rules support one option",
+                     "or nothing supports one option (for example, the goal allows two results",
+                     "take no default: prepare marks such a gap `missing`",
                      '"<item> left out: not ready. Missing: <the facts>"',
                      '"readiness gap: <item>, <point>, not ready. Missing: <the facts>"'):
             self.assertIn(part, " ".join(section.split()))

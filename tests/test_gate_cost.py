@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from script_loader import SCRIPTS, load_script
+from script_loader import ROOT, SCRIPTS, load_script
 
 gate_cost = load_script("gate_cost")
 
@@ -461,6 +461,28 @@ class ExitTest(Case):
     def test_a_crash_is_exit_2(self):
         with mock.patch.object(gate_cost, "measure", side_effect=RuntimeError("/x/secret")):
             self.assertEqual(self.call(), (2, "error: unexpected failure in gate_cost.py: RuntimeError"))
+
+
+class GateCostDocsTest(unittest.TestCase):
+    PLUGIN = ROOT / "plugins" / "ba-orchestration"
+    TEMPLATES = PLUGIN / "skills" / "ba-orchestration-prepare" / "references" / "templates"
+
+    def test_the_retro_has_a_part_for_the_review_steps(self):
+        retro = (self.TEMPLATES / "RETRO.md").read_text(encoding="utf-8")
+        section = retro.split("## What cost the most")[1].split("\n## ")[0]
+        self.assertIn("\nReview steps: ", section)
+        self.assertIn("`tools/scripts/gate_cost.py`", section)
+
+    def test_the_close_out_copies_the_retro_lines(self):
+        run = "<orchestration folder>/<project>/<run folder>"
+        text = ('Copy each line under "retro lines" of `python3 %s/tools/scripts/gate_cost.py %s` into the retro, or '
+                'write "not measured" with the reason it prints. If it exits 2, the report did not run: write "not '
+                'measured: " and its message in the retro, and continue.' % (run, run))
+        for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
+            with self.subTest(name):
+                template = (self.TEMPLATES / name).read_text(encoding="utf-8")
+                step = next(line for line in template.splitlines() if line.startswith("6. Write `reports/RETRO.md`"))
+                self.assertEqual((template.count(text), step.count(text)), (1, 1))
 
 
 if __name__ == "__main__":

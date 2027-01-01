@@ -1,6 +1,6 @@
 # <project> <run name>: retro
 
-Written <date> by the orchestrator (<model>, effort <effort>). Sources: `runs.jsonl`, `reports/`, and the cost report `tools/scripts/runs_cost.py`.
+Written <date> by the orchestrator (<model>, effort <effort>). Sources: `runs.jsonl`, `reports/`, and the cost report `tools/scripts/runs_cost.py`, and the review step report `tools/scripts/gate_cost.py`.
 
 ## What worked
 
@@ -27,6 +27,8 @@ The usage limit: how many hours did the limit cost? <hours from the limit stop t
 Verify step: for each verifier line in `runs.jsonl`, the group, the verifier's context tokens and the changed lines (additions plus deletions) at the `head` of that line, not at the last commit of the pull request. Count them with `gh api "repos/<repository>/compare/$(gh pr view <number> --repo <repository> --json baseRefOid --jq .baseRefOid)...<head>" --jq '[.files[].changes] | add'`: <group: n context tokens ("not recorded" if `context_tokens` is null), m changed lines ("not recorded", without the command, if `head` is null), or "no verify step">. For a line with `prs`, run the count for each entry with its `pr` and its `head`, add the results, and write "m changed lines in k pull requests". The "One verifier" cap in the Budget table still holds: name each verifier that went over it. Only the relation between the tokens and the changed lines has no limit yet. These numbers are there to set the cap from measured runs.
 
 Top-level reviews: for each group, the sum of the context tokens of the review agents, from the note of the group in `WORKLIST.md`: <group: n context tokens, under or over the row "The reviews of one group" of the "Budget" table, or "not recorded">. If the worklist has no such row, give the sum only.
+
+Review steps: copy each line under "retro lines" of `tools/scripts/gate_cost.py`, also the line "partial" and the line "cubic CLI" when it prints them: <lens: runs n, minutes n, tokens n>. When the script prints "not measured", or ends with an error, write "not measured: " and the reason it gives. The lines cover the review lenses of the run only: the plan checks of a planner and the verify stage are not in them. The tokens are all tokens of the requests of the step and of the helpers it started (input, cache write, cache read, output). Tokens are not money. The line "Top-level reviews" above counts only the context tokens of the review agents, so the two numbers differ.
 
 ## Hand-backs
 

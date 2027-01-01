@@ -484,6 +484,16 @@ class GateCostDocsTest(unittest.TestCase):
                 step = next(line for line in template.splitlines() if line.startswith("6. Write `reports/RETRO.md`"))
                 self.assertEqual((template.count(text), step.count(text)), (1, 1))
 
+    def test_the_lists_name_the_script(self):
+        readme = (self.PLUGIN / "README.md").read_text(encoding="utf-8")
+        files = (self.PLUGIN / "docs" / "FILES.md").read_text(encoding="utf-8")
+        manifest = json.loads((self.PLUGIN / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        scripts = next(line for line in files.splitlines() if line.startswith("The scripts are "))
+        self.assertIn("\n| Script | `scripts/gate_cost.py` | ", readme)
+        self.assertIn("`gate_cost.py`", scripts)
+        self.assertIn("\n### The review step report\n", files)
+        self.assertIn("gate_cost.py", manifest["description"])
+
 
 if __name__ == "__main__":
     unittest.main()

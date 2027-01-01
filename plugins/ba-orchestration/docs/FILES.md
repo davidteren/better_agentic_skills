@@ -287,7 +287,7 @@ Only one run plans at a time. The planning claim keeps that rule when two runs s
 - `reports/SUMMARY.md` also holds "Proposed improvements": the table of `learn/proposals.md`, or "None.", or "Not collected: <reason>". Below it are the lines of "Not read" and of "Seen again after a decision". The retro items are only in `learn/proposals.md`: the retro is written after the summary.
 - `reports/SUMMARY.md` also holds "Suggested merge order": the order that the trial merge tested in a scratch clone, each conflict with its solution, the result of the local gate on the merged result, and the merge method. The land skill reads the numbered list. In a run with an integration branch that list holds only the pull request from the integration branch into the main branch. In the other runs it also holds a merged pull request whose branch is still the base of an open one, with "already merged".
 - `reports/<group>-triage.md`: the builder's triage file: open threads, what is fixed, what is next. Written at the end of review round 1, updated each round. A builder that continues the work starts from it.
-- `reports/RETRO.md`: in the form of `tools/RETRO.md`: what worked, what cost the most (from `runs_cost.py`), the hand-backs the orchestrator wrote, what to change next time. Its lessons also go to [LEARNINGS.md](LEARNINGS.md).
+- `reports/RETRO.md`: in the form of `tools/RETRO.md`: what worked, what cost the most (from `runs_cost.py` and `gate_cost.py`), the hand-backs the orchestrator wrote, what to change next time. Its lessons also go to [LEARNINGS.md](LEARNINGS.md).
 - `reports/RETRO.md` also counts the findings of the project's own reviewer for each pull request. It takes them from the "Project reviewer" lines in each builder's report.
 - `reports/RETRO.md` also counts the review findings that asked for a missing test, for each group. The builder brief asks for these tests before the hand-back, so the count shows if that works.
 - `reports/RETRO.md` also names each write from the account of the run on GitHub, since the start of the run, that `github-writes.jsonl` does not hold: on an item of the run, and on another item, where the owner or another session can be the writer.
@@ -366,7 +366,7 @@ Both commands also print one line for each helper state file. That line says `no
 
 The run skill copies the plugin's `scripts/` and `schema/` folders into `tools/` at each start, also on a resume. It also copies the retro form to `tools/RETRO.md` and the handoff form to `tools/HANDOFF.md`. The rule files of a run are plain files and cannot hold the plugin path. The exceptions: a helper gets the gate scripts from the gate skill that it loads, and the learn skill and the land skill use the scripts of the installed plugin. None of them uses `tools/scripts/`.
 
-The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `transcript_cost.py`, `ba_config.py` (its `write-run` writes `run-config.yml`, and its `run-settings` prints the lenses and stage skills of the run), `plan_coverage.py` (the file check of the verify step), `check_deps.py`, `check_checkout.py` (the checkout preflight), `worktree_cleanup.py` (removes a builder worktree only when it is clean and its commits are in the base), `github_writes.py` (the commit check before a reply, and the log of GitHub writes), `gate_record.py` (it writes and checks the gate record of a head commit), `learn.py` (it collects the lessons of a run, groups them, and checks a draft for leaks) and `land.py` (it checks the merge order of the pull requests of a run, one pull request before its merge, and one after it). The copy also holds `resources.py` (it records each process that the run starts, says if the process is live, and stops the processes of the run at the close-out). The copy replaces older files, so a resumed run uses the installed version.
+The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `transcript_cost.py`, `gate_cost.py` (runs, minutes and tokens for each review step of the run, from the transcripts of its sessions), `ba_config.py` (its `write-run` writes `run-config.yml`, and its `run-settings` prints the lenses and stage skills of the run), `plan_coverage.py` (the file check of the verify step), `check_deps.py`, `check_checkout.py` (the checkout preflight), `worktree_cleanup.py` (removes a builder worktree only when it is clean and its commits are in the base), `github_writes.py` (the commit check before a reply, and the log of GitHub writes), `gate_record.py` (it writes and checks the gate record of a head commit), `learn.py` (it collects the lessons of a run, groups them, and checks a draft for leaks) and `land.py` (it checks the merge order of the pull requests of a run, one pull request before its merge, and one after it). The copy also holds `resources.py` (it records each process that the run starts, says if the process is live, and stops the processes of the run at the close-out). The copy replaces older files, so a resumed run uses the installed version.
 
 ## `runs.jsonl`
 
@@ -447,6 +447,14 @@ python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py
 - Give it a project folder or a whole orchestration folder (also a copy in another repository) to print every run below it. With no folder it reads the orchestration folder from the config files (default `~/Projects/orchestration`).
 - A group counts as merged only when its `WORKLIST.md` status is `merged`. In main-branch mode the run never sets it, because you merge after the run. Set it by hand after you merge, then run the report again.
 - Exit 1: no `runs.jsonl` was found. Exit 2: a folder that does not exist, or a file that cannot be read.
+
+### The review step report
+
+`python3 <run folder>/tools/scripts/gate_cost.py <run folder>` prints the runs, minutes and tokens of each review lens of the run. It reads the transcripts of the run's sessions and writes nothing.
+
+- The orchestrator runs it at the close of a run and copies its "retro lines" into `reports/RETRO.md`.
+- Run it by hand to see the cost of the review steps. Give `--session ID` when `STATE.md` names no session, and `--root DIR` when the transcripts are in another folder.
+- It works only on the computer that holds the transcripts. Else it prints "not measured".
 
 ## `github-writes.jsonl`
 

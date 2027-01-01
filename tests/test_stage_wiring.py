@@ -133,6 +133,11 @@ class StageWiringTest(unittest.TestCase):
                 "also when `STATE.md` holds a line \"<group>: second judging run\"",
                 "added commits, reviewed", "their review did not pass"])
             self.assertNotIn("Tell it to change no file of the branch", text)
+        readme = flat(README)
+        self.assertNotIn("It must not commit", readme)
+        self.assert_holds("README.md", readme, [
+            "It may also add commits to the branch first", "push nothing", "opens the pull request itself",
+            "one more run of the judging lenses"])
 
     def test_the_verifier_does_not_read_the_new_section(self):
         brief = (TEMPLATES / "BRIEF.verifier.md").read_text(encoding="utf-8")

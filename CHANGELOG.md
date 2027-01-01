@@ -2,6 +2,10 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 1.4.0 (1 Jan 2027)
+
+- A `stage_open_pr` skill may add commits to the branch, for example docs. The run reviews them with the gate call for later commits and then opens the pull request itself (issue #104). A run that was prepared before this version keeps the old rule in its own files.
+
 ## 1.3.0 (1 Jan 2027)
 
 - The retro of a run holds one line for each review step: runs, minutes and tokens (issue #96). The new script `gate_cost.py` counts them from the transcripts of the run's sessions. Its output holds counts only. When no transcript is found, it prints "not measured". When the gate records of the run show more review rounds than the script found, it prints "partial" and the number.

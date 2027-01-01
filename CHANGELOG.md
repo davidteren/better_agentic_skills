@@ -6,6 +6,7 @@ Changes to the `ba-orchestration` plugin, newest first. The version is the one i
 
 - Prepare rates each item for readiness before it groups the work (issue #23). Each item gets a mark on six points and a verdict: `ready`, `ready with defaults` or `not ready`. A default goes to `DECISIONS.md` and to the notes of its group, and the note names the row, which wins when the owner changes it. A `not ready` item stays out of the run, with its missing facts in the new section "Readiness of each item" of `WORKLIST.md`. Before prepare ends, `readiness.py check` refuses a table whose verdict does not follow from its marks, a `not ready` item in a group, two items with no comma between them, a row that does not hold exactly one item, and a default with no row in `DECISIONS.md`. A run folder that is prepared already has no such section, and nothing reads it there.
 - The run snapshot and the readiness check read `\|` in a table cell as text, not as the end of the cell.
+- Each planner checks its group again for readiness gaps (issue #23). For a gap that prepare did not see, it takes a default, writes it under "Decisions for the owner" and starts an `open_questions` entry with "readiness gap: ". It leaves out an item whose goal or link is missing. When a note of the group and its row in `DECISIONS.md` differ, the planner follows the row. The retro counts these entries. The docs and the website describe the readiness check.
 
 ## 1.4.0 (1 Jan 2027)
 

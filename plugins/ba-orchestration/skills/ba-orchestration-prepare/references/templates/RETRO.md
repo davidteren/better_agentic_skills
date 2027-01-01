@@ -56,9 +56,11 @@ Writes in `github-writes.jsonl`: <n>. Writes from the account of the run that th
 
 Choices the run took: <n>. Kept: <n>. Changed: <n>. Not read: <n>. Parked choices: <n>.
 
-Readiness gaps that the planners found: <n>. Count the `open_questions` entries that start with "readiness gap: " in the planner lines of `runs.jsonl`. Count each different entry one time for each group. For a group whose planner did not write its own line (`written_by` is not `helper`), write "not recorded". For each entry: the group, the item and the point. These are gaps that prepare did not see.
-
 - <for each changed choice: the group, what the owner changed, and what the change cost in rework; or "none">
+
+Readiness gaps that the planners found: <n>. Count the `open_questions` entries that start with "readiness gap: " in the planner lines of `runs.jsonl`. Count each different entry one time for each group. For a group whose planner did not write its own line (`written_by` is not `helper`), write "not recorded". These are gaps that prepare did not see.
+
+- <for each gap: the group, the item and the point; or "none">
 
 ## What to change next run
 

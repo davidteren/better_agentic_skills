@@ -391,6 +391,10 @@ class PlannerRecheckTest(unittest.TestCase):
         retro = flat(TEMPLATES / "RETRO.md")
         self.assertIn("Readiness gaps that the planners found:", retro)
         self.assertIn("Count each different entry one time", retro)
+        places = [retro.index(part) for part in ("Choices the run took:", "- <for each changed choice:",
+                                                 "Readiness gaps that the planners found:", "- <for each gap:",
+                                                 "## What to change next run")]
+        self.assertEqual(places, sorted(places))
 
 
 class DocsTest(unittest.TestCase):

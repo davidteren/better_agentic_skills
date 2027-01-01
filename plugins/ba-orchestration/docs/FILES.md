@@ -134,6 +134,7 @@ Status values:
 - **Budget:** a cap in context tokens for one planner (200,000), one builder (250,000), one verifier (95,000) and the whole run. The default for the whole run is (planners x 200,000 + builders x 250,000) x 1.5. The table also says what the orchestrator does when a cap is passed. The cap of one verifier is the same for a group with more than one pull request, until a run measures such a group. A row "The reviews of one group" (250,000) measures the reviewer agents of the top-level reviews: it is a measure, not a stop.
 - **Notes for each group:** facts a planner needs that are not in the issues.
 - **Files that more than one group changes**, and the safe pairs that may build at the same time.
+- **Readiness of each item:** one row for each item of the goal: a mark for each of six points, the verdict (`ready`, `ready with defaults` or `not ready`), the defaults in `DECISIONS.md` and the missing facts. Prepare writes it, and `readiness.py check` reads it. A run folder made before this version has no such section.
 - **Not in this run:** the items left out, and why.
 - **Run log:** one row per session of the run: the date, the result.
 

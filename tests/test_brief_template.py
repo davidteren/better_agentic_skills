@@ -68,7 +68,7 @@ class BriefTemplateTest(unittest.TestCase):
 
     def test_prepare_skill_keeps_an_existing_run_folder(self):
         text = " ".join((P / "skills" / "ba-orchestration-prepare" / "SKILL.md").read_text().split())
-        step = text.split("7. **Write the run folder**")[1].split("8. **Add the row**")[0]
+        step = text.split("8. **Write the run folder**")[1].split("9. **Add the row**")[0]
         rule = step.split("**Check the folder name before you write any file of the run.**")[1].split(" - ")[0]
         for part in ("If a file or a folder with that name exists, keep it as it is",
                      "write nothing in it, and do not move or delete it",

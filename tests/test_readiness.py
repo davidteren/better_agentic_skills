@@ -14,6 +14,9 @@ from script_loader import ROOT, load_script  # noqa: E402
 readiness = load_script("readiness")
 EVAL = ROOT / "evals" / "orchestration"
 FIXTURE = EVAL / "readiness"
+SAMPLE_RUN = EVAL / "run-folders" / "myapp" / "2026-02-01-sample"
+PREPARE = ROOT / "plugins" / "ba-orchestration" / "skills" / "ba-orchestration-prepare"
+WORKLIST = PREPARE / "references" / "templates" / "WORKLIST.md"
 ITEMS = json.loads((FIXTURE / "expected.json").read_text(encoding="utf-8"))["items"]
 HEADER = "| %s |" % " | ".join(readiness.COLUMNS)
 GROUPS_HEADER = ("| Order | Group | Items | Plan file (in `plans/`) | Plan: model and effort | Build: model and effort "
@@ -33,6 +36,10 @@ def item_row(item):
     defaults = ", ".join(str(n + 1) for n in range(len(item["defaults"]))) or "none"
     return (["#%d" % item["id"]] + [item["marks"][name] for name in readiness.CRITERIA]
             + [item["verdict"], defaults, " ".join(item["missing"]) or "none"])
+
+
+def flat(path):
+    return " ".join(path.read_text(encoding="utf-8").split())
 
 
 def line(cells):
@@ -289,6 +296,40 @@ class CheckTest(unittest.TestCase):
                 self.assertEqual(code, 2)
                 self.assertIn("error:", err)
         self.assertEqual(call("--help")[0], 0)
+
+
+class SampleRunTest(unittest.TestCase):
+    def test_the_sample_run_passes(self):
+        code, out, err = call("check", "--run", SAMPLE_RUN)
+        self.assertEqual((code, err), (0, ""))
+        self.assertEqual(out, "readiness: ok. 8 items: 8 ready, 0 ready with defaults, 0 not ready.\n")
+
+    def test_the_template_and_the_sample_hold_the_header(self):
+        for path in (WORKLIST, SAMPLE_RUN / "WORKLIST.md"):
+            self.assertIn(HEADER, path.read_text(encoding="utf-8").splitlines(), path)
+
+
+class PrepareWiringTest(unittest.TestCase):
+    def test_the_prepare_skill_rates_and_records(self):
+        text = flat(PREPARE / "SKILL.md")
+        for part in ("4. **Rate each item for readiness.**", "5. **Group.**",
+                     "One `missing` or more: `not ready`.",
+                     "A `not ready` item is in no group.",
+                     "Prepare may ask. The run may not.",
+                     "is not a readiness gap",
+                     "The planner reads the notes, not `DECISIONS.md`.",
+                     "only to make the check pass",
+                     "For a `not ready` item, give its exact missing facts"):
+            self.assertIn(part, text)
+        step = text.split("4. **Rate each item for readiness.**")[1].split("5. **Group.**")[0]
+        for name in readiness.CRITERIA:
+            self.assertIn("| %s |" % name, step)
+        self.assertIn("the check did not run", text.split('readiness.py" check --run')[1])
+
+    def test_the_worklist_template_has_the_section_and_the_note(self):
+        text = WORKLIST.read_text(encoding="utf-8")
+        self.assertLess(text.index("\n## Readiness of each item\n"), text.index("\n## Not in this run\n"))
+        self.assertIn("Readiness, <item>, <point>:", text)
 
 
 if __name__ == "__main__":

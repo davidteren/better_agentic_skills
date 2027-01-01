@@ -1,0 +1,25 @@
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_107aa5de8811ec::t_26d977419a5c73 309
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_107aa5de8811ec::t_46751486b9c624 297
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RETRO.md
+  s_107aa5de8811ec::t_06833b39ef0351 3,31-32
+tests/test_gate_cost.py
+  s_107aa5de8811ec::t_97af0ec2ba1719 15,466-487
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a018fe0a9eb9edc1b010d88f5d312c70e4fdb551",
+  "prompts": {},
+  "sessions": {
+    "s_107aa5de8811ec": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1b3f7a7-b853-4ada-9613-6249075149dd",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

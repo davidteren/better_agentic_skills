@@ -1,0 +1,21 @@
+plugins/ba-orchestration/scripts/gate_cost.py
+  s_107aa5de8811ec::t_eb7a98d629b7eb 27-28,88-89,361,364,366-368,372,406-409,413-415,419,467-469
+tests/test_gate_cost.py
+  s_107aa5de8811ec::t_5ef1260779de02 162,167-168,382-403
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bc6ac6a04cec8e473f279e5ff45f6a6d01cf92e7",
+  "prompts": {},
+  "sessions": {
+    "s_107aa5de8811ec": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1b3f7a7-b853-4ada-9613-6249075149dd",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

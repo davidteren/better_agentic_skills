@@ -332,8 +332,10 @@ line. Do not use context retrieval or read the working files.
      `DECISIONS.md`, with the group of its item, and write the id of each row (its first cell, for
      example `1, 2`) in the "Defaults" cell of the item. Add each kept answer as a row in "Made". For each
      default and each answer, also write one line in the entry of the group under "Notes for each group":
-     "Readiness, <item>, <point>: <the default, or the owner's answer>." The planner reads the notes, not `DECISIONS.md`. For a group with no plan
-     file, write the same lines in its builder brief. Write each kept note on a choice that cannot be
+     "Readiness, <item>, <point>: <the default, or the owner's answer>. See row <id> of "<Open (owner) or Made>"
+     in `DECISIONS.md`. When the two differ, the row wins." The planner reads the notes, not `DECISIONS.md`.
+     The owner can change a row before the run starts, so the line sends the helper to that row.
+     For a group with no plan file, write the same lines in its builder brief. Write each kept note on a choice that cannot be
      undone in the entry of its group. Write each `not ready` item under "Not in this run":
      "<item>: not ready. See "Readiness of each item"." Then run
      `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/readiness.py" check --run "<run folder>"`.
@@ -342,8 +344,9 @@ line. Do not use context retrieval or read the working files.
      to `ok` only to make the check pass. When an item becomes `not ready`, take it out of its group
      and out of each brief of that group, remove its lines from the notes and its rows from `DECISIONS.md`,
      and show the user its missing facts. When the group then has no item, remove the row of the group, its
-     notes and its briefs. If the same line comes back after one correction, show it and stop before the step "Add the
-     row". Exit 2, or any other exit: the check did not run. Show the message and stop before the step
+     notes and its briefs. When no group is left, stop before the step
+     "Add the row", and give the missing facts instead of a start command. If the same line comes back after
+     one correction, show it and stop before the step "Add the row". Exit 2, or any other exit: the check did not run. Show the message and stop before the step
      "Add the row". Go on only when the user says so, and then write
      "Readiness check did not run: <message>" under "Made" in `DECISIONS.md`.
 9. **Add the row** to `<orchestration folder>/QUEUE.md`, with the status `waiting`. "Session model and effort" names

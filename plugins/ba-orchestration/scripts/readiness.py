@@ -154,9 +154,9 @@ def problems(run_folder):
         if not items:
             found.append("row %d of the readiness table has no item" % number)
             continue
-        unclear = comma_problems(row[0])
-        if unclear:
-            found += unclear
+        if len(items) > 1:
+            found.append("%s: the row holds more than one item: write one row for each item, with no comma and no other "
+                         "number in the cell" % name)
             rated.update(items)
             continue
         if rated.intersection(items):

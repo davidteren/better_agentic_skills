@@ -86,7 +86,7 @@ def table_rows(lines):
         text = line.strip()
         if not text.startswith("|"):
             continue
-        cells = [cell.strip() for cell in text.strip("|").split("|")]
+        cells = [cell.strip() for cell in re.split(r"(?<!\\)\|", text.strip("|"))]  # "\|" is text, not an end
         if all(set(cell) <= set("-: ") for cell in cells):
             continue
         yield cells

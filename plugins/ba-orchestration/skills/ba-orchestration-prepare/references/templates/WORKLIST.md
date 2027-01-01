@@ -49,7 +49,7 @@ The row "The reviews of one group" covers the agents that the top-level reviews 
 
 - Review: <`routine`, or `full` with the reason; "Routine and full groups" in `RULES.md` has the rule>
 - <what the items are, the code area, what to watch, a condition if the status is `waiting`>
-- <one line for each default or answer of the readiness rating: "Readiness, <item>, <point>: <the default, or the owner's answer>.">
+- <one line for each default or answer of the readiness rating: "Readiness, <item>, <point>: <the default, or the owner's answer>. See row <id> of "<Open (owner) or Made>" in `DECISIONS.md`. When the two differ, the row wins.">
 
 ## Files that more than one group changes
 

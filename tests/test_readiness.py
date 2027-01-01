@@ -235,13 +235,18 @@ class CheckTest(unittest.TestCase):
                 self.assertEqual(self.refused(),
                                  'readiness: the group "G1 Name": "%s" holds more than one item number: '
                                  "write a comma between the items, and no other number\n" % cell)
-        self.group_cells = ["#1, #2"]
-        for cell in ("#1 #4", "#1 and #4"):
-            with self.subTest(table="readiness", cell=cell):
+
+    def test_a_readiness_row_holds_one_item(self):
+        for cell in ("#1, #4", "#1 #4", "#1 and #4", "the docs fix, the export"):
+            with self.subTest(cell=cell):
                 self.rows[1][0] = cell
-                self.assertEqual(self.refused(rows=[self.rows[1], self.rows[2]]),
-                                 'readiness: "%s" holds more than one item number: '
-                                 "write a comma between the items, and no other number\n" % cell)
+                self.assertIn('readiness: %s: the row holds more than one item: write one row for each item, '
+                              "with no comma and no other number in the cell\n" % cell, self.refused())
+
+    def test_an_escaped_pipe_does_not_end_a_cell(self):
+        self.group_cells = ["#1, #2 (a \\| b)"]
+        self.put(3, "Missing facts", "Is it `a \\| b`?")
+        self.accepted("4 items:")
 
     def test_one_number_two_times_is_one_item(self):
         self.group_cells = ["[#1](https://example.com/1) (see #1), #2"]
@@ -349,6 +354,8 @@ class PrepareWiringTest(unittest.TestCase):
                      "Step 3 found no code and no place for the item.",
                      "take it out of its group and out of each brief of that group",
                      "remove the row of the group, its notes and its briefs",
+                     "When no group is left, stop before the step",
+                     "When the two differ, the row wins",
                      "For a `not ready` item, give its exact missing facts"):
             self.assertIn(part, text)
         step = text.split("4. **Rate each item for readiness.**")[1].split("5. **Group.**")[0]
@@ -360,6 +367,7 @@ class PrepareWiringTest(unittest.TestCase):
         text = WORKLIST.read_text(encoding="utf-8")
         self.assertLess(text.index("\n## Readiness of each item\n"), text.index("\n## Not in this run\n"))
         self.assertIn("Readiness, <item>, <point>:", text)
+        self.assertIn("When the two differ, the row wins", text)
 
 
 if __name__ == "__main__":

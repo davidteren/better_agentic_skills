@@ -4,7 +4,7 @@ Changes to the `ba-orchestration` plugin, newest first. The version is the one i
 
 ## 1.5.0 (1 Jan 2027)
 
-- Prepare rates each item for readiness before it groups the work (issue #23). Each item gets a mark on six points and a verdict: `ready`, `ready with defaults` or `not ready`. A default goes to `DECISIONS.md` and to the notes of its group. A `not ready` item stays out of the run, with its missing facts in the new section "Readiness of each item" of `WORKLIST.md`. Before prepare ends, `readiness.py check` refuses a table whose verdict does not follow from its marks, a `not ready` item in a group, and a default with no row in `DECISIONS.md`. A run folder that is prepared already has no such section, and nothing reads it there.
+- Prepare rates each item for readiness before it groups the work (issue #23). Each item gets a mark on six points and a verdict: `ready`, `ready with defaults` or `not ready`. A default goes to `DECISIONS.md` and to the notes of its group. A `not ready` item stays out of the run, with its missing facts in the new section "Readiness of each item" of `WORKLIST.md`. Before prepare ends, `readiness.py check` refuses a table whose verdict does not follow from its marks, a `not ready` item in a group, two items with no comma between them, a row with no item, and a default with no row in `DECISIONS.md`. A run folder that is prepared already has no such section, and nothing reads it there.
 
 ## 1.4.0 (1 Jan 2027)
 

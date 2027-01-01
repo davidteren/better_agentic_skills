@@ -159,7 +159,7 @@ line. Do not use context retrieval or read the working files.
    | Goal | The item says what changes and the result that the user gets. | Never. | You cannot write the goal in one sentence from the item. |
    | Done when | The item gives acceptance criteria, or a result that a test can check. | The goal is clear, and you can write the check from it. | The goal allows two or more different results, and the item does not say which. |
    | Reproduce | The item gives the steps or the input, what happens and what must happen. | The item gives what happens and what must happen, but no steps. The planner reproduces it. | The item does not say what goes wrong. |
-   | Area | Step 3 found the code that the item changes. | Step 3 found two or more possible places, and you choose one. | Step 3 found no code for the item. |
+   | Area | Step 3 found the code that the item changes, or the place where the new code goes. | Step 3 found two or more possible places, and you choose one. | Step 3 found no code and no place for the item. |
    | Decisions | The item needs no choice, or it states each choice. | An open choice has an option that the project's rules, the code or the item supports. | An open choice has no such option. Only the owner can make it. |
    | Links | The item links each issue, pull request or document that its text names, or it names none. | Never. | The text points to something that it does not link, and you cannot find it. |
 
@@ -339,9 +339,10 @@ line. Do not use context retrieval or read the working files.
      `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/readiness.py" check --run "<run folder>"`.
      Exit 0: go on. Exit 1: correct what each line names, and run it again. When a line names a mark that
      its column does not allow, rate that point again from the item. Never change `missing` or `default`
-     to `ok` only to make the check pass. When an item becomes `not ready`, take it out of its group,
-     remove its lines from the notes and its rows from `DECISIONS.md`, and show the user its missing
-     facts. If the same line comes back after one correction, show it and stop before the step "Add the
+     to `ok` only to make the check pass. When an item becomes `not ready`, take it out of its group
+     and out of each brief of that group, remove its lines from the notes and its rows from `DECISIONS.md`,
+     and show the user its missing facts. When the group then has no item, remove the row of the group, its
+     notes and its briefs. If the same line comes back after one correction, show it and stop before the step "Add the
      row". Exit 2, or any other exit: the check did not run. Show the message and stop before the step
      "Add the row". Go on only when the user says so, and then write
      "Readiness check did not run: <message>" under "Made" in `DECISIONS.md`.

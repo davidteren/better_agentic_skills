@@ -228,6 +228,32 @@ class CheckTest(unittest.TestCase):
         self.group_cells = ["#1, the docs fix"]
         self.refused('the docs fix: is not ready, but it is in the group "G1 Name"')
 
+    def test_two_items_in_one_part_need_a_comma(self):
+        for cell in ("#1 #2", "#1 and #2", "#1 + #2", "#1; #2", "#1/#2", "#1<br>#2"):
+            with self.subTest(table="groups", cell=cell):
+                self.group_cells = [cell]
+                self.assertEqual(self.refused(),
+                                 'readiness: the group "G1 Name": "%s" holds more than one item number: '
+                                 "write a comma between the items, and no other number\n" % cell)
+        self.group_cells = ["#1, #2"]
+        for cell in ("#1 #4", "#1 and #4"):
+            with self.subTest(table="readiness", cell=cell):
+                self.rows[1][0] = cell
+                self.assertEqual(self.refused(rows=[self.rows[1], self.rows[2]]),
+                                 'readiness: "%s" holds more than one item number: '
+                                 "write a comma between the items, and no other number\n" % cell)
+
+    def test_one_number_two_times_is_one_item(self):
+        self.group_cells = ["[#1](https://example.com/1) (see #1), #2"]
+        self.accepted("4 items:")
+
+    def test_a_row_with_no_item(self):
+        for cell in ("", "`", "-", "none", ","):
+            with self.subTest(cell=cell):
+                row = [cell] + self.rows[1][1:]
+                self.assertEqual(self.refused(rows=[*self.rows.values(), row]),
+                                 "readiness: row 5 of the readiness table has no item\n")
+
     def test_an_item_of_a_group_with_no_row(self):
         self.group_cells = ["#1, #2, #5"]
         self.assertEqual(self.refused(),
@@ -319,6 +345,10 @@ class PrepareWiringTest(unittest.TestCase):
                      "is not a readiness gap",
                      "The planner reads the notes, not `DECISIONS.md`.",
                      "only to make the check pass",
+                     "or the place where the new code goes",
+                     "Step 3 found no code and no place for the item.",
+                     "take it out of its group and out of each brief of that group",
+                     "remove the row of the group, its notes and its briefs",
                      "For a `not ready` item, give its exact missing facts"):
             self.assertIn(part, text)
         step = text.split("4. **Rate each item for readiness.**")[1].split("5. **Group.**")[0]

@@ -43,14 +43,17 @@ def verdict(marks):
 
 def cell_items(cell):
     """Return the items of a cell: "#12" for a part with a number, else the clean text of the part."""
-    # shortcut: one item for each part between commas, upgrade when a project writes two items in one part
     items = []
     for part in cell.split(","):
-        number = re.search(r"#\d+", part)
-        item = number.group(0) if number else clean(part)
-        if item:
-            items.append(item)
-    return items
+        items += re.findall(r"#\d+", part) or [clean(part)]
+    return [item for item in dict.fromkeys(items) if item not in NOTHING]
+
+
+def comma_problems(cell):
+    """Return a problem for each part that holds two item numbers: which one is the item is not clear."""
+    # shortcut: only numbers with "#" count, upgrade when a project writes its items in another form
+    return ['"%s" holds more than one item number: write a comma between the items, and no other number' % part.strip()
+            for part in cell.split(",") if len(set(re.findall(r"#\d+", part))) > 1]
 
 
 def clean_id(text):
@@ -119,6 +122,10 @@ def group_problems(text, rated, not_ready):
             found.append('the groups row that starts with "%s" has %d cells, it needs %d'
                          % (" | ".join(row[:2]), len(row), len(header)))
             continue
+        unclear = comma_problems(row[items_at])
+        if unclear:
+            found += ['the group "%s": %s' % (row[group_at], problem) for problem in unclear]
+            continue
         for item in cell_items(row[items_at]):
             if item in not_ready:
                 found.append('%s: is not ready, but it is in the group "%s": take it out of the group'
@@ -138,10 +145,18 @@ def problems(run_folder):
         return ['no table with the header "| %s |" under "## Readiness of each item" in WORKLIST.md'
                 % " | ".join(COLUMNS)], counts
     found, rated, not_ready = [], set(), set()
-    for row in rows[1:]:
+    for number, row in enumerate(rows[1:], 1):
         name, items = row[0].strip("`* "), cell_items(row[0])
         if len(row) != len(COLUMNS):
             found.append("%s: the row has %d cells, it needs %d" % (name, len(row), len(COLUMNS)))
+            rated.update(items)
+            continue
+        if not items:
+            found.append("row %d of the readiness table has no item" % number)
+            continue
+        unclear = comma_problems(row[0])
+        if unclear:
+            found += unclear
             rated.update(items)
             continue
         if rated.intersection(items):

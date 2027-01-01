@@ -154,31 +154,50 @@ class StepTest(Case):
         self.assertEqual(found["by_step"]["cubic-loop"]["total_tokens"], 2222)
         self.assertEqual(sum(found["all_work"].values()), 5555)
 
-    def test_a_new_task_after_the_step_ended_does_not_count(self):
+    def test_work_of_a_helper_after_its_step_ended_does_not_count(self):
         self.lenses(*LENSES, "outer-lens")
         self.session(S1, [prompt(0), says(1, "m1", tool=("t1", "Skill"), skill="outer-lens"),
                           says(2, "m2", tool=("a1", "Agent")), prompt(5), says(6, "m3")])
         self.helper("x", [prompt(2), says(3, "h1"),
-                          prompt(4, "an earlier task", isMeta=True, origin={"kind": "coordinator"}), says(7, "h1b"),
                           prompt(9, "a new task", isMeta=True, origin={"kind": "coordinator"}),
                           says(10, "h2", (5, 50, 500, 5000), tool=("a2", "Agent"))], {"toolUseId": "a1"})
         self.helper("below", [prompt(10), says(11, "d1")], {"toolUseId": "a2"})
         found = self.measure()
-        self.assertEqual(found["by_step"]["outer-lens"]["helper_tokens"], 2222)
-        self.assertEqual(sum(found["all_work"].values()), 6 * 1111 + 5555)
+        self.assertEqual(found["by_step"]["outer-lens"]["helper_tokens"], 1111)
+        self.assertEqual(sum(found["all_work"].values()), 5 * 1111 + 5555)
 
-    def test_a_new_task_ends_the_inner_step_but_not_the_work_of_its_helper(self):
+    def test_an_earlier_task_still_counts_after_the_step_ended(self):
+        self.session(S1, [prompt(0), says(1, "m1", tool=("t1", "Skill"), skill="fit-review"),
+                          says(2, "m2", tool=("a1", "Agent")), prompt(5), says(6, "m3")])
+        self.helper("x", [prompt(2), says(3, "h1"),
+                          prompt(4, "an earlier task", isMeta=True, origin={"kind": "coordinator"}), says(7, "h2"),
+                          prompt(9, "a new task", isMeta=True, origin={"kind": "coordinator"}), says(10, "h3")],
+                    {"toolUseId": "a1"})
+        self.assertEqual(self.measure()["by_step"]["fit-review"]["helper_tokens"], 2222)  # h1 and h2
+
+    def test_after_an_inner_step_its_helper_counts_for_the_open_outer_step(self):
         self.lenses(*LENSES, "outer-lens")
         self.session(S1, [prompt(0), says(1, "m1", tool=("t1", "Skill"), skill="outer-lens"),
                           says(2, "m2", tool=("a1", "Agent"))])
         self.helper("x", [says(3, "h1", tool=("t2", "Skill"), skill="fit-review"),
                           says(4, "h2", tool=("a2", "Agent")),
-                          prompt(6, "next", isMeta=True, origin={"kind": "coordinator"}),
-                          says(8, "h3")], {"toolUseId": "a1"})
+                          prompt(6, "next", isMeta=True, origin={"kind": "coordinator"})], {"toolUseId": "a1"})
         self.helper("below", [says(5, "d1"), says(7, "d2")], {"toolUseId": "a2"})
         found = self.measure()
+        # d2 is work on the task of the inner step, so it counts there until "below" gets a new task
         self.assertEqual(found["by_step"]["fit-review"]["total_tokens"], 4444)
-        self.assertEqual(found["by_step"]["outer-lens"]["total_tokens"], 3333)  # m1, m2 and h3
+        self.assertEqual(found["by_step"]["outer-lens"]["total_tokens"], 2222)
+
+    def test_a_new_task_after_an_inner_step_counts_for_the_open_outer_step(self):
+        self.lenses(*LENSES, "outer-lens")
+        self.session(S1, [prompt(0), says(1, "m1", tool=("t1", "Skill"), skill="outer-lens"),
+                          says(2, "m2", tool=("a1", "Agent"))])
+        self.helper("x", [says(3, "h1", tool=("t2", "Skill"), skill="fit-review"),
+                          prompt(6, "next", isMeta=True, origin={"kind": "coordinator"}),
+                          says(8, "h2")], {"toolUseId": "a1"})
+        found = self.measure()
+        self.assertEqual(found["by_step"]["fit-review"]["total_tokens"], 1111)
+        self.assertEqual(found["by_step"]["outer-lens"]["total_tokens"], 3333)  # m1, m2 and h2
 
     def test_hidden_record_of_a_skill_call_is_not_a_second_run(self):
         self.session(S1, [

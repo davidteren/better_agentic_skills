@@ -21,9 +21,15 @@ message by its id, also ends the step. The minutes stop at the last answer
 before the end.
 
 The tokens of a step are its own requests plus the requests of the helpers that
-it started. A step inside a step counts for the inner step only. Forks and
-resumes copy records, so each step call and each request counts once over all
-files. A line that is not JSON and a record with a bad timestamp are skipped.
+it started, also after the step ended. When the coordinator gives such a helper
+a new task after the end, the work on that task does not count. A step inside a
+step counts for the inner step only. Forks and resumes copy records, so each
+step call and each request counts once over all files. A line that is not JSON
+and a record with a bad timestamp are skipped.
+
+The gate records of the run (gates/*.json) name the commits that each lens
+reviewed. When they name more commits than the lens has steps, the report says
+"partial" and gives the number.
 
 Exit codes: 0 the report is printed, also when no transcript was found ("not
 measured"). 2 wrong use, a config file that is not valid, a file that cannot be
@@ -44,6 +50,7 @@ from collections import Counter
 from pathlib import Path
 
 import ba_config
+import gate_record
 import runs_cost
 import transcript_cost
 
@@ -65,13 +72,16 @@ LIMITS = [
     "A step ends at the next review step, at the next typed prompt, or when the session starts or continues a helper "
     "of the run. In a session with no typed prompt, the other work of the session before that end counts for the "
     "step. A helper whose line in runs.jsonl has no helper id, or that gets a message by a name and not by its id, "
-    "does not end a step.",
+    "does not end a step. When a step started such a helper, all its work counts for the step.",
     "Minutes include the time that the session waited inside a step. Steps in helpers can run at the same time, so the "
     "minutes of all steps can be more than the time of the run.",
     "Only transcripts on this computer count. Claude Code deletes old transcripts, and a cloud session leaves none "
     "here.",
     "A session that worked on two runs, or that STATE.md names for another reason, counts in full for this run.",
-    "A review that an agent did after it read the skill file directly is not a step.",
+    "A review round with no new Skill call and no typed command is not a step: the agent read the skill file directly, "
+    "or still had the skill from an earlier round. Its work counts for no step, or for another step that is still open. "
+    "The gate records of the run show such a round only when a lens has fewer steps than reviewed commits. A run with no "
+    "gates folder has no such check.",
     "cubic CLI calls are the shell commands `cubic review` and `cubic run`, inside and outside the steps. Their tokens "
     "are not known.",
     "A helper that cannot be linked to its tool call counts as a helper not linked, and not in a step.",
@@ -81,7 +91,7 @@ LIMITS = [
 
 
 class ReportError(Exception):
-    """The report cannot be made. The text is safe to print: it holds no path of a transcript."""
+    """The report cannot be made. The text is safe to print: it holds no path."""
 
 
 @contextlib.contextmanager
@@ -206,7 +216,7 @@ def read(path, lenses):
                 names.setdefault(key, {"Workflow": workflow and workflow.group(),
                                        "Agent": detail.get("agentId") if isinstance(detail, dict) else None})
             if ends_window(rec, text, helper):
-                events.append((stamp, "prompt", None, None))
+                events.append((stamp, "prompt", None, bool(rec.get("isMeta"))))  # hidden: from the coordinator
             if rec.get("isMeta") and not rec.get("sourceToolUseID"):
                 lens = lens_of(typed_skill(text, last_command), lenses)
                 if lens:
@@ -214,7 +224,7 @@ def read(path, lenses):
             last_command = (COMMAND_RE.findall(text) or [last_command])[0]
 
     out = {"path": path, "helper": helper, "runs": {}, "requests": {}, "tools": {}, "started": {}, "cubic": {},
-           "messages": []}
+           "messages": [], "tasks": []}
     current = None
 
     def close(stamp):
@@ -226,6 +236,8 @@ def read(path, lenses):
         if kind == "prompt":
             close(stamp)
             current = None
+            if value:
+                out["tasks"].append(stamp)
         elif kind == "step" and key not in denied:
             if key != current:
                 close(stamp)
@@ -292,33 +304,35 @@ def measure(files, lenses, run_helpers):
         if run:
             runs[run]["closed"] = min(runs[run]["closed"] or stamp, stamp)
 
-    def inherited(path):
-        """Return the steps that were open where this helper, and each helper above it, was started."""
-        seen, above = set(), []
-        while path in parent and path not in seen:
+    tasks = {f["path"]: f["tasks"] for f in files}
+
+    def step_of(path, run, stamp):
+        """Return the innermost step that this moment of a transcript counts for, or None."""
+        seen = set()
+        while not (run and (not runs[run]["closed"] or stamp < runs[run]["closed"])):
+            if path in seen or parent.get(path) not in tools:
+                return None
             seen.add(path)
-            run, path, _ = tools.get(parent[path], (None, None, None))
-            if run:
-                above.append(run)
-        return above
+            run, above, start = tools[parent[path]]
+            # The helper works for the step that was open when it got its last task.
+            stamp = max([start] + [task for task in tasks[path] if start < task <= stamp])
+            path = above
+        return run
 
     total, counted = Counter(), set()
     for f in files:
-        above = inherited(f["path"])
         for key, (run, stamp, tokens) in f["requests"].items():
             if key in counted:
                 continue
             counted.add(key)
-            # The innermost step that has not ended yet at this moment.
-            open_run = next((k for k in [run, *above] if k and not (runs[k]["closed"] and stamp >= runs[k]["closed"])),
-                            None)
+            step = step_of(f["path"], run, stamp)
             tokens = dict(zip(TOKENS, tokens))
             total.update(tokens)
-            if open_run and open_run == run:
+            if step and step == run:
                 runs[run]["own"].update(tokens)
                 runs[run]["end"] = max(runs[run]["end"], stamp)
-            elif open_run:
-                runs[open_run]["helpers"].update(tokens)
+            elif step:
+                runs[step]["helpers"].update(tokens)
 
     timed = [minutes(start, end) for start, end in cubic.values() if end]
     return {
@@ -375,14 +389,29 @@ def transcripts(root, run, extra):
     return sorted(files), len(named), not_found, run_helpers
 
 
+def reviewed_commits(run, lenses):
+    """Return, for each lens, how many commits it reviewed by the gate records of the run."""
+    try:
+        found = [gate_record.read_record(path)["lenses"] for path in (run / "gates").glob("*.json")]
+    except gate_record.Problem:  # its text holds the path
+        raise ReportError("error: cannot read a gate record of the run")
+    # A later record repeats the entry of an earlier review, with the commit of that review.
+    return {lens: len({entry.get("head") for entry in (record.get(lens) for record in found)
+                       if isinstance(entry, dict) and entry.get("result") == "ran"}) for lens in lenses}
+
+
 def report(run, root, extra, lenses):
     files, named, not_found, run_helpers = transcripts(root, run, extra)
     with reading("a transcript"):
         result = measure([read(path, lenses) for path in files], lenses, run_helpers)
+    reviewed = reviewed_commits(run, lenses)
+    for step in result["steps"]:
+        step["runs_not_found"] = max(0, reviewed[step["lens"]] - step["runs"])
     have = {helper_id(path) if os.path.basename(path).startswith("agent-") else Path(path).stem for path in files}
     lost = len(run_helpers - have)
     return dict({"measured": bool(files),
-                 "partial": bool(files) and bool(not_found or lost or result["helpers_not_linked"]),
+                 "partial": bool(files) and bool(not_found or lost or result["helpers_not_linked"]
+                                                or any(step["runs_not_found"] for step in result["steps"])),
                  "sessions_named": named, "sessions_not_found": not_found, "helpers_not_found": lost,
                  "helpers_without_id": helpers_of(run)[1]}, **result, limits=LIMITS)
 
@@ -422,6 +451,11 @@ def show(result):
             parts.append("helpers with no transcript: %d" % result["helpers_not_found"])
         if result["helpers_not_linked"]:
             parts.append("helpers not linked: %d" % result["helpers_not_linked"])
+        rounds = ["%s %d" % (step["lens"], step["runs_not_found"]) for step in result["steps"]
+                  if step["runs_not_found"]]
+        if rounds:
+            parts.append("review runs in the gate records with no step: %s (their work counts for no step or for "
+                         "another one)" % ", ".join(rounds))
         lines.append("partial: %s. The numbers are a lower bound." % "; ".join(parts))
     for step in result["steps"]:
         if step["runs"]:
@@ -445,7 +479,7 @@ def main(argv):
     try:
         run = Path(args.run_folder).expanduser()
         if not (run / "WORKLIST.md").is_file():
-            return 2, "error: not a run folder: %s (no WORKLIST.md)" % args.run_folder
+            return 2, "error: the folder is not a run folder (no WORKLIST.md)"
         if not all(SAFE_ID_RE.fullmatch(id_) for id_ in args.session):
             return 2, "error: --session takes a session id: letters, digits, '-' and '_' only"
         if args.root is not None:
@@ -457,7 +491,10 @@ def main(argv):
         lenses = ba_config.settings_of_run(run)[ba_config.LENSES_KEY]
         result = report(run, root, args.session, lenses)
         return 0, json.dumps(result, indent=2) if args.json else show(result)
-    except (ba_config.ConfigError, ReportError) as error:
+    except ba_config.ConfigError as error:  # the place only: the text of the error holds the path, or a value
+        return 2, ("error: run-config.yml is not valid%s. `ba_config.py run-settings` prints the reason."
+                   % (" (line %d)" % error.line if error.line else ""))
+    except ReportError as error:
         return 2, str(error)
     except Exception as error:  # the type only: the text of an OSError holds a path
         return 2, "error: unexpected failure in gate_cost.py: %s" % type(error).__name__

@@ -4,7 +4,7 @@ Changes to the `ba-orchestration` plugin, newest first. The version is the one i
 
 ## 1.3.0 (1 Jan 2027)
 
-- The retro of a run holds one line for each review step: runs, minutes and tokens (issue #96). The new script `gate_cost.py` counts them from the transcripts of the run's sessions. Its output holds counts only. When no transcript is found, it prints "not measured".
+- The retro of a run holds one line for each review step: runs, minutes and tokens (issue #96). The new script `gate_cost.py` counts them from the transcripts of the run's sessions. Its output holds counts only. When no transcript is found, it prints "not measured". When the gate records of the run show more review rounds than the script found, it prints "partial" and the number.
 
 ## 1.2.0 (1 Jan 2027)
 

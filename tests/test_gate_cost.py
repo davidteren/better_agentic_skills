@@ -115,9 +115,9 @@ class StepTest(Case):
         self.helper("x", [prompt(3), says(11, "h1", (2, 20, 200, 2000)), says(13, "h2")], {"toolUseId": "a1"})
         found = self.measure()
         review, fit = found["by_step"]["ce-code-review"], found["by_step"]["fit-review"]
-        # m1, m2 and the helper, until the next step starts at minute 12
-        self.assertEqual(review["tokens"], {"input": 4, "cache_write": 40, "cache_read": 400, "output": 4000})
-        self.assertEqual(review["helper_tokens"], 2222)
+        # m1, m2 and the helper, which still works after the next step starts at minute 12
+        self.assertEqual(review["tokens"], {"input": 5, "cache_write": 50, "cache_read": 500, "output": 5000})
+        self.assertEqual(review["helper_tokens"], 3333)
         self.assertEqual((review["runs"], review["runs_in_helpers"], review["minutes"]), (1, 0, 1.0))
         self.assertEqual((fit["total_tokens"], fit["minutes"]), (2222, 3.0))
         self.assertEqual(sum(found["all_work"].values()), 7 * 1111 + 2222)
@@ -129,7 +129,8 @@ class StepTest(Case):
         self.helper("builder", [
             prompt(1, "build it"),
             says(2, "b1"),
-            says(3, "b2", tool=("t1", "Skill"), skill="ce-code-review"),
+            says(3, "b2", tool=("t1", "Skill"), skill="ce-code-review"), result(3, "t1"),
+            prompt(3, "Base directory for this skill: /x/skills/ce-code-review\n", isMeta=True, sourceToolUseID="t1"),
             says(4, "b3", tool=("a2", "Agent")),
             prompt(9, "next task", isMeta=True, origin={"kind": "coordinator"}),
             says(10, "b4"),
@@ -153,7 +154,7 @@ class StepTest(Case):
         self.assertEqual(found["by_step"]["cubic-loop"]["total_tokens"], 2222)
         self.assertEqual(sum(found["all_work"].values()), 5555)
 
-    def test_work_of_a_helper_after_its_step_ended_does_not_count(self):
+    def test_a_new_task_after_the_step_ended_does_not_count(self):
         self.lenses(*LENSES, "outer-lens")
         self.session(S1, [prompt(0), says(1, "m1", tool=("t1", "Skill"), skill="outer-lens"),
                           says(2, "m2", tool=("a1", "Agent")), prompt(5), says(6, "m3")])
@@ -165,17 +166,18 @@ class StepTest(Case):
         self.assertEqual(found["by_step"]["outer-lens"]["helper_tokens"], 1111)
         self.assertEqual(sum(found["all_work"].values()), 5 * 1111 + 5555)
 
-    def test_after_an_inner_step_its_helper_counts_for_the_open_outer_step(self):
+    def test_a_new_task_ends_the_inner_step_but_not_the_work_of_its_helper(self):
         self.lenses(*LENSES, "outer-lens")
         self.session(S1, [prompt(0), says(1, "m1", tool=("t1", "Skill"), skill="outer-lens"),
                           says(2, "m2", tool=("a1", "Agent"))])
         self.helper("x", [says(3, "h1", tool=("t2", "Skill"), skill="fit-review"),
                           says(4, "h2", tool=("a2", "Agent")),
-                          prompt(6, "next", isMeta=True, origin={"kind": "coordinator"})], {"toolUseId": "a1"})
+                          prompt(6, "next", isMeta=True, origin={"kind": "coordinator"}),
+                          says(8, "h3")], {"toolUseId": "a1"})
         self.helper("below", [says(5, "d1"), says(7, "d2")], {"toolUseId": "a2"})
         found = self.measure()
-        self.assertEqual(found["by_step"]["fit-review"]["total_tokens"], 3333)
-        self.assertEqual(found["by_step"]["outer-lens"]["total_tokens"], 3333)
+        self.assertEqual(found["by_step"]["fit-review"]["total_tokens"], 4444)
+        self.assertEqual(found["by_step"]["outer-lens"]["total_tokens"], 3333)  # m1, m2 and h3
 
     def test_hidden_record_of_a_skill_call_is_not_a_second_run(self):
         self.session(S1, [
@@ -224,6 +226,15 @@ class StepTest(Case):
         self.assertEqual((step["runs"], step["minutes"], step["total_tokens"]), (1, 8.0, 3333))
         self.assertEqual(sum(found["all_work"].values()), 4444)
 
+    def test_records_that_a_forked_helper_copied_count_for_the_session(self):
+        starts = says(2, "m2", tool=("a1", "Agent"))
+        self.session(S1, [prompt(0), says(1, "m1", tool=("t1", "Skill"), skill="cubic-loop"), starts])
+        self.helper("x", [starts, says(3, "h1")], {"toolUseId": "a1"})
+        files = [gate_cost.read(str(path), LENSES) for path in sorted(self.root.rglob("*.jsonl"))]
+        for order in (files, files[::-1]):
+            step = gate_cost.measure(order, LENSES, set())["steps"][2]
+            self.assertEqual((step["minutes"], step["total_tokens"], step["helper_tokens"]), (1.0, 3333, 1111))
+
     def test_a_copy_continued_days_later_does_not_stretch_the_step(self):
         self.state(S1, S2)
         first = [prompt(0), says(1, "m1", tool=("t1", "Skill"), skill="cubic-loop"), says(5, "m2")]
@@ -234,8 +245,7 @@ class StepTest(Case):
 
     def test_a_typed_step_in_a_fork_counts_once(self):
         self.state(S1, S2)
-        first = [prompt(0, "<command-name>/cubic-loop</command-name>", origin={"kind": "human"}),
-                 prompt(0, "Base directory for this skill: /x/skills/cubic-loop\n", isMeta=True, uuid="u1"),
+        first = [prompt(0, "Base directory for this skill: /x/skills/cubic-loop\n", isMeta=True, uuid="u1"),
                  says(1, "m1")]
         self.session(S1, first)
         self.session(S2, first + [prompt(20), says(21, "m2")])
@@ -259,7 +269,7 @@ class StepTest(Case):
         self.session(S1, [
             prompt(0, "<command-message>x</command-message><command-name>/cubic-loop</command-name>",
                    origin={"kind": "human"}),
-            prompt(0, "Base directory for this skill: /x/skills/cubic-loop\n", isMeta=True, uuid="u1"),
+            prompt(0, "Base directory for this skill: /x/skills/other-folder\n", isMeta=True, uuid="u1"),
             says(1, "m1"),
             prompt(2, "<task-notification>done</task-notification>", origin={"kind": "task-notification"}),
             prompt(3, "This session is being continued from an earlier one", isCompactSummary=True),
@@ -307,10 +317,10 @@ class StepTest(Case):
 class RunHelperTest(Case):
     """In a session with no typed prompt, the start or the continuation of a helper of the run ends a step."""
 
-    def steps(self, tool, **given):
+    def steps(self, tool, *more, **given):
         self.session(S1, [prompt(0), says(1, "m1", tool=("t1", "Skill"), skill="ce-code-review"), says(4, "m2"),
                           says(6, "m3", tool=("a1", tool), **given), says(20, "m4"),
-                          says(30, "m5", tool=("t2", "Skill"), skill="fit-review")])
+                          says(30, "m5", tool=("t2", "Skill"), skill="fit-review"), *more])
         self.helper("b1", [prompt(7), says(8, "h1", (2, 20, 200, 2000)), says(15, "h2")],
                     {"toolUseId": "a1" if tool == "Agent" else "a0"})
         return self.measure()
@@ -329,11 +339,58 @@ class RunHelperTest(Case):
         self.runs("b1")
         self.assert_first_step_ended(self.steps("SendMessage", to="b1"))
 
+    def test_the_first_message_ends_the_step(self):
+        self.runs("b1")
+        found = self.steps("SendMessage", says(12, "m6", tool=("a2", "SendMessage"), to="b1"), to="b1")
+        self.assertEqual(found["by_step"]["ce-code-review"]["minutes"], 3.0)
+
+    def test_a_denied_message_does_not_end_the_step(self):
+        self.runs("b1")
+        found = self.steps("SendMessage", result(6, "a1", error=True), to="b1")
+        self.assertEqual(found["by_step"]["ce-code-review"]["minutes"], 19.0)
+
     def test_a_reviewer_agent_still_counts_for_its_step(self):
         self.runs()
         first = self.steps("Agent")["by_step"]["ce-code-review"]
-        # m1 to m4, and both requests of the helper, until the next step starts
+        # m1 to m4, and both requests of the helper
         self.assertEqual((first["total_tokens"], first["helper_tokens"], first["minutes"]), (7777, 3333, 19.0))
+
+
+class GateRecordTest(Case):
+    """A review round with no new Skill call is no step. The gate records show that it is missing."""
+
+    def setUp(self):
+        super().setUp()
+        self.session(S1, [prompt(0), says(1, "m1", tool=("t1", "Skill"), skill="ce-code-review"), says(2, "m2")])
+
+    def record(self, head, **lenses):
+        (self.run_folder / "gates").mkdir(exist_ok=True)
+        entries = {name.replace("_", "-"): {"head": at, "result": result} for name, (at, result) in lenses.items()}
+        self.put("gates/%s.json" % head, json.dumps({"head": head, "lenses": entries, "open": {}}))
+
+    def not_found(self):
+        found = self.measure()
+        return [step["runs_not_found"] for step in found["steps"]], found["partial"]
+
+    def test_more_reviewed_commits_than_steps_is_partial(self):
+        self.record("aa", ce_code_review=("aa", "ran"), fit_review=("aa", "skipped"))
+        self.record("bb", ce_code_review=("aa", "ran"), cubic_loop=("bb", "ran"))  # bb repeats the review of aa
+        self.record("cc", ce_code_review=("cc", "ran"), cubic_loop=("cc", "ran"), old_lens=("cc", "ran"))
+        self.assertEqual(self.not_found(), ([1, 0, 2], True))
+        self.assertIn("\npartial: review runs in the gate records with no step: ce-code-review 1, cubic-loop 2 (their "
+                      "work counts for no step or for another one). The numbers are a lower bound.\n", self.text())
+
+    def test_as_many_steps_as_reviewed_commits_is_not_partial(self):
+        self.record("aa", ce_code_review=("aa", "ran"))
+        self.assertEqual(self.not_found(), ([0, 0, 0], False))
+
+    def test_a_run_with_no_gates_folder_is_not_partial(self):
+        self.assertEqual(self.not_found(), ([0, 0, 0], False))
+
+    def test_a_gate_record_that_cannot_be_read_is_exit_2(self):
+        self.record("aa")
+        self.put("gates/aa.json", "{")
+        self.assertEqual(self.call(), (2, "error: cannot read a gate record of the run"))
 
 
 class SourceTest(Case):
@@ -435,12 +492,19 @@ class SourceTest(Case):
 class ExitTest(Case):
     def test_a_run_config_with_no_lenses_line_is_exit_2(self):
         self.put("run-config.yml", "stage_plan: planner\n")
-        self.assert_exit_2(self.command(str(self.run_folder)), "review_lenses")
+        self.assert_exit_2(self.command(str(self.run_folder)), "error: run-config.yml is not valid. ")
+
+    def test_a_config_error_holds_no_path_and_no_value(self):
+        self.put("run-config.yml", "review_lenses: /x/secret\n")
+        self.assertEqual(self.call(), (2, "error: run-config.yml is not valid (line 1). `ba_config.py run-settings` "
+                                          "prints the reason."))
 
     def test_a_folder_with_no_worklist_is_exit_2(self):
         (self.run_folder / "WORKLIST.md").unlink()
         for folder in (str(self.run_folder), str(self.root / "missing")):
-            self.assert_exit_2(self.command(folder), "error: not a run folder: %s (no WORKLIST.md)" % folder)
+            done = self.command(folder)
+            self.assert_exit_2(done, "error: the folder is not a run folder (no WORKLIST.md)")
+            self.assertNotIn(folder, done.stderr)
 
     def test_a_bad_session_flag_is_exit_2(self):
         self.assert_exit_2(self.command(str(self.run_folder), "--session", "*"), "--session")

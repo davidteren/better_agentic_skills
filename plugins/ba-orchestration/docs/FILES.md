@@ -455,6 +455,7 @@ python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py
 - The orchestrator runs it at the close of a run and copies its "retro lines" into `reports/RETRO.md`.
 - Run it by hand to see the cost of the review steps. Give `--session ID` when `STATE.md` names no session, and `--root DIR` when the transcripts are in another folder.
 - It works only on the computer that holds the transcripts. Else it prints "not measured".
+- A review round with no new Skill call is not a step. When the records in `gates/` name more reviewed commits of a lens than it has steps, the line "partial" gives the number of these rounds for each lens.
 
 ## `github-writes.jsonl`
 

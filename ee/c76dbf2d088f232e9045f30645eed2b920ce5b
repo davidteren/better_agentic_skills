@@ -1,0 +1,29 @@
+evals/orchestration/run-folders/myapp/2026-02-01-sample/WORKLIST.md
+  s_107aa5de8811ec::t_4cb4f230204db8 70-86
+plugins/ba-orchestration/docs/FILES.md
+  s_107aa5de8811ec::t_d5f6d37262ff21 137
+plugins/ba-orchestration/skills/ba-orchestration-prepare/SKILL.md
+  s_107aa5de8811ec::t_657255663c41c2 88,154-180,182,184,209,213,330-348,350,354,368-369,371-372
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/WORKLIST.md
+  s_107aa5de8811ec::t_e85376389fafa3 52,61-70,74
+tests/test_brief_template.py
+  s_107aa5de8811ec::t_4ae539112b7ca4 71
+tests/test_readiness.py
+  s_107aa5de8811ec::t_6c06be05b87b56 17-19,41-44,301-334
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "eec76dbf2d088f232e9045f30645eed2b920ce5b",
+  "prompts": {},
+  "sessions": {
+    "s_107aa5de8811ec": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1b3f7a7-b853-4ada-9613-6249075149dd",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

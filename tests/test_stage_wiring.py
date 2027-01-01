@@ -139,6 +139,18 @@ class StageWiringTest(unittest.TestCase):
             look, found, add = (text.find(words) for words in (
                 "for this line: \"", "When it is there for this branch", "When it is not there, add it now, before the call"))
             self.assertTrue(-1 < look < found < add, name)
+        # The file list comes before the gate call, which can add commits, and before the push, where a run can stop.
+        for path in ORCHESTRATORS:
+            text = flat(path)
+            self.assertTrue(-1 < text.find("If that command refuses, push nothing") < text.find("name each file that the skill changed")
+                            < text.find("run the later-commit call of `/ba-orchestration-gate`"), path.name)
+            # A new session skips the builder only when that list is in the report: the verifier needs it.
+            self.assert_holds(path.name, text, [
+                "Exit 0, and `reports/<group>.md` holds the lines \"written by the skill <skill> of stage_open_pr\": "
+                "do not resume the builder", "In each other case, resume the builder"])
+        self.assert_holds("RULES.md", flat(TEMPLATES / "RULES.md"), [
+            "before the tests and the gate call, so that the list holds no commit of the review",
+            "Then name the files of the skill in your report, as above. Then run the tests in full, run the later-commit"])
         readme = flat(README)
         self.assertNotIn("It must not commit", readme)
         self.assert_holds("README.md", readme, [

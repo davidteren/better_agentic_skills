@@ -333,7 +333,7 @@ line. Do not use context retrieval or read the working files.
      example `1, 2`) in the "Defaults" cell of the item. Add each kept answer as a row in "Made". For each
      default and each answer, also write one line in the entry of the group under "Notes for each group":
      "Readiness, <item>, <point>: <the default, or the owner's answer>. See row <id> of "<Open (owner) or Made>"
-     in `DECISIONS.md`. When the two differ, the row wins." The planner reads the notes, not `DECISIONS.md`.
+     in `DECISIONS.md`. When the two differ, the row wins." The planner starts from the notes.
      The owner can change a row before the run starts, so the line sends the helper to that row.
      For a group with no plan file, write the same lines in its builder brief. Write each kept note on a choice that cannot be
      undone in the entry of its group. Write each `not ready` item under "Not in this run":

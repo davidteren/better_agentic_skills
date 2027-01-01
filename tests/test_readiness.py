@@ -350,7 +350,7 @@ class PrepareWiringTest(unittest.TestCase):
                      "A `not ready` item is in no group.",
                      "Prepare may ask. The run may not.",
                      "is not a readiness gap",
-                     "The planner reads the notes, not `DECISIONS.md`.",
+                     "The planner starts from the notes. The owner can change a row before the run starts",
                      "only to make the check pass",
                      "or the place where the new code goes",
                      "Step 3 found no code and no place for the item.",
@@ -378,7 +378,7 @@ class PlannerRecheckTest(unittest.TestCase):
         section = text.split("\n## Rules for a planner\n")[1].split("\n## ")[0]
         for start in ("1. **Read first.**", "   - **Readiness re-check.**", "12. A planner changes no code"):
             self.assertIn("\n" + start, section)
-        for part in ("When a note and its row in `DECISIONS.md` differ, the row wins.",
+        for part in ("Read the row in `DECISIONS.md` that each one names. When the two differ, the row wins.",
                      '"readiness gap: <item>, <point>, default: <the default>"',
                      "is not a readiness gap: park it as rule 7 says",
                      "Take a default only when the item, the code or the project's rules support one option",

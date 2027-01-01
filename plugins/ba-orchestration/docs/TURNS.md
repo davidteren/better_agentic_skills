@@ -21,16 +21,43 @@ Part 1 below does not show these steps.
 
 ## Current rules in this version
 
-Part 1 and Part 2 stay as the November case study. They are not edited to match later templates. A run follows the files named in the first paragraph. These points are the ones a reader would otherwise take from Part 1:
+Part 1 and Part 2 stay as the November case study. They are not edited to match later templates. This section holds the rules of plugin version 1.5.0. Each point names its source. Paths start at `plugins/ba-orchestration/`.
 
-- **How many planners.** Both orchestrator templates say "Run at most two planners at the same time." Part 1's "up to three" is older: the limit went down to two after a usage limit stopped four planners across two runs on one day.
-- **A usage limit.** Both orchestrator templates say: write the state in `WORKLIST.md`, wait for the limit to reset, and continue the same group from its report. Do not skip the group. Treating a complete plan file as `go` after a limit stop is still not a template rule (the Part 2 row, and Part 3 item 6). That rule is tracked in issue #15.
-- **Merges.** A run rule switch alone does not let an agent merge. In main-branch mode the orchestrator template never merges into the main branch: the owner merges. In integration-branch mode an agent merges into the integration branch only when the owner allowed agent merges for that run, and, on the head commit, the review gate is done, every check is green, every review thread has a reply, the labels are set, and the group is `verified #N` (or got no planner). No mode merges the integration branch into the main branch. Part 1's squash-merge was into `integration/v2.0`, which that run allowed. Since 0.8.12 an agent merge is a merge commit (`gh pr merge <N> --merge`), never a squash.
-- **Fix or defer.** Since 0.8.12 a builder fixes every real finding in the pull request. It defers only an older defect in a file the pull request does not change, a large fix, a limit the plan left open or a parked choice (`RULES.md`, builder rule 10). The Part 2 row "Fix or file" shows the older rule.
-- **Who writes `runs.jsonl`.** The helper writes a hand-back record. The orchestrator makes the line. Part 1's parentheticals already say this.
-- **The run guard.** Removed in 0.7.0. Hard stops are rules in `RULES.md`, not a hook. The Sources table still names the old hook because that run had it.
+- `T/` is `skills/ba-orchestration-prepare/references/templates/`.
+- "Both templates" means `T/ORCHESTRATOR.main-branch.md` and `T/ORCHESTRATOR.integration-branch.md`.
 
-Part 3 stays open. Items 1 to 5 and 7 need transcripts, hook lists, harness text or diagrams that this file does not invent. Item 6 stays open until the templates say it.
+Before the start:
+
+- **Readiness.** The prepare skill rates each item, and `scripts/readiness.py check` runs before it ends. The planner checks the six points again. It takes a default only when the code or the project supports it, and it records each gap (`T/RULES.md`, planner rule "Readiness re-check").
+- **Model and effort.** `T/WORKLIST.md` names them for each role. Its values win over the agent files in `agents/`.
+- **Planning model low or out.** The run skill asks the user one question at the start (`skills/ba-orchestration-run/SKILL.md`, "When the planning model is low or out").
+
+Planners, limits and caps:
+
+- **How many planners.** Both templates say "Run at most two planners at the same time." No run plans while another run plans (phase 1 item 3, `runstate.py plan-claim`).
+- **A usage limit.** The orchestrator records it with `runstate.py limit`. It does not ask a planner again when that planner's plan already passes `handback.py plan-ready`. It continues the helpers that do not need the limited model. A planner can move to the group's "Plan fallback" model. When nothing more can start, the session ends its turn and does not wait for the reset (both templates, "How helpers run").
+- **Turn caps.** A planner stops at 90 turns, a builder at 200 and a verifier at 40 (`agents/`). The token caps are in the "Budget" table of `T/WORKLIST.md`.
+
+Build and review:
+
+- **Routine and full groups.** A routine group gets fewer review lenses. `T/RULES.md`, "Routine and full groups", says when a group is full.
+- **Review order.** The order of the lenses is written only in `skills/ba-orchestration-gate/SKILL.md`. In a run, the orchestrator runs the judging reviews. The builder runs `cubic-loop`.
+- **Fix or defer.** Fix it now is the default. A deferral is `older defect`, `large` (more than about 50 code lines), `plan limit` or `parked` (`T/RULES.md`, builder rule 10). New code that gives a silent wrong result is never deferred.
+- **Fix rounds.** At most three (`T/RULES.md`, builder rule 8).
+
+Pull request, verify and merge:
+
+- **Who opens the pull request.** The orchestrator, after the gate and the record check pass (`T/RULES.md`, builder rule 6). A `stage_open_pr` skill may add commits. The run reviews those commits first.
+- **The plan copy.** The verifier also compares the plan copy in the pull request with the plan (`agents/ba-run-verifier.md`, `scripts/plan_coverage.py`).
+- **Merges.** A run does not merge into the main branch and does not release. A run rule switch alone does not let an agent merge. On an integration branch, it merges only when the owner allowed agent merges for the run. The pull request must then be `verified`, or have no planner, or be a routine group marked `not verified: routine` (`T/ORCHESTRATOR.integration-branch.md`, `T/RULES.integration-branch-additions.md`). The land skill merges into the main branch only on the owner's typed yes.
+
+Records:
+
+- **Who writes `runs.jsonl`.** A helper writes a hand-back record, and the orchestrator makes the `runs.jsonl` line from it with `scripts/handback.py`. `scripts/transcript_cost.py record-orchestrator` adds the line of the orchestrator session. The field `ran_models` holds the model ids that a transcript shows (`docs/FILES.md`).
+- **Review cost.** The retro has one line for each review step: runs, minutes and tokens (both templates, close phase; `scripts/gate_cost.py`).
+- **The run guard.** Version 0.7.0 removed that hook (`CHANGELOG.md`). `hooks/hooks.json` now loads only `register.tsx`, a read-only view of runs. The hard stops are rules in `T/RULES.md`, and nothing blocks them technically.
+
+Part 3 says what is answered and what is still unknown.
 
 ## Sources, with short names
 
@@ -153,12 +180,19 @@ Rule numbers refer to the `RULES.md` of the v2.0 run. The current template numbe
 | Fix or file | A silent wrong result from new code is fixed now; an older defect gets an issue. | Repo rules, "Fix it in the pull request, or file an issue?"; Run rules, builder rule 10 |
 | Do not merge | The orchestrator verifies and merges. | Orchestrator brief for the builder |
 
-## Part 3: what is not yet known (dig deeper later)
+## Part 3: open questions, answered or unknown
 
-1. **Inside each skill.** This file names `ce-code-review`, `fit-plan-assist`, `fit-validate-plan`, `fit-review`, `cubic-loop`, `author-self-check` and `dt-ship-pre-pr-gate`, but not their inner steps. Source to read: each `SKILL.md` and the plugin agents it starts.
-2. **What the helpers really did.** Part 1 shows the planner and builder turns as their briefs and reports describe them. Their transcripts (the subagent output files) were not read. One example: the 20-A builder handed back before CI finished, which the brief did not expect.
-3. **Codex details.** Which model `codex exec` picked (reports name `gpt-6.2-astra` and `gpt-6.2-sol`), with which settings, and what it cost.
-4. **Hooks.** The full list of hooks that fire in a turn (memory guard, nudges, gate, Stop-hook checkpoint), and where each is defined.
-5. **Harness rules.** Which steps come from the Claude Code system prompt, not from our files: task lists, wrap-up, session cards, auto-mode checks.
-6. **Rules not yet written.** Using a complete plan file after a limit stop, and budgeting Fable planners against the usage limit. The current template waits and continues the same group (see "Current rules in this version"). The complete-plan rule, and a planner budget tighter than three, are not in this version. Both are candidates for `IMPROVEMENTS.md`. Tracked in issue #15.
-7. **Diagrams.** A flow diagram for each turn and one for the whole run. Not tracked yet.
+The answers come from files that a public reader can open. "Unknown" means that only a transcript, a private file or the harness could answer. The outside skills were read on 1 January 2027, so a later version can differ.
+
+1. **Inside each skill.** Answered in part.
+   - `ce-code-review`: answered by `skills/ce-code-review/SKILL.md` in [compound-engineering](https://github.com/EveryInc/compound-engineering-plugin) (release 3.43.0), "Execution spine". It resolves the diff and picks a depth. At full depth it writes the intent, finds the plan and picks reviewers by risk. It runs them as one batch of subagents, sometimes with a pass by another model. Then it merges, validates and reports. A bare call changes nothing.
+   - `fit-plan-assist`, `fit-validate-plan`, `fit-review`: answered by their `SKILL.md` files in [expectation-fit](https://github.com/davidteren/expectation-fit) 0.9.0. `fit-plan-assist` gives a checklist and blocks nothing. `fit-validate-plan` reads the plan, picks lenses, runs one reviewer for each, then rates and reports. `fit-review` scopes the diff, reads the intent, picks lenses, runs the lens agents, merges and reports. With `mode:agent` it applies nothing.
+   - `author-self-check`: answered by `.claude/skills/author-self-check/SKILL.md` in [mutineer](https://github.com/davidteren/mutineer). It runs a script, then gives judgment checks to a fresh subagent, then writes a receipt.
+   - `cubic-loop`: unknown inside. `cubic setup` installs the skill, and no public copy of it was found. This repository says only how a run calls it: local mode, and it commits its fixes (`skills/ba-orchestration-gate/SKILL.md`).
+   - `dt-ship-pre-pr-gate`: unknown, because it is a private skill. Runs now use `ba-orchestration-gate`.
+2. **What the helpers really did.** Unknown. Only the transcripts of the November run can answer. They are private and were not read. Newer runs record the models and tool uses of each helper in the run folder (`docs/FILES.md`), which does not answer for that run.
+3. **Codex details.** Unknown. The model settings and cost of those sessions are only in private transcripts.
+4. **Hooks.** Answered for this marketplace, unknown for the rest. The only hooks file is `hooks/hooks.json` of `ba-orchestration`. It loads the run pane mod (`hooks/register.tsx`), which starts, stops and changes no run. The other hooks that fired in the November run are on the owner's computer or come from other plugins.
+5. **Harness rules.** Unknown. The Claude Code system prompt is not a file in a public repository.
+6. **Rules that were not yet written.** Answered, in version 0.8.10 (`CHANGELOG.md`). A finished plan is used after a limit stop (see "A usage limit" above). Planners on the strongest model are held back by the two-planner cap and the "Plan fallback" column of `T/WORKLIST.md`. Issue #15 is closed. `docs/IMPROVEMENTS.md` still lists the limit under "Open problems" until a run has hit a limit and resumed.
+7. **Diagrams.** Answered in part. The website page `docs/blueprint.html` at the repository root shows a map of a whole run, with its stages and steps. There is no separate diagram for each turn. Issue #20 leaves those for later.

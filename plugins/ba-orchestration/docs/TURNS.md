@@ -21,14 +21,14 @@ Part 1 below does not show these steps.
 
 ## Current rules in this version
 
-Part 1 and Part 2 stay as the November case study. They are not edited to match later templates. This section holds the rules of plugin version 1.5.0. Each point names its source. Paths start at `plugins/ba-orchestration/`.
+Part 1 and Part 2 stay as the November case study. They are not edited to match later templates. This section holds the rules of plugin version 1.5.0. Each point names its source. Paths start at `plugins/ba-orchestration/`, except `CHANGELOG.md`, which is at the repository root.
 
 - `T/` is `skills/ba-orchestration-prepare/references/templates/`.
 - "Both templates" means `T/ORCHESTRATOR.main-branch.md` and `T/ORCHESTRATOR.integration-branch.md`.
 
 Before the start:
 
-- **Readiness.** The prepare skill rates each item, and `scripts/readiness.py check` runs before it ends. The planner checks the six points again. It takes a default only when the code or the project supports it, and it records each gap (`T/RULES.md`, planner rule "Readiness re-check").
+- **Readiness.** The prepare skill rates each item, and `scripts/readiness.py check` runs before it ends. The planner checks the six points again. It takes a default only when the item, the code or the project's rules support one option, and it records each gap (`T/RULES.md`, planner rule "Readiness re-check").
 - **Model and effort.** `T/WORKLIST.md` names them for each role. Its values win over the agent files in `agents/`.
 - **Planning model low or out.** The run skill asks the user one question at the start (`skills/ba-orchestration-run/SKILL.md`, "When the planning model is low or out").
 
@@ -47,9 +47,9 @@ Build and review:
 
 Pull request, verify and merge:
 
-- **Who opens the pull request.** The orchestrator, after the gate and the record check pass (`T/RULES.md`, builder rule 6). A `stage_open_pr` skill may add commits. The run reviews those commits first.
-- **The plan copy.** The verifier also compares the plan copy in the pull request with the plan (`agents/ba-run-verifier.md`, `scripts/plan_coverage.py`).
-- **Merges.** A run does not merge into the main branch and does not release. A run rule switch alone does not let an agent merge. On an integration branch, it merges only when the owner allowed agent merges for the run. The pull request must then be `verified`, or have no planner, or be a routine group marked `not verified: routine` (`T/ORCHESTRATOR.integration-branch.md`, `T/RULES.integration-branch-additions.md`). The land skill merges into the main branch only on the owner's typed yes.
+- **Who opens the pull request.** For a builder that is a subagent, the orchestrator, after the gate and the record check pass. A builder in its own session opens it itself after the gate (`T/RULES.md`, builder rule 6). A `stage_open_pr` skill may add commits. The run reviews those commits first.
+- **The plan copy.** When the project's rules name a folder for plan copies, the verifier also compares the copy in the pull request with the plan (`T/RULES.md`, builder rule 3, `agents/ba-run-verifier.md`, `scripts/plan_coverage.py`).
+- **Merges.** A run does not merge into the main branch and does not release. A run rule switch alone does not let an agent merge. On an integration branch, it merges only when the owner allowed agent merges for the run. On the head commit, the review gate must be done and every check green. Every review thread must have a reply, no thread may be open, and the labels must be set. The group must be `verified`, or have no planner, or be a routine group marked `not verified: routine`. Since 0.8.12 an agent merge is a merge commit, never a squash. Part 1 shows the older squash merge (`T/ORCHESTRATOR.integration-branch.md`, `T/RULES.integration-branch-additions.md`). The land skill merges into the main branch only on the owner's typed yes.
 
 Records:
 
@@ -195,4 +195,4 @@ The answers come from files that a public reader can open. "Unknown" means that 
 4. **Hooks.** Answered for this marketplace, unknown for the rest. The only hooks file is `hooks/hooks.json` of `ba-orchestration`. It loads the run pane mod (`hooks/register.tsx`), which starts, stops and changes no run. The other hooks that fired in the November run are on the owner's computer or come from other plugins.
 5. **Harness rules.** Unknown. The Claude Code system prompt is not a file in a public repository.
 6. **Rules that were not yet written.** Answered, in version 0.8.10 (`CHANGELOG.md`). A finished plan is used after a limit stop (see "A usage limit" above). Planners on the strongest model are held back by the two-planner cap and the "Plan fallback" column of `T/WORKLIST.md`. Issue #15 is closed. `docs/IMPROVEMENTS.md` still lists the limit under "Open problems" until a run has hit a limit and resumed.
-7. **Diagrams.** Answered in part. The website page `docs/blueprint.html` at the repository root shows a map of a whole run, with its stages and steps. There is no separate diagram for each turn. Issue #20 leaves those for later.
+7. **Diagrams.** Answered in part. The website page `docs/blueprint.html` at the repository root shows a map of a whole run, with its stages and steps. There is no separate diagram for each turn. Issue #178 tracks those.

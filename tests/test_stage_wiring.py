@@ -133,6 +133,12 @@ class StageWiringTest(unittest.TestCase):
                 "also when `STATE.md` holds a line \"<group>: second judging run\"",
                 "added commits, reviewed", "their review did not pass"])
             self.assertNotIn("Tell it to change no file of the branch", text)
+        # An agent that adds the mark before it looks for it finds its own mark and never calls the skill.
+        for name in ("RULES.md", "ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
+            text = flat(TEMPLATES / name)
+            look, found, add = (text.find(words) for words in (
+                "for this line: \"", "When it is there for this branch", "When it is not there, add it now, before the call"))
+            self.assertTrue(-1 < look < found < add, name)
         readme = flat(README)
         self.assertNotIn("It must not commit", readme)
         self.assert_holds("README.md", readme, [

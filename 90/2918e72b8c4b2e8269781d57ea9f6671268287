@@ -1,0 +1,19 @@
+plugins/ba-orchestration/docs/TURNS.md
+  s_107aa5de8811ec::t_9f27281eb69561 24,31,50-52,198
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "902918e72b8c4b2e8269781d57ea9f6671268287",
+  "prompts": {},
+  "sessions": {
+    "s_107aa5de8811ec": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1b3f7a7-b853-4ada-9613-6249075149dd",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -24,7 +24,8 @@ The tokens of a step are its own requests plus the requests of the helpers that
 it started, also after the step ended. When the coordinator gives such a helper
 a new task after the end, the work on that task does not count. A step inside a
 step counts for the inner step only. Forks and resumes copy records, so each
-step call and each request counts once over all files. A line that is not JSON
+step call and each request counts once over all files. A planner or a verifier
+runs no review gate, so a skill that it calls is not a step. A line that is not JSON
 and a record with a bad timestamp are skipped.
 
 The gate records of the run (gates/*.json) name the commits that each lens
@@ -84,6 +85,8 @@ LIMITS = [
     "gates folder has no such check.",
     "cubic CLI calls are the shell commands `cubic review` and `cubic run`, inside and outside the steps. Their tokens "
     "are not known.",
+    "A stage skill with the name of a review lens is not a step in a planner or a verifier that runs.jsonl names by "
+    "its id. Each other call of that skill counts as a step.",
     "A helper that cannot be linked to its tool call counts as a helper not linked, and not in a step.",
     "Tokens are not money. A cache read costs much less than an input token, and most tokens of a long step are cache "
     "reads.",
@@ -355,18 +358,18 @@ def row(lens, runs):
 
 
 def helpers_of(run):
-    """Return (the helper ids of runs.jsonl, the number of its lines with no helper id)."""
+    """Return ({helper id: role} of runs.jsonl, the number of its lines with no helper id)."""
     path = run / "runs.jsonl"
     if not path.exists():
-        return set(), 0
+        return {}, 0
     with reading("runs.jsonl"):
-        ids = [line.get("helper_id") for line in runs_cost.read_lines(path)[0]]
-    named = [id_ for id_ in ids if isinstance(id_, str) and id_]
-    return set(named), len(ids) - len(named)
+        ids = [(line.get("helper_id"), line.get("role")) for line in runs_cost.read_lines(path)[0]]
+    named = [(id_, role) for id_, role in ids if isinstance(id_, str) and id_]
+    return dict(named), len(ids) - len(named)
 
 
 def transcripts(root, run, extra):
-    """Return (files, sessions named, sessions named with no file, helper ids of runs.jsonl). Look up exact ids only."""
+    """Return (files, sessions named, sessions named with no file, {helper id: role}). Look up exact ids only."""
     state, named = run / "STATE.md", set(extra)
     if state.exists():
         with reading("STATE.md"):
@@ -400,15 +403,20 @@ def reviewed_commits(run, lenses):
                        if isinstance(entry, dict) and entry.get("result") == "ran"}) for lens in lenses}
 
 
+def transcript_id(path):
+    return helper_id(path) if os.path.basename(path).startswith("agent-") else Path(path).stem
+
+
 def report(run, root, extra, lenses):
     files, named, not_found, run_helpers = transcripts(root, run, extra)
     with reading("a transcript"):
-        result = measure([read(path, lenses) for path in files], lenses, run_helpers)
+        # A planner or a verifier runs no gate, but its stage skill can have the name of a lens.
+        result = measure([read(path, () if run_helpers.get(transcript_id(path)) in ("planner", "verifier") else lenses)
+                          for path in files], lenses, run_helpers)
     reviewed = reviewed_commits(run, lenses)
     for step in result["steps"]:
         step["runs_not_found"] = max(0, reviewed[step["lens"]] - step["runs"])
-    have = {helper_id(path) if os.path.basename(path).startswith("agent-") else Path(path).stem for path in files}
-    lost = len(run_helpers - have)
+    lost = len(run_helpers.keys() - {transcript_id(path) for path in files})
     return dict({"measured": bool(files),
                  "partial": bool(files) and bool(not_found or lost or result["helpers_not_linked"]
                                                 or any(step["runs_not_found"] for step in result["steps"])),
@@ -456,7 +464,9 @@ def show(result):
         if rounds:
             parts.append("review runs in the gate records with no step: %s (their work counts for no step or for "
                          "another one)" % ", ".join(rounds))
-        lines.append("partial: %s. The numbers are a lower bound." % "; ".join(parts))
+        bound = ("A step can hold work of such a run, so its numbers can be too low or too high." if rounds
+                 else "The numbers are a lower bound.")
+        lines.append("partial: %s. %s" % ("; ".join(parts), bound))
     for step in result["steps"]:
         if step["runs"]:
             lines.append("%s: runs %d, minutes %.1f, tokens %s (all kinds, with cache reads)"

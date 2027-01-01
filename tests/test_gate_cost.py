@@ -159,12 +159,13 @@ class StepTest(Case):
         self.session(S1, [prompt(0), says(1, "m1", tool=("t1", "Skill"), skill="outer-lens"),
                           says(2, "m2", tool=("a1", "Agent")), prompt(5), says(6, "m3")])
         self.helper("x", [prompt(2), says(3, "h1"),
+                          prompt(4, "an earlier task", isMeta=True, origin={"kind": "coordinator"}), says(7, "h1b"),
                           prompt(9, "a new task", isMeta=True, origin={"kind": "coordinator"}),
                           says(10, "h2", (5, 50, 500, 5000), tool=("a2", "Agent"))], {"toolUseId": "a1"})
         self.helper("below", [prompt(10), says(11, "d1")], {"toolUseId": "a2"})
         found = self.measure()
-        self.assertEqual(found["by_step"]["outer-lens"]["helper_tokens"], 1111)
-        self.assertEqual(sum(found["all_work"].values()), 5 * 1111 + 5555)
+        self.assertEqual(found["by_step"]["outer-lens"]["helper_tokens"], 2222)
+        self.assertEqual(sum(found["all_work"].values()), 6 * 1111 + 5555)
 
     def test_a_new_task_ends_the_inner_step_but_not_the_work_of_its_helper(self):
         self.lenses(*LENSES, "outer-lens")
@@ -378,7 +379,28 @@ class GateRecordTest(Case):
         self.record("cc", ce_code_review=("cc", "ran"), cubic_loop=("cc", "ran"), old_lens=("cc", "ran"))
         self.assertEqual(self.not_found(), ([1, 0, 2], True))
         self.assertIn("\npartial: review runs in the gate records with no step: ce-code-review 1, cubic-loop 2 (their "
-                      "work counts for no step or for another one). The numbers are a lower bound.\n", self.text())
+                      "work counts for no step or for another one). A step can hold work of such a run, so its "
+                      "numbers can be too low or too high.\n", self.text())
+
+    def test_a_missing_round_that_counts_for_the_open_step_is_no_lower_bound(self):
+        self.record("aa", ce_code_review=("aa", "ran"), fit_review=("aa", "ran"))  # m2 is the work of fit-review
+        self.assertEqual(self.not_found(), ([0, 1, 0], True))
+        self.assertEqual(self.measure()["by_step"]["ce-code-review"]["total_tokens"], 2222)
+        self.assertNotIn("lower bound", self.text())
+
+    def test_the_stage_skill_of_a_verifier_or_planner_is_no_review_step(self):
+        self.record("aa", ce_code_review=("aa", "ran"))
+        self.record("bb", ce_code_review=("bb", "ran"))
+        self.put("runs.jsonl", "".join(json.dumps({"role": role, "helper_id": id_}) + "\n" for role, id_ in
+                                       (("verifier", "v"), ("planner", S2), ("builder", "b"))))
+        call = [says(3, "v1", tool=("t2", "Skill"), skill="ce-code-review"), says(4, "v2")]
+        self.helper("v", call)
+        self.session(S2, [says(3, "p1", tool=("t3", "Skill"), skill="ce-code-review")])
+        self.assertEqual(self.not_found(), ([1, 0, 0], True))  # the second review stays visible as missing
+        step = self.measure()["by_step"]["ce-code-review"]
+        self.assertEqual((step["runs"], step["total_tokens"]), (1, 2222))
+        self.helper("b", [says(5, "b1", tool=("t4", "Skill"), skill="cubic-loop")])
+        self.assertEqual(self.measure()["by_step"]["cubic-loop"]["runs"], 1)
 
     def test_as_many_steps_as_reviewed_commits_is_not_partial(self):
         self.record("aa", ce_code_review=("aa", "ran"))

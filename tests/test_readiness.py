@@ -393,5 +393,16 @@ class PlannerRecheckTest(unittest.TestCase):
         self.assertIn("Count each different entry one time", retro)
 
 
+class DocsTest(unittest.TestCase):
+    def test_the_docs_describe_the_check_as_built(self):
+        for name in ("ORCHESTRATION.md", "docs/orchestration.html", "plugins/ba-orchestration/docs/IMPROVEMENTS.md",
+                     "plugins/ba-orchestration/docs/README.md"):
+            with self.subTest(name=name):
+                text = flat(ROOT / name)
+                self.assertNotIn("Coming: a readiness check", text)
+                self.assertIn("readiness check", text.lower())
+        self.assertIn("\n## A readiness check for each issue\n", (ROOT / "ORCHESTRATION.md").read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()

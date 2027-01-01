@@ -12,6 +12,7 @@ TEMPLATES = SKILLS / "ba-orchestration-prepare" / "references" / "templates"
 RULES = TEMPLATES / "RULES.md"
 ORCHESTRATORS = [TEMPLATES / "ORCHESTRATOR.main-branch.md", TEMPLATES / "ORCHESTRATOR.integration-branch.md"]
 GATE = SKILLS / "ba-orchestration-gate" / "SKILL.md"
+README = PLUGIN / "README.md"
 AGENTS = [PLUGIN / "agents" / (name + ".md") for name in ("ba-planner", "ba-builder", "ba-run-verifier")]
 HEADING = "Stage skills and review lenses"
 # Every other file that must name the settings of a run, and the words it must hold.
@@ -74,7 +75,8 @@ class StageWiringTest(unittest.TestCase):
                 "Add a missing part to the body yourself", "that its body has every part that builder rule 6",
                 "names that skill in `tools_skipped` or in neither list", "each judging lens of the run ran on",
                 "the builder's call before its first return writes it",
-                "replace the old line, or remove it when `run-settings` prints `built-in`"]
+                "replace the old line, or remove it when `run-settings` prints `built-in`",
+                "You may add commits to the group branch", "**The branch did not move.**", "**The branch moved.**"]
             self.assert_holds(path.name, text, words)
             # One line differs in the two files for another reason: its number, and the rebase of an integration branch.
             added.append([re.sub(r"^\d+\. ", "", line).replace("the code or the rebase,", "the code,")
@@ -105,6 +107,32 @@ class StageWiringTest(unittest.TestCase):
             "makes the builder call of rule 5 before its first return"])
         rule_6 = re.search(r"^6\. \*\*Open the pull request\*\*.*$", text, re.M).group(0)
         self.assertIn("\"Skill for the pull request\"", rule_6)
+
+    def test_a_pull_request_skill_may_commit_and_its_commits_get_a_review(self):
+        # Issue #104: the skill of stage_open_pr may commit, and the run reviews its commits.
+        said_to_the_skill = [
+            "You may add commits to the group branch", "Work only in that worktree and only on that branch",
+            "Push nothing and tag nothing", "Rewrite no commit and merge nothing",
+            "If you add a commit, open no pull request"]
+        after_the_call = ["The branch moved when", "status --porcelain", "merge --ff-only", "run the tests in full",
+                          "the later-commit call", "written by the skill", "before the review of its commits",
+                          "This is the normal end", "Do not merge it", "not pushed",
+                          "stage_open_pr skill called for <group branch> on <the checked commit>"]
+        rules = section(RULES.read_text(encoding="utf-8"), HEADING)
+        self.assert_holds("RULES.md", rules, said_to_the_skill + after_the_call + [
+            "The run reviews the commits of the skill before it opens the pull request",
+            "the one case in which another one than the builder commits to the branch",
+            "This push is no fix round of rule 8"])
+        self.assertNotIn("Tell it to change no file of the branch", rules)
+        for path in ORCHESTRATORS:
+            text = path.read_text(encoding="utf-8")
+            self.assert_holds(path.name, text, said_to_the_skill + after_the_call + [
+                "worktree list", "an earlier session called the skill", "After its return",
+                "changed the project folder", "Do not create a new worktree",
+                "This is no fix round of builder rule 8",
+                "also when `STATE.md` holds a line \"<group>: second judging run\"",
+                "added commits, reviewed", "their review did not pass"])
+            self.assertNotIn("Tell it to change no file of the branch", text)
 
     def test_the_verifier_does_not_read_the_new_section(self):
         brief = (TEMPLATES / "BRIEF.verifier.md").read_text(encoding="utf-8")

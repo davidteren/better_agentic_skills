@@ -1,6 +1,7 @@
 """Check the cost report (plugins/ba-orchestration/scripts/runs_cost.py) and the cost rule text."""
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -123,6 +124,77 @@ class RunsCostTest(unittest.TestCase):
                       result.stdout)
         self.assertIn("per merged item: no group is merged in WORKLIST.md", result.stdout)
 
+    def test_model_differs(self):
+        for asked, ran, differs in (
+                ("Fable 5.2", ["claude-fable-5-2"], False),
+                ("Opus 5.5", ["claude-opus-5-6"], True),
+                ("Opus 5.5", ["claude-opus-5-1"], True),
+                ("Sonnet 3.5", ["claude-3-5-sonnet-20241022"], False),
+                ("Opus 5.6", ["claude-opus-5-6", "claude-sonnet-5-6"], True),
+                ("Opus 5", ["claude-opus-5-5"], True),
+                ("Opus 5", ["claude-opus-4-5-20251101"], True),
+                ("Opus 5.4", ["claude-opus-4-5"], True),
+                ("Opus 5", ["claude-opus-5"], False),
+                ("Opus", ["claude-opus-5-6"], False),
+                ("Opus 4.5", ["us.anthropic.claude-opus-4-5-20251101-v1:0"], False),
+                ("Opus 5.6", ["claude-opus-5-6[1m]"], False),
+                (None, ["claude-opus-5-6"], True),
+                ("", ["claude-opus-5-6"], True)):
+            self.assertIs(runs_cost.model_differs(asked, ran), differs, (asked, ran))
+
+    def test_real_model_block(self):
+        ran = ["claude-sonnet-5-6", "claude-opus-5-6"]
+        base = {"group": "A", "role": "builder", "model": "Opus 5.6"}
+        summary = runs_cost.summarise([
+            dict(base, role="planner", ran_models=["claude-opus-5-6"], turns=2),
+            dict(base, ran_models=ran, turns=9),
+            dict(base),
+            dict(base, turns=3),
+            dict(base, ran_models=[], turns=None),
+            dict(base, ran_models=None),
+        ], None)
+        self.assertEqual(summary["differs"], [dict(base, ran_models=ran)])
+        counts = summary["counts"]
+        self.assertEqual((counts["with_ran_models"], counts["no_transcript"], counts["read_no_model"]), (2, 3, 1))
+        text = runs_cost.render("myapp/run", summary, [], 0)
+        self.assertIn("\nreal model: ran_models on 2 of 6 lines | differs on 1\n"
+                      "  A builder: asked Opus 5.6, ran claude-sonnet-5-6, claude-opus-5-6\n"
+                      "  not known on 4: no transcript read 3 | transcript read, no model 1\n", text)
+        table = [line for line in text.splitlines() if re.match(r"A  +(planner|builder) ", line)]
+        self.assertEqual([re.split(r"  +", line)[-1] for line in table],
+                         ["claude-opus-5-6", ", ".join(ran), "-", "-", "-", "-"])
+
+    def test_real_model_block_with_each_line_known(self):
+        text = runs_cost.render("myapp/run", runs_cost.summarise(
+            [{"group": "A", "model": "Opus 5.6", "ran_models": ["claude-opus-5-6"]}], None), [], 0)
+        self.assertIn("\nreal model: ran_models on 1 of 1 lines | differs on 0\n\n", text)
+
+    def test_real_model_block_with_no_list(self):
+        text = runs_cost.report((NEW / "runs.jsonl").resolve())
+        self.assertIn("\nreal model: ran_models on 0 of 4 lines\n  not known on 4: ", text)
+        self.assertNotIn("differs on", text)
+
+    def test_orchestrator_sessions_are_apart_from_the_helpers(self):
+        groups = {"A": {"merged": True, "items": 1}, "B": {"merged": False, "items": 1}}
+        helpers = [{"group": group, "role": role, "model": "Opus 5.6", "written_by": "helper", "partial": False,
+                    "context_tokens": tokens, "tool_uses": 5, "duration_ms": 60000}
+                   for group, role, tokens in (("A", "planner", 10), ("A", "builder", 30), ("B", "planner", 20))]
+        session = {"role": "orchestrator", "model": "Opus 5.6", "effort": "medium", "pr": None, "helper_id": "s1",
+                   "turns": 42, "billed_input": 1200, "cache_read_tokens": 900000, "cache_write_tokens": 80000,
+                   "ran_models": ["claude-opus-5-6", "claude-sonnet-5-6"]}
+        plain = runs_cost.summarise(helpers, groups)
+        with_session = runs_cost.summarise([session] + helpers, groups)
+        self.assertEqual((plain.pop("orchestrator"), with_session.pop("orchestrator")), ([], [session]))
+        self.assertEqual(with_session, plain)
+        text = runs_cost.render("myapp/run", dict(plain, orchestrator=[session]), [], 0)
+        block = ("orchestrator sessions: 1 (not in the lines count, not in the run total)\n"
+                 "  s1 | Opus 5.6, effort medium | ran claude-opus-5-6, claude-sonnet-5-6 | turns 42 | "
+                 "billed_input 1200 | cache_read_tokens 900000 | cache_write_tokens 80000 | output_tokens -\n")
+        self.assertIn(block, text)
+        none = "orchestrator sessions: none recorded\n"
+        self.assertEqual(runs_cost.render("myapp/run", dict(plain, orchestrator=[]), [], 0),
+                         text.replace(block, none))
+
     def test_items_come_from_items_closed(self):
         records = [{"group": "A", "role": "builder", "items_closed": ["#1", "#2", "#3", "#4"],
                     "context_tokens": 400000}]
@@ -202,6 +274,20 @@ class CostDocsTest(unittest.TestCase):
         self.assertIn("The three most expensive helpers", retro)
         runs = section((P / "docs" / "FILES.md").read_text(), "## `runs.jsonl`")
         for name in ("context_tokens", "tool_uses", "turns", "duration_ms", "partial"):
+            self.assertIn(name, runs)
+
+    def test_real_model_and_orchestrator_text(self):
+        for name in ("ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
+            text = (T / name).read_text()
+            step = text.split("\n8. ", 1)[1].split("\n9. ", 1)[0]
+            self.assertIn("`ran_models` holds the model ids of the transcript", step, name)
+            close = section(text, "## Phase 3: close")
+            self.assertIn("copy the whole `real model:` block", close, name)
+            self.assertIn("record-orchestrator", close, name)
+            self.assertIn("Give `unknown` for a model or an effort", close, name)
+        self.assertIn("Orchestrator session:", section((T / "RETRO.md").read_text(), "## What cost the most"))
+        runs = section((P / "docs" / "FILES.md").read_text(), "## `runs.jsonl`")
+        for name in ("`ran_models`", "record-orchestrator", "`real model:`", "`orchestrator sessions:`"):
             self.assertIn(name, runs)
 
 

@@ -51,7 +51,7 @@ The orchestration folder is the path that `scripts/ba_config.py folder` prints: 
 | `reports/<group>.md` | The builder (or planner) of that group. | The orchestrator, the verifier, you |
 | `reports/<group>-verify.md` | The verifier of that group. | The orchestrator, you |
 | `reports/SUMMARY.md`, `reports/RETRO.md` | The orchestrator, in the last phase. A helper may draft the text, but it does not write the files. | You, the next run |
-| `runs.jsonl` | The orchestrator, one line per helper hand-back, made by `handback.py` from the helper's record. | The retro, the cost report |
+| `runs.jsonl` | The orchestrator, one line per helper hand-back, made by `handback.py` from the helper's record. `transcript_cost.py record-orchestrator` adds the line of the orchestrator session. | The retro, the cost report |
 | `runs.jsonl.lock` | `handback.py` and `transcript_cost.py`. It is empty. | The operating system lock |
 | `github-writes.jsonl` | Each helper and the orchestrator, one line for each GitHub write, with `github_writes.py log`. | The retro |
 | `returns/<group>-<role>.json` | That helper, when it ends. | The orchestrator |
@@ -370,13 +370,13 @@ The scripts are `handback.py`, `runstate.py`, `runs_cost.py`, `transcript_cost.p
 
 ## `runs.jsonl`
 
-One JSON object per line, one line per helper hand-back. `handback.py record` or `handback.py record-missing` writes it. Nobody types a line by hand. Helpers never write to it. `handback.py` and `transcript_cost.py` hold an operating system lock on `runs.jsonl.lock` from the read through the write, so a late hand-back and a transcript update cannot erase each other. The lock file stays beside `runs.jsonl` and holds no data.
+One JSON object per line, one line per helper hand-back, and one line for each orchestrator session that `transcript_cost.py record-orchestrator` recorded. `handback.py record` or `handback.py record-missing` writes the line of a helper. Nobody types a line by hand. Helpers never write to it. `handback.py` and `transcript_cost.py` hold an operating system lock on `runs.jsonl.lock` from the read through the write, so a late hand-back and a transcript update cannot erase each other. The lock file stays beside `runs.jsonl` and holds no data.
 
 | Field | Type | Filled by | Meaning |
 |---|---|---|---|
 | `schema_version` | integer | helper | Always 1. |
 | `group` | text | helper | The group id from `WORKLIST.md`. |
-| `role` | text | helper | `planner`, `builder` or `verifier`. |
+| `role` | text | helper | `planner`, `builder` or `verifier`. `orchestrator` only on the line of an orchestrator session. |
 | `model`, `effort` | text | helper | The model and effort named in the brief. | 
 | `gate_model`, `gate_effort` | text | orchestrator, builder lines only | The model and effort that ran the review gate. Absent on a line written before this field existed. |
 | `skills` | list of text | helper | The skills the helper ran. |
@@ -399,7 +399,7 @@ One JSON object per line, one line per helper hand-back. `handback.py record` or
 | `hard_stops`, `unchecked_claims` | list of text | verifier only | Broken hard stops, and claims of the report that the diff cannot show. |
 | `outcome` | text | helper | One short line on how the work ended. |
 | `partial` | true or false | helper | `true` when the helper stopped before its work was complete. |
-| `written_by` | text | helper or orchestrator | `helper`, or `orchestrator` when the helper left no valid record. |
+| `written_by` | text | helper or orchestrator | `helper`, or `orchestrator` when the helper left no valid record. The orchestrator line does not have it. |
 | `ended_at` | UTC time | helper | When the helper ended. |
 | `helper_id` | text or null | orchestrator | The task id from the helper's notice, or the session id of a helper that ran as its own session. |
 | `context_tokens` | integer or null | orchestrator | The helper's context size at its last step (`subagent_tokens`). It is not the billed total. |
@@ -409,6 +409,7 @@ One JSON object per line, one line per helper hand-back. `handback.py record` or
 | `cache_read_tokens` | integer or null | `transcript_cost.py` | This hand-back's `cache_read_input_tokens`. Absent until the script has run. |
 | `cache_write_tokens` | integer or null | `transcript_cost.py` | This hand-back's cache writes. `cache_creation_input_tokens` is used when present. Otherwise the ephemeral 5-minute and 1-hour counts are summed, and not added on top. Absent until the script has run. |
 | `output_tokens` | integer or null | `transcript_cost.py` | This hand-back's `output_tokens`. Absent until the script has run. |
+| `ran_models` | list of text | `transcript_cost.py` | The model ids that the transcript holds, most turns first: the models that really ran. `model` is the model that the brief asked for. It is the list for the whole transcript, also on the line of a resumed helper. Absent when no transcript was read, when the line was filled before this field existed, or when the transcript names no model. |
 
 ```json
 {"schema_version":1,"group":"A","role":"builder","model":"Opus 5.5","effort":"medium","skills":["ce-code-review","fit-review","cubic-loop"],"tools_used":["ce-code-review","fit-review","cubic-loop","cubic","codebase-retrieval"],"tools_skipped":[],"pr":12,"head":"0a1b2c3","items_closed":["#101","#102"],"items_dropped":[],"files":["lib/billing.py","tests/test_billing.py"],"open_questions":[],"parked_choices":[],"review_findings":5,"fix_rounds":2,"outcome":"pr-open, checks green","partial":false,"written_by":"helper","ended_at":"2026-01-15T14:05:00Z","helper_id":"a1b2c3d4e5f6a7b8c","context_tokens":262000,"tool_uses":140,"turns":18,"duration_ms":5400000,"billed_input":1200,"cache_read_tokens":80000,"cache_write_tokens":40000,"output_tokens":9000}
@@ -416,9 +417,23 @@ One JSON object per line, one line per helper hand-back. `handback.py record` or
 
 Lines written before plugin version 0.3.0 have fewer fields, and readers must accept them. `written_by` is `orchestrator` when the helper left no valid record. [CHANGELOG.md](../../../CHANGELOG.md) lists what each version added.
 
+### The orchestrator line
+
+`transcript_cost.py record-orchestrator` reads the transcript of the orchestrator session and writes the whole line, or no line. `transcript_cost.py apply` is not for this line.
+
+```json
+{"schema_version":1,"role":"orchestrator","model":"Opus 5.6","effort":"medium","pr":null,"helper_id":"11111111-2222-4333-8444-555555555555","turns":42,"billed_input":1200,"cache_read_tokens":900000,"cache_write_tokens":80000,"output_tokens":30000,"ran_models":["claude-opus-5-6"],"ended_at":"2026-01-15T18:00:00Z"}
+```
+
+- It has the fields of the example and no other field. It has no `group` and no `written_by`. `pr` is always null.
+- `model` or `effort` is `unknown` when the session could not read it. The token counts are still there.
+- `helper_id` is the session id. A second call for the same session writes no line.
+- It counts only the transcript lines of that session id, because a transcript can start with copies of an earlier session.
+- Not counted: the turns after the line was written, the child agents of the gate reviews and each other subagent, an earlier session of a resumed run, and compaction requests.
+
 ### What the cost fields mean
 
-The orchestrator copies `context_tokens`, `tool_uses` and `duration_ms` from the notice the harness gives when a helper ends. `context_tokens` is the size of the helper's context at its last step, not the billed total. `turns` stays empty until `transcript_cost.py` reads the helper's transcript. `helper_id` is the key that script uses to join the transcript to its line. A line written before that script ran has `turns` null and no billed fields. One assistant response is several transcript lines that repeat the same message id and usage. The script counts the first line only. A resumed helper keeps one transcript, so `apply` stores on the last line only the tokens that earlier lines for that helper do not already hold. The sum of those lines is the whole transcript for that one file. A side session also writes each subagent transcript in its own file. Those files are not included. `runs_cost.py` still totals `context_tokens`. It does not print the billed fields yet.
+The orchestrator copies `context_tokens`, `tool_uses` and `duration_ms` from the notice the harness gives when a helper ends. `context_tokens` is the size of the helper's context at its last step, not the billed total. `turns` stays empty until `transcript_cost.py` reads the helper's transcript. `helper_id` is the key that script uses to join the transcript to its line. A line written before that script ran has `turns` null and no billed fields. One assistant response is several transcript lines that repeat the same message id and usage. The script counts the first line only. A resumed helper keeps one transcript, so `apply` stores on the last line only the tokens that earlier lines for that helper do not already hold. The sum of those lines is the whole transcript for that one file. A side session also writes each subagent transcript in its own file. Those files are not included. `runs_cost.py` still totals `context_tokens`. It prints the billed fields only for orchestrator sessions.
 
 ### The cost report
 
@@ -427,6 +442,8 @@ python3 <orchestration folder>/<project>/<run folder>/tools/scripts/runs_cost.py
 ```
 
 - It prints one run: the helper rows, the run total, the three largest helpers, and the cost per merged item. It writes nothing.
+- The `real model:` block names each helper line whose real model differs from the model of its brief. The version must be the same: "Opus 5" does not fit `claude-opus-5-6`. A name with no version, such as "Opus", fits each version. It also says for how many lines the real model is not known.
+- The `orchestrator sessions:` block prints each orchestrator line with its billed fields, or "none recorded". `lines:`, `written by the orchestrator:` and the `run total:` line count helper lines only.
 - Give it a project folder or a whole orchestration folder (also a copy in another repository) to print every run below it. With no folder it reads the orchestration folder from the config files (default `~/Projects/orchestration`).
 - A group counts as merged only when its `WORKLIST.md` status is `merged`. In main-branch mode the run never sets it, because you merge after the run. Set it by hand after you merge, then run the report again.
 - Exit 1: no `runs.jsonl` was found. Exit 2: a folder that does not exist, or a file that cannot be read.

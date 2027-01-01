@@ -131,7 +131,7 @@ Each run learns from its own reviews. At the close of a run, the learn skill (`/
 | `plugins/ba-orchestration/skills/` | The orchestration skills and their templates |
 | `plugins/ba-orchestration/docs/` | How runs work, the files of a run folder, the turns, the learnings and the open improvements |
 | `plugins/ba-orchestration/scripts/` | Standard-library scripts a run uses. See the list below. |
-| `plugins/ba-orchestration/schema/` | The hand-back schemas for planners, builders and verifiers |
+| `plugins/ba-orchestration/schema/` | The hand-back schemas for planners, builders and verifiers, and the form of the orchestrator line |
 | `plugins/ba-orchestration/agents/` | The `ba-planner`, `ba-builder` and `ba-run-verifier` agent files for helpers |
 | `evals/orchestration/` | A sample project and a fixture run folder for checks with no model |
 | `tests/` | Checks for the manifests, the skills, the agents, the config script and the rule text (standard library only) |

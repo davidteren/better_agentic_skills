@@ -1101,6 +1101,10 @@ class PostTest(LearnCase):
         shutil.rmtree(self.run_folder / "returns")
         self.refused_post("the folder returns is not there")
 
+    def test_an_orchestrator_line_hides_no_pull_request(self):
+        line = {"schema_version": 1, "role": "orchestrator", "helper_id": "s1", "pr": None, "turns": 3}
+        self.assertEqual(learn.numbers_in_records([("line 1 of runs.jsonl", line)], []), ([], []))
+
     def test_a_record_that_can_hide_a_pull_request_stops_the_post(self):
         lines, record = self.run_folder / "runs.jsonl", self.run_folder / "returns" / "B-builder.json"
         for text in (b"{", b"5", b"null", b"\xff"):

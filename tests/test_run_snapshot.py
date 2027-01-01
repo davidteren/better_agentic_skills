@@ -350,6 +350,15 @@ class RunSnapshotTest(unittest.TestCase):
         self.assertIn("The run is over its cap: 800000 of 675000 context tokens.", result["problems"])
         self.assertEqual(result["health"], "problem")
 
+    def test_an_orchestrator_line_changes_no_problem_and_no_budget(self):
+        folder = self.temp()
+        run = self.make_run(folder)
+        self.write_record(run, group="A", role="planner", context_tokens=500000)
+        before = self.only_run(folder)
+        self.write_record(run, role="orchestrator", model="Opus 5.6", effort="medium", pr=None, helper_id="s1",
+                          turns=42, billed_input=1200, ran_models=["claude-opus-5-6"])
+        self.assertEqual(self.only_run(folder), before)
+
     def test_budget_row_the_pane_does_not_know(self):
         table = ("## Budget\n\n| Cap | Value | When it is passed |\n|---|---|---|\n"
                  "| One verifier | 70,000 context tokens | A valid result stands. |\n%s"

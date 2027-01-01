@@ -445,6 +445,25 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         for key in ("billed_input", "cache_read_tokens", "cache_write_tokens", "output_tokens"):
             self.assertNotIn(key, line)
 
+    def test_record_drops_ran_models_a_helper_wrote(self):
+        folder = self.make_run()
+        path = self.returns_file(folder, ran_models=["claude-opus-5-6"])
+        self.assertEqual(run("check", path).returncode, 0)
+        self.assertEqual(run("record", folder, path, "--helper-id", "h1").returncode, 0)
+        self.assertNotIn("ran_models", self.lines(folder)[0])
+
+    def test_a_line_filled_from_the_transcript_is_still_the_same_record(self):
+        folder = self.make_run()
+        path = self.returns_file(folder)
+        self.assertEqual(run("record", folder, path, "--helper-id", "h1").returncode, 0)
+        line = dict(self.lines(folder)[0], turns=3, billed_input=9, cache_read_tokens=8, cache_write_tokens=7,
+                    output_tokens=6, ran_models=["claude-opus-5-6"])
+        (folder / "runs.jsonl").write_text(json.dumps(line) + "\n")
+        again = run("record", folder, path, "--helper-id", "h1")
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertTrue(again.stdout.startswith("already recorded:"), again.stdout)
+        self.assertEqual(self.lines(folder), [line])
+
     def test_true_is_not_an_integer(self):
         self.assertEqual(len(handback.check_value(True, {"type": ["integer", "null"]})), 1)
         record = dict(load("planner-valid-1"), schema_version=True)
@@ -456,15 +475,18 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
 
     def test_schemas_use_only_supported_keywords(self):
         files = sorted((P / "schema").glob("*.schema.json"))
-        self.assertEqual(len(files), 3)
+        self.assertEqual(len(files), 4)
         for path in files:
             for key in schema_keys(json.loads(path.read_text())):
                 self.assertIn(key, handback.SUPPORTED, "%s: %s" % (path.name, key))
 
     def test_shared_fields_are_equal(self):
-        schemas = {role: handback.load_schema(role)["properties"] for role in ROLES}
-        for one in ROLES:
-            for other in ROLES:
+        roles = ROLES + ("orchestrator",)
+        schemas = {role: handback.load_schema(role)["properties"] for role in roles}
+        # A terminal session can run with an effort that it cannot read. A helper always has one from its brief.
+        self.assertEqual(schemas["orchestrator"]["effort"]["enum"].pop(), "unknown")
+        for one in roles:
+            for other in roles:
                 if one >= other:
                     continue
                 for name in set(schemas[one]) & set(schemas[other]):
@@ -1139,6 +1161,18 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         return run("record-missing", folder, "--group", "C", "--role", "planner", "--model", "Fable 5.2",
                    "--effort", "high", "--outcome", "limit stop, plan complete", *extra)
 
+    def test_an_orchestrator_line_is_no_hand_back_and_stops_none(self):
+        folder = self.make_run()
+        session = {"schema_version": 1, "role": "orchestrator", "helper_id": "s1", "pr": None, "turns": 3}
+        self.assertEqual(handback.check_record(session)[1],
+                         ['record.role: must be "planner", "builder" or "verifier"'])
+        (folder / "runs.jsonl").write_text(json.dumps(session) + "\n")
+        recorded = run("record", folder, self.returns_file(folder))
+        self.assertEqual(recorded.returncode, 0, recorded.stderr)
+        missing = self.missing(folder, "--plan-path", "plans/C-plan.md")
+        self.assertEqual(missing.returncode, 0, missing.stderr)
+        self.assertEqual([line["role"] for line in self.lines(folder)], ["orchestrator", "builder", "planner"])
+
     def test_record_missing_planner(self):
         folder = self.make_run()
         result = self.missing(folder, "--verdict", "go", "--plan-path", "plans/C-plan.md", "--complete",
@@ -1429,9 +1463,12 @@ class HandbackDocsTest(unittest.TestCase):
         files = section_text((P / "docs" / "FILES.md").read_text(), "## `runs.jsonl`")
         blocks = json_blocks(rules) + json_blocks(files)
         self.assertGreaterEqual(len(json_blocks(rules)), 2)
-        self.assertEqual(len(json_blocks(files)), 1)
+        self.assertEqual(len(json_blocks(files)), 2)
         for block in blocks:
-            self.assertEqual(handback.check_record(json.loads(block))[1], [], block)
+            record = json.loads(block)
+            errors = (handback.check_value(record, handback.load_schema("orchestrator"))
+                      if record["role"] == "orchestrator" else handback.check_record(record)[1])
+            self.assertEqual(errors, [], block)
 
     def test_rule_text_is_present(self):
         sentence = "Make no change to `WORKLIST.md` for this helper before step 4, step 5 or step 6 is done."

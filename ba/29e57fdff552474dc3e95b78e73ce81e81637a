@@ -1,0 +1,25 @@
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_107aa5de8811ec::t_b9df1b5b18db96 138-140
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_107aa5de8811ec::t_5091832d1c964c 125-127
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_107aa5de8811ec::t_c2c5d47d048da9 20
+tests/test_stage_wiring.py
+  s_107aa5de8811ec::t_43a5e577cff1a0 15,78-79,111-136
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ba29e57fdff552474dc3e95b78e73ce81e81637a",
+  "prompts": {},
+  "sessions": {
+    "s_107aa5de8811ec": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b1b3f7a7-b853-4ada-9613-6249075149dd",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

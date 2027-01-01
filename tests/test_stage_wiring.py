@@ -151,6 +151,9 @@ class StageWiringTest(unittest.TestCase):
         self.assert_holds("RULES.md", flat(TEMPLATES / "RULES.md"), [
             "before the tests and the gate call, so that the list holds no commit of the review",
             "Then name the files of the skill in your report, as above. Then run the tests in full, run the later-commit"])
+        # A resumed builder must not make the list again: the branch can hold commits of the review by then.
+        for name in ("RULES.md", "ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
+            self.assert_holds(name, flat(TEMPLATES / name), ["already holds those lines, keep them and add none"])
         readme = flat(README)
         self.assertNotIn("It must not commit", readme)
         self.assert_holds("README.md", readme, [

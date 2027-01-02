@@ -181,9 +181,9 @@ def records(path):
                 yield rec, rec["message"], stamp
 
 
-def full_stamp(stamp):
+def full_stamp(stamp, fraction):
     """The record's time in the form of a transcript time, so that the two compare as text."""
-    return stamp[:-1] + ".000Z"
+    return "%s.%sZ" % (stamp[:-1], fraction)
 
 
 def read(path, lenses, timed=()):
@@ -238,7 +238,7 @@ def read(path, lenses, timed=()):
             last_command = (COMMAND_RE.findall(text) or [last_command])[0]
 
     for lens, start, end in sorted(written, key=lambda w: w[1]):
-        first, last = full_stamp(start), full_stamp(end)
+        first, last = full_stamp(start, "000"), full_stamp(end, "999")  # a record holds whole seconds
         if not any(e[1] == "step" and e[3] == lens and e[2] not in denied and first <= e[0] <= last for e in events):
             key = "%s=%s" % (lens, start)
             events += [(first, "step", key, lens), (last, "end", key, None)]

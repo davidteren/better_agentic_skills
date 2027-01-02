@@ -120,7 +120,7 @@ class TimedReviewTest(Case):
         self.assertEqual((step["runs"], step["total_tokens"], step["helper_tokens"]), (1, 3333, 1111))
 
     def test_the_last_answer_in_the_end_second_counts(self):
-        last = dict(says(5, "m3"), timestamp="2026-01-01T10:05:00.500Z")
+        last = dict(says(5, "end"), timestamp="2026-01-01T10:05:00.500Z")
         self.session(S1, self.rows()[:-1] + [last, self.rows()[-1]])
         self.record(started="2026-01-01T10:02:00Z", ended="2026-01-01T10:05:00Z")
         self.assertEqual(self.measure()["by_step"]["fit-review"]["total_tokens"], 3333)

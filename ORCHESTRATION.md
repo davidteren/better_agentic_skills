@@ -116,9 +116,14 @@ A run never merges into your main branch and never pushes to it. It never force-
 - **No copy by default.** This plugin does not copy run folders anywhere. To keep a record in git, copy a folder yourself, or name a sync step in your own rules or the project's rules: the run skill then runs it after planning, after each pull request and when the run ends. Never copy it into the project's own repository.
 - **Desktop app or terminal.** `ba-orchestration-run` and `ba-orchestration-status` use Claude desktop session tools when they exist. Without them they still work: start a run in a terminal with `claude --model <gate model alias> --effort <gate effort> "/ba-orchestration-run <project>/<run folder>"`.
 
-## Coming: a readiness check for each issue
+## A readiness check for each issue
 
-A run never stops to ask, so everything must be known and decided up front. Before a run starts, the prepare step will rate each issue for enough context to do the work with high confidence. An issue that is not ready stays out of the run, with a list of the facts it needs. Tracked in [issue #23](https://github.com/davidteren/better_agentic_skills/issues/23).
+A run never stops to ask, so each issue must hold enough facts before the run starts. The prepare step rates each issue on six points: the goal, how to tell that it is done, how to reproduce a defect, the code area, the decisions and the links.
+
+- An issue whose gaps have a safe default is `ready with defaults`. Each default is a row in `DECISIONS.md`. You can change a row before the run starts, and the row wins over the copy in the notes of the group.
+- An issue that is `not ready` stays out of the run, and prepare gives the exact facts that are missing. It asks you one time if you want to answer now. When no issue is ready, no run is queued.
+
+Before prepare ends, `readiness.py check` refuses a table whose verdict does not follow from its marks, a `not ready` issue in a group, and a default with no row in `DECISIONS.md`. It also refuses two issues with no comma between them, and a row that does not hold exactly one issue. Each planner checks its group again, and the retro counts the gaps that prepare did not see. No run has used the check yet.
 
 ## Recursive self-improvement
 

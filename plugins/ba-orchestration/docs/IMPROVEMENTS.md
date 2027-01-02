@@ -4,12 +4,13 @@ Ideas that are not built, or built and not yet used by a run. Move one to `LEARN
 
 Open design choices from the first run are in [issue #5](https://github.com/davidteren/better_agentic_skills/issues/5).
 
-## Coming: a readiness check for each issue
+## A readiness check for each issue (built, not yet used by a run)
 
-Tracked in [issue #23](https://github.com/davidteren/better_agentic_skills/issues/23).
+Built as a step of the skill `/ba-orchestration-prepare`, the script `readiness.py` and a rule for planners. No run has used it yet.
 
-- What: before grouping, the prepare step rates each issue: ready, ready with defaults (each gap gets a default in `DECISIONS.md`), or not ready. It looks at the goal, the acceptance criteria, how to reproduce a defect, the area of code, the decisions needed and the links. A "not ready" issue stays out of the run, with the exact missing facts. The planner repeats a short check on its group.
+- What: before grouping, the prepare step rates each issue: `ready`, `ready with defaults` (each gap gets a default in `DECISIONS.md`), or `not ready`. It looks at the goal, the acceptance criteria, how to reproduce a defect, the area of code, the decisions needed and the links. A `not ready` issue stays out of the run, with the exact missing facts. `readiness.py check` refuses a table that does not fit the groups or the decisions. The planner checks its group again, and the retro counts the gaps that prepare did not see.
 - Why: a run never stops to ask. A vague issue makes the run guess, and a wrong guess costs a full plan, build and review cycle.
+- Open: a model has not rated the fixture items in `evals/orchestration/readiness/`. That needs a paid run ([issue #30](https://github.com/davidteren/better_agentic_skills/issues/30)).
 
 ## Recursive self-improvement (built, not yet used by a run)
 

@@ -15,8 +15,10 @@ readiness = load_script("readiness")
 EVAL = ROOT / "evals" / "orchestration"
 FIXTURE = EVAL / "readiness"
 SAMPLE_RUN = EVAL / "run-folders" / "myapp" / "2026-02-01-sample"
-PREPARE = ROOT / "plugins" / "ba-orchestration" / "skills" / "ba-orchestration-prepare"
-WORKLIST = PREPARE / "references" / "templates" / "WORKLIST.md"
+PLUGIN = ROOT / "plugins" / "ba-orchestration"
+PREPARE = PLUGIN / "skills" / "ba-orchestration-prepare"
+TEMPLATES = PREPARE / "references" / "templates"
+WORKLIST = TEMPLATES / "WORKLIST.md"
 ITEMS = json.loads((FIXTURE / "expected.json").read_text(encoding="utf-8"))["items"]
 HEADER = "| %s |" % " | ".join(readiness.COLUMNS)
 GROUPS_HEADER = ("| Order | Group | Items | Plan file (in `plans/`) | Plan: model and effort | Build: model and effort "
@@ -348,7 +350,7 @@ class PrepareWiringTest(unittest.TestCase):
                      "A `not ready` item is in no group.",
                      "Prepare may ask. The run may not.",
                      "is not a readiness gap",
-                     "The planner reads the notes, not `DECISIONS.md`.",
+                     "The planner starts from the notes. The owner can change a row before the run starts",
                      "only to make the check pass",
                      "or the place where the new code goes",
                      "Step 3 found no code and no place for the item.",
@@ -368,6 +370,44 @@ class PrepareWiringTest(unittest.TestCase):
         self.assertLess(text.index("\n## Readiness of each item\n"), text.index("\n## Not in this run\n"))
         self.assertIn("Readiness, <item>, <point>:", text)
         self.assertIn("When the two differ, the row wins", text)
+
+
+class PlannerRecheckTest(unittest.TestCase):
+    def test_the_planner_rule_holds_the_recheck(self):
+        text = (TEMPLATES / "RULES.md").read_text(encoding="utf-8")
+        section = text.split("\n## Rules for a planner\n")[1].split("\n## ")[0]
+        for start in ("1. **Read first.**", "   - **Readiness re-check.**", "12. A planner changes no code"):
+            self.assertIn("\n" + start, section)
+        for part in ("Read the row in `DECISIONS.md` that each one names. When the two differ, the row wins.",
+                     '"readiness gap: <item>, <point>, default: <the default>"',
+                     "is not a readiness gap: park it as rule 7 says",
+                     "Take a default only when the item, the code or the project's rules support one option",
+                     "or nothing supports one option (for example, the goal allows two results",
+                     "take no default: prepare marks such a gap `missing`",
+                     '"<item> left out: not ready. Missing: <the facts>"',
+                     '"readiness gap: <item>, <point>, not ready. Missing: <the facts>"'):
+            self.assertIn(part, " ".join(section.split()))
+
+    def test_the_agent_file_and_the_retro_name_it(self):
+        self.assertIn("readiness re-check", flat(PLUGIN / "agents" / "ba-planner.md"))
+        retro = flat(TEMPLATES / "RETRO.md")
+        self.assertIn("Readiness gaps that the planners found:", retro)
+        self.assertIn("Count each different entry one time", retro)
+        places = [retro.index(part) for part in ("Choices the run took:", "- <for each changed choice:",
+                                                 "Readiness gaps that the planners found:", "- <for each gap:",
+                                                 "## What to change next run")]
+        self.assertEqual(places, sorted(places))
+
+
+class DocsTest(unittest.TestCase):
+    def test_the_docs_describe_the_check_as_built(self):
+        for name in ("ORCHESTRATION.md", "docs/orchestration.html", "plugins/ba-orchestration/docs/IMPROVEMENTS.md",
+                     "plugins/ba-orchestration/docs/README.md"):
+            with self.subTest(name=name):
+                text = flat(ROOT / name)
+                self.assertNotIn("Coming: a readiness check", text)
+                self.assertIn("readiness check", text.lower())
+        self.assertIn("\n## A readiness check for each issue\n", (ROOT / "ORCHESTRATION.md").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

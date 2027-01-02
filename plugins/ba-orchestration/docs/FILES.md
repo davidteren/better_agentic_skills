@@ -147,6 +147,7 @@ The `RULES.md` template numbers its rules in its own way. Skills and agents cite
 **Rules for a planner:**
 
 - Read first, and reproduce each defect.
+- Check the group again for readiness gaps. Take a default for each gap and record it. Leave out an item whose goal or link is missing.
 - Run `/fit-plan-assist` once before writing the plan.
 - Write the plan in the repository's form. Recommend one option per choice, and list the limits left open.
 - Validate with `/fit-validate-plan mode:agent` (after a second opinion if the run uses one). After "Revise first", fix the plan and run it once more. If it still says so, return: the orchestrator decides, and its re-checks have their own limit of two.

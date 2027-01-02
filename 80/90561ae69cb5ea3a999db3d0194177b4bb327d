@@ -1,0 +1,48 @@
+plugins/ba-orchestration/scripts/runs_cost.py
+  s_2885fe8265821b::t_e5a00fba7baf70 15-16,160-174,197,199-201,203-205,217,239,312-313
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_2885fe8265821b::t_e5a00fba7baf70 167
+plugins/ba-orchestration/skills/ba-orchestration-gate/SKILL.md
+  s_2885fe8265821b::t_e5a00fba7baf70 129-131,195,199-201
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_2885fe8265821b::t_e5a00fba7baf70 154
+plugins/ba-orchestration/scripts/gate_cost.py
+  s_2885fe8265821b::t_e5a00fba7baf70 27-29,84-87,184-189,195,206-209,240-245,266-268,415-416,418,421-431,443-444,447-449
+plugins/ba-orchestration/scripts/gate_record.py
+  s_2885fe8265821b::t_e5a00fba7baf70 15,23-24,84-85,205-211,252,386-387
+tests/test_gate_cost.py
+  s_2885fe8265821b::t_e5a00fba7baf70 102-136
+plugins/ba-orchestration/docs/TURNS.md
+  s_2885fe8265821b::t_e5a00fba7baf70 5
+tests/test_runs_cost.py
+  s_2885fe8265821b::t_e5a00fba7baf70 78-94
+plugins/ba-orchestration/.claude-plugin/plugin.json
+  s_2885fe8265821b::t_e5a00fba7baf70 3
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_2885fe8265821b::t_e5a00fba7baf70 87
+tests/test_gate_record.py
+  s_2885fe8265821b::t_b86881bc2428a6 313-317,319-325
+  s_2885fe8265821b::t_a1de2eb9fa1828 318
+plugins/ba-orchestration/agents/ba-builder.md
+  s_2885fe8265821b::t_e5a00fba7baf70 22
+CHANGELOG.md
+  s_2885fe8265821b::t_e5a00fba7baf70 5-12
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/WORKLIST.md
+  s_2885fe8265821b::t_e5a00fba7baf70 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8090561ae69cb5ea3a999db3d0194177b4bb327d",
+  "prompts": {},
+  "sessions": {
+    "s_2885fe8265821b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "697aede4-db06-4ed4-bacc-ec83fa5d1a5c",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

@@ -2,6 +2,10 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 1.3.0 (1 Jan 2027)
+
+- The retro of a run holds one line for each review step: runs, minutes and tokens (issue #96). The new script `gate_cost.py` counts them from the transcripts of the run's sessions. Its output holds counts only. When no transcript is found, it prints "not measured". When the gate records of the run show more review rounds than the script found, it prints "partial" and the number.
+
 ## 1.2.0 (1 Jan 2027)
 
 - The file check compares the plan copy also when a pull request only edits it or does not change it (issue #110). The verifier reads the text of the copy at the head commit with one `gh api` call and gives it to `plan_coverage.py --plan-copy-text`. If the read fails, the check compares only a copy that the diff adds as a whole file, and the verifier writes an open question. After a failed read with a message other than "Not Found", a copy that the diff does not name gets the state `not compared`, not `missing`. A copy that the diff deletes or renames stays `missing`. A run that is prepared already keeps the rules in its `RULES.md`.

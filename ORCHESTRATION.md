@@ -142,6 +142,7 @@ The scripts in `plugins/ba-orchestration/scripts/`:
 - `runstate.py`: the run lock, the planning claim for all runs and the helper state files.
 - `resources.py`: the record of each process that a run starts (process id, start time and a token), its state (live, exited or unknown), and the close-out that stops only the processes of the run.
 - `runs_cost.py`: the cost report.
+- `gate_cost.py`: what each review step of a run cost (runs, minutes, tokens).
 - `transcript_cost.py`: reads a helper transcript and fills turns and billed tokens on its `runs.jsonl` line.
 - `run_snapshot.py`: one JSON snapshot of every run, for the run pane.
 - `plan_coverage.py`: the file check of the verify step.

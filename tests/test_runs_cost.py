@@ -85,6 +85,7 @@ class RunsCostTest(unittest.TestCase):
         self.assertEqual(summary["total"], {"context_tokens": 155, "tool_uses": 26, "minutes": 3.0})
         self.assertEqual([r["context_tokens"] for r in summary["largest"]], [150, 5])
         self.assertEqual((summary["counts"]["lines"], summary["counts"]["repeats"]), (4, 2))
+        self.assertIn("(from 2 of 2 helpers)", runs_cost.render("run", summary, [], 0))
 
     def test_a_new_worklist_names_no_pull_request(self):
         text = (T / "WORKLIST.md").read_text(encoding="utf-8")

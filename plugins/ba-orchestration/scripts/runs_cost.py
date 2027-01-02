@@ -237,6 +237,7 @@ def summarise(records, groups):
     counts = {
         "lines": len(records),
         "repeats": len(records) - len(helpers),
+        "helpers_with_tokens": sum(1 for r in helpers if number(r, "context_tokens") is not None),
         "by_orchestrator": sum(1 for r in records if r.get("written_by") == "orchestrator"),
         "no_written_by": sum(1 for r in records if "written_by" not in r),
         "with_tokens": len(with_tokens),
@@ -306,8 +307,10 @@ def render(run_name, summary, bad_lines, skipped_rows):
     if counts["no_written_by"]:
         line += " | no written_by: %d" % counts["no_written_by"]
     out.append(line)
-    out.append("run total: context_tokens %s (from %d of %d lines) | tool_uses %s | minutes %s" % (
-        _show(total["context_tokens"]), counts["with_tokens"], counts["lines"],
+    # The total adds one line for each helper, so the count beside it does too.
+    out.append("run total: context_tokens %s (from %d of %d %s) | tool_uses %s | minutes %s" % (
+        _show(total["context_tokens"]), counts["helpers_with_tokens"], counts["lines"] - counts["repeats"],
+        "helpers" if counts["repeats"] else "lines",
         _show(total["tool_uses"]), _show(total["minutes"])))
     if counts["repeats"]:
         out.append("earlier lines of a resumed helper, not added again: %d" % counts["repeats"])

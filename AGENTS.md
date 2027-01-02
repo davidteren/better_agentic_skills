@@ -56,6 +56,11 @@ There is no install step. Scripts and tests use the Python standard library only
 - **Film size.** A film in `docs/` may be up to 10 MB, because a film of 1 MB is blurry. Every other file stays under 1 MB. Git keeps every version of a film, so commit only a finished one.
 - **Issues.** Track work in this repository's issues. Issue #5 lists the open decisions from the first run. Older history (better_agentic issue #110 and its sub-issues) is in the owner's private `better_agentic` repository, which a public reader cannot open.
 - **Bump the plugin version** in `plugin.json` when a skill changes behaviour, and add a line for it to the changelog of that plugin.
+- **Walk every path.** A change that adds a status, a step or a check lists what happens on a resume, on a retry, on a failed read and with an empty list. The builder walks that list before the first review.
+- **Missing input.** A new rule in a skill or a template says what to do when its input is missing, or points to the section that says so.
+- **Loose checks.** For each new check on a row, a name or a path, add one test with two values in one cell and one test with the right value in the wrong place.
+- **Old runs.** A change of a script says what it does with a run folder that an older version prepared, and a test holds it.
+- **Copied facts.** A text that copies a fact from another file names that file and says which one wins.
 
 <!-- shared-baseline:v1 -->
 ## Shared baseline

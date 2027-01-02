@@ -12,7 +12,7 @@ The skill ba-orchestration-gate writes it. The folder is never inside the reposi
 
   gate_record.py write --repo DIR [--run DIR | --dir DIR] [--head SHA] [--since SHA]
                        --base REF --mode full|new-commits
-                       [--ran LENS=P0,P1,P2,P3 ...] [--skipped LENS=REASON ...] [--unfinished LENS ...]
+                       [--ran LENS=P0,P1,P2,P3 ...] [--time LENS=START,END ...] [--skipped LENS=REASON ...] [--unfinished LENS ...]
                        --open P0,P1,P2,P3 --model NAME --effort LEVEL --report PATH
   gate_record.py check --repo DIR [--run DIR | --dir DIR] [--commit SHA] [--base REF]
 
@@ -20,7 +20,8 @@ write adds lenses to the record of the head commit (--head, or HEAD of --repo). 
 of the review lenses in use. With --run they come from the run-config.yml of the run folder,
 and else from the key review_lenses in the project config file of --repo. With no such key
 they are ce-code-review, fit-review and cubic-loop (ba_config.py). --ran gives the number of findings that the
-lens reported, by priority. --skipped gives the reason why the lens did not run.
+lens reported, by priority. --time gives the start and the end of that review
+(UTC, as 2026-01-31T10:00:00Z); an entry with no times is valid. --skipped gives the reason why the lens did not run.
 --unfinished names a lens that started and did not finish: it gets no entry, and
 the entry that it had goes away, so check refuses until the lens runs. --open
 gives the findings that are open on the head now, over all lenses, by priority. When the
@@ -80,6 +81,8 @@ BLOCKING = ("P0", "P1")
 MODES = ("full", "new-commits")
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
 COUNTS = re.compile(r"\d+,\d+,\d+,\d+")
+STAMP = r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ"
+TIMES = re.compile(r"(%s),(%s)" % (STAMP, STAMP))
 HEX = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
 WALK = 500  # how many earlier commits check reads to find the last recorded one
 
@@ -199,6 +202,13 @@ def write(args):
     for name in args.unfinished:
         if name not in in_use:
             raise Problem("--unfinished takes LENS, and LENS is one of %s. Got: %s" % (", ".join(sorted(in_use)), name))
+    times = {}
+    for name, text in lens_pairs(args.time, "--time", in_use).items():
+        found = TIMES.fullmatch(text)
+        if name not in ran or not found or found.group(1) > found.group(2):
+            raise Problem("--time takes LENS=START,END for a lens of --ran, in UTC as 2026-01-31T10:00:00Z. "
+                          "Got: %s=%s" % (name, text))
+        times[name] = {"started": found.group(1), "ended": found.group(2)}
     names = list(ran) + list(skipped) + sorted(set(args.unfinished))
     twice = sorted({name for name in names if names.count(name) > 1})
     if twice:
@@ -239,7 +249,7 @@ def write(args):
             start_of_lens = old.get("merge_base")  # it looked at later commits only, so its range starts where it did
         else:
             start_of_lens = start
-        lenses[name] = dict(by, result="ran", findings=found, merge_base=start_of_lens)
+        lenses[name] = dict(by, result="ran", findings=found, merge_base=start_of_lens, **times.get(name, {}))
     for name, reason in skipped.items():
         lenses[name] = dict(by, result="skipped", reason=reason)
     for name in args.unfinished:
@@ -373,6 +383,8 @@ def build_parser():
     writer.add_argument("--skipped", action="append", default=[], metavar="LENS=REASON")
     writer.add_argument("--unfinished", action="append", default=[], metavar="LENS",
                         help="a lens that started and did not finish: it gets no entry")
+    writer.add_argument("--time", action="append", default=[], metavar="LENS=START,END",
+                        help="when the review of a --ran lens started and ended, in UTC: gate_cost.py reads it")
     writer.add_argument("--open", required=True, metavar="P0,P1,P2,P3")
     writer.add_argument("--model", required=True)
     writer.add_argument("--effort", required=True, choices=EFFORTS)

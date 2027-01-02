@@ -75,6 +75,23 @@ class RunsCostTest(unittest.TestCase):
         self.assertIn("run total: context_tokens 560000 (from 3 of 4 lines) | tool_uses 250 | minutes 165.0", text)
         self.assertIn("not merged, left out: B", text)
 
+    def test_a_resumed_helper_counts_one_time(self):
+        line = {"group": "A", "role": "builder", "helper_id": "h1"}
+        records = [dict(line, context_tokens=100, tool_uses=10, duration_ms=60000),
+                   dict(line, context_tokens=150, tool_uses=25, duration_ms=120000),
+                   dict(line, context_tokens=None),
+                   {"group": "A", "role": "planner", "context_tokens": 5, "tool_uses": 1, "duration_ms": 60000}]
+        summary = runs_cost.summarise(records, None)
+        self.assertEqual(summary["total"], {"context_tokens": 155, "tool_uses": 26, "minutes": 3.0})
+        self.assertEqual([r["context_tokens"] for r in summary["largest"]], [150, 5])
+        self.assertEqual((summary["counts"]["lines"], summary["counts"]["repeats"]), (4, 2))
+
+    def test_a_new_worklist_names_no_pull_request(self):
+        text = (T / "WORKLIST.md").read_text(encoding="utf-8")
+        cells = load_script("learn").LISTED.findall(text)
+        self.assertTrue(cells)
+        self.assertEqual([n for cell in cells for n in re.findall(r"#\d+", cell)], [])
+
     def test_old_shape_run(self):
         text = runs_cost.report((OLD / "runs.jsonl").resolve())
         counts = text.splitlines()[1]

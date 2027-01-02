@@ -24,7 +24,9 @@ The tokens of a step are its own requests plus the requests of the helpers that
 it started, also after the step ended. When the coordinator gives such a helper
 a new task after the end, the work on that task does not count. A step inside a
 step counts for the inner step only. Forks and resumes copy records, so each
-step call and each request counts once over all files. A planner or a verifier
+step call and each request counts once over all files.
+A review with no new Skill call is a step when its gate record holds its start
+and end: the step belongs to the transcript whose command wrote those times. A planner or a verifier
 runs no review gate, so a skill that it calls is not a step. A line that is not JSON
 and a record with a bad timestamp are skipped.
 
@@ -79,10 +81,10 @@ LIMITS = [
     "Only transcripts on this computer count. Claude Code deletes old transcripts, and a cloud session leaves none "
     "here.",
     "A session that worked on two runs, or that STATE.md names for another reason, counts in full for this run.",
-    "A review round with no new Skill call and no typed command is not a step: the agent read the skill file directly, "
-    "or still had the skill from an earlier round. Its work counts for no step, or for another step that is still open. "
-    "The gate records of the run show such a round only when a lens has fewer steps than reviewed commits. A run with no "
-    "gates folder has no such check.",
+    "A review round with no new Skill call and no typed command is a step only when its gate record holds its start "
+    "and end time and a transcript holds the command that wrote them. Else its work counts for no step, or for another "
+    "step that is still open. The gate records show such a round only when a lens has fewer steps than reviewed commits. "
+    "A run with no gates folder has no such check.",
     "cubic CLI calls are the shell commands `cubic review` and `cubic run`, inside and outside the steps. Their tokens "
     "are not known.",
     "A stage skill with the name of a review lens is not a step in a planner or a verifier that runs.jsonl names by "
@@ -179,13 +181,18 @@ def records(path):
                 yield rec, rec["message"], stamp
 
 
-def read(path, lenses):
+def full_stamp(stamp):
+    """The record's time in the form of a transcript time, so that the two compare as text."""
+    return stamp[:-1] + ".000Z"
+
+
+def read(path, lenses, timed=()):
     """Return the steps, requests, helper starts and cubic CLI calls of one transcript.
 
     Each request and helper start carries the id of the step that was open at that moment in this file, or None.
     """
     helper = os.path.basename(path).startswith("agent-")
-    events, denied, returned, names = [], set(), {}, {}
+    events, denied, returned, names, written = [], set(), {}, {}, set()
     last_command = None
     for rec, msg, stamp in records(path):
         if rec.get("type") == "assistant":
@@ -196,6 +203,10 @@ def read(path, lenses):
                 given = block.get("input") if isinstance(block.get("input"), dict) else {}
                 if name == "Skill" and lens_of(given.get("skill"), lenses):
                     events.append((stamp, "step", key, lens_of(given["skill"], lenses)))
+                if name == "Bash":
+                    command = str(given.get("command") or "")
+                    written.update((lens, start, end) for lens, start, end in timed
+                                   if lens in lenses and "%s=%s,%s" % (lens, start, end) in command)
                 if name in STARTS_HELPERS:
                     events.append((stamp, "tool", key, name))
                 elif name == "Bash" and runs_cubic(str(given.get("command") or "")):
@@ -226,6 +237,12 @@ def read(path, lenses):
                     events.append((stamp, "step", rec.get("uuid") or stamp, lens))
             last_command = (COMMAND_RE.findall(text) or [last_command])[0]
 
+    for lens, start, end in sorted(written, key=lambda w: w[1]):
+        first, last = full_stamp(start), full_stamp(end)
+        if not any(e[1] == "step" and e[3] == lens and e[2] not in denied and first <= e[0] <= last for e in events):
+            key = "%s=%s" % (lens, start)
+            events += [(first, "step", key, lens), (last, "end", key, None)]
+
     out = {"path": path, "helper": helper, "runs": {}, "requests": {}, "tools": {}, "started": {}, "cubic": {},
            "messages": [], "tasks": []}
     current = None
@@ -246,6 +263,9 @@ def read(path, lenses):
                 close(stamp)
             current = key
             out["runs"].setdefault(key, {"lens": value, "start": stamp, "closed": "", "helper": helper})
+        elif kind == "end" and key == current:
+            close(stamp)
+            current = None
         elif kind == "tool":
             out["tools"][key] = (current, stamp)
             started = names.get(key, {}).get("Workflow" if value == "Workflow" else "Agent")
@@ -392,12 +412,23 @@ def transcripts(root, run, extra):
     return sorted(files), len(named), not_found, run_helpers
 
 
-def reviewed_commits(run, lenses):
-    """Return, for each lens, how many commits it reviewed by the gate records of the run."""
+def gate_entries(run):
+    """Return the "lenses" of each gate record of the run."""
     try:
-        found = [gate_record.read_record(path)["lenses"] for path in (run / "gates").glob("*.json")]
+        return [gate_record.read_record(path)["lenses"] for path in (run / "gates").glob("*.json")]
     except gate_record.Problem:  # its text holds the path
         raise ReportError("error: cannot read a gate record of the run")
+
+
+def review_times(found):
+    """Return {(lens, start, end)} of the entries that hold both times. An older record holds none."""
+    return {(lens, entry["started"], entry["ended"]) for record in found for lens, entry in record.items()
+            if isinstance(entry, dict) and entry.get("result") == "ran"
+            and gate_record.TIMES.fullmatch("%s,%s" % (entry.get("started"), entry.get("ended")))}
+
+
+def reviewed_commits(found, lenses):
+    """Return, for each lens, how many commits it reviewed by the gate records of the run."""
     # A later record repeats the entry of an earlier review, with the commit of that review.
     return {lens: len({entry.get("head") for entry in (record.get(lens) for record in found)
                        if isinstance(entry, dict) and entry.get("result") == "ran"}) for lens in lenses}
@@ -409,11 +440,13 @@ def transcript_id(path):
 
 def report(run, root, extra, lenses):
     files, named, not_found, run_helpers = transcripts(root, run, extra)
+    entries = gate_entries(run)
+    timed = review_times(entries)
     with reading("a transcript"):
         # A planner or a verifier runs no gate, but its stage skill can have the name of a lens.
-        result = measure([read(path, () if run_helpers.get(transcript_id(path)) in ("planner", "verifier") else lenses)
-                          for path in files], lenses, run_helpers)
-    reviewed = reviewed_commits(run, lenses)
+        result = measure([read(path, () if run_helpers.get(transcript_id(path)) in ("planner", "verifier") else lenses,
+                               timed) for path in files], lenses, run_helpers)
+    reviewed = reviewed_commits(entries, lenses)
     for step in result["steps"]:
         step["runs_not_found"] = max(0, reviewed[step["lens"]] - step["runs"])
     lost = len(run_helpers.keys() - {transcript_id(path) for path in files})

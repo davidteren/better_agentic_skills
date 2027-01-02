@@ -99,6 +99,41 @@ class Case(unittest.TestCase):
             self.assertIn(part, done.stderr)
 
 
+class TimedReviewTest(Case):
+    def record(self, **times):
+        folder = self.run_folder / "gates"
+        folder.mkdir()
+        entry = dict({"result": "ran", "head": "a" * 40}, **times)
+        (folder / ("a" * 40 + ".json")).write_text(
+            json.dumps({"head": "a" * 40, "open": {}, "lenses": {"fit-review": entry}}), encoding="utf-8")
+
+    def rows(self):
+        write_call = says(9, "m3", tool=("b1", "Bash"), command='gate_record.py write --time '
+                          '"fit-review=2026-01-01T10:02:00Z,2026-01-01T10:05:00Z"')
+        return [prompt(0), says(1, "m0"), says(3, "m1", tool=("a1", "Agent")), says(4, "m2"), write_call]
+
+    def test_a_review_with_no_skill_call_is_read_from_the_record(self):
+        self.session(S1, self.rows())
+        self.helper("x", [prompt(3), says(8, "h1")], {"toolUseId": "a1"})
+        self.record(started="2026-01-01T10:02:00Z", ended="2026-01-01T10:05:00Z")
+        step = self.measure()["by_step"]["fit-review"]
+        self.assertEqual((step["runs"], step["total_tokens"], step["helper_tokens"]), (1, 3333, 1111))
+
+    def test_a_skill_call_inside_the_times_is_the_same_run(self):
+        rows = self.rows()
+        rows.insert(2, says(2, "s", tool=("t1", "Skill"), skill="fit-review"))
+        self.session(S1, rows)
+        self.record(started="2026-01-01T10:02:00Z", ended="2026-01-01T10:05:00Z")
+        self.assertEqual(self.measure()["by_step"]["fit-review"]["runs"], 1)
+
+    def test_a_record_with_no_times(self):
+        self.session(S1, self.rows())
+        self.record()
+        found = self.measure()
+        self.assertEqual(found["by_step"]["fit-review"]["runs"], 0)
+        self.assertTrue(found["partial"])
+
+
 class StepTest(Case):
     def test_two_steps_and_a_helper(self):
         self.session(S1, [

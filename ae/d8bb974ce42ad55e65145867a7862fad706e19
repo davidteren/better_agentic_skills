@@ -1,0 +1,24 @@
+AGENTS.md
+  s_15279a1cce495d::t_112b4ea8d9140d 59-63
+tests/script_loader.py
+  s_15279a1cce495d::t_1b69e0d4c9400a 4,11-12
+  s_15279a1cce495d::t_2a2cdde88e5cec 13
+tests/test_orchestrator_rules.py
+  s_15279a1cce495d::t_bb91e0b7c89aad 7,12-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "aed8bb974ce42ad55e65145867a7862fad706e19",
+  "prompts": {},
+  "sessions": {
+    "s_15279a1cce495d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "621b4e13-3d50-49bc-8c1d-e796a384d83b",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

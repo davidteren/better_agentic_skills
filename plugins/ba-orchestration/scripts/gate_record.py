@@ -179,6 +179,15 @@ def lenses_of(args):
     return settings[ba_config.LENSES_KEY]
 
 
+def real_time(stamp):
+    """False for a time that no clock shows, such as month 13: gate_cost.py cannot count with it."""
+    try:
+        datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError:
+        return False
+    return True
+
+
 def lens_pairs(values, flag, lenses):
     pairs = {}
     for value in values:
@@ -205,7 +214,7 @@ def write(args):
     times = {}
     for name, text in lens_pairs(args.time, "--time", in_use).items():
         found = TIMES.fullmatch(text)
-        if name not in ran or not found or found.group(1) > found.group(2):
+        if name not in ran or not found or not all(map(real_time, found.groups())) or found.group(1) > found.group(2):
             raise Problem("--time takes LENS=START,END for a lens of --ran, in UTC as 2026-01-31T10:00:00Z. "
                           "Got: %s=%s" % (name, text))
         times[name] = {"started": found.group(1), "ended": found.group(2)}

@@ -89,7 +89,7 @@ class RunsCostTest(unittest.TestCase):
     def test_a_new_worklist_names_no_pull_request(self):
         text = (T / "WORKLIST.md").read_text(encoding="utf-8")
         cells = load_script("learn").LISTED.findall(text)
-        self.assertTrue(cells)
+        self.assertIn("`pr-open #N #M`", text)
         self.assertEqual([n for cell in cells for n in re.findall(r"#\d+", cell)], [])
 
     def test_old_shape_run(self):

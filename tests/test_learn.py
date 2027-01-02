@@ -138,6 +138,58 @@ class CollectTest(LearnCase):
                                  "1 hard stop broken.": "run:hard-stop",
                                  "2 claims not checked.": "run:unchecked-claim"})
 
+    def test_a_plan_copy_that_differs_or_is_missing_is_an_item(self):
+        path = self.run_folder / "returns" / "A-verifier.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        differs, missing = "The plan copy differs from the plan.", "The plan copy is missing from the diff."
+        (self.run_folder / "RULES.md").write_text("Add `--plan-copy-text`.\n", encoding="utf-8")
+
+        def copy(state, noted=False, evidence=None):
+            return {"path": "docs/plans/secret-A-plan.md", "state": state, "noted": noted, "evidence": evidence}
+        for name, value, texts in (
+                ("differs", copy("differs"), [differs]), ("missing", copy("missing"), [missing]),
+                ("differs with a reason", copy("differs", True, "A hook changed the secret copy."), []),
+                ("missing with a reason", copy("missing", True, "The secret copy has a token."), []),
+                ("same", copy("same"), []), ("not compared", copy("not compared"), []),
+                ("a list", ["differs"], []), ("a text", "differs", []), ("a state that is a list", copy(["differs"]), [])):
+            with self.subTest(name):
+                record["plan_copy"] = value
+                path.write_text(json.dumps(record), encoding="utf-8")
+                self.assertEqual(call("collect", "--run", self.run_folder)[0], 0)
+                found = [item for item in self.items() if item["source"] == "verifier"]
+                self.assertNotIn("secret", json.dumps(found))
+                self.assertEqual([(item["scope"], item["text"]) for item in found
+                                  if item["theme"] == "run:plan-copy-not-same"], [("plugin", text) for text in texts])
+
+    def test_missing_from_a_verifier_that_did_not_read_the_head_is_no_item(self):
+        # Before 1.2.0 `missing` could also be a copy that a lower pull request added and this one did not change.
+        path = self.run_folder / "returns" / "A-verifier.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        rules = self.run_folder / "RULES.md"
+        for name, text, state, count in (("older rules", "Add `--plan-copy`.\n", "missing", 0),
+                                         ("no rules file", None, "missing", 0),
+                                         ("older rules, differs", "Add `--plan-copy`.\n", "differs", 1)):
+            with self.subTest(name):
+                rules.unlink(missing_ok=True)
+                if text is not None:
+                    rules.write_text(text, encoding="utf-8")
+                record["plan_copy"] = {"path": "docs/plans/A-plan.md", "state": state, "noted": False, "evidence": None}
+                path.write_text(json.dumps(record), encoding="utf-8")
+                self.assertEqual(call("collect", "--run", self.run_folder)[0], 0)
+                self.assertEqual(len([item for item in self.items() if item["theme"] == "run:plan-copy-not-same"]), count)
+
+    def test_a_second_record_with_another_copy_state_is_no_second_item(self):
+        path = self.run_folder / "returns" / "A-verifier.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        record["plan_copy"] = {"path": "docs/plans/A-plan.md", "state": "differs", "noted": False, "evidence": None}
+        with (self.run_folder / "runs.jsonl").open("a", encoding="utf-8") as file:
+            file.write(json.dumps(record) + "\n")
+        record["plan_copy"]["state"] = "missing"
+        path.write_text(json.dumps(record), encoding="utf-8")
+        call("collect", "--run", self.run_folder)
+        self.assertEqual([item["text"] for item in self.items() if item["theme"] == "run:plan-copy-not-same"],
+                         ["The plan copy differs from the plan."])  # the first record that is read gives the sentence
+
     def test_no_text_of_a_verifier_record_is_in_a_plugin_item(self):
         # Issue 88: a verifier item has the scope "plugin", and a plugin lesson can go to a public repository.
         path = self.run_folder / "returns" / "A-verifier.json"
@@ -665,6 +717,21 @@ class LeakCheckTest(LearnCase):
         self.assertEqual(len(fixed), 5)
         self.assertEqual(self.draft("# Work done\n\n" + "\n".join(fixed))[0], 0)
         self.assertEqual(self.draft("# A title\n\n" + fixed[0] + " The spool stalled.")[0], 1)
+
+    def test_the_plan_copy_sentences_are_allowed(self):
+        path = self.run_folder / "returns" / "A-verifier.json"
+        record = json.loads(path.read_text(encoding="utf-8"))
+        (self.run_folder / "RULES.md").write_text("Add `--plan-copy-text`.\n", encoding="utf-8")
+        for state, sentence in (("differs", "The plan copy differs from the plan."),
+                                ("missing", "The plan copy is missing from the diff.")):
+            with self.subTest(state):
+                record["plan_copy"] = {"path": "docs/plans/A-plan.md", "state": state, "noted": False, "evidence": None}
+                record["open_questions"] = [sentence, "The spool stalled."]
+                path.write_text(json.dumps(record), encoding="utf-8")
+                self.assertEqual(call("collect", "--run", self.run_folder)[0], 0)
+                self.assertIn(sentence, [item["text"] for item in self.items()])
+                self.assertEqual(self.draft("# Work done\n\n" + sentence)[0], 0)
+                self.assertEqual(self.draft("# Work done\n\n" + sentence + " The spool stalled.")[0], 1)
 
     def test_a_fixed_sentence_is_allowed_with_other_formatting(self):
         path = self.run_folder / "returns" / "A-verifier.json"

@@ -285,10 +285,10 @@ class HandbackTest(TempRunMixin, unittest.TestCase):
         for words in ("write `fix_rounds` as 0, not null, when no fix round ran",
                       "an earlier line of your group from the same helper holds",
                       '...<head commit of the highest>" --jq .behind_by` prints 0 for each lower one',
-                      '`gh api "repos/<repository>/compare/<base of the lowest>...<head commit of the highest>" '
+                      '`(umask 077; gh api "repos/<repository>/compare/<base of the lowest>...<head commit of the highest>" '
                       '-H "Accept: application/vnd.github.diff" > '
-                      '"${TMPDIR:-/tmp}/<project>-<run folder>-<group>-all.diff"`',
-                      '`cat "<diff 1>" "<diff 2>" > "<that file>"`'):
+                      '"${TMPDIR:-/tmp}/<project>-<run folder>-<group>-all.diff")`',
+                      '`(umask 077; cat "<diff 1>" "<diff 2>" > "<that file>")`'):
             self.assertIn(words, rules)
 
     def test_a_group_is_merged_only_when_each_of_its_pull_requests_is(self):

@@ -1,11 +1,15 @@
 """Load a plugin script as a module, for tests."""
 
 import importlib.util
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "plugins" / "ba-orchestration" / "scripts"
+
+# A global trace2 target can start a daemon that writes into a temp repository while the test removes it.
+os.environ["GIT_TRACE2_EVENT"] = "0"
 
 
 def load_script(name):

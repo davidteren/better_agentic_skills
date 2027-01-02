@@ -1,0 +1,19 @@
+tests/test_gate_cost.py
+  s_2885fe8265821b::t_2d47dfe960bfa7 123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "06b7bd09fd2f82894389f1be66e927943cf9358d",
+  "prompts": {},
+  "sessions": {
+    "s_2885fe8265821b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "697aede4-db06-4ed4-bacc-ec83fa5d1a5c",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

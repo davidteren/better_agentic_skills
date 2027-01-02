@@ -12,6 +12,7 @@ TEMPLATES = SKILLS / "ba-orchestration-prepare" / "references" / "templates"
 RULES = TEMPLATES / "RULES.md"
 ORCHESTRATORS = [TEMPLATES / "ORCHESTRATOR.main-branch.md", TEMPLATES / "ORCHESTRATOR.integration-branch.md"]
 GATE = SKILLS / "ba-orchestration-gate" / "SKILL.md"
+README = PLUGIN / "README.md"
 AGENTS = [PLUGIN / "agents" / (name + ".md") for name in ("ba-planner", "ba-builder", "ba-run-verifier")]
 HEADING = "Stage skills and review lenses"
 # Every other file that must name the settings of a run, and the words it must hold.
@@ -74,7 +75,8 @@ class StageWiringTest(unittest.TestCase):
                 "Add a missing part to the body yourself", "that its body has every part that builder rule 6",
                 "names that skill in `tools_skipped` or in neither list", "each judging lens of the run ran on",
                 "the builder's call before its first return writes it",
-                "replace the old line, or remove it when `run-settings` prints `built-in`"]
+                "replace the old line, or remove it when `run-settings` prints `built-in`",
+                "You may add commits to the group branch", "**The branch did not move.**", "**The branch moved.**"]
             self.assert_holds(path.name, text, words)
             # One line differs in the two files for another reason: its number, and the rebase of an integration branch.
             added.append([re.sub(r"^\d+\. ", "", line).replace("the code or the rebase,", "the code,")
@@ -105,6 +107,58 @@ class StageWiringTest(unittest.TestCase):
             "makes the builder call of rule 5 before its first return"])
         rule_6 = re.search(r"^6\. \*\*Open the pull request\*\*.*$", text, re.M).group(0)
         self.assertIn("\"Skill for the pull request\"", rule_6)
+
+    def test_a_pull_request_skill_may_commit_and_its_commits_get_a_review(self):
+        # Issue #104: the skill of stage_open_pr may commit, and the run reviews its commits.
+        said_to_the_skill = [
+            "You may add commits to the group branch", "Work only in that worktree and only on that branch",
+            "Push nothing and tag nothing", "Rewrite no commit and merge nothing",
+            "If you add a commit, open no pull request"]
+        after_the_call = ["The branch moved when", "status --porcelain", "merge --ff-only", "run the tests in full",
+                          "the later-commit call", "written by the skill", "before the review of its commits",
+                          "This is the normal end", "Do not merge it", "not pushed",
+                          "stage_open_pr skill called for <group branch> on <the checked commit>"]
+        rules = section(RULES.read_text(encoding="utf-8"), HEADING)
+        self.assert_holds("RULES.md", rules, said_to_the_skill + after_the_call + [
+            "The run reviews the commits of the skill before it opens the pull request",
+            "the one case in which another one than the builder commits to the branch",
+            "This push is no fix round of rule 8"])
+        self.assertNotIn("Tell it to change no file of the branch", rules)
+        for path in ORCHESTRATORS:
+            text = path.read_text(encoding="utf-8")
+            self.assert_holds(path.name, text, said_to_the_skill + after_the_call + [
+                "worktree list", "an earlier session called the skill", "After its return",
+                "changed the project folder", "Do not create a new worktree",
+                "This is no fix round of builder rule 8",
+                "also when `STATE.md` holds a line \"<group>: second judging run\"",
+                "added commits, reviewed", "their review did not pass"])
+            self.assertNotIn("Tell it to change no file of the branch", text)
+        # An agent that adds the mark before it looks for it finds its own mark and never calls the skill.
+        for name in ("RULES.md", "ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
+            text = flat(TEMPLATES / name)
+            look, found, add = (text.find(words) for words in (
+                "for this line: \"", "When it is there for this branch", "When it is not there, add it now, before the call"))
+            self.assertTrue(-1 < look < found < add, name)
+        # The file list comes before the gate call, which can add commits, and before the push, where a run can stop.
+        for path in ORCHESTRATORS:
+            text = flat(path)
+            self.assertTrue(-1 < text.find("If that command refuses, push nothing") < text.find("name each file that the skill changed")
+                            < text.find("run the later-commit call of `/ba-orchestration-gate`"), path.name)
+            # A new session skips the builder only when that list is in the report: the verifier needs it.
+            self.assert_holds(path.name, text, [
+                "Exit 0, and `reports/<group>.md` holds the lines \"written by the skill <skill> of stage_open_pr\": "
+                "do not resume the builder", "In each other case, resume the builder"])
+        self.assert_holds("RULES.md", flat(TEMPLATES / "RULES.md"), [
+            "before the tests and the gate call, so that the list holds no commit of the review",
+            "Then name the files of the skill in your report, as above. Then run the tests in full, run the later-commit"])
+        # A resumed builder must not make the list again: the branch can hold commits of the review by then.
+        for name in ("RULES.md", "ORCHESTRATOR.main-branch.md", "ORCHESTRATOR.integration-branch.md"):
+            self.assert_holds(name, flat(TEMPLATES / name), ["already holds those lines, keep them and add none"])
+        readme = flat(README)
+        self.assertNotIn("It must not commit", readme)
+        self.assert_holds("README.md", readme, [
+            "It may also add commits to the branch first", "push nothing", "opens the pull request itself",
+            "one more run of the judging lenses"])
 
     def test_the_verifier_does_not_read_the_new_section(self):
         brief = (TEMPLATES / "BRIEF.verifier.md").read_text(encoding="utf-8")

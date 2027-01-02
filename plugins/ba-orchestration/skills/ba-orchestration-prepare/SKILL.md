@@ -85,7 +85,7 @@ Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" show --cwd <project fo
   "Run `/ba-orchestration-setup` first to choose the orchestration folder and this project's run rule
   switches?" On yes, run the setup skill, then come back here. On no, use the default folder.
 - Read the line that starts with `owner_name:`. The name is the text between `owner_name: ` and the first ` (`.
-  A name cannot hold `(`. The word after the name is its source. Step 7 below uses both.
+  A name cannot hold `(`. The word after the name is its source. Step 8 below uses both.
 - Then run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" folder --cwd <project folder>`. The path it
   prints is the **orchestration folder**. Below it is `<orchestration folder>`.
 - Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/ba_config.py" init-folder --cwd <project folder>`. It creates the
@@ -151,11 +151,37 @@ line. Do not use context retrieval or read the working files.
    tracker, use its board (`STATUS.md`, a roadmap). Read each item's text, not only its title.
 3. **Find the code each item changes.** Use context retrieval first, then exact search. With the remote-only
    choice, use only `git grep` and `git show` on `<main ref>`.
-4. **Group.** Items that change the same code go in one group. One group is one branch and one pull request.
+4. **Rate each item for readiness.** A run never asks, so each item must hold enough facts before the run
+   starts. Rate each item on six points. Use the item's text, its comments and the code from step 3.
+
+   | Point | `ok` | `default` | `missing` |
+   |---|---|---|---|
+   | Goal | The item says what changes and the result that the user gets. | Never. | You cannot write the goal in one sentence from the item. |
+   | Done when | The item gives acceptance criteria, or a result that a test can check. | The goal is clear, and you can write the check from it. | The goal allows two or more different results, and the item does not say which. |
+   | Reproduce | The item gives the steps or the input, what happens and what must happen. | The item gives what happens and what must happen, but no steps. The planner reproduces it. | The item does not say what goes wrong. |
+   | Area | Step 3 found the code that the item changes, or the place where the new code goes. | Step 3 found two or more possible places, and you choose one. | Step 3 found no code and no place for the item. |
+   | Decisions | The item needs no choice, or it states each choice. | An open choice has an option that the project's rules, the code or the item supports. | An open choice has no such option. Only the owner can make it. |
+   | Links | The item links each issue, pull request or document that its text names, or it names none. | Never. | The text points to something that it does not link, and you cannot find it. |
+
+   - Write `n/a` for "Reproduce" when the item is not a defect. No other point takes `n/a`.
+   - The verdict follows from the marks. One `missing` or more: `not ready`. No `missing`, and one `default`
+     or more: `ready with defaults`. All others: `ready`.
+   - Keep each default of a `ready with defaults` item in this session: the gap as a question, and the
+     default that the run takes. The step "Write the run folder" records them. A `not ready` item gets no
+     such record.
+   - A choice from "What cannot be undone" in the `RULES.md` template is not a readiness gap. Do not count it
+     under "Decisions", and keep no default for it: the run must not take that choice. Keep one note for the
+     group of the item: "Item <n> holds a choice that cannot be undone. The planner parks it for the owner."
+   - A `not ready` item is in no group. Show the user each `not ready` item with its exact missing facts,
+     and say: "Add these facts to the item, then prepare again. Or answer now." Ask one time: answer now, or
+     leave these items out. Prepare may ask. The run may not. Keep each answer in this session and rate the
+     item again, with the answer as a fact of the item. With no answer, the item stays out.
+   - If every item is still `not ready` after the question, write no run folder. Give the missing facts and stop.
+5. **Group.** Items that change the same code go in one group. One group is one branch and one pull request.
    Give each group a short id and a plain name. Write the ids in `WORKLIST.md` before you use them in chat.
-5. **Find the conflicts.** List the files that more than one group changes. Set the build order from that list,
+6. **Find the conflicts.** List the files that more than one group changes. Set the build order from that list,
    and name the pairs that are safe to build at the same time.
-6. **Set the models.** For each group: plan on the strongest model at `high`, or "none" when each item already
+7. **Set the models.** For each group: plan on the strongest model at `high`, or "none" when each item already
    states its cause and fix. Build one tier lower at `medium`, or the middle tier for a small fix. Never the
    strongest model at `high` for a build, unless the code is truly complex, and then say why. For a risky group,
    add the note "verify on the strongest model" to its notes in `WORKLIST.md`. Fill the "Plan fallback" column:
@@ -180,11 +206,11 @@ line. Do not use context retrieval or read the working files.
    that note in the entry of the group under "Notes for each group". In "Why each model", name each group that would
    have got the note.
    Then mark each group `routine` or `full`, with the rule in "Routine and full groups" of the `RULES.md` template.
-   You have no diff yet, so judge from the items and the files of steps 3 to 5. When you are not sure, write `full`.
+   You have no diff yet, so judge from the items and the files of steps 3 to 6. When you are not sure, write `full`.
    Write it on the line "Review:" of the group under "Notes for each group", and in its builder brief. A routine
    group runs only the lenses of `routine_lenses` (one judging review by default) and gets no verifier, unless
    `routine_verify` is `true`. Do not mark a group `routine` when its notes say "verify on the strongest model".
-7. **Write the run folder** `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` with `README.md`,
+8. **Write the run folder** `<orchestration folder>/<project>/<YYYY-MM-DD>-<run-name>/` with `README.md`,
    `WORKLIST.md`, `ORCHESTRATOR.md`, `RULES.md`, `DECISIONS.md`, `plans/`, `reports/`, `returns/`, `briefs/` and
    `run-config.yml` (the lenses and stage skills of this run). The date is today.
    The run name comes from a version, a goal or a stage. The folder names `<project>` and `<YYYY-MM-DD>-<run-name>`
@@ -301,13 +327,35 @@ line. Do not use context retrieval or read the working files.
    - A code-mapping helper's brief repeats the checkout choice. When the choice was to read only from the remote,
      the brief says to use `git grep` and `git show` on `<main ref>` and not context retrieval or the working
      files.
-8. **Add the row** to `<orchestration folder>/QUEUE.md`, with the status `waiting`. "Session model and effort" names
+   - Record the readiness rating. Fill "Readiness of each item" in `WORKLIST.md`: one row for each item of
+     the goal, also for an item that is in no group. Add each kept default as a row in "Open (owner)" of
+     `DECISIONS.md`, with the group of its item, and write the id of each row (its first cell, for
+     example `1, 2`) in the "Defaults" cell of the item. Add each kept answer as a row in "Made". For each
+     default and each answer, also write one line in the entry of the group under "Notes for each group":
+     "Readiness, <item>, <point>: <the default, or the owner's answer>. See row <id> of "<Open (owner) or Made>"
+     in `DECISIONS.md`. When the two differ, the row wins." The planner reads the notes, not `DECISIONS.md`.
+     The owner can change a row before the run starts, so the line sends the helper to that row.
+     For a group with no plan file, write the same lines in its builder brief. Write each kept note on a choice that cannot be
+     undone in the entry of its group. Write each `not ready` item under "Not in this run":
+     "<item>: not ready. See "Readiness of each item"." Then run
+     `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/readiness.py" check --run "<run folder>"`.
+     Exit 0: go on. Exit 1: correct what each line names, and run it again. When a line names a mark that
+     its column does not allow, rate that point again from the item. Never change `missing` or `default`
+     to `ok` only to make the check pass. When an item becomes `not ready`, take it out of its group
+     and out of each brief of that group, remove its lines from the notes and its rows from `DECISIONS.md`,
+     and show the user its missing facts. When the group then has no item, remove the row of the group, its
+     notes and its briefs. When no group is left, stop before the step
+     "Add the row", and give the missing facts instead of a start command. If the same line comes back after
+     one correction, show it and stop before the step "Add the row". Exit 2, or any other exit: the check did not run. Show the message and stop before the step
+     "Add the row". Go on only when the user says so, and then write
+     "Readiness check did not run: <message>" under "Made" in `DECISIONS.md`.
+9. **Add the row** to `<orchestration folder>/QUEUE.md`, with the status `waiting`. "Session model and effort" names
    the same orchestrator model as "Start command".
-9. **Do not start the run.**
+10. **Do not start the run.**
 
 ## How much effort a group gets
 
-Use this table in steps 4 to 6. The numbers come from the author's first runs in November 2026.
+Use this table in steps 5 to 7. The numbers come from the author's first runs in November 2026.
 
 | The group | Planner | Builder | Why |
 |---|---|---|---|
@@ -321,8 +369,10 @@ Use this table in steps 4 to 6. The numbers come from the author's first runs in
 1. One line: the run folder and how many items are in how many groups.
 2. A short table: group, items, `routine` or `full`, plan model, build model. Below the table, write the verifier model, the gate model and the
    orchestrator model, and name each `model_` key that came from the config with its file.
-3. What is left out, and why. When `run-config.yml` holds other lenses than the default, or a stage skill, say them
+3. What is left out, and why. For a `not ready` item, give its exact missing facts, and say: add these facts to the
+   item, then prepare again. When `run-config.yml` holds other lenses than the default, or a stage skill, say them
    in one line.
-4. The open decisions and their defaults, as a count with the file path.
+4. The open decisions and their defaults, as a count with the file path. Give the readiness count: how many items are
+   `ready`, `ready with defaults` and `not ready`, and name each item that runs on a default.
 5. The start command in its own fenced block, with the folder to run it from and the model for that session:
    `/ba-orchestration-run <project>/<run folder name>`

@@ -49,6 +49,7 @@ The row "The reviews of one group" covers the agents that the top-level reviews 
 
 - Review: <`routine`, or `full` with the reason; "Routine and full groups" in `RULES.md` has the rule>
 - <what the items are, the code area, what to watch, a condition if the status is `waiting`>
+- <one line for each default or answer of the readiness rating: "Readiness, <item>, <point>: <the default, or the owner's answer>. See row <id> of "<Open (owner) or Made>" in `DECISIONS.md`. When the two differ, the row wins.">
 
 ## Files that more than one group changes
 
@@ -57,9 +58,20 @@ The row "The reviews of one group" covers the agents that the top-level reviews 
 
 Safe pairs to build at the same time: <pairs, or "none">.
 
+## Readiness of each item
+
+Prepare rates each item of the goal before it groups them (the prepare skill, step "Rate each item for
+readiness"). A `not ready` item is in no group: its missing facts are in the last column.
+`readiness.py check` reads this table.
+
+| Item | Goal | Done when | Reproduce | Area | Decisions | Links | Verdict | Defaults | Missing facts |
+|---|---|---|---|---|---|---|---|---|---|
+| <item, as in the "Items" cell> | <`ok` or `missing`> | <`ok`, `default` or `missing`> | <`ok`, `default`, `missing` or `n/a`> | <`ok`, `default` or `missing`> | <`ok`, `default` or `missing`> | <`ok` or `missing`> | <`ready`, `ready with defaults` or `not ready`> | <the id of each row in "Open (owner)" of `DECISIONS.md`, for example `1, 2`, or "none"> | <each missing fact, or "none"> |
+
 ## Not in this run
 
 - <item>: <why>
+- <item>: not ready. See "Readiness of each item".
 
 ## Run log
 

@@ -19,6 +19,7 @@ The sample project has one known defect for each item. A probe shows each defect
 | `expected.json` | The gate, and the files that two groups share. For each item: its group, its files, and its value before and after the fix. |
 | `probe.py` | `probe.py <path to a copy of sample-repo>` prints the value of each item now, as JSON. It changes no file. |
 | `run-folders/` | One fixture run folder, `myapp/2026-02-01-sample`: group A has an open pull request. |
+| `readiness/` | Four item texts and the expected rating of each one (`readiness/expected.json`). The free test checks the rule and the script, not the rating. |
 | `seeded/` | Six saved diffs of group A's pull request: one clean, and five with a known fault. `seeded/expected.json` says what the file check and a verifier must find. `skipped-shared-unit.diff` shows what the file check cannot see: the files of a skipped unit changed for another unit. |
 
 ## Free checks
@@ -38,6 +39,8 @@ python3 evals/orchestration/probe.py evals/orchestration/sample-repo
 ## Paid run
 
 Not run yet. It runs a real model and costs usage, so the owner decides when. Its plan and cost cap are not published in this repository. The decision to run it is item 3 of [issue #5](https://github.com/davidteren/better_agentic_skills/issues/5).
+
+No model has rated the four items in `readiness/`: that check is also a paid run, and [issue #30](https://github.com/davidteren/better_agentic_skills/issues/30) is blocked.
 
 ## To use the sample as a repository
 

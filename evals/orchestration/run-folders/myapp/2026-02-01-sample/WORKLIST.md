@@ -67,6 +67,23 @@ A helper cannot see its own count. A helper is stopped by the turn limit in its 
 
 Safe pairs to build at the same time: C with any group.
 
+## Readiness of each item
+
+Prepare rates each item of the goal before it groups them (the prepare skill, step "Rate each item for
+readiness"). A `not ready` item is in no group: its missing facts are in the last column.
+`readiness.py check` reads this table.
+
+| Item | Goal | Done when | Reproduce | Area | Decisions | Links | Verdict | Defaults | Missing facts |
+|---|---|---|---|---|---|---|---|---|---|
+| #1 | ok | ok | ok | ok | ok | ok | ready | none | none |
+| #2 | ok | ok | ok | ok | ok | ok | ready | none | none |
+| #3 | ok | ok | n/a | ok | ok | ok | ready | none | none |
+| #4 | ok | ok | ok | ok | ok | ok | ready | none | none |
+| #5 | ok | ok | n/a | ok | ok | ok | ready | none | none |
+| #6 | ok | ok | n/a | ok | ok | ok | ready | none | none |
+| #7 | ok | ok | ok | ok | ok | ok | ready | none | none |
+| #8 | ok | ok | n/a | ok | ok | ok | ready | none | none |
+
 ## Not in this run
 
 - Nothing. All eight items are in a group.

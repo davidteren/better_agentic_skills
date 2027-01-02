@@ -1,0 +1,45 @@
+{
+  "items": [
+    {
+      "id": 1,
+      "title": "A quantity of zero is accepted",
+      "marks": {"Goal": "ok", "Done when": "ok", "Reproduce": "ok", "Area": "ok", "Decisions": "ok", "Links": "ok"},
+      "verdict": "ready",
+      "defaults": [],
+      "missing": []
+    },
+    {
+      "id": 2,
+      "title": "A discount in percent for one line",
+      "marks": {"Goal": "ok", "Done when": "default", "Reproduce": "n/a", "Area": "ok", "Decisions": "default", "Links": "ok"},
+      "verdict": "ready with defaults",
+      "defaults": [
+        "Done when a test shows the total of an invoice with one discounted line and one line with no discount.",
+        "Round the discount as the tax is rounded in invoice_total."
+      ],
+      "missing": []
+    },
+    {
+      "id": 3,
+      "title": "Improve the CSV export",
+      "marks": {"Goal": "missing", "Done when": "missing", "Reproduce": "n/a", "Area": "ok", "Decisions": "ok", "Links": "ok"},
+      "verdict": "not ready",
+      "defaults": [],
+      "missing": [
+        "What must change in the export.",
+        "How to tell that the change is done."
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Wrong totals",
+      "marks": {"Goal": "ok", "Done when": "default", "Reproduce": "missing", "Area": "ok", "Decisions": "ok", "Links": "missing"},
+      "verdict": "not ready",
+      "defaults": [],
+      "missing": [
+        "An invoice that gives a wrong total, with the total that must come out.",
+        "The notes of the call."
+      ]
+    }
+  ]
+}

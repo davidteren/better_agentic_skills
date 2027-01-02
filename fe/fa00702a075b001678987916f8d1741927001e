@@ -1,0 +1,27 @@
+tests/test_gate_cost.py
+  s_2885fe8265821b::t_fe069b46fec18a 122-127
+plugins/ba-orchestration/scripts/gate_cost.py
+  s_2885fe8265821b::t_fe069b46fec18a 184,186,241
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.integration-branch.md
+  s_2885fe8265821b::t_fe069b46fec18a 167
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/ORCHESTRATOR.main-branch.md
+  s_2885fe8265821b::t_fe069b46fec18a 154
+plugins/ba-orchestration/skills/ba-orchestration-prepare/references/templates/RULES.md
+  s_2885fe8265821b::t_fe069b46fec18a 87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fefa00702a075b001678987916f8d1741927001e",
+  "prompts": {},
+  "sessions": {
+    "s_2885fe8265821b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "697aede4-db06-4ed4-bacc-ec83fa5d1a5c",
+        "model": "claude-sonnet-5-6"
+      },
+      "human_author": "davidteren <drteren@gmail.com>"
+    }
+  }
+}

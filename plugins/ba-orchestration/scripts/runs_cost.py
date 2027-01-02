@@ -12,6 +12,8 @@ orchestration folder of the config files (see ba_config.py; the default is
 
 For each run it prints the helper rows, the run total, the three largest
 helpers by context tokens, and the cost per merged item (from WORKLIST.md).
+The total, the largest helpers and the cost per item count a helper one time,
+with the numbers of its last line.
 The "real model" block compares the model that each brief asked for with
 ran_models, the model ids that transcript_cost.py read in the transcript.
 The lines of the orchestrator sessions print in their own block. The counts,
@@ -155,6 +157,21 @@ def _ran_models(record):
     return None
 
 
+def latest(records):
+    """One line for each helper. A resumed helper's later line holds its totals so far, not the work since the last."""
+    out, by_id = [], {}
+    for record in records:
+        key = record.get("helper_id")
+        if not isinstance(key, str) or not key:
+            out.append(record)
+        elif key not in by_id:
+            by_id[key] = dict(record)
+            out.append(by_id[key])
+        else:  # a line with no number keeps the earlier one
+            by_id[key].update((name, value) for name, value in record.items() if value is not None)
+    return out
+
+
 def summarise(records, groups):
     orchestrator = [r for r in records if r.get("role") == ORCHESTRATOR_ROLE]
     records = [r for r in records if r.get("role") != ORCHESTRATOR_ROLE]
@@ -177,12 +194,15 @@ def summarise(records, groups):
     differs = [{key: row[key] for key in ("group", "role", "model", "ran_models")} for row in rows
                if row["ran_models"] and model_differs(row["model"], row["ran_models"])]
     with_tokens = [row for row in rows if row["context_tokens"] is not None]
+    helpers = latest(records)
     total = {
-        "context_tokens": _sum(row["context_tokens"] for row in rows),
-        "tool_uses": _sum(row["tool_uses"] for row in rows),
-        "minutes": _minutes(_sum(number(r, "duration_ms") for r in records)),
+        "context_tokens": _sum(number(r, "context_tokens") for r in helpers),
+        "tool_uses": _sum(number(r, "tool_uses") for r in helpers),
+        "minutes": _minutes(_sum(number(r, "duration_ms") for r in helpers)),
     }
-    largest = sorted(with_tokens, key=lambda row: row["context_tokens"], reverse=True)[:3]
+    largest = sorted((r for r in helpers if number(r, "context_tokens") is not None),
+                     key=lambda r: r["context_tokens"], reverse=True)[:3]
+    largest = [{key: r.get(key) for key in ("group", "role", "context_tokens")} for r in largest]
     per_item, not_merged, unknown_items = [], [], []
     if groups:
         seen = []
@@ -194,7 +214,7 @@ def summarise(records, groups):
             if not info or not info["merged"]:
                 not_merged.append(group)
                 continue
-            mine = [r for r in records if r.get("group") == group]
+            mine = [r for r in helpers if r.get("group") == group]
             sums = {
                 "context_tokens": _sum(number(r, "context_tokens") for r in mine),
                 "tool_uses": _sum(number(r, "tool_uses") for r in mine),
@@ -216,6 +236,8 @@ def summarise(records, groups):
             per_item.append(row)
     counts = {
         "lines": len(records),
+        "repeats": len(records) - len(helpers),
+        "helpers_with_tokens": sum(1 for r in helpers if number(r, "context_tokens") is not None),
         "by_orchestrator": sum(1 for r in records if r.get("written_by") == "orchestrator"),
         "no_written_by": sum(1 for r in records if "written_by" not in r),
         "with_tokens": len(with_tokens),
@@ -285,9 +307,13 @@ def render(run_name, summary, bad_lines, skipped_rows):
     if counts["no_written_by"]:
         line += " | no written_by: %d" % counts["no_written_by"]
     out.append(line)
-    out.append("run total: context_tokens %s (from %d of %d lines) | tool_uses %s | minutes %s" % (
-        _show(total["context_tokens"]), counts["with_tokens"], counts["lines"],
+    # The total adds one line for each helper, so the count beside it does too.
+    out.append("run total: context_tokens %s (from %d of %d %s) | tool_uses %s | minutes %s" % (
+        _show(total["context_tokens"]), counts["helpers_with_tokens"], counts["lines"] - counts["repeats"],
+        "helpers" if counts["repeats"] else "lines",
         _show(total["tool_uses"]), _show(total["minutes"])))
+    if counts["repeats"]:
+        out.append("earlier lines of a resumed helper, not added again: %d" % counts["repeats"])
     if skipped_rows:
         out.append("worklist rows skipped: %d" % skipped_rows)
     out.append("")

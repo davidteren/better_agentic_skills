@@ -2,6 +2,14 @@
 
 Changes to the `ba-orchestration` plugin, newest first. The version is the one in `plugins/ba-orchestration/.claude-plugin/plugin.json`.
 
+## 1.5.1 (2 Jan 2027)
+
+- `runs_cost.py` counts a resumed helper one time in the run total, the three largest helpers and the cost per item, with the numbers of its last line.
+- The gate records when each review starts and ends (`gate_record.py write --time`), and `gate_cost.py` counts a review with no new Skill call from these times. A record with no times is read as before.
+- The orchestrator adds each change that a review asked for to the plan before the verifier starts, in a dated section that wins over the older text. The verifier reads it.
+- A builder's claim that the diff does not show names the file in the run folder that proves it.
+- The `WORKLIST.md` template gives its status example with letters (`pr-open #N #M`), so the leak check of `learn.py` does not read it as a pull request.
+
 ## 1.5.0 (1 Jan 2027)
 
 - Prepare rates each item for readiness before it groups the work (issue #23). Each item gets a mark on six points and a verdict: `ready`, `ready with defaults` or `not ready`. A default goes to `DECISIONS.md` and to the notes of its group, and the note names the row, which wins when the owner changes it. A `not ready` item stays out of the run, with its missing facts in the new section "Readiness of each item" of `WORKLIST.md`. Before prepare ends, `readiness.py check` refuses a table whose verdict does not follow from its marks, a `not ready` item in a group, two items with no comma between them, a row that does not hold exactly one item, and a default with no row in `DECISIONS.md`. A run folder that is prepared already has no such section, and nothing reads it there.

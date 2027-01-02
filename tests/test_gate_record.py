@@ -310,6 +310,20 @@ class WriteAndCheckTest(Base):
         self.assertEqual(self.check(place=place).returncode, 0)
 
 
+class TimesTest(Base):
+    def test_times_are_stored_and_checked(self):
+        value = "ce-code-review=2026-01-01T10:00:00Z,2026-01-01T10:05:00Z"
+        done = self.write("--ran", "ce-code-review=0,0,0,0", "--time", value)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        entry = self.record(self.first)["lenses"]["ce-code-review"]
+        self.assertEqual((entry["started"], entry["ended"]), ("2026-01-01T10:00:00Z", "2026-01-01T10:05:00Z"))
+        for bad in ("ce-code-review=2026-01-01T10:05:00Z,2026-01-01T10:00:00Z", "ce-code-review=10:00,10:05",
+                    "ce-code-review=2026-13-01T10:00:00Z,2026-13-01T10:05:00Z",
+                    "fit-review=2026-01-01T10:00:00Z,2026-01-01T10:05:00Z"):
+            done = self.write("--ran", "ce-code-review=0,0,0,0", "--time", bad)
+            self.assertEqual(done.returncode, 2, bad)
+
+
 class ProjectLensesTest(Base):
     """Outside a run, the project config file of --repo gives the lenses."""
 

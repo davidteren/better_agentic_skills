@@ -126,7 +126,9 @@ line of `git worktree list`). Each `lens:` line names one lens. The lines are in
    entry with its reason, also when it is outside `lenses:`. Give `skip:` only for a lens that nobody runs for this
    head (in a run: a lens that `DECISIONS.md` waives or that a routine group leaves out), never for a lens that the other session runs. Any other
    lens outside `lenses:` gets no entry from this call.
-5. **Run the lenses, in this order.** First run the project's author self-check, if the project's rules name one.
+5. **Run the lenses, in this order.** Right before you start each lens, and right after it ends, run
+   `date -u +%Y-%m-%dT%H:%M:%SZ` and keep the two times for step 7. Do this for every round, also when the skill of
+   the lens is loaded already. First run the project's author self-check, if the project's rules name one.
    With `run:` and `lenses:judging` or the name of one judging lens, do not run it: the builder ran it before its first return. It is not a lens of the
    record. Write its result in the report.
    Each judging lens has one findings file, next to the gate report:
@@ -190,11 +192,13 @@ line of `git worktree list`). Each `lens:` line names one lens. The lines are in
 
    ```sh
    python3 "<scripts>/gate_record.py" write --repo "<worktree>" <place> --base "<base>" --mode <full or new-commits> \
-     --ran "<lens>=<P0>,<P1>,<P2>,<P3>" --skipped "<lens>=<reason>" --unfinished "<lens>" \
+     --ran "<lens>=<P0>,<P1>,<P2>,<P3>" --time "<lens>=<start>,<end>" --skipped "<lens>=<reason>" --unfinished "<lens>" \
      --open "<P0>,<P1>,<P2>,<P3>" --model "<model>" --effort <effort> --report "<report path>"
    ```
 
-   Give one `--ran` for each lens that ran in this call, one `--skipped` for each skipped lens and one
+   Give one `--ran` for each lens that ran in this call, with one `--time` for it. Write the two times in the
+   command as they are, not as shell variables: `gate_cost.py` finds the review by that text. With no time for a
+   lens, leave its `--time` out. Give one `--skipped` for each skipped lens and one
    `--unfinished` for each lens that did not finish. The lens names are `ce-code-review`, `fit-review` and
    `cubic-loop` by default. With a list of your own, they are the names of the `lens:` lines. When the
    head at the end has no record, add
